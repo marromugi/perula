@@ -1,0 +1,75 @@
+#!/usr/bin/env python3
+"""Fails when a script here breaks a rule of ruff, pyright, or shellcheck.
+
+A committed file counts by its ending or by its first line.
+"""
+
+import os
+import re
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+SCRIPTS = Path(__file__).resolve().parent
+TOOLS = ("ruff==0.16.9", "pyright==1.1.414", "shellcheck-py==0.11.0.1")
+INSTALLED = SCRIPTS.parent / ".build" / "-".join(["tools", *TOOLS])
+# What it broke before it was checked: a word taken for a command, and settings kept on the Mac.
+ALLOWED = {"testflight": "SC1090,SC2209"}
+
+
+def install() -> None:
+    if INSTALLED.exists():
+        return
+    INSTALLED.parent.mkdir(exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=INSTALLED.parent) as folder:
+        made = Path(folder, "tools")
+        pip = [sys.executable, "-m", "pip", "install", "--quiet", "--target", str(made), *TOOLS]
+        subprocess.run(pip, check=True)
+        try:
+            made.rename(INSTALLED)
+        except OSError:
+            # Another run may have put them there meanwhile.
+            if not INSTALLED.exists():
+                raise
+
+
+def committed(ending: tuple[str, ...], interpreter: str) -> list[str]:
+    listed = subprocess.run(
+        ["git", "ls-files", "-z"], cwd=SCRIPTS, check=True, capture_output=True, text=True
+    )
+    names = [name for name in listed.stdout.split("\0") if (SCRIPTS / name).is_file()]
+    first = re.compile(rf"#!.*\b{interpreter}\b".encode())
+    return [
+        name
+        for name in names
+        if name.endswith(ending) or first.match((SCRIPTS / name).read_bytes().split(b"\n")[0])
+    ]
+
+
+def passes(*command: str) -> bool:
+    env = {**os.environ, "PYTHONPATH": str(INSTALLED)}
+    path = f"{INSTALLED / 'bin'}{os.pathsep}{os.environ['PATH']}"
+    return (
+        subprocess.run(command, cwd=SCRIPTS, check=False, env={**env, "PATH": path}).returncode == 0
+    )
+
+
+def main() -> None:
+    install()
+    python = committed((".py", ".pyi"), r"python3?")
+    shell = committed((".sh", ".bash"), r"(ba|da|k)?sh")
+    if not python or not shell:
+        sys.exit("found no scripts to check")
+    results = [
+        passes("ruff", "check", *python),
+        passes("ruff", "format", "--check", "--force-exclude", *python),
+        passes(sys.executable, "-m", "pyright", *python),
+        *(passes("shellcheck", f"--exclude={ALLOWED.get(name, 'SC0000')}", name) for name in shell),
+    ]
+    if not all(results):
+        sys.exit(1)
+
+
+if __name__ == "__main__":
+    main()

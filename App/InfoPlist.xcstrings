@@ -1,0 +1,41 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "CFBundleDisplayName" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Perula" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "Perula" } }
+      }
+    },
+    "NSCalendarsFullAccessUsageDescription" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "perula looks at your calendar to answer what you ask about your plans and to show the next ones, and adds, changes or deletes the plans you ask it to. Only the plans an answer needs are sent to Claude, an AI service." } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "予定について聞かれたことに答え、近い予定を出すために、カレンダーを見ます。頼まれた予定は、足したり、変えたり、消したりします。AI の Claude に送るのは、答えに要る予定だけです。" } }
+      }
+    },
+    "NSCameraUsageDescription" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "perula uses the camera to take a picture of a receipt, a book or the like that you hand over." } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "レシートや本などを撮って、perula に渡すために使います。" } }
+      }
+    },
+    "NSLocationAlwaysAndWhenInUseUsageDescription" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Even while the app is closed, perula writes down, only on this iPhone, when you come to and leave the places you added, and where you have been. It reminds you of things as you leave or arrive. A position, or the area a map shows, is sent to Apple Maps only to show the map and to look up places." } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "アプリを閉じていても、登録した場所の出入りと、行った所を、この iPhone の中に書き留めます。出る時や着いた時の頼みごとも知らせます。地図を出す時と、店や町の名前や場所を調べる時だけ、その位置や範囲を Apple の地図に送ります。" } }
+      }
+    },
+    "NSLocationWhenInUseUsageDescription" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "perula writes down, only on this iPhone, when you come to and leave the places you added, and where you have been. It reminds you of things as you leave or arrive. A position, or the area a map shows, is sent to Apple Maps only to show the map and to look up places." } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "登録した場所の出入りと、行った所を、この iPhone の中に書き留めます。出る時や着いた時の頼みごとも知らせます。地図を出す時と、店や町の名前や場所を調べる時だけ、その位置や範囲を Apple の地図に送ります。" } }
+      }
+    }
+  },
+  "version" : "1.1"
+}

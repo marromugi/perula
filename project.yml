@@ -1,0 +1,124 @@
+name: Perula
+options:
+  minimumXcodeGenVersion: 2.44.0
+  bundleIdPrefix: com.marromugi
+  developmentLanguage: en
+  deploymentTarget:
+    iOS: "26.0"
+  fileTypes:
+    icon:
+      file: true
+      buildPhase: resources
+settings:
+  base:
+    SWIFT_VERSION: "6"
+    SWIFT_DEFAULT_ACTOR_ISOLATION: MainActor
+    SWIFT_APPROACHABLE_CONCURRENCY: YES
+    SWIFT_EMIT_LOC_STRINGS: YES
+    LOCALIZATION_PREFERS_STRING_CATALOGS: YES
+    STRING_CATALOG_GENERATE_SYMBOLS: YES
+    # scripts/testflight gives the real one, and the team that signs.
+    PERULA_SERVER_HOST: perula.invalid
+    CODE_SIGN_STYLE: Automatic
+packages:
+  Modules:
+    path: Packages/Modules
+  Assistant:
+    path: Packages/Assistant
+targetTemplates:
+  App:
+    type: application
+    platform: iOS
+    sources:
+      - App
+      - Shared
+      # The sums of a tool are done by the server's own engine, so that both read it alike.
+      - path: Server/src/tool/engine.mjs
+        buildPhase: resources
+    dependencies:
+      - target: PerulaShare
+      - package: Modules
+        product: Features
+      - package: Assistant
+        product: Assistant
+      - package: Assistant
+        product: Kept
+      - package: Assistant
+        product: Together
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.marromugi.perula
+        TARGETED_DEVICE_FAMILY: "1"
+        CODE_SIGN_ENTITLEMENTS: App/Perula.entitlements
+        MARKETING_VERSION: "0.1.0"
+        CURRENT_PROJECT_VERSION: "1"
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_FILE: App/Info.plist
+        INFOPLIST_KEY_CFBundleDisplayName: Perula
+        INFOPLIST_KEY_NSLocationWhenInUseUsageDescription: perula writes down, only on this iPhone, when you come to and leave the places you added, and where you have been. It reminds you of things as you leave or arrive. A position, or the area a map shows, is sent to Apple Maps only to show the map and to look up places.
+        INFOPLIST_KEY_NSLocationAlwaysAndWhenInUseUsageDescription: Even while the app is closed, perula writes down, only on this iPhone, when you come to and leave the places you added, and where you have been. It reminds you of things as you leave or arrive. A position, or the area a map shows, is sent to Apple Maps only to show the map and to look up places.
+        INFOPLIST_KEY_NSCameraUsageDescription: perula uses the camera to take a picture of a receipt, a book or the like that you hand over.
+        INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription: perula looks at your calendar to answer what you ask about your plans and to show the next ones, and adds, changes or deletes the plans you ask it to. Only the plans an answer needs are sent to Claude, an AI service.
+        INFOPLIST_KEY_ITSAppUsesNonExemptEncryption: NO
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
+        INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+targets:
+  # What the App Store gets, and what is built when nothing is said. It takes in nothing that keeps the log.
+  Perula:
+    templates: [App]
+    scheme: {}
+  # The same app with the log of what happened, for TestFlight and the tests.
+  PerulaTestFlight:
+    templates: [App]
+    dependencies:
+      - package: Modules
+        product: PhoneLogScreens
+      - package: Assistant
+        product: PhoneLog
+    settings:
+      base:
+        SWIFT_ACTIVE_COMPILATION_CONDITIONS: $(inherited) TESTFLIGHT
+    scheme:
+      testTargets:
+        - PerulaUITests
+  # What takes in something shared from another app.
+  PerulaShare:
+    type: app-extension
+    platform: iOS
+    sources:
+      - Share
+      - Shared
+    dependencies:
+      - package: Assistant
+        product: Kept
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.marromugi.perula.share
+        TARGETED_DEVICE_FAMILY: "1"
+        CODE_SIGN_ENTITLEMENTS: Share/Share.entitlements
+        MARKETING_VERSION: "0.1.0"
+        CURRENT_PROJECT_VERSION: "1"
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_FILE: Share/Info.plist
+        INFOPLIST_KEY_CFBundleDisplayName: Remember in perula
+  PerulaUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - UITests
+      # What the build before these types left on the iPhone.
+      - path: Packages/Assistant/Tests/KeptTests/Files
+        type: folder
+        buildPhase: resources
+    dependencies:
+      - target: PerulaTestFlight
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.marromugi.perula.uitests
+        SWIFT_DEFAULT_ACTOR_ISOLATION: nonisolated
+        TARGETED_DEVICE_FAMILY: "1"
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription: Puts a plan on the simulator's calendar.

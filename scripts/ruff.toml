@@ -1,0 +1,9 @@
+target-version = "py312"
+line-length = 100
+
+[lint]
+extend-select = ["ANN401", "ASYNC", "B006", "B904", "BLE001", "E722", "RUF006"]
+
+[format]
+# Written before the format was checked. The list only shrinks.
+exclude = ["check-translations.py", "test_check_translations.py"]

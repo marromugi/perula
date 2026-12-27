@@ -1,0 +1,216 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "conversation.calendarDenied" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "I couldn't see your calendar. Allow it in Settings and I can tell you your plans." } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "カレンダーを見られませんでした。設定で許可すると、予定を答えられます。" } }
+      }
+    },
+    "conversation.dailyLimit" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "That's all for today. You can ask again after midnight." } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "今日の分はここまでです。0時からまた使えます。" } }
+      }
+    },
+    "conversation.deleteAll" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Delete All Conversations" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "会話をすべて消す" } }
+      }
+    },
+    "conversation.deleteAll.cancel" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Cancel" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "やめる" } }
+      }
+    },
+    "conversation.deleteAll.confirm" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Delete" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "消す" } }
+      }
+    },
+    "conversation.deleteAll.question" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Delete all conversations? This can't be undone." } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "会話をすべて消しますか？元に戻せません。" } }
+      }
+    },
+    "conversation.empty" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "What should I look up?" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "何を見ておきましょうか" } }
+      }
+    },
+    "conversation.example.today" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "What's on today?" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "今日の予定は？" } }
+      }
+    },
+    "conversation.example.tomorrow" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Am I free tomorrow?" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "明日は空いてる？" } }
+      }
+    },
+    "conversation.field" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Ask about your plans" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "予定のことを聞く" } }
+      }
+    },
+    "conversation.looking" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Looking at your calendar" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "カレンダーを見ています" } }
+      }
+    },
+    "conversation.menu" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "More" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "メニュー" } }
+      }
+    },
+    "conversation.openSettings" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Open Settings" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "設定を開く" } }
+      }
+    },
+    "conversation.send" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Send" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "送る" } }
+      }
+    },
+    "conversation.sendAgain" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Send again" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "もう一度送る" } }
+      }
+    },
+    "conversation.unreached" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "I couldn't connect. Try again where the signal is better." } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "つながりませんでした。電波のよい所で、もう一度送ってください。" } }
+      }
+    },
+    "failure.close" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "OK" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "OK" } }
+      }
+    },
+    "places.empty" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "No Places Yet" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "行きたい場所はまだありません" } }
+      }
+    },
+    "places.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Places" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "行きたい場所" } }
+      }
+    },
+    "plan.allDay" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "All day" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "終日" } }
+      }
+    },
+    "plan.until" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "to %@" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "%@まで" } }
+      }
+    },
+    "signIn.agreement" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "By continuing, you agree to the above being sent." } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "続けると、上の内容で送ることに同意します。" } }
+      }
+    },
+    "signIn.destination.body" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "perula's server (Cloudflare), and Claude, an AI by Anthropic" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "perula のサーバー(Cloudflare)と、Anthropic の AI「Claude」" } }
+      }
+    },
+    "signIn.destination.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Where it goes" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "送り先" } }
+      }
+    },
+    "signIn.kept.body" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Your conversations. Delete them all any time" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "会話の記録。いつでも全部消せます" } }
+      }
+    },
+    "signIn.kept.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "What is kept" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "残るもの" } }
+      }
+    },
+    "signIn.sent.body" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Your words, and only the plans an answer needs" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "あなたの言葉と、答えに要る予定だけ" } }
+      }
+    },
+    "signIn.sent.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "What is sent" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "送るもの" } }
+      }
+    },
+    "signIn.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Everyday things, left to perula." } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "身の回りのことを、perula に。" } }
+      }
+    },
+    "tab.conversation" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Conversation" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "会話" } }
+      }
+    }
+  },
+  "version" : "1.1"
+}

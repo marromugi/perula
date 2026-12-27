@@ -1,0 +1,13 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "CFBundleDisplayName" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Remember in perula" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "perula に覚えてもらう" } }
+      }
+    }
+  },
+  "version" : "1.1"
+}

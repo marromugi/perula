@@ -1,0 +1,25 @@
+#!/bin/sh
+# Fails when a built app holds anything of the log that only TestFlight builds keep.
+#
+#   scripts/check-no-log path/to/Perula.app
+set -eu
+app=${1:?"which .app?"}
+app=$(cd "$app" && pwd -P)
+name=$(plutil -extract CFBundleExecutable raw "$app/Info.plist")
+[ -f "$app/$name" ] || { echo "$app has no $name in it" >&2; exit 2; }
+
+# The modules' names stand in the binary with every type in them, and in the name of the folder with their text.
+named=$(find "$app" -name '*PhoneLog*')
+status=0
+holding=$(grep -rlaE 'PhoneLog|WatchedTransport|log\.jsonl|View Log' "$app") || status=$?
+if [ "$status" -gt 1 ]; then
+  echo "$app could not be read whole" >&2
+  exit 2
+fi
+found=$(printf '%s\n%s\n' "$named" "$holding" | sort -u | sed '/^$/d')
+if [ -n "$found" ]; then
+  echo "the log is in:" >&2
+  echo "$found" >&2
+  exit 1
+fi
+echo "$app holds nothing of the log"

@@ -1,0 +1,62 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "notebook.close" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Close" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "とじる" } }
+      }
+    },
+    "shared.closes" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "It closes in 3 seconds if you do nothing" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "何もしなければ 3 秒で閉じます" } }
+      }
+    },
+    "shared.failed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "This couldn't be kept" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "これは覚えられなかった" } }
+      }
+    },
+    "shared.later" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "I'll look it up later" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "あとで調べておくね" } }
+      }
+    },
+    "shared.note" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Add a note (Tanaka recommends it…)" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "ひとこと足す(田中さんのおすすめ など)" } }
+      }
+    },
+    "shared.saved" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Kept." } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "覚えたよ。" } }
+      }
+    },
+    "shared.saving" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Keeping it…" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "覚えています…" } }
+      }
+    },
+    "shared.screenshot" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Try taking a picture of the screen, and share it from Photos" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "画面を撮って、写真から共有してみて" } }
+      }
+    }
+  },
+  "version" : "1.1"
+}

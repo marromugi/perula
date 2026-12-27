@@ -1,0 +1,4555 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "perula",
+    "version": "1.0.0"
+  },
+  "components": {
+    "securitySchemes": {
+      "session": {
+        "type": "http",
+        "scheme": "bearer"
+      }
+    },
+    "schemas": {
+      "SignedIn": {
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "token"
+        ]
+      },
+      "Problem": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "enum": [
+              "invalid",
+              "signedOut",
+              "notFound",
+              "dailyLimit",
+              "tooLarge",
+              "taken",
+              "ended",
+              "full",
+              "viewOnly",
+              "noPicture",
+              "tooMany",
+              "broken"
+            ]
+          }
+        },
+        "required": [
+          "code"
+        ]
+      },
+      "SignInInput": {
+        "type": "object",
+        "properties": {
+          "identityToken": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 8000,
+            "description": "The identity token from Sign in with Apple"
+          },
+          "nonce": {
+            "type": "string",
+            "minLength": 16,
+            "maxLength": 200,
+            "description": "The value whose SHA-256, in hex, was given to Apple"
+          }
+        },
+        "required": [
+          "identityToken",
+          "nonce"
+        ]
+      },
+      "Answer": {
+        "type": "object",
+        "properties": {
+          "state": {
+            "$ref": "#/components/schemas/AnswerState"
+          },
+          "text": {
+            "type": "string"
+          },
+          "events": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CalendarEvent"
+            },
+            "description": "The events the answer is about"
+          },
+          "phoneRequest": {
+            "$ref": "#/components/schemas/PhoneRequest"
+          }
+        },
+        "required": [
+          "state",
+          "text",
+          "events"
+        ],
+        "description": "All of the answer so far. A stream sends it again each time it grows."
+      },
+      "AnswerState": {
+        "type": "string",
+        "enum": [
+          "working",
+          "waitingForPhone",
+          "answered",
+          "calendarDenied",
+          "unanswered"
+        ],
+        "description": "phoneRequest is present while waitingForPhone, and only then"
+      },
+      "CalendarEvent": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "maxLength": 500
+          },
+          "start": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "end": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "isAllDay": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "title",
+          "start",
+          "end",
+          "isAllDay"
+        ]
+      },
+      "PhoneRequest": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^\\d{1,15}$"
+          },
+          "from": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "to": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "from",
+          "to"
+        ],
+        "description": "Asks the iPhone for every calendar event between two moments"
+      },
+      "MessageInput": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/MessageId"
+          },
+          "text": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000
+          },
+          "timeZone": {
+            "type": "string",
+            "maxLength": 100,
+            "example": "Asia/Tokyo"
+          }
+        },
+        "required": [
+          "id",
+          "text",
+          "timeZone"
+        ]
+      },
+      "MessageId": {
+        "type": "string",
+        "format": "uuid",
+        "description": "Sending the same id again returns the same answer, while the conversation still shows it"
+      },
+      "PhoneReply": {
+        "type": "object",
+        "properties": {
+          "access": {
+            "type": "string",
+            "enum": [
+              "granted",
+              "denied"
+            ]
+          },
+          "events": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CalendarEvent"
+            },
+            "maxItems": 200
+          },
+          "isComplete": {
+            "type": "boolean",
+            "description": "False when there were more events than fit"
+          }
+        },
+        "required": [
+          "access",
+          "events",
+          "isComplete"
+        ]
+      },
+      "Conversation": {
+        "type": "object",
+        "properties": {
+          "exchanges": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Exchange"
+            },
+            "description": "Oldest first; only the newest are kept in view"
+          }
+        },
+        "required": [
+          "exchanges"
+        ]
+      },
+      "Exchange": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/MessageId"
+          },
+          "author": {
+            "type": "string",
+            "enum": [
+              "person",
+              "outside"
+            ],
+            "description": "outside: a webhook, a timer, or word from the phone, not the person"
+          },
+          "text": {
+            "type": "string"
+          },
+          "sentAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "answer": {
+            "$ref": "#/components/schemas/Answer"
+          }
+        },
+        "required": [
+          "id",
+          "author",
+          "text",
+          "sentAt",
+          "answer"
+        ]
+      },
+      "SharedReading": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "place",
+              "event",
+              "product",
+              "article",
+              "other"
+            ]
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "What it is called, or null when it doesn't say"
+          },
+          "summary": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "What it is, in a few words"
+          },
+          "places": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SharedPlace"
+            },
+            "description": "Every place it is about, or none when no name is written"
+          },
+          "starts": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^\\d{4}-\\d\\d-\\d\\d(T([01]\\d|2[0-3]):[0-5]\\d)?$",
+            "description": "The day an event starts, like 2026-12-24, with the time after it, like 2026-12-24T18:00, when it is written"
+          },
+          "ends": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^\\d{4}-\\d\\d-\\d\\d(T([01]\\d|2[0-3]):[0-5]\\d)?$"
+          },
+          "hours": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Opening hours, only as they were written"
+          }
+        },
+        "required": [
+          "kind",
+          "name",
+          "summary",
+          "places",
+          "starts",
+          "ends",
+          "hours"
+        ],
+        "description": "What was found in what was shared. Nothing in it is guessed but the year of a day written without one."
+      },
+      "SharedPlace": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "area": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "A station, district, city, or address, as far as it was written"
+          }
+        },
+        "required": [
+          "name",
+          "area"
+        ]
+      },
+      "SharedInput": {
+        "type": "object",
+        "properties": {
+          "timeZone": {
+            "type": "string",
+            "maxLength": 100,
+            "example": "Asia/Tokyo"
+          },
+          "language": {
+            "type": "string",
+            "enum": [
+              "en",
+              "ja"
+            ],
+            "description": "What the summary is written in"
+          },
+          "link": {
+            "type": "string",
+            "maxLength": 2000
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 1000
+          },
+          "text": {
+            "type": "string",
+            "maxLength": 10000,
+            "description": "What the page or post says"
+          },
+          "wordsInPicture": {
+            "type": "string",
+            "maxLength": 10000,
+            "description": "Read on the iPhone. The picture itself is never sent."
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 500,
+            "description": "What the person added"
+          }
+        },
+        "required": [
+          "timeZone",
+          "language"
+        ]
+      },
+      "NotebookReading": {
+        "type": "object",
+        "properties": {
+          "does": {
+            "type": "string",
+            "enum": [
+              "write",
+              "propose",
+              "open",
+              "answer",
+              "ask"
+            ],
+            "description": "write: one entry for the notebook, which the person has. propose: a notebook they don't have, with its first entry. open: what they ask is in the notebook. answer and ask: words only. The first three come with the notebook. A write without values means that none could be read."
+          },
+          "notebook": {
+            "$ref": "#/components/schemas/Notebook"
+          },
+          "values": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NotebookValue"
+            }
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PaidItem"
+            },
+            "maxItems": 60,
+            "description": "The lines of a receipt, only with the money template, and only when any could be read and there are no more than 60. They may not add up to the total."
+          },
+          "words": {
+            "type": "string",
+            "description": "Always there for answer. An ask without them leaves the asking to the iPhone."
+          }
+        },
+        "required": [
+          "does",
+          "values"
+        ]
+      },
+      "Notebook": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60
+          },
+          "template": {
+            "$ref": "#/components/schemas/Template"
+          },
+          "fields": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NotebookField"
+            },
+            "minItems": 1,
+            "maxItems": 20
+          }
+        },
+        "required": [
+          "name",
+          "fields"
+        ],
+        "description": "What a notebook keeps. What is written in it is never sent."
+      },
+      "Template": {
+        "type": "string",
+        "enum": [
+          "money"
+        ],
+        "description": "A notebook whose name and fields are always the same"
+      },
+      "NotebookField": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60
+          },
+          "type": {
+            "$ref": "#/components/schemas/FieldType"
+          }
+        },
+        "required": [
+          "name",
+          "type"
+        ]
+      },
+      "FieldType": {
+        "type": "string",
+        "enum": [
+          "text",
+          "number",
+          "money",
+          "moment",
+          "place",
+          "person"
+        ],
+        "description": "Pictures are not among them: they never come from the server"
+      },
+      "NotebookValue": {
+        "type": "object",
+        "properties": {
+          "field": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60
+          },
+          "value": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500,
+            "description": "money is like 2480 JPY, a moment like 2026-12-24 or 2026-12-24T18:00, and a number like 12.5"
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "written",
+              "said",
+              "guessed"
+            ],
+            "description": "written: in the picture. said: by the person."
+          }
+        },
+        "required": [
+          "field",
+          "value",
+          "source"
+        ]
+      },
+      "PaidItem": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60
+          },
+          "amount": {
+            "type": "string",
+            "maxLength": 40,
+            "description": "What was paid for this line after its own discount, like 1280 JPY"
+          }
+        },
+        "required": [
+          "name",
+          "amount"
+        ]
+      },
+      "NotebookInput": {
+        "type": "object",
+        "properties": {
+          "timeZone": {
+            "type": "string",
+            "maxLength": 100,
+            "example": "Asia/Tokyo"
+          },
+          "language": {
+            "type": "string",
+            "enum": [
+              "en",
+              "ja"
+            ],
+            "description": "What the summary is written in"
+          },
+          "request": {
+            "type": "string",
+            "maxLength": 1000,
+            "description": "What the person asked for"
+          },
+          "wordsInPicture": {
+            "type": "string",
+            "maxLength": 10000,
+            "description": "Read on the iPhone, with long numbers hidden"
+          },
+          "picture": {
+            "type": "string",
+            "maxLength": 480000,
+            "description": "A JPEG, sent only when its words are not enough"
+          },
+          "notebooks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Notebook"
+            },
+            "maxItems": 50,
+            "description": "Those the person has. No two have the same name."
+          },
+          "declined": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 60
+            },
+            "maxItems": 50,
+            "description": "Notebooks the person did not want"
+          }
+        },
+        "required": [
+          "timeZone",
+          "language",
+          "notebooks",
+          "declined"
+        ]
+      },
+      "Screen": {
+        "type": "object",
+        "properties": {
+          "say": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 600,
+            "description": "The headline"
+          },
+          "note": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 600,
+            "description": "A quieter line under it"
+          },
+          "view": {
+            "$ref": "#/components/schemas/Part"
+          },
+          "focus": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ThingId"
+              },
+              {
+                "description": "The thing the screen is most about"
+              }
+            ]
+          },
+          "buttons": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "text": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 40
+                },
+                "deed": {
+                  "$ref": "#/components/schemas/Deed"
+                }
+              },
+              "required": [
+                "text",
+                "deed"
+              ]
+            },
+            "maxItems": 2,
+            "description": "The first one is what is suggested. The iPhone adds one for answering in one's own words."
+          }
+        },
+        "required": [
+          "say",
+          "buttons"
+        ]
+      },
+      "Part": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/TextPart"
+          },
+          {
+            "$ref": "#/components/schemas/PhotoPart"
+          },
+          {
+            "$ref": "#/components/schemas/IconPart"
+          },
+          {
+            "$ref": "#/components/schemas/BadgePart"
+          },
+          {
+            "$ref": "#/components/schemas/MeterPart"
+          },
+          {
+            "$ref": "#/components/schemas/MapPart"
+          },
+          {
+            "$ref": "#/components/schemas/LinePart"
+          },
+          {
+            "$ref": "#/components/schemas/ButtonPart"
+          },
+          {
+            "$ref": "#/components/schemas/ChoicesPart"
+          },
+          {
+            "$ref": "#/components/schemas/ColumnPart"
+          },
+          {
+            "$ref": "#/components/schemas/RowPart"
+          },
+          {
+            "$ref": "#/components/schemas/GridPart"
+          },
+          {
+            "$ref": "#/components/schemas/ScrollPart"
+          },
+          {
+            "$ref": "#/components/schemas/CardPart"
+          }
+        ],
+        "discriminator": {
+          "propertyName": "part",
+          "mapping": {
+            "text": "#/components/schemas/TextPart",
+            "photo": "#/components/schemas/PhotoPart",
+            "icon": "#/components/schemas/IconPart",
+            "badge": "#/components/schemas/BadgePart",
+            "meter": "#/components/schemas/MeterPart",
+            "map": "#/components/schemas/MapPart",
+            "line": "#/components/schemas/LinePart",
+            "button": "#/components/schemas/ButtonPart",
+            "choices": "#/components/schemas/ChoicesPart",
+            "column": "#/components/schemas/ColumnPart",
+            "row": "#/components/schemas/RowPart",
+            "grid": "#/components/schemas/GridPart",
+            "scroll": "#/components/schemas/ScrollPart",
+            "card": "#/components/schemas/CardPart"
+          }
+        },
+        "description": "What a screen is put together from. How each looks is the iPhone's to say."
+      },
+      "TextPart": {
+        "type": "object",
+        "properties": {
+          "part": {
+            "type": "string",
+            "enum": [
+              "text"
+            ]
+          },
+          "text": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 600,
+            "description": "{#1.name} stands for the name of thing 1, and {#1.費用} for its fact of that name. The iPhone fills them in."
+          },
+          "size": {
+            "type": "string",
+            "enum": [
+              "huge",
+              "title",
+              "body",
+              "small"
+            ]
+          },
+          "tone": {
+            "$ref": "#/components/schemas/Tone"
+          }
+        },
+        "required": [
+          "part",
+          "text"
+        ]
+      },
+      "Tone": {
+        "type": "string",
+        "enum": [
+          "normal",
+          "quiet",
+          "accent",
+          "warn"
+        ]
+      },
+      "PhotoPart": {
+        "type": "object",
+        "properties": {
+          "part": {
+            "type": "string",
+            "enum": [
+              "photo"
+            ]
+          },
+          "of": {
+            "$ref": "#/components/schemas/ThingId"
+          },
+          "shape": {
+            "type": "string",
+            "enum": [
+              "hero",
+              "wide",
+              "square",
+              "tiny"
+            ]
+          }
+        },
+        "required": [
+          "part",
+          "of"
+        ],
+        "description": "A thing without a picture gets a sign of its kind"
+      },
+      "ThingId": {
+        "type": "string",
+        "pattern": "^[1-9]\\d{0,2}$",
+        "description": "Given by the iPhone, and the same thing's for as long as they talk"
+      },
+      "IconPart": {
+        "type": "object",
+        "properties": {
+          "part": {
+            "type": "string",
+            "enum": [
+              "icon"
+            ]
+          },
+          "name": {
+            "type": "string",
+            "enum": [
+              "clock",
+              "pin",
+              "calendar",
+              "check",
+              "yen",
+              "train",
+              "walk",
+              "gift",
+              "home",
+              "heart",
+              "star",
+              "cart",
+              "book",
+              "alert",
+              "person",
+              "sun"
+            ]
+          },
+          "tone": {
+            "$ref": "#/components/schemas/Tone"
+          }
+        },
+        "required": [
+          "part",
+          "name"
+        ]
+      },
+      "BadgePart": {
+        "type": "object",
+        "properties": {
+          "part": {
+            "type": "string",
+            "enum": [
+              "badge"
+            ]
+          },
+          "text": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 600,
+            "description": "{#1.name} stands for the name of thing 1, and {#1.費用} for its fact of that name. The iPhone fills them in."
+          },
+          "tone": {
+            "$ref": "#/components/schemas/Tone"
+          }
+        },
+        "required": [
+          "part",
+          "text"
+        ]
+      },
+      "MeterPart": {
+        "type": "object",
+        "properties": {
+          "part": {
+            "type": "string",
+            "enum": [
+              "meter"
+            ]
+          },
+          "value": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "tone": {
+            "$ref": "#/components/schemas/Tone"
+          }
+        },
+        "required": [
+          "part",
+          "value"
+        ],
+        "description": "A bar as long as the value"
+      },
+      "MapPart": {
+        "type": "object",
+        "properties": {
+          "part": {
+            "type": "string",
+            "enum": [
+              "map"
+            ]
+          },
+          "of": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ThingId"
+            },
+            "minItems": 1,
+            "maxItems": 100
+          }
+        },
+        "required": [
+          "part",
+          "of"
+        ]
+      },
+      "LinePart": {
+        "type": "object",
+        "properties": {
+          "part": {
+            "type": "string",
+            "enum": [
+              "line"
+            ]
+          }
+        },
+        "required": [
+          "part"
+        ]
+      },
+      "ButtonPart": {
+        "type": "object",
+        "properties": {
+          "part": {
+            "type": "string",
+            "enum": [
+              "button"
+            ]
+          },
+          "text": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40
+          },
+          "deed": {
+            "$ref": "#/components/schemas/Deed"
+          }
+        },
+        "required": [
+          "part",
+          "text",
+          "deed"
+        ]
+      },
+      "Deed": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/SayDeed"
+          },
+          {
+            "$ref": "#/components/schemas/OpenDeed"
+          },
+          {
+            "$ref": "#/components/schemas/PageDeed"
+          },
+          {
+            "$ref": "#/components/schemas/RouteDeed"
+          },
+          {
+            "$ref": "#/components/schemas/MoveDeed"
+          },
+          {
+            "$ref": "#/components/schemas/RemoveDeed"
+          },
+          {
+            "$ref": "#/components/schemas/PlanDeed"
+          },
+          {
+            "$ref": "#/components/schemas/TodoDeed"
+          }
+        ],
+        "discriminator": {
+          "propertyName": "does",
+          "mapping": {
+            "say": "#/components/schemas/SayDeed",
+            "open": "#/components/schemas/OpenDeed",
+            "page": "#/components/schemas/PageDeed",
+            "route": "#/components/schemas/RouteDeed",
+            "move": "#/components/schemas/MoveDeed",
+            "remove": "#/components/schemas/RemoveDeed",
+            "plan": "#/components/schemas/PlanDeed",
+            "todo": "#/components/schemas/TodoDeed"
+          }
+        },
+        "description": "What a press does. Nothing is done without one."
+      },
+      "SayDeed": {
+        "type": "object",
+        "properties": {
+          "does": {
+            "type": "string",
+            "enum": [
+              "say"
+            ]
+          },
+          "words": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 600,
+            "description": "{#1.name} stands for the name of thing 1, and {#1.費用} for its fact of that name. The iPhone fills them in."
+          }
+        },
+        "required": [
+          "does",
+          "words"
+        ],
+        "description": "Goes on talking, as if the person had said it"
+      },
+      "OpenDeed": {
+        "type": "object",
+        "properties": {
+          "does": {
+            "type": "string",
+            "enum": [
+              "open"
+            ]
+          },
+          "thing": {
+            "$ref": "#/components/schemas/ThingId"
+          }
+        },
+        "required": [
+          "does",
+          "thing"
+        ]
+      },
+      "PageDeed": {
+        "type": "object",
+        "properties": {
+          "does": {
+            "type": "string",
+            "enum": [
+              "page"
+            ]
+          },
+          "thing": {
+            "$ref": "#/components/schemas/ThingId"
+          }
+        },
+        "required": [
+          "does",
+          "thing"
+        ],
+        "description": "Opens its web page"
+      },
+      "RouteDeed": {
+        "type": "object",
+        "properties": {
+          "does": {
+            "type": "string",
+            "enum": [
+              "route"
+            ]
+          },
+          "things": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ThingId"
+            },
+            "minItems": 1,
+            "maxItems": 100
+          }
+        },
+        "required": [
+          "does",
+          "things"
+        ],
+        "description": "The way there, on the map"
+      },
+      "MoveDeed": {
+        "type": "object",
+        "properties": {
+          "does": {
+            "type": "string",
+            "enum": [
+              "move"
+            ]
+          },
+          "groups": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "to": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 60
+                },
+                "things": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ThingId"
+                  },
+                  "minItems": 1,
+                  "maxItems": 100
+                }
+              },
+              "required": [
+                "to",
+                "things"
+              ]
+            },
+            "minItems": 1,
+            "maxItems": 12
+          }
+        },
+        "required": [
+          "does",
+          "groups"
+        ],
+        "description": "Puts things into groups, new ones where there is none of that name"
+      },
+      "RemoveDeed": {
+        "type": "object",
+        "properties": {
+          "does": {
+            "type": "string",
+            "enum": [
+              "remove"
+            ]
+          },
+          "things": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ThingId"
+            },
+            "minItems": 1,
+            "maxItems": 100
+          }
+        },
+        "required": [
+          "does",
+          "things"
+        ],
+        "description": "The iPhone always asks before it removes anything"
+      },
+      "PlanDeed": {
+        "type": "object",
+        "properties": {
+          "does": {
+            "type": "string",
+            "enum": [
+              "plan"
+            ]
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 600,
+            "description": "{#1.name} stands for the name of thing 1, and {#1.費用} for its fact of that name. The iPhone fills them in."
+          },
+          "at": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d\\d-\\d\\d(T([01]\\d|2[0-3]):[0-5]\\d)?$"
+          },
+          "thing": {
+            "$ref": "#/components/schemas/ThingId"
+          }
+        },
+        "required": [
+          "does",
+          "title",
+          "at"
+        ],
+        "description": "Puts it in the calendar"
+      },
+      "TodoDeed": {
+        "type": "object",
+        "properties": {
+          "does": {
+            "type": "string",
+            "enum": [
+              "todo"
+            ]
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 600,
+            "description": "{#1.name} stands for the name of thing 1, and {#1.費用} for its fact of that name. The iPhone fills them in."
+          },
+          "thing": {
+            "$ref": "#/components/schemas/ThingId"
+          }
+        },
+        "required": [
+          "does",
+          "title"
+        ]
+      },
+      "ChoicesPart": {
+        "type": "object",
+        "properties": {
+          "part": {
+            "type": "string",
+            "enum": [
+              "choices"
+            ]
+          },
+          "options": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 40
+            },
+            "minItems": 2,
+            "maxItems": 8
+          }
+        },
+        "required": [
+          "part",
+          "options"
+        ],
+        "description": "Pressing one says it"
+      },
+      "ColumnPart": {
+        "type": "object",
+        "properties": {
+          "part": {
+            "type": "string",
+            "enum": [
+              "column"
+            ]
+          },
+          "gap": {
+            "$ref": "#/components/schemas/Gap"
+          },
+          "children": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Part"
+            },
+            "minItems": 1,
+            "maxItems": 40
+          }
+        },
+        "required": [
+          "part",
+          "children"
+        ]
+      },
+      "Gap": {
+        "type": "string",
+        "enum": [
+          "none",
+          "small",
+          "medium",
+          "large"
+        ]
+      },
+      "RowPart": {
+        "type": "object",
+        "properties": {
+          "part": {
+            "type": "string",
+            "enum": [
+              "row"
+            ]
+          },
+          "gap": {
+            "$ref": "#/components/schemas/Gap"
+          },
+          "align": {
+            "type": "string",
+            "enum": [
+              "top",
+              "middle",
+              "bottom"
+            ]
+          },
+          "shares": {
+            "type": "array",
+            "items": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 12
+            },
+            "maxItems": 6,
+            "description": "How the children share the width. 0 takes only what it needs."
+          },
+          "children": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Part"
+            },
+            "minItems": 1,
+            "maxItems": 6
+          }
+        },
+        "required": [
+          "part",
+          "children"
+        ]
+      },
+      "GridPart": {
+        "type": "object",
+        "properties": {
+          "part": {
+            "type": "string",
+            "enum": [
+              "grid"
+            ]
+          },
+          "columns": {
+            "type": "integer",
+            "minimum": 2,
+            "maximum": 4
+          },
+          "gap": {
+            "$ref": "#/components/schemas/Gap"
+          },
+          "children": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Part"
+            },
+            "minItems": 1,
+            "maxItems": 60
+          }
+        },
+        "required": [
+          "part",
+          "columns",
+          "children"
+        ]
+      },
+      "ScrollPart": {
+        "type": "object",
+        "properties": {
+          "part": {
+            "type": "string",
+            "enum": [
+              "scroll"
+            ]
+          },
+          "children": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Part"
+            },
+            "minItems": 1,
+            "maxItems": 40
+          }
+        },
+        "required": [
+          "part",
+          "children"
+        ],
+        "description": "Goes sideways"
+      },
+      "CardPart": {
+        "type": "object",
+        "properties": {
+          "part": {
+            "type": "string",
+            "enum": [
+              "card"
+            ]
+          },
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60,
+            "description": "The same card has the same id on every screen of a conversation, so that it can move"
+          },
+          "look": {
+            "type": "string",
+            "enum": [
+              "plain",
+              "picked",
+              "quiet"
+            ]
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "set",
+              "tentative",
+              "done"
+            ],
+            "description": "tentative: suggested, and not so yet"
+          },
+          "deed": {
+            "$ref": "#/components/schemas/Deed"
+          },
+          "children": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Part"
+            },
+            "minItems": 1,
+            "maxItems": 20
+          }
+        },
+        "required": [
+          "part",
+          "id",
+          "children"
+        ]
+      },
+      "ScreenInput": {
+        "type": "object",
+        "properties": {
+          "timeZone": {
+            "type": "string",
+            "maxLength": 100,
+            "example": "Asia/Tokyo"
+          },
+          "language": {
+            "type": "string",
+            "enum": [
+              "en",
+              "ja"
+            ],
+            "description": "What the summary is written in"
+          },
+          "about": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300,
+            "description": "Where in the app the person is"
+          },
+          "things": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Thing"
+            },
+            "maxItems": 100
+          },
+          "earlier": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "said": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 1000
+                },
+                "screen": {
+                  "$ref": "#/components/schemas/Screen"
+                }
+              },
+              "required": [
+                "said",
+                "screen"
+              ]
+            },
+            "maxItems": 6,
+            "description": "What was said and shown before, oldest first"
+          },
+          "said": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1000
+          }
+        },
+        "required": [
+          "timeZone",
+          "language",
+          "about",
+          "things",
+          "earlier",
+          "said"
+        ]
+      },
+      "Thing": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/ThingId"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "kind": {
+            "type": "string",
+            "maxLength": 60,
+            "description": "What it is, such as a venue or a book"
+          },
+          "group": {
+            "type": "string",
+            "maxLength": 60,
+            "description": "Where the person has it now"
+          },
+          "facts": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 60
+                },
+                "text": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 500
+                }
+              },
+              "required": [
+                "name",
+                "text"
+              ]
+            },
+            "maxItems": 12,
+            "description": "What is known of it, the person's own note among them"
+          },
+          "hasPicture": {
+            "type": "boolean",
+            "description": "Pictures are never sent, only that there is one"
+          },
+          "hasPlace": {
+            "type": "boolean",
+            "description": "Whether the iPhone can show it on a map. Where it is is never sent."
+          },
+          "hasPage": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "facts",
+          "hasPicture",
+          "hasPlace",
+          "hasPage"
+        ],
+        "description": "Something the person has collected"
+      },
+      "Told": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/ToldWords"
+          },
+          {
+            "$ref": "#/components/schemas/ToldDrawing"
+          },
+          {
+            "$ref": "#/components/schemas/ToldPiece"
+          },
+          {
+            "$ref": "#/components/schemas/ToldTool"
+          },
+          {
+            "$ref": "#/components/schemas/ToldLost"
+          },
+          {
+            "$ref": "#/components/schemas/ToldEnd"
+          }
+        ],
+        "discriminator": {
+          "propertyName": "type",
+          "mapping": {
+            "words": "#/components/schemas/ToldWords",
+            "drawing": "#/components/schemas/ToldDrawing",
+            "piece": "#/components/schemas/ToldPiece",
+            "tool": "#/components/schemas/ToldTool",
+            "lost": "#/components/schemas/ToldLost",
+            "end": "#/components/schemas/ToldEnd"
+          }
+        },
+        "description": "One step of an answer. An answer without an end broke off."
+      },
+      "ToldWords": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "words"
+            ]
+          },
+          "words": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "words"
+        ],
+        "description": "More of the answer's words, to go right after the last"
+      },
+      "ToldDrawing": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "drawing"
+            ]
+          }
+        },
+        "required": [
+          "type"
+        ],
+        "description": "A piece of UI is on its way, and belongs here among the words"
+      },
+      "ToldPiece": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "piece"
+            ]
+          },
+          "view": {
+            "$ref": "#/components/schemas/Part"
+          },
+          "buttons": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "text": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 40
+                },
+                "deed": {
+                  "$ref": "#/components/schemas/Deed"
+                }
+              },
+              "required": [
+                "text",
+                "deed"
+              ]
+            },
+            "maxItems": 2,
+            "description": "The first one is what is suggested. The iPhone adds one for answering in one's own words."
+          }
+        },
+        "required": [
+          "type",
+          "buttons"
+        ]
+      },
+      "ToldTool": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "tool"
+            ]
+          },
+          "made": {
+            "type": "string"
+          },
+          "data": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "made",
+          "data"
+        ],
+        "description": "A small screen to press, in the place of a piece. Both are JSON for the iPhone's engine: how it is made, and the tables it goes over. It was pressed at random before it was sent."
+      },
+      "ToldLost": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "lost"
+            ]
+          }
+        },
+        "required": [
+          "type"
+        ],
+        "description": "The piece on its way could not be shown"
+      },
+      "ToldEnd": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "end"
+            ]
+          },
+          "answer": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "answer"
+        ],
+        "description": "The whole answer as it was written, to be sent along with what is said next"
+      },
+      "TalkInput": {
+        "type": "object",
+        "properties": {
+          "timeZone": {
+            "type": "string",
+            "maxLength": 100,
+            "example": "Asia/Tokyo"
+          },
+          "language": {
+            "type": "string",
+            "enum": [
+              "en",
+              "ja"
+            ],
+            "description": "What the summary is written in"
+          },
+          "about": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 600,
+            "description": "Where in the app the person began to talk"
+          },
+          "things": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Thing"
+            },
+            "maxItems": 100,
+            "description": "What is there"
+          },
+          "earlier": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "said": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 2000
+                },
+                "answer": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 40000
+                }
+              },
+              "required": [
+                "said",
+                "answer"
+              ]
+            },
+            "maxItems": 12,
+            "description": "What was said and answered before, oldest first"
+          },
+          "canPress": {
+            "type": "boolean",
+            "description": "Whether the app can show a ToldTool. One that can't is sent none."
+          },
+          "pressed": {
+            "type": "string",
+            "maxLength": 20000,
+            "description": "JSON: where the state of the last answer's tool stands after the person's presses"
+          },
+          "said": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000
+          },
+          "voice": {
+            "$ref": "#/components/schemas/Voice"
+          }
+        },
+        "required": [
+          "timeZone",
+          "language",
+          "about",
+          "things",
+          "earlier",
+          "said"
+        ]
+      },
+      "Voice": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/OurVoice"
+          },
+          {
+            "$ref": "#/components/schemas/OwnVoice"
+          }
+        ],
+        "discriminator": {
+          "propertyName": "from",
+          "mapping": {
+            "ours": "#/components/schemas/OurVoice",
+            "person": "#/components/schemas/OwnVoice"
+          }
+        },
+        "description": "The usual one when left out"
+      },
+      "OurVoice": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string",
+            "enum": [
+              "ours"
+            ]
+          },
+          "name": {
+            "type": "string",
+            "enum": [
+              "usual",
+              "polite",
+              "brief",
+              "lively"
+            ]
+          }
+        },
+        "required": [
+          "from",
+          "name"
+        ]
+      },
+      "OwnVoice": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string",
+            "enum": [
+              "person"
+            ]
+          },
+          "words": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          }
+        },
+        "required": [
+          "from",
+          "words"
+        ],
+        "description": "How the person wants to be talked to, in their own words. It changes how things are said, never what is done or true."
+      },
+      "Tool": {
+        "type": "object",
+        "properties": {
+          "tool": {
+            "type": "string",
+            "description": "JSON: say, and, when there is something to press, people, state, and view, as the iPhone's engine reads them. It was pressed at random before it was sent."
+          }
+        },
+        "required": [
+          "tool"
+        ]
+      },
+      "ToolInput": {
+        "type": "object",
+        "properties": {
+          "timeZone": {
+            "type": "string",
+            "maxLength": 100,
+            "example": "Asia/Tokyo"
+          },
+          "language": {
+            "type": "string",
+            "enum": [
+              "en",
+              "ja"
+            ],
+            "description": "What the summary is written in"
+          },
+          "about": {
+            "type": "string",
+            "maxLength": 600,
+            "description": "What the person is looking at"
+          },
+          "data": {
+            "type": "string",
+            "maxLength": 20000,
+            "description": "A JSON object: tables, each a list of rows with an id of their own, and single values. The screen points at them. A total to split is in whole yen."
+          },
+          "earlier": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "said": {
+                  "type": "string",
+                  "maxLength": 2000
+                },
+                "tool": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 20000
+                }
+              },
+              "required": [
+                "said",
+                "tool"
+              ]
+            },
+            "maxItems": 6,
+            "description": "What was said before, each with the tool that came of it"
+          },
+          "pressed": {
+            "type": "string",
+            "maxLength": 20000,
+            "description": "JSON: where the last tool's state stands after the person's presses"
+          },
+          "said": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000
+          }
+        },
+        "required": [
+          "timeZone",
+          "language",
+          "about",
+          "data",
+          "earlier",
+          "said"
+        ]
+      },
+      "InviteInput": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{32}$",
+            "description": "Made from the secret in the invitation, which it does not give away"
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 2000,
+            "pattern": "^[A-Za-z0-9+/]+={0,2}$",
+            "description": "Sealed on an iPhone with a key the server never has, in Base64"
+          }
+        },
+        "required": [
+          "id",
+          "note"
+        ]
+      },
+      "Meeting": {
+        "type": "object",
+        "properties": {
+          "host": {
+            "type": "string"
+          },
+          "guest": {
+            "type": "string"
+          },
+          "opening": {
+            "type": "string"
+          },
+          "space": {
+            "type": "string"
+          },
+          "ends": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "host",
+          "ends"
+        ]
+      },
+      "AgreeInput": {
+        "type": "object",
+        "properties": {
+          "space": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{32}$",
+            "description": "Chosen at random by the iPhone that makes the space"
+          }
+        },
+        "required": [
+          "space"
+        ]
+      },
+      "SpaceInput": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{32}$",
+            "description": "Chosen at random by the iPhone that makes the space"
+          },
+          "like": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{32}$",
+            "description": "A space with the same people"
+          },
+          "isViewing": {
+            "type": "boolean",
+            "default": false,
+            "description": "Only the one who makes it writes, and it is gone once either leaves"
+          }
+        },
+        "required": [
+          "id",
+          "like"
+        ]
+      },
+      "EntriesInput": {
+        "type": "object",
+        "properties": {
+          "entries": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{32}$",
+                  "description": "Chosen at random, so that sending again adds nothing"
+                },
+                "sealed": {
+                  "type": "string",
+                  "maxLength": 100000,
+                  "pattern": "^[A-Za-z0-9+/]+={0,2}$",
+                  "description": "Sealed on an iPhone with a key the server never has, in Base64"
+                }
+              },
+              "required": [
+                "id",
+                "sealed"
+              ]
+            },
+            "minItems": 1,
+            "maxItems": 100,
+            "description": "Together within the 1 MiB of a request"
+          }
+        },
+        "required": [
+          "entries"
+        ]
+      },
+      "Entries": {
+        "type": "object",
+        "properties": {
+          "entries": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "seq": {
+                  "type": "integer"
+                },
+                "id": {
+                  "type": "string"
+                },
+                "isMine": {
+                  "type": "boolean"
+                },
+                "at": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "sealed": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "seq",
+                "id",
+                "isMine",
+                "at",
+                "sealed"
+              ]
+            }
+          },
+          "hasMore": {
+            "type": "boolean"
+          },
+          "isEnded": {
+            "type": "boolean",
+            "description": "The other person left"
+          }
+        },
+        "required": [
+          "entries",
+          "hasMore",
+          "isEnded"
+        ]
+      },
+      "Caller": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "What it calls itself"
+          },
+          "host": {
+            "type": "string",
+            "description": "Where the key to what is shown goes"
+          },
+          "isVerified": {
+            "type": "boolean",
+            "description": "The name comes from the site it belongs to"
+          },
+          "isLocal": {
+            "type": "boolean",
+            "description": "An app on the person's own computer"
+          },
+          "ends": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "name",
+          "host",
+          "isVerified",
+          "isLocal",
+          "ends"
+        ]
+      },
+      "LetInInput": {
+        "type": "object",
+        "properties": {
+          "space": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{32}$"
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 1000,
+            "description": "The key of the space, sealed with the secret of the code"
+          },
+          "canWrite": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "space",
+          "note",
+          "canWrite"
+        ]
+      }
+    },
+    "parameters": {}
+  },
+  "paths": {
+    "/v1/sessions": {
+      "post": {
+        "operationId": "signIn",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SignInInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignedIn"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request does not match this document",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Apple did not vouch for this token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The request is over 1 MiB",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The server failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/messages": {
+      "post": {
+        "operationId": "sendMessage",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MessageInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Server-Sent Events. Each one holds an Answer, the whole of it so far.",
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "$ref": "#/components/schemas/Answer"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request does not match this document",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sign in again",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Sent before, and too old to read again",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The request is over 1 MiB",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Today's messages are used up",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The server failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/messages/{messageId}/answer": {
+      "get": {
+        "operationId": "followAnswer",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "$ref": "#/components/schemas/MessageId"
+            },
+            "required": true,
+            "name": "messageId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Server-Sent Events. Each one holds an Answer, the whole of it so far.",
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "$ref": "#/components/schemas/Answer"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request does not match this document",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sign in again",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such message",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The request is over 1 MiB",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The server failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/messages/{messageId}/phone-requests/{requestId}/reply": {
+      "post": {
+        "operationId": "replyToPhoneRequest",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "$ref": "#/components/schemas/MessageId"
+            },
+            "required": true,
+            "name": "messageId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{1,15}$"
+            },
+            "required": true,
+            "name": "requestId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PhoneReply"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Server-Sent Events. Each one holds an Answer, the whole of it so far.",
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "$ref": "#/components/schemas/Answer"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request does not match this document",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sign in again",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such message",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The request is over 1 MiB",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The server failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/conversation": {
+      "get": {
+        "operationId": "readConversation",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The newest exchanges",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Conversation"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sign in again",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The request is over 1 MiB",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The server failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "deleteConversation",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Every message and answer is deleted"
+          },
+          "401": {
+            "description": "Sign in again",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The request is over 1 MiB",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The server failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/shared-readings": {
+      "post": {
+        "operationId": "readShared",
+        "description": "Reads what a shared page, post, or picture is about. It counts as one of the day's messages, and nothing of it is kept.",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SharedInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "What was found in it",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SharedReading"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request does not match this document",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sign in again",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The request is over 1 MiB",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Today's messages are used up",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The server failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/notebook-readings": {
+      "post": {
+        "operationId": "readForNotebook",
+        "description": "Reads what the person asked for, with or without a picture, and says what to do about it with their notebooks. It counts as one of the day's messages, and nothing of it is kept.",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NotebookInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "What to do about it",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotebookReading"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request does not match this document",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sign in again",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The request is over 1 MiB",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Today's messages are used up",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The server failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/screens": {
+      "post": {
+        "operationId": "composeScreen",
+        "description": "Answers what the person said about the things they collected, with a screen put together for it. It counts as one of the day's messages, and nothing of it is kept.",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ScreenInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "What to show",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Screen"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request does not match this document",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sign in again",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The request is over 1 MiB",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Today's messages are used up",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The server failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/talks": {
+      "post": {
+        "operationId": "talk",
+        "description": "Answers what the person said about what they are looking at, in words with pieces of UI among them. It counts as one of the day's messages, and nothing of it is kept.",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TalkInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Server-Sent Events. Each one holds a Told, the next step of the answer.",
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "$ref": "#/components/schemas/Told"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request does not match this document",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sign in again",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The request is over 1 MiB",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Today's messages are used up",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The server failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/tools": {
+      "post": {
+        "operationId": "makeTool",
+        "description": "Puts together a small screen to press for what the person has to settle, such as who pays for what on a receipt. The iPhone does its sums. It counts as one of the day's messages, and nothing of it is kept.",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ToolInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The tool, or words alone",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Tool"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request does not match this document",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sign in again",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The request is over 1 MiB",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Today's messages are used up",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The server failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/meetings": {
+      "post": {
+        "operationId": "invite",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InviteInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Done"
+          },
+          "400": {
+            "description": "The request does not match this document",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sign in again",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Someone was there before",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The request is over 1 MiB",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The server failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/meetings/{meetingId}": {
+      "get": {
+        "operationId": "seeMeeting",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{32}$",
+              "description": "Made from the secret in the invitation, which it does not give away"
+            },
+            "required": true,
+            "description": "Made from the secret in the invitation, which it does not give away",
+            "name": "meetingId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "How far it has come",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Meeting"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request does not match this document",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sign in again",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not there, or not for this person",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The request is over 1 MiB",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The server failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "endMeeting",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{32}$",
+              "description": "Made from the secret in the invitation, which it does not give away"
+            },
+            "required": true,
+            "description": "Made from the secret in the invitation, which it does not give away",
+            "name": "meetingId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Done"
+          },
+          "400": {
+            "description": "The request does not match this document",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sign in again",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not there, or not for this person",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The request is over 1 MiB",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The server failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/meetings/{meetingId}/guest": {
+      "put": {
+        "operationId": "comeToMeeting",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{32}$",
+              "description": "Made from the secret in the invitation, which it does not give away"
+            },
+            "required": true,
+            "description": "Made from the secret in the invitation, which it does not give away",
+            "name": "meetingId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "note": {
+                    "type": "string",
+                    "maxLength": 2000,
+                    "pattern": "^[A-Za-z0-9+/]+={0,2}$",
+                    "description": "Sealed on an iPhone with a key the server never has, in Base64"
+                  }
+                },
+                "required": [
+                  "note"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Done"
+          },
+          "400": {
+            "description": "The request does not match this document",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sign in again",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not there, or not for this person",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Someone was there before",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The request is over 1 MiB",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The server failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/meetings/{meetingId}/opening": {
+      "put": {
+        "operationId": "openMeeting",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{32}$",
+              "description": "Made from the secret in the invitation, which it does not give away"
+            },
+            "required": true,
+            "description": "Made from the secret in the invitation, which it does not give away",
+            "name": "meetingId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "note": {
+                    "type": "string",
+                    "maxLength": 2000,
+                    "pattern": "^[A-Za-z0-9+/]+={0,2}$",
+                    "description": "Sealed on an iPhone with a key the server never has, in Base64"
+                  }
+                },
+                "required": [
+                  "note"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Done"
+          },
+          "400": {
+            "description": "The request does not match this document",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sign in again",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not there, or not for this person",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The request is over 1 MiB",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The server failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/meetings/{meetingId}/space": {
+      "put": {
+        "operationId": "agree",
+        "description": "The host's yes, which makes the space of the two.",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{32}$",
+              "description": "Made from the secret in the invitation, which it does not give away"
+            },
+            "required": true,
+            "description": "Made from the secret in the invitation, which it does not give away",
+            "name": "meetingId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AgreeInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Done"
+          },
+          "400": {
+            "description": "The request does not match this document",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sign in again",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not there, or not for this person",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Someone was there before",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The request is over 1 MiB",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The server failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/spaces": {
+      "post": {
+        "operationId": "makeSpace",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SpaceInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Done"
+          },
+          "400": {
+            "description": "The request does not match this document",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sign in again",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not there, or not for this person",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Someone was there before",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The request is over 1 MiB",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The server failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/spaces/{spaceId}/entries": {
+      "post": {
+        "operationId": "putEntries",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{32}$",
+              "description": "Chosen at random by the iPhone that makes the space"
+            },
+            "required": true,
+            "description": "Chosen at random by the iPhone that makes the space",
+            "name": "spaceId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EntriesInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Done"
+          },
+          "400": {
+            "description": "The request does not match this document",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sign in again",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The other person only shows this",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not there, or not for this person",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "There is no more room in this space",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "The other person left",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The request is over 1 MiB",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The server failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "operationId": "readEntries",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{32}$",
+              "description": "Chosen at random by the iPhone that makes the space"
+            },
+            "required": true,
+            "description": "Chosen at random by the iPhone that makes the space",
+            "name": "spaceId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0,
+              "default": 0
+            },
+            "required": false,
+            "name": "after",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "What came after",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Entries"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request does not match this document",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sign in again",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not there, or not for this person",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The request is over 1 MiB",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The server failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/spaces/{spaceId}": {
+      "delete": {
+        "operationId": "leaveSpace",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{32}$",
+              "description": "Chosen at random by the iPhone that makes the space"
+            },
+            "required": true,
+            "description": "Chosen at random by the iPhone that makes the space",
+            "name": "spaceId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Done"
+          },
+          "400": {
+            "description": "The request does not match this document",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sign in again",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not there, or not for this person",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The request is over 1 MiB",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The server failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/pictures/{pictureId}": {
+      "put": {
+        "operationId": "putPicture",
+        "description": "Kept for a day, and from then on for as long as it is lent to a space. Sealed on the iPhone with a key the server never has.",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{32}$",
+              "description": "Chosen at random by the iPhone that sends the picture"
+            },
+            "required": true,
+            "description": "Chosen at random by the iPhone that sends the picture",
+            "name": "pictureId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/octet-stream": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Done"
+          },
+          "400": {
+            "description": "The request does not match this document",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sign in again",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`full`: this person keeps 300 MiB of pictures already. `taken`: it is being deleted, and can be sent again in a minute",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The request is over 1 MiB",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Over 300 requests about pictures in a minute",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The server failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/spaces/{spaceId}/pictures/{pictureId}": {
+      "put": {
+        "operationId": "lendPicture",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{32}$",
+              "description": "Chosen at random by the iPhone that makes the space"
+            },
+            "required": true,
+            "description": "Chosen at random by the iPhone that makes the space",
+            "name": "spaceId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{32}$",
+              "description": "Chosen at random by the iPhone that sends the picture"
+            },
+            "required": true,
+            "description": "Chosen at random by the iPhone that sends the picture",
+            "name": "pictureId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Done"
+          },
+          "400": {
+            "description": "The request does not match this document",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sign in again",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The other person only shows this",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not there, or not for this person",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The picture was not sent, or was deleted since",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "The other person left",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The request is over 1 MiB",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Over 300 requests about pictures in a minute",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The server failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "operationId": "readPicture",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{32}$",
+              "description": "Chosen at random by the iPhone that makes the space"
+            },
+            "required": true,
+            "description": "Chosen at random by the iPhone that makes the space",
+            "name": "spaceId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{32}$",
+              "description": "Chosen at random by the iPhone that sends the picture"
+            },
+            "required": true,
+            "description": "Chosen at random by the iPhone that sends the picture",
+            "name": "pictureId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "As it was sent",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request does not match this document",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sign in again",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not there, or not for this person",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The request is over 1 MiB",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Over 300 requests about pictures in a minute",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The server failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "takePictureBack",
+        "description": "Deletes it, unless it is lent to another space.",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{32}$",
+              "description": "Chosen at random by the iPhone that makes the space"
+            },
+            "required": true,
+            "description": "Chosen at random by the iPhone that makes the space",
+            "name": "spaceId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{32}$",
+              "description": "Chosen at random by the iPhone that sends the picture"
+            },
+            "required": true,
+            "description": "Chosen at random by the iPhone that sends the picture",
+            "name": "pictureId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Done"
+          },
+          "400": {
+            "description": "The request does not match this document",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sign in again",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The other person only shows this",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not there, or not for this person",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "The other person left",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The request is over 1 MiB",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Over 300 requests about pictures in a minute",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The server failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/agents/{doorId}": {
+      "get": {
+        "operationId": "seeCaller",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{32}$"
+            },
+            "required": true,
+            "name": "doorId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Who asks to come in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Caller"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request does not match this document",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sign in again",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not there, or not for this person",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The request is over 1 MiB",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The server failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "operationId": "letIn",
+        "description": "The person's yes, which makes the space they leave word for the agent in.",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{32}$"
+            },
+            "required": true,
+            "name": "doorId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LetInInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Done"
+          },
+          "400": {
+            "description": "The request does not match this document",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sign in again",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not there, or not for this person",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Someone was there before",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The request is over 1 MiB",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The server failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "webhooks": {}
+}

@@ -1,0 +1,93 @@
+name: Server
+
+on:
+  pull_request:
+    branches: [develop, main]
+  push:
+    branches: [develop, main]
+    paths: [Server/**, .github/workflows/server.yml]
+  # The first deploy of a mode, run once on its branch: a Worker with secrets can't be made without values for them.
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  CF_SEND_TELEMETRY: "false"
+
+# One run at a time on a branch, so that a push never lands on a newer one. Running an old run again would.
+concurrency:
+  group: server-${{ github.event_name == 'pull_request' && github.run_id || github.ref_name }}
+  cancel-in-progress: false
+
+defaults:
+  run:
+    working-directory: Server
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v4
+        with: { package_json_file: Server/package.json }
+      - uses: actions/setup-node@v6
+        with: { node-version: 24, cache: pnpm, cache-dependency-path: Server/pnpm-lock.yaml }
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm check
+      - run: pnpm test
+
+  # A pull request is built for where it would go, and not uploaded. This job is given no secrets.
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      MODE: ${{ (github.base_ref || github.ref_name) == 'main' && 'production' || 'staging' }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v4
+        with: { package_json_file: Server/package.json }
+      - uses: actions/setup-node@v6
+        with: { node-version: 24, cache: pnpm, cache-dependency-path: Server/pnpm-lock.yaml }
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec cf build --mode "$MODE"
+      - run: pnpm exec cf deploy --prebuilt --dry-run
+
+  # develop goes to staging and main to production. The secrets are the environment's, which takes only that branch.
+  deploy:
+    needs: [check, build]
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: ${{ github.ref_name == 'main' && 'production' || 'staging' }}
+    env:
+      MODE: ${{ github.ref_name == 'main' && 'production' || 'staging' }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v4
+        with: { package_json_file: Server/package.json }
+      - uses: actions/setup-node@v6
+        with: { node-version: 24, cache: pnpm, cache-dependency-path: Server/pnpm-lock.yaml }
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec cf build --mode "$MODE"
+      - if: github.event_name == 'workflow_dispatch'
+        run: |
+          : "${CLOUDFLARE_API_TOKEN:?}" "${CLOUDFLARE_ACCOUNT_ID:?}" "${CHECK_SECRET:?is not set for $MODE}"
+          # Only a clear "does not exist" goes on: new secrets on a Worker in use would sign everyone out.
+          found=$(pnpm exec cf workers get "perula-$MODE" 2>&1 || true)
+          if ! grep -q '"code":10007[,}]' <<< "$found"; then echo "perula-$MODE is there already, or could not be looked up"; exit 1; fi
+          jq -n --arg session "$(openssl rand -hex 32)" \
+            '{ANTHROPIC_API_KEY: "not set yet", SESSION_SECRET: $session, CHECK_SECRET: env.CHECK_SECRET}' > "$RUNNER_TEMP/secrets.json"
+          pnpm exec cf deploy --prebuilt --secrets-file "$RUNNER_TEMP/secrets.json"
+        env: &secrets
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CHECK_SECRET: ${{ secrets.CHECK_SECRET }}
+          SERVER_HOST: ${{ secrets.SERVER_HOST }}
+      - if: github.event_name == 'push'
+        run: |
+          : "${CLOUDFLARE_API_TOKEN:?}" "${CLOUDFLARE_ACCOUNT_ID:?}" "${CHECK_SECRET:?is not set for $MODE}"
+          pnpm exec cf deploy --prebuilt
+          pnpm check:deploy "https://${SERVER_HOST:?is not set for $MODE}"
+        env: *secrets

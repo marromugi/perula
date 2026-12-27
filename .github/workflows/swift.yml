@@ -1,0 +1,33 @@
+name: Swift
+
+on:
+  pull_request:
+  push:
+    branches: [develop]
+    paths:
+      - "**.swift"
+      - .swift-format
+      - Packages/Assistant/**
+      - Server/openapi.json
+      - scripts/check
+      - scripts/generate-client
+      - scripts/client-generator/**
+      - .github/workflows/swift.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: swift-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    container: swift:6.4.4
+    steps:
+      - uses: actions/checkout@v5
+      - run: git config --global --add safe.directory "$PWD"
+      - run: scripts/check swift

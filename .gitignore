@@ -1,0 +1,12 @@
+.DS_Store
+xcuserdata/
+DerivedData/
+.build/
+.swiftpm/
+*.xcodeproj
+node_modules/
+.wrangler/
+.dev.vars
+.claude/worktrees/
+.claude/settings.local.json
+__pycache__/

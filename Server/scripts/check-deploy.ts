@@ -1,0 +1,244 @@
+import { randomBytes, randomUUID } from "node:crypto";
+import { parseArgs } from "node:util";
+import type { z } from "zod";
+import {
+  Answer,
+  type CalendarEvent,
+  type MessageInput,
+  type PhoneReply,
+  type TalkInput,
+  Told,
+  Tool,
+  ToolInput,
+} from "../src/contract";
+import type { InviteInput } from "../src/link/contract";
+import { begin, parts, work } from "../src/tool/engine.mjs";
+import { Composed, faultsIn, joined } from "../src/tool/faults";
+import { CHECKER, sessionFor } from "../src/signin";
+
+// To a Worker that was just deployed: one real question, which it answers with a made-up event it asks the phone for, and
+// one invitation, made and ended, a made-up receipt split between two, four made-up talks, the way in for outside agents, asked for, and a
+// picture, which nobody is shown and which is deleted after a day.
+
+const { positionals } = parseArgs({ allowPositionals: true });
+const [server] = positionals;
+const secret = process.env.CHECK_SECRET;
+if (!server || !secret) throw new Error("Usage: CHECK_SECRET=… pnpm check:deploy https://…");
+const token = await sessionFor(CHECKER, secret);
+
+async function call(
+  method: string,
+  path: string,
+  body?:
+    | MessageInput
+    | PhoneReply
+    | TalkInput
+    | z.input<typeof ToolInput>
+    | z.infer<typeof InviteInput>,
+): Promise<Response> {
+  const response = await fetch(new URL(path, server), {
+    method,
+    headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
+    ...(body && { body: JSON.stringify(body) }),
+    signal: AbortSignal.timeout(60_000),
+  });
+  if (!response.ok)
+    throw new Error(`${method} ${path}: HTTP ${response.status} ${await response.text()}`);
+  return response;
+}
+
+async function answerFrom(response: Response): Promise<Answer> {
+  const last = (await response.text()).trimEnd().split("\n\n").at(-1) ?? "";
+  return Answer.parse(JSON.parse(last.replace(/^data: /, "")));
+}
+
+function expect(met: boolean, wanted: string, answer: Answer): void {
+  if (!met) throw new Error(`Expected ${wanted}, got ${JSON.stringify(answer)}`);
+}
+
+const id = randomUUID();
+const title = "配置の確認";
+
+async function exchange(): Promise<void> {
+  let answer = await answerFrom(
+    await call("POST", "/v1/messages", { id, text: "今日の予定は？", timeZone: "Asia/Tokyo" }),
+  );
+  expect(answer.phoneRequest !== undefined, "a request for the calendar", answer);
+  while (answer.phoneRequest) {
+    const { id: requestId, from } = answer.phoneRequest;
+    const end = new Date(Date.parse(from) + 30 * 60 * 1000).toISOString();
+    const event: CalendarEvent = { title, start: from, end, isAllDay: false };
+    const reply: PhoneReply = { access: "granted", events: [event], isComplete: true };
+    answer = await answerFrom(
+      await call("POST", `/v1/messages/${id}/phone-requests/${requestId}/reply`, reply),
+    );
+  }
+  expect(answer.state === "answered" && answer.text !== "", "an answer in words", answer);
+  expect(
+    answer.events.some((event) => event.title === title),
+    "the event shown with the answer",
+    answer,
+  );
+  console.log(`${server} answered message ${id}: ${answer.text}`);
+}
+
+/** One person can't connect with themselves, so this goes as far as an invitation. */
+async function invitation(): Promise<void> {
+  const meeting = randomBytes(16).toString("hex");
+  await call("POST", "/v1/meetings", { id: meeting, note: randomBytes(32).toString("base64") });
+  await call("GET", `/v1/meetings/${meeting}`);
+  await call("DELETE", `/v1/meetings/${meeting}`);
+  console.log(`${server} kept an invitation, and let it go`);
+}
+
+/** A space takes two people, so this goes as far as R2 having it. */
+async function picture(): Promise<void> {
+  const path = `/v1/pictures/${randomBytes(16).toString("hex")}`;
+  const response = await fetch(new URL(path, server), {
+    method: "PUT",
+    headers: { authorization: `Bearer ${token}`, "content-type": "application/octet-stream" },
+    body: randomBytes(64),
+    signal: AbortSignal.timeout(60_000),
+  });
+  if (!response.ok)
+    throw new Error(`PUT ${path}: HTTP ${response.status} ${await response.text()}`);
+  console.log(`${server} kept a picture`);
+}
+
+async function splitting(): Promise<void> {
+  const items = [
+    { id: "i1", name: "牛乳", price: 238 },
+    { id: "i2", name: "ビール", price: 1280 },
+    { id: "i3", name: "石けん", price: 482 },
+  ];
+  const data = JSON.stringify({ items, people: [{ id: "me", name: "自分" }], total: 1900 });
+  const asked: z.input<typeof ToolInput> = {
+    timeZone: "Asia/Tokyo",
+    language: "ja",
+    about: "作り物の店のレシート",
+    data,
+    earlier: [],
+    said: "ゆきと分けたい。ビールは自分の",
+  };
+  // It may leave something for the person to settle first, so it is asked again once.
+  for (let tries = 1; ; tries++) {
+    const { tool } = Tool.parse(await (await call("POST", "/v1/tools", asked)).json());
+    const made = Composed.parse(JSON.parse(tool)),
+      tables = joined(ToolInput.shape.data.parse(data), made.people);
+    const saves =
+      made.view &&
+      parts(work(made.view, { data: tables, state: begin(made.state, tables) })).some(
+        ({ does, ready }) => does?.save === "split" && ready,
+      );
+    if (saves && faultsIn(made, tables).length === 0)
+      return console.log(`${server} made a screen to split a receipt: ${tool}`);
+    if (tries === 2) throw new Error(`Expected a way to split the receipt, got ${tool}`);
+  }
+}
+
+const hall = (
+  id: string,
+  name: string,
+  cost: string,
+  walk: string,
+): TalkInput["things"][number] => ({
+  id,
+  name,
+  facts: [
+    { name: "費用", text: cost },
+    { name: "駅から", text: walk },
+  ],
+  hasPicture: false,
+  hasPlace: false,
+  hasPage: false,
+});
+const HALLS = [
+  hall("1", "川辺のホール", "60 名で 380 万円から", "徒歩 5 分"),
+  hall("2", "丘の上の庭園", "60 名で 290 万円から", "徒歩 18 分"),
+  hall("3", "駅前のサロン", "60 名で 340 万円から", "徒歩 2 分"),
+];
+const TALKS: {
+  about: string;
+  things: TalkInput["things"];
+  said: string;
+  wants?: "tool" | "words";
+}[] = [
+  {
+    about: "ごはんの約束",
+    things: [],
+    said: "ごはんの日を決めたい。ミオは10日と17日、ケンは11日と17日が平気だって",
+  },
+  {
+    about: "結婚式の式場",
+    things: HALLS,
+    said: "どこにするか迷う。何を大事にするかで変わりそう",
+    wants: "tool",
+  },
+  {
+    about: "箱根の旅行",
+    things: [],
+    said: "二人で6万円に収めたい。宿と食事と電車の配分を、動かしながら決めたい",
+    wants: "tool",
+  },
+  { about: "結婚式の式場", things: HALLS, said: "式場選び、ちょっと疲れた", wants: "words" },
+];
+
+async function talking({ about, things, said, wants }: (typeof TALKS)[number]): Promise<void> {
+  // What Claude picks differs from one time to the next, so it is asked again once.
+  for (let tries = 1; ; tries++) {
+    const response = await call("POST", "/v1/talks", {
+      timeZone: "Asia/Tokyo",
+      language: "ja",
+      about,
+      things,
+      earlier: [],
+      canPress: true,
+      said,
+    });
+    const steps = (await response.text())
+      .trimEnd()
+      .split("\n\n")
+      .map((event) => Told.parse(JSON.parse(event.replace(/^data: /, ""))));
+    const kinds = new Set(steps.map(({ type }) => type));
+    const isMet =
+      kinds.has("end") &&
+      !kinds.has("lost") &&
+      (wants !== "tool" || kinds.has("tool")) &&
+      (wants !== "words" || !kinds.has("drawing"));
+    if (isMet)
+      return console.log(`${server} answered 「${said}」: ${JSON.stringify(steps.at(-1))}`);
+    if (tries === 2)
+      throw new Error(
+        `Expected ${wants ?? "an answer"} for 「${said}」, got ${JSON.stringify(steps)}`,
+      );
+  }
+}
+
+/** Coming in takes a person and an iPhone, so this goes as far as what an outside agent is told first. */
+async function wayIn(): Promise<void> {
+  const refused = await fetch(new URL("/mcp", server), { method: "POST" });
+  const told = /resource_metadata="([^"]+)"/.exec(
+    refused.headers.get("www-authenticate") ?? "",
+  )?.[1];
+  if (refused.status !== 401 || !told)
+    throw new Error(`POST /mcp: HTTP ${refused.status} without a way in`);
+  const known = (await (await fetch(told)).json()) as { resource?: string };
+  if (known.resource !== new URL("/mcp", server).href)
+    throw new Error(`The way in names ${known.resource}`);
+  console.log(`${server} tells an outside agent the way in`);
+}
+
+// What the exchange failed with is said first, and the conversation is deleted either way.
+const outcomes = await Promise.allSettled([
+  exchange(),
+  invitation(),
+  picture(),
+  splitting(),
+  ...TALKS.map(talking),
+  wayIn(),
+]);
+const deleted = await Promise.allSettled([call("DELETE", "/v1/conversation")]);
+const failures = [...outcomes, ...deleted].flatMap((result) =>
+  result.status === "rejected" ? [result.reason] : [],
+);
+if (failures.length > 0) throw new AggregateError(failures, failures.map(String).join("\n"));

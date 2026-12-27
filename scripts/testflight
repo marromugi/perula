@@ -1,0 +1,92 @@
+#!/bin/sh
+# Sends the current commit to TestFlight, for internal testing only: the build that keeps a log on the iPhone.
+#
+#   scripts/testflight               archive, upload, and wait until Apple has processed it
+#   scripts/testflight --dry-run     archive and sign, without uploading
+#   scripts/testflight status BUILD  wait for a build already uploaded
+#
+# ~/.config/perula/testflight.env names an App Store Connect API key, the team, and the server:
+#   ASC_KEY_ID=...
+#   ASC_ISSUER_ID=...
+#   PERULA_TEAM_ID=...       the Apple team that signs
+#   PERULA_SERVER_HOST=...   the server the build talks to, without https://
+# The key itself is ~/.appstoreconnect/private_keys/AuthKey_<ASC_KEY_ID>.p8.
+set -eu
+cd "$(dirname "$0")/.."
+
+minutes=30
+destination=upload
+sent=
+case "${1:-}" in
+  "") ;;
+  --dry-run) destination=export ;;
+  status) sent=${2:?"which build?"} ;;
+  *) echo "usage: scripts/testflight [--dry-run | status BUILD]" >&2; exit 2 ;;
+esac
+
+if [ -z "$sent" ] && [ -n "$(git status --porcelain)" ]; then
+  echo "commit first: a build has to match a commit" >&2
+  exit 1
+fi
+
+settings="$HOME/.config/perula/testflight.env"
+if [ ! -f "$settings" ]; then
+  echo "missing $settings: see the top of this script" >&2
+  exit 1
+fi
+. "$settings"
+key="$HOME/.appstoreconnect/private_keys/AuthKey_${ASC_KEY_ID:?}.p8"
+if [ ! -f "$key" ]; then
+  echo "missing $key" >&2
+  exit 1
+fi
+export ASC_KEY_ID ASC_ISSUER_ID
+if [ -n "$sent" ]; then
+  exec swift scripts/testflight-status.swift "$sent" "$minutes"
+fi
+set -- -allowProvisioningUpdates -authenticationKeyPath "$key" \
+  -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "${ASC_ISSUER_ID:?}"
+
+: "${PERULA_TEAM_ID:?}" "${PERULA_SERVER_HOST:?}"
+
+build=$(date -u +%Y%m%d.%H%M%S)
+commit=$(git rev-parse --short HEAD)
+out=.build/testflight
+rm -rf "$out"
+mkdir -p "$out"
+
+scripts/check-translations.py
+xcodegen generate --quiet
+
+echo "archiving $commit as build $build"
+xcodebuild archive -quiet -project Perula.xcodeproj -scheme PerulaTestFlight \
+  -destination 'generic/platform=iOS' -derivedDataPath "$out/derived" \
+  -archivePath "$out/Perula.xcarchive" "$@" \
+  CURRENT_PROJECT_VERSION="$build" DEVELOPMENT_TEAM="$PERULA_TEAM_ID" PERULA_SERVER_HOST="$PERULA_SERVER_HOST"
+
+cat > "$out/options.plist" <<PLIST
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>method</key><string>app-store-connect</string>
+  <key>destination</key><string>$destination</string>
+  <key>testFlightInternalTestingOnly</key><true/>
+  <key>manageAppVersionAndBuildNumber</key><false/>
+</dict>
+</plist>
+PLIST
+
+if ! xcodebuild -exportArchive -archivePath "$out/Perula.xcarchive" \
+  -exportOptionsPlist "$out/options.plist" -exportPath "$out/export" "$@" \
+  >"$out/export.log" 2>&1; then
+  grep -iE 'error|failed' "$out/export.log" >&2 || tail -20 "$out/export.log" >&2
+  exit 1
+fi
+
+if [ "$destination" = upload ]; then
+  echo "sent $commit as build $build; waiting for Apple to process it"
+  swift scripts/testflight-status.swift "$build" "$minutes"
+else
+  echo "signed $commit as build $build, not uploaded: $out/export"
+fi

@@ -1,0 +1,111 @@
+#!/bin/bash
+# Runs the checks on the commit that is checked out, and prints the record a pull request carries.
+#   scripts/check [light|swift|server]...    with no name, all three
+set -euo pipefail
+unset CDPATH
+cd "$(dirname "$0")/.."
+# With CI set, vitest refuses `.only` and writes no snapshot, as on GitHub.
+export CI=true CF_SEND_TELEMETRY=false
+logs=$PWD/.build/check
+image=$(sed -n 's/^ *container: //p' .github/workflows/swift.yml)
+
+fail() { echo "$1" >&2; exit 2; }
+
+changes() { git -c status.showUntrackedFiles=all status --porcelain "$@"; }
+
+step() {
+  local name=$1 began=$SECONDS
+  shift
+  if "$@" > "$logs/$name.log" 2>&1; then
+    echo "pass  $name  $((SECONDS - began))s"
+  else
+    cat "$logs/$name.log"
+    echo "FAIL  $name  $((SECONDS - began))s"
+    return 1
+  fi
+}
+
+# A cloud session has no Swift, so it uses the image that GitHub does.
+# shellcheck disable=SC2329
+with_swift() {
+  if command -v swift > /dev/null; then "$@"; return; fi
+  local options=(--rm --network host --volume "$PWD:$PWD" --workdir "$PWD" --env HTTPS_PROXY)
+  if [ -n "${SSL_CERT_FILE:-}" ]; then
+    options+=(--volume "$SSL_CERT_FILE:/ca.crt:ro" --env SSL_CERT_FILE=/ca.crt --env GIT_SSL_CAINFO=/ca.crt)
+  fi
+  docker run "${options[@]}" "$image" "$@"
+}
+
+# The iPhone's side has to be the one that Server/openapi.json gives.
+# shellcheck disable=SC2329
+client_matches() {
+  with_swift scripts/generate-client || return 1
+  local changed
+  changed=$(changes -- Packages/Assistant/Sources/ServerAPI) || return 1
+  [ -z "$changed" ] || { echo "$changed"; git diff -- Packages/Assistant/Sources/ServerAPI; return 1; }
+}
+
+light() {
+  local bad=0
+  step translations scripts/check-translations.py || bad=1
+  step script-lint scripts/lint-scripts || bad=1
+  step script-tests python3 -m unittest discover --start-directory scripts --verbose || bad=1
+  return $bad
+}
+
+swift_checks() {
+  local bad=0
+  step swift-format with_swift swift format lint --strict --recursive --parallel App Packages Share Shared UITests scripts || bad=1
+  step swift-test with_swift swift test --package-path Packages/Assistant || bad=1
+  step client client_matches || bad=1
+  return $bad
+}
+
+server() {
+  local bad=0
+  echo "node $(node --version)"
+  step server-install pnpm --dir Server install --frozen-lockfile || return 1
+  step server-check pnpm --dir Server check || bad=1
+  step server-test pnpm --dir Server test || bad=1
+  step server-build pnpm --dir Server exec cf build --mode staging || return 1
+  step server-dry-run pnpm --dir Server exec cf deploy --prebuilt --dry-run || bad=1
+  return $bad
+}
+
+[ $# -gt 0 ] || set -- light swift server
+for name in "$@"; do
+  case $name in light | swift | server) ;; *) fail "No checks are called $name" ;; esac
+done
+commit=$(git rev-parse HEAD) || fail "Git could not name the commit"
+tree=$(changes) || fail "Git could not read the tree"
+[ -z "$tree" ] || fail "Commit first: the record names one commit"
+case " $* " in
+  *" swift "*)
+    command -v swift > /dev/null || docker info > /dev/null 2>&1 || fail "Start Docker first: dockerd > /tmp/dockerd.log 2>&1 &" ;;
+esac
+
+mkdir -p "$logs"
+echo "scripts/check $* on $commit"
+running=()
+for name in "$@"; do
+  case $name in
+    light) light > "$logs/light.out" 2>&1 & ;;
+    swift) swift_checks > "$logs/swift.out" 2>&1 & ;;
+    server) server > "$logs/server.out" 2>&1 & ;;
+  esac
+  running+=("$name:$!")
+done
+result=0
+for one in "${running[@]}"; do
+  wait "${one#*:}" || result=1
+  cat "$logs/${one%%:*}.out"
+done
+after=$(git rev-parse HEAD) || after=unknown
+tree=$(changes) || tree=unknown
+if [ "$after" != "$commit" ] || [ -n "$tree" ]; then
+  echo "FAIL  the commit or the files changed while the checks ran"
+  echo "$tree"
+  result=1
+fi
+if [ $result = 0 ]; then echo "All passed"; else echo "Some failed"; fi
+exit $result
