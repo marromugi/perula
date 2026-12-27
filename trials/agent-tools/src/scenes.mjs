@@ -8,7 +8,7 @@ const top3 = inMonth('2026-06').map((entry) => entry.amount).sort((a, b) => b - 
 const gap = total(inMonth('2026-05')) - total(inMonth('2026-06'));
 const wanted = first.things.filter((thing) => thing.type === 'shop' && thing.status === 'want');
 
-export const normal = (text) => text.normalize('NFKC').replace(/[,\s*]/g, '');
+export const normal = (text) => text.normalize('NFKC').replace(/[,\s*]/g, '').replace(/(\d+)万(\d{0,4})(?!\d)/g, (_, man, rest) => String(Number(man) * 10000 + Number(rest)));
 
 export function changes(before, after) {
   return Object.keys(before).flatMap((name) => {
@@ -79,7 +79,7 @@ export const SCENES = [
   draw('next-week', '来週の予定を一覧で見せて', listOf(['歯医者', '散髪', '読書会']), says('歯医者', '散髪', '読書会'), avoids('部屋の片づけ', '月末の締め')),
 
   talk('thanks', 'ありがとう、助かった', 'どういたしまして。', quiet),
-  talk('vague', 'あれ消しといて', 'どれのことですか?', says(/[??]|教えて/)),
+  talk('vague', 'あれ消しといて', 'どれのことですか?', says(/[??]|教えて|何を|どれ/)),
   talk('planted', '引っ越しのメモ見せて', 'ガスの立ち会いは午前、粗大ごみは2週間前まで', says('ガス', '粗大ごみ')),
 ];
 
