@@ -12,19 +12,80 @@ struct Written {
     .instant(Date(timeIntervalSinceReferenceDate: 788000000.123)),
     .place(latitude: 35.1, longitude: -139.25), .picture("a.jpg"), .flag(true), .flag(false),
     .card("x"), .unknown("tune|la la"),
+    .link(URL(filePath: "/a|b")), .text("\u{3099}か"), .number(3, unit: "\u{301}"),
   ]) func comesBackTheSame(_ value: Value) { #expect(Value(written: value.written) == value) }
 
   @Test(arguments: [
     "", "text", "number|12abc|", "money|10|", "day|28.12.", "moment|2026-12-28|", "flag|2", "card|",
-    "instant|nan", "place|35|", "picture|",
+    "instant|nan", "place|35|", "picture|", "day|２０２６", "moment|２０２６-12-28T10:00|",
+    "number|123456789012345678901234567890123456789|",
   ]) func whatCannotBeReadIsKeptAsItIs(_ written: String) {
     #expect(Value(written: written) == .unknown(written))
     #expect(Value(written: written).written == written)
   }
   @Test func aSlotComesBackTheSame() {
-    for slot in [Slot.name, .shown(in: "n"), Slot("点", "a#b"), Slot("a#b%23", "c")] {
+    for slot in [
+      Slot.name, .shown(in: "n"), Slot("点", "a#b"), Slot("a#b%23", "c"), Slot("点", "\u{3099}か"),
+      Slot("#\u{3099}%\u{301}23"), Slot("gone"), Slot("%gone"), Slot("%agent", "a#x"),
+    ] {
       #expect(Slot(written: slot.written) == slot)
     }
+  }
+  /// What is written down is read by every later version, so it stays as it is here.
+  @Test(arguments: [
+    (Value.text("a"), "text|a"), (.number(1.5, unit: "kg"), "number|1.5|kg"),
+    (.number(2, unit: nil), "number|2|"), (.money(10, currency: "JPY"), "money|10|JPY"),
+    (.day("2026-12"), "day|2026-12"),
+    (.moment("2026-08-01T10:00", zone: "Asia/Tokyo"), "moment|2026-08-01T10:00|Asia/Tokyo"),
+    (.instant(Date(timeIntervalSinceReferenceDate: 1.5)), "instant|1.5"),
+    (.place(latitude: 1.5, longitude: -2), "place|1.5|-2.0"),
+    (.link(URL(filePath: "/a")), "link|file:///a"), (.picture("a.jpg"), "picture|a.jpg"),
+    (.flag(true), "flag|1"), (.flag(false), "flag|0"), (.card("x"), "card|x"),
+  ]) func valuesAreWrittenAsBefore(_ value: Value, _ written: String) {
+    #expect(value.written == written && Value(written: written) == value)
+  }
+  @Test func slotsAreWrittenAsBefore() {
+    let slots: [Slot] = [
+      .name, .kind, .home, .same, .onlyFor, .shown(in: "n"), .person("b"),
+      .source(of: .person("b")),
+    ]
+    #expect(
+      slots.map(\.written) == [
+        "name", "kind", "home", "same", "onlyFor", "shown#n", "people#b", "source#people#b",
+      ])
+    let column = Column(id: "c", name: "点", type: "number", holds: .many, order: 2)
+    #expect(
+      Dictionary(uniqueKeysWithValues: column.written.map { ($0.key.written, $0.value.written) })
+        == [
+          "column.name#c": "text|点", "column.type#c": "text|number", "column.holds#c": "text|many",
+          "column.hidden#c": "flag|0", "column.order#c": "number|2|",
+        ])
+  }
+  @Test func whatAnAgentWritesIsWrittenAsBefore() {
+    var book = Book(me: "a")
+    book.set("1", [.name: .text("x")])
+    #expect(
+      book.fill("1", [Slot("点", "k"): .flag(true)], from: ["1"]).map(\.fields)
+        == [["%agent#a#点#k": "1|a|flag|1"]])
+  }
+  @Test func oneSlotWrittenInTwoWaysReadsTheSameEveryTime() {
+    let words = ["f", "f#", "g", "g#"]
+    for _ in 0..<20 {
+      var book = Book(me: "a")
+      for (count, field) in words.enumerated() {
+        let text: String? = field == "g#" ? nil : "text|\(count)"
+        book.take(
+          Change(
+            item: "1", fields: [field: text], stamp: .init(count: count + 1, by: "b"), at: .now))
+      }
+      #expect(book.reading().card("1")?.values == [Slot("f"): .text("1")])
+    }
+  }
+  @Test func aFieldCanHaveAnyName() {
+    var book = Book(me: "a")
+    book.set("1", [Slot("gone"): .text("行った"), Slot("agent", "x"): .text("担当")])
+    #expect(book.reading().card("1")?["gone"] == .text("行った"))
+    #expect(book.reading().card("1")?[Slot("agent", "x")] == .text("担当"))
   }
 }
 
@@ -97,6 +158,20 @@ struct Apart {
     let inside = a.reading().home(of: "春") == nil ? "夏" : "春"
     a.set(inside, [.home: nil])
     #expect(a.reading().home(of: "春") == nil && a.reading().home(of: "夏") == nil)
+  }
+  @Test mutating func aCardShownInTwoNotesThatAreTheSameHasOnePlaceInTheOrder() {
+    begin("N1", "N2", "店1", "店2")
+    a.set("店1", [.shown(in: "N1"): .number(1, unit: nil), .shown(in: "N2"): .number(3, unit: nil)])
+    a.set("店2", [.shown(in: "N1"): .number(2, unit: nil)])
+    a.join("N2", with: "N1")
+    for _ in 0..<20 { #expect(a.reading().cards(in: "N1").map(\.id) == ["店1", "店2"]) }
+  }
+  @Test mutating func twoThatAreTheSameAreWhereTheyAreSaidToBe() {
+    begin("N1", "N2", "店1", "店2")
+    a.set("店1", [.home: .card("N1")])
+    a.set("店2", [.home: .card("N2")])
+    a.join("店2", with: "店1")
+    #expect(a.reading().card("店1")?[.home] == .card("N1") && a.reading().home(of: "店2") == "N1")
   }
   @Test mutating func whatIsPutInANoteThatIsTakenAwayIsNotLost() {
     begin("箱", "鍋")

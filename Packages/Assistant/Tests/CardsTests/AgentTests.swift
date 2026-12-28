@@ -55,6 +55,9 @@ struct ByThemselves {
     let late = a.set(
       [("卵", [Slot("数"): .number(16, unit: nil)])], ifStill: ["旅"], in: seen)
     #expect(late == nil && a.reading().card("卵")?["数"] == .number(7, unit: nil))
+    let one = a.reading()
+    a.set("旅", [day: .day("2026-08-01")])
+    #expect(a.set([("卵", [kind: .text("x")])], ifStill: ["旅"], in: one) == nil)
     let again = a.set(
       [("卵", [Slot("数"): .number(13, unit: nil)])], ifStill: ["旅"], in: a.reading())
     #expect(again != nil && a.reading().card("卵")?["数"] == .number(13, unit: nil))
@@ -78,6 +81,72 @@ struct ByThemselves {
     a.set("店2", [kind: .text("食堂")])
     a.join("店2", with: "店1")
     #expect(a.reading().card("店1")?[kind] == .text("食堂"))
+  }
+  @Test mutating func whatAPersonEmptiedOnEitherOfTwoThatAreTheSameStaysEmpty() {
+    for id in ["店1", "店2"] {
+      a.set(id, [.name: .text(id), kind: .text("x")])
+      a.set(id, [kind: nil])
+    }
+    a.set("店3", [.name: .text("店3")])
+    #expect(!a.fill("店3", [kind: .text("カフェ")]).isEmpty)
+    var other = a
+    a.join("店3", with: "店1")
+    other.join("店1", with: "店3")
+    a.fill("店3", [kind: .text("食堂")])
+    #expect(a.reading().card("店1")?[kind] == nil && other.reading().card("店3")?[kind] == nil)
+  }
+  @Test mutating func whereAPersonPutOneOfTwoThatAreTheSameStands() {
+    for id in ["N1", "N2", "店1", "店2"] { a.set(id, [.name: .text(id)]) }
+    a.set("店1", [.home: .card("N1")])
+    var other = a
+    a.join("店2", with: "店1")
+    a.fill("店2", [.home: .card("N2")])
+    other.fill("店2", [.home: .card("N2")])
+    other.join("店2", with: "店1")
+    #expect(a.reading().home(of: "店1") == "N1" && other.reading().home(of: "店1") == "N1")
+  }
+  @Test mutating func theGuessOnTheCardThatStaysIsKept() {
+    for id in ["店1", "店2"] {
+      a.set(id, [.name: .text(id)])
+      a.fill(id, [kind: .text(id)])
+    }
+    a.join("店2", with: "店1")
+    #expect(a.reading().card("店1")?[kind] == .text("店1") && a.reading().card("店1")?[.same] == nil)
+  }
+  @Test mutating func whatAnAgentWorkedFromIsAllThatPeopleSaidOfIt() {
+    for id in ["店1", "店2", "店3"] { a.set(id, [.name: .text(id)]) }
+    a.join("店2", with: "店1")
+    a.set("店2", [day: .day("2026-07-18")])
+    a.fill("店3", [kind: .text("x")])
+    #expect(
+      a.fill("旅", [kind: .text("夏")], from: ["店3", "店2", "旅"]).map(\.fields)
+        == [["%agent#a#分類": "6|a|text|夏"]])
+  }
+  @Test mutating func anAgentDoesNotPutACardInItselfOrMoveAnother() {
+    a.fill("B", [.home: .card("旅")])
+    a.fill("A", [.home: .card("B")])
+    #expect(a.fill("B", [.home: .card("A")]).isEmpty && a.reading().home(of: "B") == "旅")
+    a.set("春", [.name: .text("春")])
+    b.take(a.set("夏", [.name: .text("夏")]))
+    let mine = a.set("春", [.home: .card("夏")])
+    b.take(b.set("夏", [.home: .card("春")]))
+    a.take(b.fill("夏", [.home: .card("春")]))
+    #expect(!mine.isEmpty && a.reading().home(of: "春") == "夏")
+  }
+  @Test mutating func anAgentCanMakeANoteThatCardsAlreadyWaitFor() {
+    a.set("店", [.home: .card("新しい箱")])
+    #expect(!a.fill("新しい箱", [.name: .text("箱")]).isEmpty)
+    #expect(a.reading().home(of: "店") == "新しい箱")
+  }
+  @Test mutating func anAgentDoesNotSayThatTwoAreTheSameNorWriteOnWhatIsGone() {
+    a.set("店", [.name: .text("店")])
+    #expect(a.fill("店", [.same: .card("旅")]).isEmpty && a.reading().cards.count == 2)
+    a.remove("店")
+    #expect(a.fill("店", [kind: .text("カフェ")]).isEmpty)
+  }
+  @Test func aChangeWithAPersonsWordInItIsAPersons() {
+    let words = ["%agent#a#x": "1|a|flag|1", "x": "flag|1"]
+    #expect(!Change(item: "1", fields: words, stamp: .init(count: 1, by: "a"), at: .now).isByAgent)
   }
 
   @Test func whateverTheyDoWhenNobodyLooks() {

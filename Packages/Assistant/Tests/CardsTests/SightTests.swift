@@ -24,7 +24,7 @@ struct Sight {
     var theirs = Book(me: "b")
     theirs.take(told)
     #expect(theirs.reading().cards(in: "二人").map(\.name) == ["旅"])
-    #expect(theirs.reading().others("旅") == [] && mine.reading().others("旅") == ["b"])
+    #expect(theirs.reading().others("旅") == ["a"] && mine.reading().others("旅") == ["b"])
   }
   @Test mutating func aNoteOfMyOwnThatASharedCardIsShownInIsNotTold() {
     mine.set("旅", [.shown(in: "ひみつの箱"): .flag(true), Slot("について"): .card("ひみつの店")])
@@ -38,6 +38,63 @@ struct Sight {
     mine.remove("ひみつの店")
     theirs.take(told)
     #expect(theirs.reading().card("旅") == nil && theirs.reading().card("二人") != nil && !toldOfMe)
+  }
+  @Test mutating func whoeverIsShownACardKnowsThatTheOtherSeesIt() {
+    var theirs = Book(me: "b")
+    theirs.take(told)
+    theirs.set("相手の店", [.name: .text("店")])
+    #expect(theirs.fill("旅", [memo: .text("x")], from: ["相手の店"]).isEmpty)
+    #expect(!theirs.set("旅", [memo: .text("y")]).isEmpty)
+    #expect(theirs.told(to: "a").description.contains("text|y"))
+  }
+  @Test mutating func whatIsNoLongerShownIsNoLongerTold() {
+    mine.set("二人", [.person("b"): .flag(false)])
+    #expect(mine.reading().others("旅") == [] && told.isEmpty)
+  }
+  @Test mutating func howAWordIsKnownTellsOfNoPrivateCard() {
+    let (link, kept) = (Slot("について"), Slot("相手", "ひみつの店"))
+    mine.set(
+      "旅",
+      [
+        link: .card("ひみつの店"), .source(of: link): .text("ひみつの出どころ"),
+        kept: .text("x"), .source(of: kept): .text("y"),
+        memo: .text("晴れ"), .source(of: memo): .card("ひみつの箱"),
+      ])
+    #expect(!toldOfMe)
+    mine.set("旅", [kept: nil, .source(of: kept): nil, link: nil])
+    #expect(!toldOfMe && !told.description.contains("text|y"))
+    mine.set("旅", [.source(of: memo): .text("予報")])
+    #expect(told.description.contains("予報"))
+    mine.set("旅", [memo: nil, .source(of: memo): nil])
+    #expect(told.contains { $0.fields.contains { $0.key == "source#メモ" && $0.value == nil } })
+  }
+  @Test mutating func whomItIsForSaidInANewerWayHidesIt() {
+    mine.set("贈り物", [.name: .text("ひみつ"), .home: .card("二人"), .onlyFor: .unknown("people|a")])
+    #expect(!toldOfMe)
+  }
+  @Test mutating func anAgentBringsNothingBeforeMorePeopleInARoundaboutWay() {
+    mine.set("ひみつの店", [.home: .card("新しい箱")])
+    #expect(mine.fill("新しい箱", [.home: .card("二人")]).isEmpty)
+    #expect(mine.fill("ひみつの箱", [.home: .unknown("card|二人")]).isEmpty)
+    // Each was put in the other on another iPhone, and only one of the two is so.
+    for (id, home, count) in [("A", "B", 90), ("B", "A", 91)] {
+      mine.take(
+        Change(
+          item: id, fields: ["%agent#c#home": "0||card|\(home)"],
+          stamp: .init(count: count, by: "c"),
+          at: .now))
+    }
+    mine.set("C", [.name: .text("C")])
+    mine.set("A", [.person("b"): .flag(true)])
+    #expect(mine.reading().others("B") == [])
+    #expect(mine.fill("A", [.home: .card("C")]).isEmpty && mine.reading().others("B") == [])
+  }
+  @Test mutating func anAgentIsNotToldOfAPrivateCardByAPointer() {
+    mine.set("旅", [Slot("について"): .card("ひみつの店")])
+    mine.set("旅2", [.name: .text("旅2"), .home: .card("二人")])
+    mine.join("旅2", with: "旅")
+    let seen = mine.reading().inSight(of: "旅2")
+    #expect(Set(seen.cards.keys) == ["二人", "旅"] && seen.card("旅")?["について"] == nil)
   }
   @Test mutating func oneCardInASharedNoteCanBeForMeAlone() {
     mine.set("贈り物", [.name: .text("ひみつ"), .home: .card("二人"), .onlyFor: .text("a")])

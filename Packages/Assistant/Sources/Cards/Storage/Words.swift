@@ -11,23 +11,37 @@ struct Words {
   }
   /// A person's word that there is to be nothing.
   static let empty = "empty|"
-  private static let field = "agent"
+  /// No field a person names is written like this, since `Slot` writes a `%` in another way.
+  private static let agents = "%agent#"
 
   private var said: [Slot: Word] = [:]
   private var emptied: Set<Slot> = []
   private var guessed: [Slot: Word] = [:]
 
   init(_ words: [String: Replica.Word]) {
-    for (written, word) in words {
+    for (written, word) in Self.inOrder(words) where Self.ofAgent(written) == nil {
       let slot = Slot(written: written)
-      if slot.field == Self.field { continue }
       if let text = word.text, text != Self.empty {
         said[slot] = Word(value: Value(written: text), stamp: word.stamp)
+        emptied.remove(slot)
       } else {
+        said[slot] = nil
         emptied.insert(slot)
       }
     }
-    guessed = Self.byAgents(in: words).filter { said[$0.key] == nil && !emptied.contains($0.key) }
+    guessed = Self.byAgents(in: words)
+    leaveGuessesWhereNobodySpoke()
+  }
+  /// Whether a person said something there, or emptied it.
+  func isSpokenOf(_ slot: Slot) -> Bool { said[slot] != nil || emptied.contains(slot) }
+  private mutating func leaveGuessesWhereNobodySpoke() {
+    guessed = guessed.filter { !isSpokenOf($0.key) }
+  }
+  /// One slot can be written in two ways by another's iPhone, and the later word counts on every iPhone.
+  private static func inOrder(
+    _ words: [String: Replica.Word]
+  ) -> [(key: String, value: Replica.Word)] {
+    words.sorted { ($0.value.stamp, $0.key) < ($1.value.stamp, $1.key) }
   }
 
   subscript(slot: Slot) -> Word? { said[slot] ?? guessed[slot] }
@@ -37,22 +51,18 @@ struct Words {
   /// Takes in what only another card that is the same knows.
   mutating func add(_ other: Words) {
     said.merge(other.said.filter { $0.key != .same }) { mine, _ in mine }
-    guessed.merge(other.guessed) { mine, _ in mine }
+    emptied.formUnion(other.emptied)
+    guessed.merge(other.guessed.filter { $0.key != .same }) { mine, _ in mine }
+    leaveGuessesWhereNobodySpoke()
   }
 
   /// Where two agents say different things, the one that knew the later word of a person is right.
   static func byAgents(in words: [String: Replica.Word]) -> [Slot: Word] {
     var best: [Slot: Word] = [:]
-    for (written, word) in words {
-      let slot = Slot(written: written)
-      guard slot.field == field, let text = word.text else { continue }
-      let of = slot.key.split(separator: "#", maxSplits: 1),
-        parts = text.split(separator: "|", maxSplits: 2, omittingEmptySubsequences: false)
-      guard of.count == 2, parts.count == 3, let count = Int(parts[0]) else { continue }
-      let new = Word(
-        value: Value(written: String(parts[2])), stamp: word.stamp,
-        basis: Stamp(count: count, by: String(parts[1])))
-      let about = Slot(written: String(of[1]))
+    for (written, word) in inOrder(words) {
+      guard let about = ofAgent(written), let text = word.text, let (basis, value) = guess(text)
+      else { continue }
+      let new = Word(value: value, stamp: word.stamp, basis: basis)
       if let old = best[about], let (a, b) = both(old.basis, new.basis),
         (b, new.stamp) < (a, old.stamp)
       {
@@ -62,29 +72,40 @@ struct Words {
     }
     return best
   }
+  /// The slot an agent's word is about. Nothing when it is a person's.
+  private static func ofAgent(_ written: String) -> Slot? {
+    guard written.unicodeScalars.starts(with: agents.unicodeScalars) else { return nil }
+    let who = written.cut(at: "#").1
+    return Slot(written: who?.cut(at: "#").1 ?? "")
+  }
+  private static func guess(_ text: String) -> (basis: Stamp, value: Value)? {
+    let (count, rest) = text.cut(at: "|")
+    let (by, value) = (rest ?? "").cut(at: "|")
+    guard let count = Int(count), let value else { return nil }
+    return (Stamp(count: count, by: by), Value(written: value))
+  }
   private static func both(_ a: Stamp?, _ b: Stamp?) -> (Stamp, Stamp)? {
     if let a, let b { (a, b) } else { nil }
   }
   static func byAgent(of me: String, _ slot: Slot, _ value: Value, basis: Stamp) -> (String, String)
   {
     (
-      Slot(field, "\(me)#\(slot.written)").written,
+      "\(agents)\(me)#\(slot.written)",
       "\(basis.count)|\(basis.by)|\(value.written)"
     )
   }
   /// The slot a word is about, and its value, whoever said it.
   static func about(_ written: String, _ text: String?) -> (slot: Slot, value: Value?) {
-    let slot = Slot(written: written)
-    guard slot.field == field else { return (slot, text.map(Value.init(written:))) }
-    let of = slot.key.split(separator: "#", maxSplits: 1).last.map(String.init) ?? ""
-    let value = text?.split(separator: "|", maxSplits: 2, omittingEmptySubsequences: false).last
-    return (Slot(written: of), value.map { Value(written: String($0)) })
+    guard let slot = ofAgent(written) else {
+      return (Slot(written: written), text == empty ? nil : text.map(Value.init(written:)))
+    }
+    return (slot, text.flatMap(guess)?.value)
   }
   static func isByAgent(_ change: Change) -> Bool {
-    change.fields.keys.allSatisfy { Slot(written: $0).field == field }
+    change.fields.keys.allSatisfy { ofAgent($0) != nil }
   }
   /// The last word of a person.
   static func last(in words: [String: Replica.Word]) -> Stamp? {
-    words.filter { Slot(written: $0.key).field != field }.map(\.value.stamp).max()
+    words.filter { ofAgent($0.key) == nil }.map(\.value.stamp).max()
   }
 }

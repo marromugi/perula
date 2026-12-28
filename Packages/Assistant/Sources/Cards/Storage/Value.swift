@@ -41,27 +41,28 @@ public enum Value: Equatable, Hashable, Sendable {
   }
 
   private static func read(_ written: String) -> Value? {
-    let parts = written.split(separator: "|", maxSplits: 1, omittingEmptySubsequences: false)
-    guard parts.count == 2 else { return nil }
-    let text = String(parts[1])
-    let halves = text.split(separator: "|", maxSplits: 1, omittingEmptySubsequences: false)
-      .map(String.init)
-    let second = halves.count == 2 && !halves[1].isEmpty ? halves[1] : nil
-    switch parts[0] {
+    let (kind, rest) = written.cut(at: "|")
+    guard let text = rest else { return nil }
+    let (first, after) = text.cut(at: "|")
+    let second = after == "" ? nil : after
+    switch kind {
     case "text": return .text(text)
-    case "number": return decimal(halves[0]).map { .number($0, unit: second) }
+    case "number": return decimal(first).map { .number($0, unit: second) }
     case "money":
-      guard let amount = decimal(halves[0]), let second else { return nil }
+      guard let amount = decimal(first), let second else { return nil }
       return .money(amount, currency: second)
-    case "day": return text.wholeMatch(of: /\d{4}(-\d{2}(-\d{2})?)?/) == nil ? nil : .day(text)
+    case "day":
+      return text.wholeMatch(of: /[0-9]{4}(-[0-9]{2}(-[0-9]{2})?)?/) == nil ? nil : .day(text)
     case "moment":
-      guard halves[0].wholeMatch(of: /\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/) != nil else { return nil }
-      return .moment(halves[0], zone: second)
+      guard first.wholeMatch(of: /[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}/) != nil else {
+        return nil
+      }
+      return .moment(first, zone: second)
     case "instant":
       guard let seconds = Double(text), seconds.isFinite else { return nil }
       return .instant(Date(timeIntervalSinceReferenceDate: seconds))
     case "place":
-      guard let latitude = Double(halves[0]), let longitude = second.flatMap({ Double($0) }),
+      guard let latitude = Double(first), let longitude = second.flatMap({ Double($0) }),
         latitude.isFinite, longitude.isFinite
       else { return nil }
       return .place(latitude: latitude, longitude: longitude)
@@ -73,8 +74,11 @@ public enum Value: Equatable, Hashable, Sendable {
     }
   }
 
-  /// `Decimal(string:)` takes the start of what it can't read whole.
+  /// `Decimal(string:)` takes the start of what it can't read whole, and cuts what is longer than it can hold.
   private static func decimal(_ text: String) -> Decimal? {
-    text.wholeMatch(of: /-?\d+(\.\d+)?/) == nil ? nil : Decimal(string: text)
+    guard text.wholeMatch(of: /-?[0-9]+(\.[0-9]+)?/) != nil,
+      text.filter(\.isNumber).drop(while: { $0 == "0" }).count <= 38
+    else { return nil }
+    return Decimal(string: text)
   }
 }

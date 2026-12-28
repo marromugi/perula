@@ -16,7 +16,12 @@ extension Book.Reading {
       for id in way.reversed() {
         guard let card = cards[id] else { continue }
         let own = card.all("people").filter { $0.value == .flag(true) }.keys
-        if case .text(let who) = card[.onlyFor] { above = [who] } else { above.formUnion(own) }
+        // Said in a way this version can't read, it is for nobody else.
+        switch card[.onlyFor] {
+        case .text(let who): above = [who]
+        case .some: above = []
+        case nil: above.formUnion(own)
+        }
         above.remove(me)
         known[id] = above
       }
@@ -27,21 +32,23 @@ extension Book.Reading {
   /// All that everyone who sees this card sees as well. An agent that works on it by itself is given nothing else, so
   /// that it has nothing to give away.
   public func inSight(of id: Card.ID) -> Book.Reading {
-    let who = others(self.id(of: id))
+    let who = others(id)
     let seen = Set(cards.keys.filter { who.isSubset(of: others($0)) })
-    return Book.Reading(self, only: seen) { slot, value in self.isTold(slot, value, to: who) }
+    return Book.Reading(self, only: seen) { slot, value, card in
+      self.isTold(slot, value, on: card.values, to: who)
+    }
   }
 
-  /// A word that points to a card, or to a note it is shown in, tells that there is one.
-  private func isTold(_ slot: Slot, _ value: Value?, to who: Set<String>) -> Bool {
-    if slot.field == "source" { return isTold(Slot(written: slot.key), nil, to: who) }
-    if slot.field == "shown", !who.isSubset(of: others(slot.key)) { return false }
-    if case .card(let to) = value { return who.isSubset(of: others(to)) }
-    return true
-  }
-  func isTold(_ written: String, _ text: String?, to who: String) -> Bool {
-    let (slot, value) = Words.about(written, text)
-    return isTold(slot, value, to: [who])
+  /// A word that points to a card, or is kept under one, tells that there is one. So does how such a word is known.
+  func isTold(
+    _ slot: Slot, _ value: Value?, on card: [Slot: Value], to who: Set<String>
+  ) -> Bool {
+    let isKeptUnderACard = slot.field == "shown" || slot.field != "people" && sight[slot.key] != nil
+    if isKeptUnderACard, !who.isSubset(of: others(slot.key)) { return false }
+    if case .card(let to) = value, !who.isSubset(of: others(to)) { return false }
+    guard slot.field == "source" else { return true }
+    let of = Slot(written: slot.key)
+    return (value == nil || card[of] != nil) && isTold(of, card[of], on: card, to: who)
   }
 }
 
@@ -50,9 +57,13 @@ extension Book {
   public func told(to who: String) -> [Change] {
     let now = reading()
     return replica.items.keys.sorted().filter { now.others($0).contains(who) }.flatMap { id in
-      let words = (replica.items[id] ?? [:]).filter {
+      let all = replica.items[id] ?? [:]
+      let card = Words(all).values
+      let words = all.filter {
         // Of what is gone, only that it is.
-        replica.isGone(id) ? $0.key == Replica.gone : now.isTold($0.key, $0.value.text, to: who)
+        if replica.isGone(id) { return $0.key == Replica.gone }
+        let (slot, value) = Words.about($0.key, $0.value.text)
+        return now.isTold(slot, value, on: card, to: [who])
       }
       return Dictionary(grouping: words) { $0.value.stamp }.sorted { $0.key < $1.key }.map {
         stamp, words in

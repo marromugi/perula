@@ -1,4 +1,5 @@
 import Foundation
+import Together
 
 /// Where on a card a value is. A field that holds several has a key for each, so that two people who add to it at the
 /// same time both keep what they added.
@@ -30,12 +31,33 @@ public struct Slot: Hashable, Sendable {
   public static func source(of slot: Slot) -> Slot { Slot("source", slot.written) }
 
   public init(written: String) {
-    let parts = written.split(separator: "#", maxSplits: 1, omittingEmptySubsequences: false)
-    let field = String(parts[0]).replacing("%23", with: "#").replacing("%25", with: "%")
-    self.init(field, parts.count == 2 ? String(parts[1]) : "")
+    let (field, key) = written.cut(at: "#")
+    self.init(
+      field == Self.goneAsAField
+        ? Replica.gone
+        : field.replacingOccurrences(of: "%23", with: "#", options: .literal)
+          .replacingOccurrences(of: "%25", with: "%", options: .literal),
+      key ?? "")
   }
   var written: String {
-    let field = field.replacing("%", with: "%25").replacing("#", with: "%23")
+    let field =
+      field == Replica.gone
+      ? Self.goneAsAField
+      : field.replacingOccurrences(of: "%", with: "%25", options: .literal)
+        .replacingOccurrences(of: "#", with: "%23", options: .literal)
     return key.isEmpty ? field : "\(field)#\(key)"
+  }
+  /// A field that happens to have the name that takes a card away.
+  private static let goneAsAField = "%gone"
+}
+
+extension String {
+  /// What is before the first separator, and what is after it. An accent that follows the separator does not hide it.
+  func cut(at separator: Unicode.Scalar) -> (String, String?) {
+    guard let at = unicodeScalars.firstIndex(of: separator) else { return (self, nil) }
+    let after = unicodeScalars.index(after: at)
+    return (
+      String(Substring(unicodeScalars[..<at])), String(Substring(unicodeScalars[after...]))
+    )
   }
 }

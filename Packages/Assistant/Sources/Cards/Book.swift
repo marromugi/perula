@@ -32,12 +32,18 @@ public struct Book: Codable, Equatable, Sendable {
   /// Nothing where a slot is emptied. A home inside the card itself is not taken.
   @discardableResult
   public mutating func set(_ id: Card.ID, _ values: [Slot: Value?], at: Date = .now) -> [Change] {
+    var values = values
+    // Whoever shows a card to someone sees it as well, and the other's iPhone has to know.
+    if values.contains(where: { $0.key.field == "people" && $0.value == .flag(true) }),
+      values[.person(me)] == nil
+    {
+      values[.person(me)] = .flag(true)
+    }
     guard replica.items[id] != nil, values.keys.contains(where: \.isAboutSight) || hasSames else {
       return write(id, values, at)
     }
     let old = reading()
     let card = old.id(of: id)
-    var values = values
     if case .card(let to)?? = values[.home], old.isIn(to, card) { values[.home] = nil }
     // Two that are the same stay in sight of the same people.
     let forAll = values.filter { $0.value == nil || $0.key.isAboutSight }
@@ -125,7 +131,6 @@ public struct Book: Codable, Equatable, Sendable {
         words[id] = Words(replica.items[id] ?? [:])
         cards[id] = Card(id: id, values: words[id]?.values ?? [:])
       }
-      let own = words
       // Those who saw a card that is gone are told so.
       var sight = Self.sight(cards, Self.forest(.home, words, cards) { $0 }, but: replica.me)
       let gone = replica.items.filter { replica.isGone($0.key) }.mapValues(Words.init)
@@ -151,7 +156,9 @@ public struct Book: Codable, Equatable, Sendable {
         words[first(id)]?.add(more)
       }
       for id in Set(sames.keys.map(first)) { cards[id]?.values = words[id]?.values ?? [:] }
-      let homes = Self.forest(.home, own, cards, first)
+      // Two that are the same are in one place, which is worked out like all else they say.
+      let homes = Self.forest(
+        .home, words, cards.filter { sames[$0.key] == nil }, among: cards, first)
       var inside: [Card.ID: Set<Card.ID>] = [:]
       for (id, card) in cards where sames[id] == nil {
         if let home = homes[id] { inside[home, default: []].insert(id) }
@@ -163,9 +170,9 @@ public struct Book: Codable, Equatable, Sendable {
     }
 
     /// Some of the cards, without the words that tell of any other.
-    init(_ all: Reading, only seen: Set<Card.ID>, _ isTold: (Slot, Value?) -> Bool) {
+    init(_ all: Reading, only seen: Set<Card.ID>, _ isTold: (Slot, Value?, Card) -> Bool) {
       cards = all.cards.filter { seen.contains($0.key) }.mapValues { card in
-        Card(id: card.id, values: card.values.filter { isTold($0.key, $0.value) })
+        Card(id: card.id, values: card.values.filter { isTold($0.key, $0.value, card) })
       }
       homes = all.homes.filter { seen.contains($0.key) && seen.contains($0.value) }
       sames = all.sames.filter { seen.contains(all.id(of: $0.key)) }
@@ -224,7 +231,8 @@ public struct Book: Codable, Equatable, Sendable {
       let value =
         homes[card.id] == note
         ? card["order"]
-        : card.all("shown").first { Self.end(of: $0.key, sames) == note }?.value
+        : card.all("shown").filter { Self.end(of: $0.key, sames) == note }
+          .min { $0.key < $1.key }?.value
       if case .number(let order, _) = value { return (order, card.id) }
       return (.greatestFiniteMagnitude, card.id)
     }

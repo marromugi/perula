@@ -26,9 +26,9 @@ open Perula.xcodeproj
 - `App/`: 最初の画面と、そこから開く画面(まとまり、ノート、会話、場所、行った所、つながる)
 - `Share/`: 共有シート。`Shared/` は、`App/` と `Share/` の両方が使うもの
 - `Packages/Modules`: 予定についての会話の画面と、iPhone の機能に触るコード
-- `Packages/Assistant`: 画面の要らない判断。`Kept` は iPhone に残す物の型と判断、`Together` は二人の iPhone の間だけで読める鍵と合わせ方、`Assistant` は会話の進みとサーバーとの通信
+- `Packages/Assistant`: 画面の要らない判断。`Kept` は iPhone に残す物の型と判断、`Cards` は残す物をカード、項目、値で表す新しい形(まだ使っていない)、`Together` は二人の iPhone の間だけで読める鍵と合わせ方、`Assistant` は会話の進みとサーバーとの通信
 
-残す物の型(`Storage/`)の名前と形を変えると、前の版が残した物を読めなくなる。`Packages/Assistant/Tests/KeptTests/Files` の見本で確かめている。
+残す物の型(`Storage/`)の名前と形を変えると、前の版が残した物を読めなくなる。`Packages/Assistant/Tests/KeptTests/Files` の見本と、`CardsTests` に書いた文字の見本で確かめている。
 
 ## 言葉
 
