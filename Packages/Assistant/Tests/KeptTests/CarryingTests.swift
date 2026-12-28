@@ -83,7 +83,10 @@ struct CarryingTests {
     #expect(Carried.read("2026-12-24") == .day("2026-12-24"))
     #expect(Carried.read("2026-12-24T18:00") == .moment("2026-12-24T18:00", zone: nil))
     #expect(Carried.read("2.50 USD") == .money(2.5, currency: "USD"))
-    for words in ["1200", "2026-12", "2.50 usd", "2026-12-24T", "あいう1"] {
+    for words in [
+      "1200", "2026-12", "2.50 usd", "2026-12-24T", "あいう1", "2026-12-24T18:00|x",
+      "2026-12-24T18:00|",
+    ] {
       #expect(Carried.read(words) == .text(words))
     }
     #expect(Carried.read("1200", isNumber: true) == .number(1200, unit: nil))
@@ -177,6 +180,17 @@ struct CarryingTests {
     carried.update(KeptFiles(items: [item]))
     try KeptFiles(items: [item]).comesBack(carried, "back again")
   }
+  @Test func notEvenTheNameIsLeftOfAFactThatWasTakenOut() throws {
+    var item = KeptItem(text: "宿")
+    item.filed = Filed(
+      project: UUID(), facts: [.init(name: "ひみつの相談", text: "x", source: .said)])
+    var carried = Carried(KeptFiles(items: [item]), me: "a")
+    item.filed?.facts = []
+    carried.update(KeptFiles(items: [item]))
+    #expect(
+      !String(decoding: try JSONEncoder().encode(carried), as: UTF8.self).contains("ひみつ"))
+    try KeptFiles(items: [item]).comesBack(carried, "without the fact")
+  }
   @Test func manyPutInBetweenTheSameTwoStayInOrder() throws {
     var files = KeptFiles(items: [KeptItem(text: "a"), KeptItem(text: "b")])
     var carried = Carried(files, me: "a")
@@ -231,6 +245,22 @@ struct CarryingTests {
     }
     #expect(files("2.50 USD", 3, []).differences(from: files("2.5 USD", 0, nil)) == [:])
     #expect(files("2.50 USD", 25, []).differences(from: files("2.5 USD", 0, nil)).count == 1)
+  }
+
+  @Test func aNumberIsTheSameHoweverItsZerosAreWritten() {
+    let fields = [Field(name: "数", type: .number), Field(name: "言葉", type: .text)]
+    let book = Notebook(name: "本", isMoney: false, fields: fields)
+    let entry = Entry(
+      notebook: book.id,
+      values: [
+        fields[0].id: .init(text: "1.50", source: .said),
+        fields[1].id: .init(text: "1.50", source: .said),
+      ])
+    let files = KeptFiles(notebooks: NotebooksFile(books: [book], entries: [entry]))
+    #expect(files.differences(from: Carried(files, me: "a").files()) == [:])
+    var other = files
+    other.notebooks.entries[0].values[fields[1].id]?.text = "1.5"
+    #expect(files.differences(from: other) == ["entries.values": 1])
   }
 
   // MARK: Made up

@@ -1,4 +1,5 @@
 #if TESTFLIGHT
+  import Assistant
   import Foundation
   import Kept
 
@@ -9,7 +10,9 @@
     private let keeper = BookKeeper(folder: .applicationSupportDirectory)
     private var isOwed = false
     private var work: Task<Void, Never>?
-    private var logged: (at: Date, differences: [String: Int])?
+    private var logged: (at: Date, outcome: Outcome)?
+
+    private enum Outcome: Equatable { case compared([String: Int]), failed }
 
     func opened() { keepUp() }
     func saved(_ name: String) { if BookKeeper.names.contains(name) { keepUp() } }
@@ -32,17 +35,19 @@
       let clock = ContinuousClock(), began = clock.now
       do {
         let found = try await keeper.keepUp()
-        // The same outcome is told once a day.
-        if let logged, logged.differences == found.differences,
-          Calendar.current.isDateInToday(logged.at)
-        {
-          return
-        }
-        logged = (.now, found.differences)
+        guard isNews(.compared(found.differences)) else { return }
         Account.log.bookCompared(
           cards: found.cards, differences: found.differences,
           seconds: (clock.now - began) / .seconds(1))
-      } catch { Account.log.bookFailed(error) }
+      } catch { if isNews(.failed) { Account.log.bookFailed(error) } }
+    }
+    /// The same outcome is told once a day, and again when the app is started anew.
+    private func isNews(_ outcome: Outcome) -> Bool {
+      if let logged, logged.outcome == outcome, Calendar.current.isDateInToday(logged.at) {
+        return false
+      }
+      logged = (.now, outcome)
+      return true
     }
   }
 #endif

@@ -64,16 +64,11 @@ public nonisolated struct Carried: Codable, Equatable, Sendable {
     var new = Wanted(me: book.me, old: old)
     new.carry(files)
     (looks, calls, isInside, deeds) = (new.looks, new.calls, new.isInside, files.projects.deeds)
-    // One that moved is written anew, or the book would work out for each who sees it.
-    let moved = new.values.filter { id, values in
-      old[id].map { $0[.home] != values[.home] } ?? false
-    }
-    book.discard(Set(old.keys.filter { new.values[$0] == nil }).union(moved.keys))
-    for (id, values) in new.values.sorted(by: { $0.key < $1.key }) {
-      let before = moved[id] == nil ? old[id]?.values ?? [:] : [:]
-      var changes = values.filter { before[$0.key] != $0.value }.mapValues(Optional.some)
-      for slot in before.keys where values[slot] == nil { changes[slot] = .some(nil) }
-      if !changes.isEmpty { book.set(id, changes) }
+    // One that changed is written anew, so that not even the name of what was on it is left.
+    let changed = new.values.filter { old[$0.key]?.values != $0.value }
+    book.discard(Set(old.keys.filter { new.values[$0] == nil || changed[$0] != nil }))
+    for (id, values) in changed.sorted(by: { $0.key < $1.key }) {
+      book.set(id, values.mapValues(Optional.some))
     }
   }
 
@@ -92,6 +87,8 @@ public nonisolated struct Carried: Codable, Equatable, Sendable {
 
   /// The words as an amount, a number, a day or a time, where they are nothing but that. Any others stay as they are.
   static func read(_ words: String, isNumber: Bool = false) -> Cards.Value {
+    // What follows would be taken for the clocks a time is on.
+    guard !words.contains("|") else { return .text(words) }
     // Of a day only the whole one, since 1200 is no year.
     let kinds =
       ["money", "moment"] + (words.utf8.count == 10 ? ["day"] : [])

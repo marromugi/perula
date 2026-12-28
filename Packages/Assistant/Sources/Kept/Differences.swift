@@ -50,7 +50,7 @@ extension KeptFiles {
     return (a as? any Equatable).map { isSame($0) } ?? false
   }
 
-  /// An amount says the same without the zeros around it, a list with nothing in it no more than no list, and of the
+  /// An amount or a number says the same without the zeros around it, a list with nothing in it no more than no list, and of the
   /// day of a project only the day was ever the person's to choose.
   private nonisolated var evened: KeptFiles {
     var files = self
@@ -64,18 +64,22 @@ extension KeptFiles {
       project.day = project.day.map { KeptItem.calendar.startOfDay(for: $0) }
       return project
     }
+    let numbers = Set(notebooks.books.flatMap(\.fields).filter { $0.type == .number }.map(\.id))
     files.notebooks.entries = notebooks.entries.map { entry in
       var entry = entry
       if entry.items == [] { entry.items = nil }
       if entry.split == [] { entry.split = nil }
-      entry.values = entry.values.mapValues {
-        Value(text: Self.evened($0.text), source: $0.source)
+      for (field, value) in entry.values {
+        entry.values[field]?.text = Self.evened(value.text, isNumber: numbers.contains(field))
       }
       return entry
     }
     return files
   }
-  private nonisolated static func evened(_ text: String) -> String {
-    Money(text).map { "\($0.amount) \($0.currency)" } ?? text
+  private nonisolated static func evened(_ text: String, isNumber: Bool = false) -> String {
+    if isNumber, case .number(let number, _) = Carried.read(text, isNumber: true) {
+      return "\(number)"
+    }
+    return Money(text).map { "\($0.amount) \($0.currency)" } ?? text
   }
 }

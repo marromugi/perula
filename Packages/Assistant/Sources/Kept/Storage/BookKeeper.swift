@@ -8,6 +8,8 @@ public nonisolated struct BookKeeper: Sendable {
     /// As `KeptFiles.differences` counts them.
     public var differences: [String: Int]
   }
+  /// A file is gone whose things are in the book. The app moves away what it can't read, and never deletes one.
+  public struct IsMissing: Error {}
   /// The files the book is made of.
   public static let names: Set<String> = ["kept", "projects", "notebooks", "arrivals", "places"]
 
@@ -17,14 +19,22 @@ public nonisolated struct BookKeeper: Sendable {
 
   private func file(_ name: String) -> URL { folder.appending(path: "\(name).json") }
 
-  /// Throws where a file is there and can't be read, as before the first unlock after a restart, and writes nothing.
+  /// Throws where a file is there and can't be read, as before the first unlock after a restart, or is gone. Then
+  /// nothing is written.
   @concurrent public func keepUp() async throws -> Comparison {
-    let files = KeptFiles(
-      items: try read("kept") ?? [], projects: try read("projects") ?? ProjectsFile(),
-      notebooks: try read("notebooks") ?? NotebooksFile(),
-      arrivals: try (read("arrivals") as ArrivalsFile?)?.arrivals ?? [],
-      places: try read("places") ?? [])
     var carried = try book() ?? Carried()
+    let last = carried.files()
+    let files = KeptFiles(
+      items: try read("kept", orNone: last.items.isEmpty) ?? [],
+      projects: try read(
+        "projects", orNone: last.projects.projects.isEmpty && last.projects.deeds.isEmpty)
+        ?? ProjectsFile(),
+      notebooks: try read(
+        "notebooks", orNone: last.notebooks.books.isEmpty && last.notebooks.entries.isEmpty)
+        ?? NotebooksFile(),
+      arrivals: try (read("arrivals", orNone: last.arrivals.isEmpty) as ArrivalsFile?)?.arrivals
+        ?? [],
+      places: try read("places", orNone: last.places.isEmpty) ?? [])
     let before = carried
     carried.update(files)
     let written = try JSONEncoder().encode(carried)
@@ -35,8 +45,12 @@ public nonisolated struct BookKeeper: Sendable {
       cards: now.book.reading().cards.count, differences: files.differences(from: now.files()))
   }
 
-  private func read<T: Decodable>(_ name: String) throws -> T? {
-    try data(name).map { try JSONDecoder().decode(T.self, from: $0) }
+  private func read<T: Decodable>(_ name: String, orNone mayBeMissing: Bool) throws -> T? {
+    guard let data = try data(name) else {
+      if mayBeMissing { return nil }
+      throw IsMissing()
+    }
+    return try JSONDecoder().decode(T.self, from: data)
   }
   /// Nothing where the book is broken: it is made anew from the files.
   private func book() throws -> Carried? {

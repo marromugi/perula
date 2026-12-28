@@ -47,6 +47,40 @@ final class BookKeeperTests {
     let now = try JSONDecoder().decode(Carried.self, from: Data(contentsOf: file("book")))
     #expect(now.book.me == me && now.files().items == items)
   }
+  @Test func itIsMadeOfEveryFileTheCardsAreIn() {
+    #expect(BookKeeper.names == ["kept", "projects", "notebooks", "arrivals", "places"])
+  }
+  @Test func aBookThatSaysTheSameIsNotWrittenAgain() async throws {
+    try putStoredFiles()
+    _ = try await keeper.keepUp()
+    let long = Date(timeIntervalSinceReferenceDate: 0)
+    try FileManager.default.setAttributes(
+      [.modificationDate: long], ofItemAtPath: file("book").path)
+    _ = try await keeper.keepUp()
+    let now = try FileManager.default.attributesOfItem(atPath: file("book").path)
+    #expect(now[.modificationDate] as? Date == long)
+  }
+  /// The app moves a file it can't read away.
+  @Test(arguments: BookKeeper.names.sorted())
+  func aFileThatWasMovedAwayTakesNothingOutOfTheBook(_ name: String) async throws {
+    try putStoredFiles()
+    _ = try await keeper.keepUp()
+    try FileManager.default.moveItem(at: file(name), to: file("\(name)-unread-1"))
+    let before = try files()
+    await #expect(throws: BookKeeper.IsMissing.self) { try await keeper.keepUp() }
+    #expect(try files() == before)
+  }
+  /// A folder stands in for a file that is there and gives nothing, as while the iPhone is locked.
+  @Test(arguments: BookKeeper.names.sorted() + ["book"])
+  func aFileThatGivesNothingIsNotTakenForNone(_ name: String) async throws {
+    if name != "book" {
+      try putStoredFiles()
+      try FileManager.default.removeItem(at: file(name))
+    }
+    try FileManager.default.createDirectory(at: file(name), withIntermediateDirectories: true)
+    await #expect(throws: CocoaError.self) { try await keeper.keepUp() }
+    #expect(name == "book" || !FileManager.default.fileExists(atPath: file("book").path))
+  }
   @Test func nothingKeptIsNothingToTell() async throws {
     #expect(try await keeper.keepUp() == .init(cards: 0, differences: [:]))
   }
