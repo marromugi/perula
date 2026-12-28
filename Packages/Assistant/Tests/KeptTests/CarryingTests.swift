@@ -169,6 +169,10 @@ struct CarryingTests {
     files.items.insert(KeptItem(text: "新しい"), at: 0)
     carried.update(files)
     #expect(try words(carried) == words(before) + 1)
+    // So is one put in between two.
+    files.items.insert(KeptItem(text: "間"), at: 2)
+    carried.update(files)
+    #expect(try words(carried) == words(before) + 2)
     try files.comesBack(carried, "put in")
   }
   @Test func nothingIsLeftOfWhatWasTakenOut() throws {

@@ -81,7 +81,7 @@ private nonisolated struct Rebuilding {
     var item = KeptItem(
       id: id, at: at, link: link(card["リンク"]), text: words(card["本文"]), note: words(card["メモ"]),
       preview: look.preview, pictures: pictures(card), state: look.state, finding: look.finding,
-      shops: now.cards(in: card.id).filter { $0[.kind] == .text("店") }.compactMap(shop))
+      shops: now.cards(in: card.id).compactMap(shop))
     if let project = self.id(card[.home]) {
       item.filed = Filed(project: project, kind: words(card["分類"]), facts: facts(card))
     }
