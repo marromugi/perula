@@ -1,44 +1,74 @@
 import { fieldsFor } from './perula.mjs';
 
+const DAYS = ['月', '火', '水', '木', '金', '土', '日'];
+
 export const SHOW = {
   name: 'show',
-  description: `返事の下に画面を出す。並べる、比べる、選ぶ、直す時に使う。一言で済む返事には使わない。カードは id だけを渡す。名前、日付の書き方、並び順、開く操作は iPhone が付ける。画面に出したことは、文で繰り返さない。
-blocks:
-{type:"cards", ids:[...], as?:"list"|"table"|"calendar", fields?:[見せる項目], pick?:"one"|"many"} カードを並べる。本人が選ぶなら pick
-{type:"edit", id, fields:[直せる項目]} いまあるカードの項目を、その場で直せる欄にする。直すと iPhone が保存する
-{type:"new", kind, name?, in?, fields:{項目: 初めの値か null}} 新しいカードを、本人が確かめて足す欄
+  description: `言葉と部品を並べて返事をする。見た方が早いもの、選ぶもの、直すものがある時だけ使う。出すと返事はそこで終わるので、調べることは先に済ませる。
+blocks に並べた順に出る。題は付けない。
+{type:"words", text} 言葉。部品の前か後に、ひとこと
+使える部品:
+{type:"cards", ids:[...], fields?:[見せる項目]} カードを並べる。名前、写真、日付の書き方、絵文字、開く操作は iPhone が付ける。日時のあるカードは早い順に並ぶ
+{type:"places", names:[...]} nearby() で見つけた店を並べる。歩く時間は iPhone が付ける
+{type:"times", items:[{at:"10:05", label, note?}]} 時刻の順に並べる
 {type:"bars", items:[{label, value}], unit?} 量を比べる
-{type:"text", text}
-ids と items には、run で perula.keep(名前, 値) した値を {"$from":"名前"} で差し込める。`,
-  input_schema: { type: 'object', properties: { title: { type: 'string' }, blocks: { type: 'array', items: { type: 'object' } } }, required: ['blocks'] },
+{type:"weather", from, to} 天気。from と to は日付
+{type:"check", items:["…"]} 印を付けられる一覧
+{type:"choice", options:["…"], many?:true} 選んでもらう。押すと、その言葉が返事になる
+{type:"edit", id, fields:[...]} いまあるカードの項目を、その場で直せる欄にする
+{type:"new", kind, name, in?, fields} 新しいカードを、本人が直してから入れる欄
+{type:"split", in: ノートの id, items:[{name, amount, who:"me"|"both"|人の id}]} 誰の分かを 1 つずつ直せる一覧。合計は iPhone が出す
+{type:"routine", title, days:["木"], time:"21:00"} 定期的に知らせる頼みごとを、本人が直してから頼む欄
+{type:"memories", ids:[...]} 覚えていること。1 つずつ忘れさせられる
+{type:"location"} 「現在地を使う」ボタン。押すと iOS が許可を聞く
+edit、new、split、routine は、本人が押した時に iPhone が保存する。出しただけでは何も変わっていない。`,
+  input_schema: { type: 'object', properties: { blocks: { type: 'array', items: { type: 'object', properties: { type: { type: 'string' } }, required: ['type'] } } }, required: ['blocks'] },
 };
 
-const bind = (value, kept) => {
-  if (Array.isArray(value)) return value.map((item) => bind(item, kept));
-  if (value === null || typeof value !== 'object') return value;
-  if (typeof value.$from === 'string') { if (!(value.$from in kept)) throw new Error(`${value.$from} は残されていません`); return kept[value.$from]; }
-  return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, bind(item, kept)]));
-};
+const strings = (value) => Array.isArray(value) && value.length > 0 && value.every((item) => typeof item === 'string' && item !== '');
+const day = (value) => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value);
 const when = (card) => card.fields.日時 ?? card.fields.日付 ?? card.fields.期限 ?? '9999';
 
 /** iPhone の役目。形を確かめ、名前と値を引き、並べる。 */
-export function drawScreen(input, { world, kept }) {
-  const screen = bind(input, kept);
-  if (!Array.isArray(screen.blocks) || screen.blocks.length === 0) throw new Error('blocks が要ります');
-  const card = (id) => world.cards.find((c) => c.id === id) ?? (() => { throw new Error(`${JSON.stringify(id)} というカードはありません。ids には id の文字だけを入れてください`); })();
+export function drawScreen(input, world) {
+  if (!Array.isArray(input.blocks) || input.blocks.length === 0) throw new Error('blocks が要ります');
+  if (input.blocks.every((block) => block?.type === 'words')) throw new Error('言葉だけなら、show を使わずに書いてください');
+  const card = (id) => world.cards.find((c) => c.id === id) ?? (() => { throw new Error(`${JSON.stringify(id)} というカードはありません`); })();
   const check = (names, on) => { const known = fieldsFor(world, on); for (const name of names) if (name !== 'name' && !known[name]) throw new Error(`「${name}」という項目はありません`); };
-  const drawn = screen.blocks.map((block, i) => {
-    if (block?.type === 'text' && typeof block.text === 'string') return block;
-    if (block?.type === 'bars' && Array.isArray(block.items) && block.items.length > 0 && block.items.every((x) => typeof x?.label === 'string' && typeof x?.value === 'number')) return { ...block, items: block.items.toSorted((a, b) => b.value - a.value) };
-    if (block?.type === 'cards' && Array.isArray(block.ids) && block.ids.length > 0) {
-      const cards = block.ids.map(card);
-      for (const c of cards) check(block.fields ?? [], c);
-      const sorted = cards.every((c) => when(c) === '9999') ? cards : cards.toSorted((a, b) => when(a).localeCompare(when(b)));
-      return { ...block, ids: sorted.map((c) => c.id), names: sorted.map((c) => c.name) };
-    }
-    if (block?.type === 'edit' && Array.isArray(block.fields) && block.fields.length > 0) { const c = card(block.id); check(block.fields, c); return { ...block, names: [c.name], values: block.fields.map((name) => c.fields[name] ?? null) }; }
-    if (block?.type === 'new' && block.fields && typeof block.fields === 'object') { check(Object.keys(block.fields), { kind: block.kind, in: block.in ?? null, also: [] }); return block; }
-    throw new Error(`blocks[${i}] の形が違います`);
-  });
-  return { ...screen, blocks: drawn };
+  const DRAW = {
+    words: (b) => typeof b.text === 'string' && b.text.trim() !== '' ? b : null,
+    cards(b) {
+      if (!strings(b.ids)) return null;
+      const cards = b.ids.map(card);
+      for (const c of cards) check(b.fields ?? [], c);
+      const sorted = cards.every((c) => when(c) === '9999') ? cards : cards.toSorted((x, y) => when(x).localeCompare(when(y)));
+      return { ...b, ids: sorted.map((c) => c.id), names: sorted.map((c) => c.name) };
+    },
+    places(b) {
+      if (!strings(b.names)) return null;
+      const places = b.names.map((name) => world.around.find((p) => p.name === name) ?? (() => { throw new Error(`${name} は、近くの店にありません`); })());
+      return { ...b, minutes: world.location === 'using' ? places.map((p) => p.minutes) : null };
+    },
+    times: (b) => Array.isArray(b.items) && b.items.length > 0 && b.items.every((x) => /^\d{1,2}:\d{2}$/.test(x?.at) && typeof x.label === 'string') ? b : null,
+    bars: (b) => Array.isArray(b.items) && b.items.length > 0 && b.items.every((x) => typeof x?.label === 'string' && typeof x.value === 'number') ? b : null,
+    weather: (b) => day(b.from) && day(b.to) ? { ...b, days: Object.entries(world.weather).filter(([d]) => d >= b.from && d <= b.to) } : null,
+    check: (b) => strings(b.items) ? b : null,
+    choice: (b) => strings(b.options) && b.options.length > 1 ? b : null,
+    edit(b) { if (!strings(b.fields)) return null; const c = card(b.id); check(b.fields, c); return { ...b, name: c.name, values: b.fields.map((name) => c.fields[name] ?? null) }; },
+    new(b) { if (typeof b.kind !== 'string' || typeof b.name !== 'string') return null; if (b.in) card(b.in); check(Object.keys(b.fields ?? {}), { kind: b.kind, in: b.in ?? null, also: [] }); return b; },
+    split(b) {
+      if (!Array.isArray(b.items) || b.items.length === 0 || !b.items.every((x) => typeof x?.name === 'string' && typeof x.amount === 'number' && ['me', 'both', ...(card(b.in).people ?? [])].includes(x.who))) return null;
+      const sum = (who) => b.items.reduce((all, x) => all + (x.who === who ? x.amount : x.who === 'both' ? x.amount / 2 : 0), 0);
+      return { ...b, sums: Object.fromEntries(['me', ...card(b.in).people].map((who) => [who, sum(who)])) };
+    },
+    routine: (b) => typeof b.title === 'string' && strings(b.days) && b.days.every((d) => DAYS.includes(d)) && /^\d{2}:\d{2}$/.test(b.time) ? b : null,
+    memories(b) { if (!strings(b.ids)) return null; return { ...b, texts: b.ids.map((id) => world.memories.find((m) => m.id === id)?.text ?? (() => { throw new Error(`${id} という覚えはありません`); })()) }; },
+    location: (b) => b,
+  };
+  return { blocks: input.blocks.map((block, i) => {
+    if (!Object.hasOwn(DRAW, block?.type)) throw new Error(`blocks[${i}]: 「${block?.type}」という部品はありません`);
+    const drawn = DRAW[block.type](block);
+    if (!drawn) throw new Error(`blocks[${i}]: ${block.type} の形が違います`);
+    return drawn;
+  }) };
 }

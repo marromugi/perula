@@ -103,6 +103,43 @@ export function openPerula(world) {
       if (!x.at || !y.at) throw new PerulaError('場所の分からないカードです');
       return Math.round(Math.hypot(x.at[0] - y.at[0], x.at[1] - y.at[1]));
     },
+    /** 絵文字を付けた人か、絵文字で絞る。 */
+    reacted({ by, emoji } = {}) {
+      return world.cards.filter((c) => {
+        const all = (c.reactions ?? []).filter((r) => emoji === undefined || r.emoji === emoji);
+        return all.length > 0 && [by ?? []].flat().every((who) => all.some((r) => r.who === who));
+      }).map(out);
+    },
+    remember({ id, about, text, ...rest }) {
+      if (Object.keys(rest).length > 0 || typeof text !== 'string' || text === '') throw new PerulaError('remember には {id?, about, text} を渡してください');
+      const old = id === undefined ? null : world.memories.find((m) => m.id === id);
+      if (id !== undefined && !old) throw new PerulaError(`${id} という覚えはありません`);
+      if (old) { old.text = text; return { ...old }; }
+      if (!['ノート', '人', 'もの', '場所'].includes(get(about).kind)) throw new PerulaError('about は me か、ノート、人、もの、場所の id です');
+      const made = { id: `mem${world.memories.length + 1}`, about, text };
+      world.memories.push(made);
+      return { ...made };
+    },
+    forget(id) {
+      if (!world.memories.some((m) => m.id === id)) throw new PerulaError(`${id} という覚えはありません`);
+      world.memories = world.memories.filter((m) => m.id !== id);
+      return { forgot: id };
+    },
+    routines: () => structuredClone(world.routines),
+    stopRoutine(id) {
+      if (!world.routines.some((r) => r.id === id)) throw new PerulaError(`${id} という定期の頼みごとはありません`);
+      world.routines = world.routines.filter((r) => r.id !== id);
+      return { stopped: id };
+    },
+    weather(from, to = from) {
+      return Object.entries(world.weather).filter(([day]) => day >= from && day <= to).map(([day, [sky, high]]) => ({ day, sky, high }));
+    },
+    nearby() {
+      if (world.location === 'ask') return { permission: 'まだ聞いていない', places: [] };
+      if (world.location === 'denied') return { permission: '許可しない', places: [] };
+      if (world.location === 'rough') return { permission: 'だいたいの場所だけ', places: world.around.map(({ minutes, ...place }) => place) };
+      return { permission: '許可', places: structuredClone(world.around) };
+    },
     visits: ({ from, to } = {}) => structuredClone(world.stays.filter((s) => (!from || s.from >= from) && (!to || s.from.slice(0, to.length) <= to))),
   };
 }
