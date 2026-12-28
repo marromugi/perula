@@ -19,6 +19,13 @@ public struct Slot: Hashable, Sendable {
   /// Another card it is shown in as well. The value is its place in the order there.
   public static func shown(in note: Card.ID) -> Slot { Slot("shown", note) }
 
+  /// Someone who sees a card, and what is in it.
+  public static func person(_ who: String) -> Slot { Slot("people", who) }
+  /// Whom alone it is for, wherever it is.
+  public static let onlyFor = Slot("onlyFor")
+  /// What decides who sees a card.
+  var isAboutSight: Bool { self == .home || self == .onlyFor || field == "people" }
+
   /// How the value of a slot is known.
   public static func source(of slot: Slot) -> Slot { Slot("source", slot.written) }
 

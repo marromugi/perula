@@ -3,14 +3,24 @@ import Together
 
 /// What an agent may do when nobody asked. What a person asked for is theirs, and goes through `set`.
 extension Book {
-  /// Fills what nobody spoke of. `read` is what it was worked out from.
+  /// Fills what nobody spoke of. `read` is what it was worked out from. Nothing is filled where someone sees it who does
+  /// not see all that was read, nor does an agent bring a card before more people: that is for the person to say.
   @discardableResult
   public mutating func fill(
     _ id: Card.ID, _ values: [Slot: Value], from read: [Card.ID] = [], at: Date = .now
   ) -> [Change] {
+    let now = reading()
+    var seenBy = now.others(id)
+    if case .card(let home) = values[.home] {
+      let there = now.others(home)
+      guard now.cards[now.id(of: id)] == nil || there.isSubset(of: seenBy) else { return [] }
+      seenBy.formUnion(there)
+    }
+    guard read.allSatisfy({ seenBy.isSubset(of: now.others($0)) }) else { return [] }
     let basis = read.compactMap { replica.items[$0].flatMap(Words.last) }.max()
-    // Only a person says that two are the same.
-    let fields = values.filter { $0.key != .same }.map { slot, value in
+    // Only a person says that two are the same, and who sees what.
+    let fields = values.filter { $0.key == .home || $0.key != .same && !$0.key.isAboutSight }.map {
+      slot, value in
       Words.byAgent(of: me, slot, value, basis: basis ?? Stamp(count: 0, by: ""))
     }
     let told = Dictionary(uniqueKeysWithValues: fields.map { ($0.0, Optional($0.1)) })

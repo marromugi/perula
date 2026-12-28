@@ -32,16 +32,17 @@ public struct Book: Codable, Equatable, Sendable {
   /// Nothing where a slot is emptied. A home inside the card itself is not taken.
   @discardableResult
   public mutating func set(_ id: Card.ID, _ values: [Slot: Value?], at: Date = .now) -> [Change] {
-    guard replica.items[id] != nil, values.keys.contains(.home) || hasSames else {
+    guard replica.items[id] != nil, values.keys.contains(where: \.isAboutSight) || hasSames else {
       return write(id, values, at)
     }
     let old = reading()
     let card = old.id(of: id)
     var values = values
     if case .card(let to)?? = values[.home], old.isIn(to, card) { values[.home] = nil }
-    let emptied = values.filter { $0.value == nil }
+    // Two that are the same stay in sight of the same people.
+    let forAll = values.filter { $0.value == nil || $0.key.isAboutSight }
     var changes = write(card, values, at)
-    for other in old.same(as: card) where other != card { changes += write(other, emptied, at) }
+    for other in old.same(as: card) where other != card { changes += write(other, forAll, at) }
     return changes + settle(old, [card], at)
   }
   @discardableResult
@@ -55,12 +56,15 @@ public struct Book: Codable, Equatable, Sendable {
     let changes = all.compactMap { replica.set($0, [Replica.gone: "1"], at: at) }
     return changes + settle(old, Set(all), at)
   }
-  /// The one is the same as the other. What both say is taken from the other.
+  /// The one is the same as the other. What both say is taken from the other. Not when more people see one of them:
+  /// what is written on what looks like the private one would be told.
   @discardableResult
   public mutating func join(_ id: Card.ID, with other: Card.ID, at: Date = .now) -> [Change] {
     let old = reading()
     let (from, to) = (old.id(of: id), old.id(of: other))
-    guard from != to, old.cards[from] != nil, old.cards[to] != nil else { return [] }
+    guard from != to, old.cards[from] != nil, old.cards[to] != nil,
+      old.others(from) == old.others(to)
+    else { return [] }
     let touched = Set([from, to] + old.cards(in: from).map(\.id) + old.cards(in: to).map(\.id))
     return write(from, [.same: .card(to)], at) + settle(old, touched, at)
   }
@@ -108,9 +112,11 @@ public struct Book: Codable, Equatable, Sendable {
   /// The cards at one moment, with who is in whom worked out once.
   public struct Reading: Sendable {
     public let cards: [Card.ID: Card]
-    private let homes: [Card.ID: Card.ID]
-    private let sames: [Card.ID: Card.ID]
-    private let inside: [Card.ID: [Card.ID]]
+    let homes: [Card.ID: Card.ID]
+    let sames: [Card.ID: Card.ID]
+    let inside: [Card.ID: [Card.ID]]
+    /// Who else sees each card.
+    let sight: [Card.ID: Set<String>]
 
     init(_ replica: Replica) {
       var cards: [Card.ID: Card] = [:]
@@ -120,7 +126,14 @@ public struct Book: Codable, Equatable, Sendable {
         cards[id] = Card(id: id, values: words[id]?.values ?? [:])
       }
       let own = words
-      let sames = Self.forest(.same, words, cards) { $0 }
+      let sight = Self.sight(cards, Self.forest(.home, words, cards) { $0 }, but: replica.me)
+      let sames = Self.forest(
+        .same, words,
+        cards.filter { id, card in
+          guard case .card(let to) = card[.same] else { return true }
+          return sight[id] == sight[to]
+        }, among: cards
+      ) { $0 }
       let first = { (id: Card.ID) in Self.end(of: id, sames) }
       // What only the other of two that are the same knows is not lost.
       for id in sames.keys.sorted() {
@@ -135,19 +148,32 @@ public struct Book: Codable, Equatable, Sendable {
         for note in card.all("shown").keys { inside[first(note), default: []].insert(id) }
       }
       for id in sames.keys { cards[id] = nil }
-      (self.cards, self.homes, self.sames) = (cards, homes, sames)
+      (self.cards, self.homes, self.sames, self.sight) = (cards, homes, sames, sight)
       self.inside = inside.mapValues { $0.sorted() }
+    }
+
+    /// Some of the cards, without the words that tell of any other.
+    init(_ all: Reading, only seen: Set<Card.ID>, _ isTold: (Slot, Value?) -> Bool) {
+      cards = all.cards.filter { seen.contains($0.key) }.mapValues { card in
+        Card(id: card.id, values: card.values.filter { isTold($0.key, $0.value) })
+      }
+      homes = all.homes.filter { seen.contains($0.key) && seen.contains($0.value) }
+      sames = all.sames.filter { seen.contains(all.id(of: $0.key)) }
+      inside = all.inside.filter { seen.contains($0.key) }.mapValues { $0.filter(seen.contains) }
+      sight = all.sight.filter { seen.contains(all.id(of: $0.key)) }
     }
 
     /// Follows the pointers from the oldest on. One that would close a circle is left out, as is one to a card that is
     /// gone, so that every card can be reached.
     private static func forest(
       _ slot: Slot, _ words: [Card.ID: Words], _ cards: [Card.ID: Card],
+      among all: [Card.ID: Card]? = nil,
       _ first: (Card.ID) -> Card.ID
     ) -> [Card.ID: Card.ID] {
       var parents: [Card.ID: Card.ID] = [:]
       let pointers = cards.values.compactMap { card -> (Stamp, Card.ID, Card.ID)? in
-        guard let word = words[card.id]?[slot], case .card(let to) = word.value, cards[to] != nil
+        guard let word = words[card.id]?[slot], case .card(let to) = word.value,
+          (all ?? cards)[to] != nil
         else { return nil }
         return (word.stamp, first(card.id), first(to))
       }

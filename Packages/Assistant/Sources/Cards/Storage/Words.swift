@@ -72,6 +72,14 @@ struct Words {
       "\(basis.count)|\(basis.by)|\(value.written)"
     )
   }
+  /// The slot a word is about, and its value, whoever said it.
+  static func about(_ written: String, _ text: String?) -> (slot: Slot, value: Value?) {
+    let slot = Slot(written: written)
+    guard slot.field == field else { return (slot, text.map(Value.init(written:))) }
+    let of = slot.key.split(separator: "#", maxSplits: 1).last.map(String.init) ?? ""
+    let value = text?.split(separator: "|", maxSplits: 2, omittingEmptySubsequences: false).last
+    return (Slot(written: of), value.map { Value(written: String($0)) })
+  }
   static func isByAgent(_ change: Change) -> Bool {
     change.fields.keys.allSatisfy { Slot(written: $0).field == field }
   }
