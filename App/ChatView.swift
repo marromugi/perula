@@ -194,7 +194,8 @@ private struct AnswerView: View {
               }.frame(maxWidth: .infinity, alignment: .leading)
             }
           }
-          .disabled(!isLive).opacity(isLive ? 1 : 0.6)
+          // What it moves or renames would take the talk from under the answer.
+          .disabled(!isLive || chat.isThinking).opacity(isLive ? 1 : 0.6)
           .transition(.blurReplace.combined(with: .offset(y: 14)))
         }
       }

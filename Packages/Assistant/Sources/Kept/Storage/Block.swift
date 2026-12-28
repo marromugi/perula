@@ -86,7 +86,7 @@ public nonisolated enum Block: Codable, Equatable, Sendable {
     case .times(let items):
       "[見せた流れ: \(items.map { "\($0.at) \($0.label)" }.joined(separator: "、"))]"
     case .bars(let items, let unit):
-      "[見せた量: \(items.map { "\($0.label) \($0.value.formatted(.number.grouping(.never).locale(Locale(identifier: "en_US_POSIX"))))\(unit ?? "")" }.joined(separator: "、"))]"
+      "[見せた量: \(items.map { "\($0.label) \($0.value.formatted(.number.locale(Locale(identifier: "en_US_POSIX"))))\(unit ?? "")" }.joined(separator: "、"))]"
     case .check(let items, let ticked):
       "[見せた一覧: \(items.enumerated().map { ticked.contains($0) ? "\($1)(済み)" : $1 }.joined(separator: "、"))]"
     case .choice(let options): "[選んでもらうもの: \(options.joined(separator: "、"))]"

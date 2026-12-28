@@ -71,7 +71,7 @@ public struct Telling {
   public static func unseen(_ permits: Permits) -> String {
     let kinds: [(Permits.Kind, String)] = [(.records, "ノートの記録"), (.todos, "頼みごとと、その予定")]
     let closed = kinds.filter { permits.may($0.0) != true }.map(\.1)
-    return "カレンダーと、行った所は、ここからは見えない。見せる設定も、まだない。"
+    return "カレンダーと、行った所は、この会話からは見えない。設定を変えても、まだ見えない。"
       + (closed.isEmpty ? "" : "本人が見せていないもの: \(closed.joined(separator: "、"))。")
       + "見えないものは、ないとは言わずに、見えないと言う。"
   }

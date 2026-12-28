@@ -44,7 +44,9 @@ struct TellingTests {
         shop.id: .init(text: "麺屋", source: .written), sum.id: .init(text: "980 JPY", source: .said),
         gone.id: .init(text: "かくした", source: .said),
       ], wordsInPicture: "レシートの字",
-      items: [.init(id: "i1", name: "ラーメン", price: 980)],
+      items: [
+        .init(id: "i1", name: "ラーメン", price: 900), .init(id: "i2", name: "たまご", price: 80),
+      ],
       split: [.init(name: "ゆき", amount: 490)], project: trip.id)
   }
   private var book: Book.Reading {
@@ -85,7 +87,7 @@ struct TellingTests {
     #expect(told().contains("ノートの記録") && told().contains("頼みごと"))
     #expect(told(.records).contains("頼みごと") && !told(.records).contains("ノートの記録"))
     #expect(!told(.records, .todos).contains("見せていない"))
-    #expect(told(.records, .todos).contains("カレンダーと、行った所"))
+    #expect(told(.records, .todos).contains("カレンダーと、行った所は、この会話からは見えない。設定を変えても"))
   }
 
   /// A card that is not told of leaves no trace on the others.
@@ -113,7 +115,12 @@ struct TellingTests {
     let all = telling(.collected, .records)
     let card = try #require(all.cards.first { $0.kind == "記録" })
     #expect(card.fields["店"] == .words("麺屋") && card.fields["合計"] == .money(980, "JPY"))
-    #expect(card.fields["明細"] == .list([.parts(["名前": .words("ラーメン"), "額": .number(980)])]))
+    #expect(
+      card.fields["明細"]
+        == .list([
+          .parts(["名前": .words("ラーメン"), "額": .number(900)]),
+          .parts(["名前": .words("たまご"), "額": .number(80)]),
+        ]))
     #expect(card.fields["分担"] == .list([.parts(["人": .words("ゆき"), "額": .number(490)])]))
     #expect(card.shown == [trip.id.uuidString])
     let note = try #require(all.cards.first { $0.name == "家計簿" })
@@ -186,7 +193,7 @@ struct TellingTests {
   }
 
   @Test func aToDoIsToldOnlyWithAYesToToDos() {
-    let todo = Arrival(id: Self.id(50), title: "牛乳", kept: ramen.id)
+    let todo = Arrival(id: Self.id(50), title: "牛乳", kept: ramen.id, project: trip.id)
     let book = Carried(
       [ramen], ProjectsFile(projects: [trip]), NotebooksFile(), [todo], [], me: "a"
     ).book.reading()
@@ -329,6 +336,7 @@ struct DoingsTests {
 
   @Test mutating func showsWhatAMemorySaidBefore() {
     doings.take([Self.remember("a", "xx")])
+    #expect(!doings.isEmpty)
     #expect(
       doings.show([.memories([.init(id: "a", text: "xx"), .init(id: "b", text: "y")])]) == [
         .memories([.init(id: "a", text: "xx", was: "x"), .init(id: "b", text: "y")])

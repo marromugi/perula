@@ -170,18 +170,22 @@ import SwiftUI
     (spots, colors) = ([:], [:])
   }
   func widen() {
-    stop()
-    withAnimation(.spring(duration: 0.6, bounce: 0.14)) {
+    turn {
       receipt = nil; isWide = true; (spots, colors) = ([:], [:])
     }
   }
   func startAnew() {
-    // What the last question changed is still to be seen, and the talk it was in goes.
+    turn {
+      talks[key] = nil; (offers, spots, colors) = ([:], [:], [:]); greet()
+    }
+  }
+  /// Turns to another talk. What the last question changed is told of there, where the person looks from then on.
+  private func turn(_ change: () -> Void) {
     let last = desk
     desk = nil
     stop()
     withAnimation(.smooth) {
-      talks[key] = nil; (offers, spots, colors) = ([:], [:], [:]); greet()
+      change()
       desk = last
       confess()
     }

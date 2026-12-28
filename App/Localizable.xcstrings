@@ -4723,8 +4723,8 @@
     "sending.plans.note" : {
       "extractionState" : "manual",
       "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "When you ask about your plans, only the ones the answer needs." } },
-        "ja" : { "stringUnit" : { "state" : "translated", "value" : "会話で予定を聞いた時に、答えに要る予定だけ。" } }
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "When you ask about your plans in Conversation, from the menu, only the ones the answer needs." } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "メニューの「会話」で予定を聞いた時に、答えに要る予定だけ。" } }
       }
     },
     "sending.receipts" : {
