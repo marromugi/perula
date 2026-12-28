@@ -228,12 +228,14 @@ struct Changing {
   }
   @Test func whatIsForgottenIsAsIfItHadNeverBeen() throws {
     var a = Replica(me: "a")
-    a.unsay(try #require(a.set("i", ["n": "1"])))
+    let first = a.set("i", ["n": "1"])
+    a.unsay(try #require(first))
     a.forget("i")
     #expect(a.items["i"] == nil && a.unsaid("i").isEmpty)
-    #expect(a.set("i", ["n": nil]) == nil)
-    let again = try #require(a.set("i", ["n": "2"]))
-    #expect(again.stamp == Stamp(count: 2, by: "a"))
+    let none = a.set("i", ["n": nil])
+    #expect(none == nil)
+    let again = a.set("i", ["n": "2"])
+    #expect(again?.stamp == Stamp(count: 2, by: "a"))
   }
 }
 
