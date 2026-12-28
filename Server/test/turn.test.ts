@@ -129,6 +129,27 @@ describe("a step of an answer", () => {
     expect(await response.text()).toBe("");
   });
 
+  it("gives back Claude's thinking as it was, and no words that say nothing", async () => {
+    const thinking = { type: "thinking", thinking: "", signature: "印" };
+    const hidden = { type: "redacted_thinking", data: "暗号" };
+    const { made } = await take(new Phone(), {
+      said: steps([{ block: thinking }, { block: hidden }, { text: " \n" }, RUN]),
+    });
+    expect(JSON.parse(made ?? "")).toEqual([
+      thinking,
+      hidden,
+      expect.objectContaining({ type: "tool_use", name: "run" }),
+    ]);
+  });
+
+  it.each([
+    ["a tool the iPhone doesn't have", [RUN, { tool: "find", input: {} }]],
+    ["more calls than it may answer", Array.from({ length: 21 }, () => RUN)],
+  ])("has neither calls nor an end with %s", async (_, step) => {
+    const response = await new Phone().call("POST", "/v1/turns", question({ said: steps(step) }));
+    expect(await response.text()).toBe("");
+  });
+
   it("logs nothing of what was said or found", async () => {
     const lines: unknown[] = [];
     vi.spyOn(console, "log").mockImplementation((line) => lines.push(line));
@@ -155,6 +176,26 @@ describe("what an iPhone may send", () => {
   ])("is not %s", async (_, step) => {
     const response = await new Phone().call("POST", "/v1/turns", question({ steps: [step] }));
     expect(response.status).toBe(400);
+  });
+
+  it.each([
+    ["the overview", { overview: "あ".repeat(20_001) }],
+    ["what a script gave", { output: "あ".repeat(20_001) }],
+    ["the years", { askedAt: "9999-12-31T23:59:59-12:00" }],
+  ])("is not more than %s may be", async (_, { output, ...given }: Record<string, string>) => {
+    const steps = output
+      ? [{ made: JSON.stringify([call]), results: [{ ...result, output }] }]
+      : [];
+    const response = await new Phone().call("POST", "/v1/turns", question({ ...given, steps }));
+    expect(response.status).toBe(400);
+  });
+
+  it("is not paid for by a message with the same id", async () => {
+    const phone = new Phone();
+    const id = crypto.randomUUID();
+    for (const each of [id, crypto.randomUUID(), crypto.randomUUID()])
+      await (await phone.send("予定", each)).text();
+    expect((await phone.call("POST", "/v1/turns", question({ id }))).status).toBe(429);
   });
 
   it("counts as one message with all of its steps, which come to an end", async () => {

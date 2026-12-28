@@ -1,6 +1,6 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { momentIn } from "../clock";
-import { type MadeStep, MOST_STEPS, type Turned, type TurnInput } from "../contract";
+import { type MadeStep, MOST_CALLS, MOST_STEPS, type Turned, type TurnInput } from "../contract";
 import { instructionsFor } from "./instructions";
 import { TOOLS } from "./tools";
 
@@ -38,7 +38,7 @@ export async function* turn(
   }
   const { content, usage, stop_reason: stopped, model: answered } = await stream.finalMessage();
   const made = content.flatMap(kept);
-  const calls = made.filter((block) => block.type === "tool_use");
+  const calls = made.flatMap((block) => (block.type === "tool_use" ? [toolCall(block)] : []));
   console.log(
     JSON.stringify({
       event: "turned",
@@ -52,21 +52,26 @@ export async function* turn(
       stopped,
     }),
   );
+  const known = calls.filter((call) => call !== undefined);
   const isWhole =
-    stopped === "tool_use" ? calls.length > 0 : stopped === "end_turn" && made.some(isSaid);
+    stopped === "tool_use"
+      ? known.length > 0 && known.length === calls.length && calls.length <= MOST_CALLS
+      : stopped === "end_turn" && calls.length === 0 && made.some(({ type }) => type === "text");
   if (!isWhole) return;
-  for (const { id, name, input: given } of calls) {
-    if (name === "run" || name === "show")
-      yield { type: "call", id, name, input: JSON.stringify(given) };
-  }
+  yield* known;
   yield { type: "end", made: JSON.stringify(made) };
 }
 
-const isSaid = (block: MadeStep[number]) => block.type === "text" && block.text.trim() !== "";
+/** Nothing for a tool that the iPhone doesn't have. */
+function toolCall({ id, name, input }: Extract<MadeStep[number], { type: "tool_use" }>) {
+  if (name !== "run" && name !== "show") return undefined;
+  return { type: "call", id, name, input: JSON.stringify(input) } as const;
+}
 
 /** Only what Claude takes back. */
 function kept(block: Anthropic.ContentBlock): MadeStep {
-  if (block.type === "text") return block.text === "" ? [] : [{ type: "text", text: block.text }];
+  if (block.type === "text")
+    return block.text.trim() === "" ? [] : [{ type: "text", text: block.text }];
   if (block.type === "thinking")
     return [{ type: "thinking", thinking: block.thinking, signature: block.signature }];
   if (block.type === "redacted_thinking") return [{ type: "redacted_thinking", data: block.data }];

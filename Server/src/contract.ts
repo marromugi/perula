@@ -685,11 +685,12 @@ export type MadeStep = z.infer<typeof MadeStep>;
 
 /** After this many the answer has to come. */
 export const MOST_STEPS = 8;
+export const MOST_CALLS = 20;
 const Step = z
   .object({
-    made: written(MadeStep, 60_000).openapi({
+    made: written(MadeStep, 100_000).openapi({
       type: "string",
-      maxLength: 60_000,
+      maxLength: 100_000,
       description: "What the step before ended with, as it came",
     }),
     results: z
@@ -701,7 +702,7 @@ const Step = z
         }),
       )
       .min(1)
-      .max(20),
+      .max(MOST_CALLS),
   })
   .refine(
     ({ made, results }) => {
@@ -723,6 +724,7 @@ export const TurnInput = z
     language: SharedInput.shape.language,
     askedAt: z.iso
       .datetime({ offset: true })
+      .refine((at) => at > "2020" && at < "2100", { error: "no time an iPhone can be at" })
       .openapi({ description: "When it was asked, the same in every step" }),
     about: TalkInput.shape.about,
     overview: z

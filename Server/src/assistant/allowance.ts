@@ -37,7 +37,8 @@ export class Allowance {
 
   /** False as well when the message has taken all of its steps, or more would be free for one who sends them for ever. */
   step(messageId: string, timeZone: string, now = new Date()): boolean {
-    if (!this.take(messageId, timeZone, now)) return false;
+    // Apart from the messages, or an id paid for as one would be good for the other as well.
+    if (!this.take(`turn ${messageId}`, timeZone, now)) return false;
     const { taken } = this.sql
       .exec<{ taken: number }>(
         "INSERT INTO steps (id, taken) VALUES (?, 1) ON CONFLICT (id) DO UPDATE SET taken = taken + 1 RETURNING taken",

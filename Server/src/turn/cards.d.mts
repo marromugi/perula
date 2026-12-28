@@ -15,8 +15,6 @@ export type Given = {
     shown?: string[];
     fields: Record<string, Value>;
     columns?: { name: string; type: string }[];
-    /** Latitude and longitude. No code of Claude's can read them. */
-    at?: [number, number];
   }[];
   memories?: { id: string; about: string; text: string }[];
   /** Left out when the person has not let them go to Claude. */
@@ -26,7 +24,10 @@ export type MemoryChange =
   | { does: "remember"; id: string; about: string; text: string }
   | { does: "forget"; id: string };
 export class Unusable extends Error {}
-export function open(given: Given): {
+export function open(
+  given: Given,
+  distanceOf: (one: string, other: string) => number | undefined,
+): {
   run(code: string): Promise<{ failed: boolean; output: string; changes: MemoryChange[] }>;
   show(
     input: unknown,

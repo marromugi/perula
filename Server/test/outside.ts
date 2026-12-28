@@ -14,7 +14,10 @@ const ClaudeRequest = z.looseObject({
   output_config: z.looseObject({ format: z.unknown().optional() }).optional(),
   messages: z.array(z.object({ role: z.string(), content: z.union([z.string(), z.array(Block)]) })),
 });
-type Part = { text: string } | { tool: string; input: unknown };
+type Part =
+  | { text: string }
+  | { tool: string; input: unknown }
+  | { block: Record<string, unknown> };
 
 const FAKE_APPLE_KEY = "test-key";
 const { publicKey, privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
@@ -334,6 +337,12 @@ function stream(model: string, parts: Part[], slowly: boolean): Response {
 }
 
 function block(part: Part, index: number): Record<string, unknown>[] {
+  // Whole from the start, for what no test needs in pieces.
+  if ("block" in part)
+    return [
+      { type: "content_block_start", index, content_block: part.block },
+      { type: "content_block_stop", index },
+    ];
   const pieces =
     "text" in part
       ? (part.text.match(/.{1,4}/gsu) ?? []).map((text) => ({ type: "text_delta", text }))

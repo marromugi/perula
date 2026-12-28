@@ -1,6 +1,10 @@
+import { spawn } from "node:child_process";
 import { randomBytes, randomUUID } from "node:crypto";
+import { dirname } from "node:path";
+import { text } from "node:stream/consumers";
+import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
-import type { z } from "zod";
+import { z } from "zod";
 import {
   Answer,
   type CalendarEvent,
@@ -245,22 +249,44 @@ const CARDS: Given = {
 };
 const QUESTIONS: { said: string; right: (told: string, remembered: string) => boolean }[] = [
   { said: "12月は全部でいくら使った？", right: (told) => /4[,，]?120/.test(told) },
-  { said: "金沢でどこで食べよう", right: (told) => told.includes("いろは") },
+  {
+    said: "金沢でどこで食べよう",
+    right: (told) => told.includes("いろは") && (!told.includes("ほむら") || told.includes("辛")),
+  },
   { said: "歩くのは15分までって覚えて", right: (_, remembered) => remembered.includes("15") },
 ];
+
+type Job = { name: "run" | "show"; input: unknown };
+const Done = z.object({
+  output: z.string(),
+  failed: z.boolean(),
+  changes: z.array(z.unknown()).optional(),
+  blocks: z.array(z.unknown()).optional(),
+});
+/** What Claude wrote is run apart from this process, whose environment holds the secrets of the deploy. */
+async function atDesk(jobs: Job[]): Promise<z.infer<typeof Done>> {
+  const folder = `${dirname(dirname(fileURLToPath(import.meta.url)))}/`;
+  const child = spawn(
+    process.execPath,
+    ["--permission", `--allow-fs-read=${folder}`, `${folder}scripts/desk.mjs`],
+    { env: {}, stdio: ["pipe", "pipe", "ignore"], timeout: 5000, killSignal: "SIGKILL" },
+  );
+  child.stdin.end(JSON.stringify({ given: CARDS, jobs }));
+  return Done.parse(JSON.parse(await text(child.stdout)));
+}
 
 /** Carries out what Claude calls on, as the iPhone does. */
 async function turning({ said, right }: (typeof QUESTIONS)[number]): Promise<void> {
   // What Claude does differs from one time to the next, so it is asked again once.
   for (let tries = 1; ; tries++) {
-    const desk = open(CARDS);
+    const done: Job[] = [];
     const asked: z.input<typeof TurnInput> = {
       id: randomUUID(),
       timeZone: "Asia/Tokyo",
       language: "ja",
       askedAt: "2026-12-28T18:00:00+09:00",
       about: "全部",
-      overview: desk.overview(),
+      overview: open(CARDS, () => undefined).overview(),
       earlier: [],
       said,
       steps: [],
@@ -280,20 +306,11 @@ async function turning({ said, right }: (typeof QUESTIONS)[number]): Promise<voi
       const results = [];
       for (const event of events) {
         if (event.type !== "call") continue;
-        const input = JSON.parse(event.input) as { code?: string };
-        if (event.name === "run") {
-          const { failed, output, changes } = await desk.run(String(input.code));
-          remembered += JSON.stringify(changes);
-          results.push({ id: event.id, output, failed });
-        } else {
-          const drawn = desk.show(input);
-          if ("blocks" in drawn) [told, isDone] = [told + JSON.stringify(drawn.blocks), true];
-          results.push({
-            id: event.id,
-            output: "failed" in drawn ? drawn.failed : "",
-            failed: "failed" in drawn,
-          });
-        }
+        done.push({ name: event.name, input: JSON.parse(event.input) });
+        const { output, failed, changes, blocks } = await atDesk(done);
+        remembered += JSON.stringify(changes ?? []);
+        if (blocks) [told, isDone] = [told + JSON.stringify(blocks), true];
+        results.push({ id: event.id, output, failed });
       }
       if (results.length === 0) isDone = true;
       steps.push({ made: end.made, results });

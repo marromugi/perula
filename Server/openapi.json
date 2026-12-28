@@ -2018,7 +2018,7 @@
               "properties": {
                 "made": {
                   "type": "string",
-                  "maxLength": 60000,
+                  "maxLength": 100000,
                   "description": "What the step before ended with, as it came"
                 },
                 "results": {

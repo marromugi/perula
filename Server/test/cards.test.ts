@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { type Given, open } from "../src/turn/cards.mjs";
+import { type Given, open as openWith } from "../src/turn/cards.mjs";
 
 const yen = (額: number) => ({ 額, 通貨: "JPY" });
 const WORLD: Given = {
@@ -13,20 +13,12 @@ const WORLD: Given = {
       fields: {},
       columns: [{ name: "金額", type: "money" }],
     },
-    {
-      id: "SOBA",
-      kind: "もの",
-      name: "そば処いろは",
-      in: "FOOD",
-      at: [36.5613, 136.6562],
-      fields: { 分類: "店" },
-    },
+    { id: "SOBA", kind: "もの", name: "そば処いろは", in: "FOOD", fields: { 分類: "店" } },
     {
       id: "SHOW",
       kind: "もの",
       name: "ガラス展",
       in: "TRIP",
-      at: [36.5608, 136.6582],
       fields: { 始まり: "2027-01-10T10:00", 終わり: "2027-01-31" },
     },
     { id: "BUS", kind: "予定", name: "バス", in: "TRIP", fields: { 始まる時: "2027-01-09T08:00" } },
@@ -38,6 +30,13 @@ const WORLD: Given = {
       fields: { 金額: { 額: 8, 通貨: "EUR" }, について: { カード: "SOBA" } },
     },
     { id: "R3", kind: "記録", in: "BOOK", fields: { 金額: yen(300) } },
+    {
+      id: "PAIR",
+      kind: "展示",
+      name: "二人展",
+      in: "GONE",
+      fields: { 人: ["ケン", "ミオ"], 席: 4, 行った: true, メモ: "ABC", 相手: { カード: "GONE" } },
+    },
   ],
   memories: [
     { id: "m1", about: "me", text: "辛いものは苦手" },
@@ -48,6 +47,8 @@ const WORLD: Given = {
     { place: "そば", card: "SOBA", from: "2026-12-28T12:00" },
   ],
 };
+const open = (given: Given) =>
+  openWith(given, (one, other) => (one === "SOBA" && other === "SHOW" ? 187 : undefined));
 const run = async (code: string, desk = open(WORLD)) => {
   const { failed, output } = await desk.run(code);
   return failed ? output : (JSON.parse(output) as unknown);
@@ -70,6 +71,19 @@ describe("looking through the cards", () => {
     ["by a day a time is on", `{始まり: "2027-01-10"}`, ["ガラス展"]],
     ["up to the end of a day", `{始まり: {to: "2027-01-10"}}`, ["ガラス展"]],
     ["from a day on", `{始まる時: {from: "2027-01-10"}}`, []],
+    ["by a month a time is in", `{始まり: "2027-01"}`, ["ガラス展"]],
+    ["by a year a day is in", `{終わり: "2027"}`, ["ガラス展"]],
+    ["not by a month that only begins alike", `{終わり: "2027-0"}`, []],
+    ["up to the end of a month", `{終わり: {from: "2027-01", to: "2027-01"}}`, ["ガラス展"]],
+    ["from an amount on", `{金額: {from: 300, to: null}}`, ["c7", "c9"]],
+    ["by an amount in its currency", `{金額: {額: 8, 通貨: "JPY"}}`, []],
+    ["by that very amount", `{金額: {額: 8, 通貨: "EUR"}}`, ["c8"]],
+    ["between amounts in a currency", `{金額: {from: {額: 1, 通貨: "EUR"}}}`, ["c8"]],
+    ["by a kind among some that are not there", `{kind: ["予定", "本"]}`, ["バス"]],
+    ["by the name of a card it is about", `{text: "いろは"}`, ["そば処いろは", "c8"]],
+    ["by none of the words the values are kept with", `{text: "通貨"}`, []],
+    ["by one of a list", `{人: "ミオ"}`, ["二人展"]],
+    ["whatever the case of its letters", `{text: "abc"}`, ["二人展"]],
     ["by an amount", `{金額: {from: 300, to: 1200}}`, ["c7", "c9"]],
     ["by the card it is about", `{について: "c4"}`, ["c8"]],
   ])("finds %s", async (_, find, found) => expect(await names(find)).toEqual(found));
@@ -90,20 +104,46 @@ describe("looking through the cards", () => {
       JPY: 1500,
       EUR: 8,
     });
-    expect(await run(`return perula.distance("c4", "c5")`)).toBeCloseTo(187, -1);
+    expect(await run(`return perula.distance("c4", "c5")`)).toBe(187);
   });
 
-  it("tells where the person was, and never the position", async () => {
+  it("tells where the person was, and never the long ids", async () => {
     expect(await run(`return perula.visits({from: "2026-12-28"})`)).toEqual([
       { place: "そば", card: "c4", from: "2026-12-28T12:00" },
     ]);
     const { output } = await open(WORLD).run("return [perula.find(), perula.visits()]");
-    expect(output).not.toMatch(/36\.56|136\.6|SOBA/);
+    expect(output).not.toMatch(/SOBA|TRIP/);
   });
 
   it("says so when the person has not let their visits go", async () => {
     const { failed, output } = await open({ cards: [] }).run("return perula.visits()");
     expect([failed, output]).toEqual([true, expect.stringContaining("許していません")]);
+  });
+
+  it("sums plain numbers too, and only cards that have the field", async () => {
+    expect(await run(`return perula.total(perula.find(), "席")`)).toEqual({ "": 4 });
+    for (const code of [`perula.total("c1", "席")`, `perula.total([], "値段")`])
+      expect((await open(WORLD).run(code)).failed).toBe(true);
+    expect(await run(`return perula.visits({to: "2026-12-27"}).map((v) => v.place)`)).toEqual([
+      "駅",
+    ]);
+    expect(await run(`return perula.get("c10")`)).toMatchObject({
+      in: null,
+      fields: { 相手: { カード: null } },
+    });
+  });
+
+  it("comes to an end where notes are in each other", async () => {
+    const cards: Given["cards"] = [
+      { id: "A", kind: "ノート", name: "あ", in: "B", fields: {} },
+      { id: "B", kind: "ノート", in: "A", shown: ["A"], fields: {} },
+      { id: "C", kind: "ノート", name: "う", fields: {} },
+      { id: "D", kind: "もの", fields: {} },
+    ];
+    const desk = open({ cards, memories: [{ id: "m", about: "D", text: "早い" }] });
+    expect(await run(`return perula.find({in: "c3"})`, desk)).toEqual([]);
+    expect(desk.overview()).toContain("- c1「あ」 0 枚\n  - c2 0 枚");
+    expect(desk.overview()).toContain("- c4 覚えていること: 早い");
   });
 
   it("lets a script spoil only its own copy", async () => {
@@ -112,7 +152,10 @@ describe("looking through the cards", () => {
       `perula.get("c4").name = "x"; perula.find().forEach((c) => { c.fields = {}; })`,
       desk,
     );
-    expect(await run(`return perula.get("c4").fields`, desk)).toEqual({ 分類: "店" });
+    expect(await run(`return perula.get("c4")`, desk)).toMatchObject({
+      name: "そば処いろは",
+      fields: { 分類: "店" },
+    });
   });
 
   it("gives back what was logged, waits for what takes time, and cuts what is too long", async () => {
@@ -142,6 +185,35 @@ describe("remembering", () => {
       { id: "m1", about: "me", text: "辛いものは少しなら平気" },
       { id: "new1", about: "c4", text: "予約が早い" },
     ]);
+  });
+
+  it("takes one script after another, each with changes of its own", async () => {
+    const desk = open({ ...WORLD, memories: [{ id: "new1", about: "TRIP", text: "前の" }] });
+    const [first, second] = await Promise.all([
+      desk.run(`await null; return perula.remember({about: "c4", text: "a"}).id`),
+      desk.run(`return perula.remember({id: "new1", text: "b"})`),
+    ]);
+    expect(first).toMatchObject({ output: '"new2"', changes: [{ id: "new2", text: "a" }] });
+    expect(second.changes).toEqual([{ does: "remember", id: "new1", about: "TRIP", text: "b" }]);
+    expect(JSON.parse(second.output)).toEqual({ id: "new1", about: "c1", text: "b" });
+  });
+
+  it("takes nothing from a script that is over", async () => {
+    const desk = open(WORLD);
+    const { changes } = await desk.run(
+      `Promise.resolve().then(() => {}).then(() => {}).then(() => {}).then(() => { try { perula.forget("m1") } catch {} })`,
+    );
+    expect(changes).toEqual([]);
+    expect(await run("return perula.memories().length", desk)).toBe(2);
+  });
+
+  it("keeps the same words about another card, and tells of any failure", async () => {
+    const { changes } = await open(WORLD).run(
+      `perula.remember({about: "c4", text: "辛いものは苦手"})`,
+    );
+    expect(changes).toHaveLength(1);
+    for (const code of [`perula.forget("m9")`, `throw Symbol("x")`, "throw null"])
+      expect(await open(WORLD).run(code)).toMatchObject({ failed: true, changes: [] });
   });
 
   it("does nothing for what is remembered already", async () => {
@@ -181,16 +253,29 @@ describe("telling what there is", () => {
       [
         "本人(me) 覚えていること: 辛いものは苦手",
         "ノート:",
-        "- c1「金沢」2 枚 日付 2027-01-16 覚えていること: 歩くのは少なめ",
-        "  - c2「食べる所」1 枚",
-        "- c3「家計簿」3 枚 欄: 金額(money)",
+        "- c1「金沢」 2 枚 日付 2027-01-16 覚えていること: 歩くのは少なめ",
+        "  - c2「食べる所」 1 枚",
+        "- c3「家計簿」 3 枚 欄: 金額(money)",
         "種類と、使われている項目:",
         "- ノート 3 枚: 日付(日付)",
         "- もの 2 枚: 分類(文字)、始まり(日時)、終わり(日付)",
         "- 予定 1 枚: 始まる時(日時)",
         "- 記録 3 枚: 金額(金額)、について(カード)",
+        "- 展示 1 枚: 人(一覧)、席(数)、行った(オンオフ)、メモ(文字)、相手(カード)",
       ].join("\n"),
     );
+  });
+
+  it("leaves room for the notes beside much that is remembered", () => {
+    const memories = Array.from({ length: 200 }, (_, id) => ({
+      id: `m${id}`,
+      about: "me",
+      text: `${id}`.padEnd(190, "あ"),
+    }));
+    const told = open({ ...WORLD, memories }).overview();
+    expect(told).toContain("「金沢」");
+    expect(told).toContain("終わり(日付)");
+    expect(told.length).toBeLessThan(20_000);
   });
 
   it("has room for what the server takes", () => {
@@ -262,6 +347,17 @@ describe("showing", () => {
     ["an unknown part", [{ type: "constructor" }]],
     ["a card that isn't there", [{ type: "cards", ids: ["c99"] }]],
     ["a field none of them has", [{ type: "cards", ids: ["c4"], fields: ["色"] }]],
+    ["a field every object has", [{ type: "cards", ids: ["c4"], fields: ["toString"] }]],
+    ["no cards at all", [{ type: "cards" }]],
+    ["fields that are no list", [{ type: "cards", ids: ["c4"], fields: null }]],
+    ["no memories at all", [{ type: "memories" }]],
+    ["a memory that isn't there", [{ type: "memories", ids: ["m9"] }]],
+    ["an empty list", [{ type: "check", items: [] }]],
+    ["a label of nothing", [{ type: "bars", items: [{ label: " ", value: 1 }] }]],
+    ["a value in words", [{ type: "bars", items: [{ label: "x", value: "3" }] }]],
+    ["a time with more behind it", [{ type: "times", items: [{ at: "9:055", label: "x" }] }]],
+    ["a time without a label", [{ type: "times", items: [{ at: "9:05" }] }]],
+    ["seven to choose from", [{ type: "choice", options: "1234567".split("") }]],
     ["a time of no day", [{ type: "times", items: [{ at: "25:00", label: "x" }] }]],
     ["less than nothing", [{ type: "bars", items: [{ label: "x", value: -1 }] }]],
     ["a choice of one", [{ type: "choice", options: ["はい"] }]],
@@ -269,6 +365,32 @@ describe("showing", () => {
   ])("says why it can't show %s", (_, blocks) => {
     expect(show(...blocks)).toEqual({ failed: expect.any(String) });
   });
+  it("draws as much as there may be, nothing included", () => {
+    const most = Array.from({ length: 12 }, () => ({
+      type: "choice",
+      options: "123456".split(""),
+    }));
+    expect(show(...most)).toEqual({ blocks: most });
+    const bars = { type: "bars", items: [{ label: "x", value: 0 }] };
+    expect(show({ ...bars, unit: " " })).toEqual({ blocks: [bars] });
+  });
+
+  it("keeps the order given where a card has no time", () => {
+    const drawn = show({ type: "cards", ids: ["c5", "c4", "c6", "c10"], fields: ["人"] });
+    expect(drawn).toMatchObject({
+      blocks: [
+        {
+          cards: [
+            { id: "SHOW" },
+            { id: "SOBA" },
+            { id: "BUS" },
+            { id: "PAIR", facts: [{ value: ["ケン", "ミオ"] }] },
+          ],
+        },
+      ],
+    });
+  });
+
   it.each([undefined, null, {}, { blocks: "x" }, { blocks: [null] }])("survives %j", (input) => {
     expect(open(WORLD).show(input)).toEqual({ failed: expect.any(String) });
   });

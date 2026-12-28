@@ -1,16 +1,16 @@
-// What Claude's `run` and `show` reach on the iPhone: everything the person keeps, as cards. The iPhone runs this file as it is, and nothing here goes out by itself.
+// What Claude's `run` and `show` reach on the iPhone: everything the person keeps, as cards. The iPhone runs it without the word `export`, in a place that has nothing else. What must not get out is never given to it, since a script can reach all that is here.
 /** What Claude did can't be done. Its message tells Claude what to do instead. */
 export class Unusable extends Error {}
 const no = (why) => {
   throw new Unusable(why);
 };
 const MOST_LETTERS = 12_000,
-  MOST_IN_OVERVIEW = 16_000,
   MOST_MEMORY = 200;
 const cut = (words, most = MOST_LETTERS) =>
   words.length > most ? `${words.slice(0, most)}\n(長いので切りました)` : words;
 const copy = (value) => (value === undefined ? undefined : JSON.parse(JSON.stringify(value)));
 
+const LATE = "run が終わった後です。終わるのを await で待ってください";
 const DAY = /^\d{4}(-\d{2}(-\d{2})?)?$/,
   MOMENT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/;
 function typeOf(value) {
@@ -24,11 +24,10 @@ function typeOf(value) {
 
 /**
  * Opens what the iPhone gives, in which ids are long. Claude is told short ones, and what is drawn has the long ones again.
- * What was in a run that failed is not kept.
+ * `distanceOf` takes two long ids, and knows the places that are not told here.
  */
-export function open(given) {
+export function open(given, distanceOf) {
   let memories = copy(given.memories ?? []),
-    changes = [],
     made = 0;
   const long = new Map(given.cards.map(({ id }, index) => [`c${index + 1}`, id]));
   const short = new Map([...long].map(([mine, theirs]) => [theirs, mine]));
@@ -46,7 +45,6 @@ export function open(given) {
     fields: Object.fromEntries(Object.entries(fields).map(([key, value]) => [key, points(value)])),
   }));
   const byId = new Map(cards.map((card) => [card.id, card]));
-  const places = new Map(given.cards.map(({ id, at }) => [short.get(id), at]));
   const columns = new Map(given.cards.map((card) => [short.get(card.id), card.columns ?? []]));
   const about = (memory) => (memory.about === "me" ? "me" : (short.get(memory.about) ?? null));
 
@@ -64,33 +62,55 @@ export function open(given) {
     }
     return false;
   };
-  const plain = (value) => (typeof value?.額 === "number" ? value.額 : (value?.カード ?? value));
+  const isPart = (day, value) =>
+    DAY.test(day) && typeof value === "string" && ["-", "T"].includes(value[day.length]);
+  const compared = (value, wanted) => {
+    // An amount is only like one in the same currency, or like a number, which names none.
+    if (typeof value?.額 === "number") {
+      if (typeof wanted === "number") return [value.額, wanted];
+      return value.通貨 === wanted?.通貨 ? [value.額, wanted.額] : [];
+    }
+    const [is, want] = [value?.カード ?? value, wanted?.カード ?? wanted];
+    return typeof is === typeof want ? [is, want] : [];
+  };
   const fits = (value, wanted) => {
     if (Array.isArray(value)) return value.some((one) => fits(one, wanted));
     if (Array.isArray(wanted)) return wanted.some((one) => fits(value, one));
-    if (wanted === null) return value === undefined;
-    const [is, want] = [plain(value), plain(wanted)];
-    if (typeof want !== "object")
-      return is === want || (DAY.test(want) && String(is).startsWith(`${want}T`));
-    if (is === undefined || is === null) return false;
-    if (Object.keys(want).some((key) => key !== "from" && key !== "to"))
+    if (wanted === null || wanted === undefined) return value === undefined;
+    if (value === undefined) return false;
+    if (typeof wanted !== "object" || wanted.額 !== undefined || wanted.カード !== undefined) {
+      const [is, want] = compared(value, wanted);
+      return is !== undefined && (is === want || (isPart(want, is) && is.startsWith(want)));
+    }
+    if (Object.keys(wanted).some((key) => key !== "from" && key !== "to"))
       no("絞り込みは、値か、値の配列か、{from, to} です");
+    const isFrom = ([is, from]) => is !== undefined && is >= from;
     // The whole of the last day, month, or year is in it.
-    const isUpTo = (to) =>
-      typeof is === "string" ? is.slice(0, String(to).length) <= String(to) : is <= to;
+    const isUpTo = ([is, to]) =>
+      is !== undefined && (is <= to || (isPart(to, is) && is.startsWith(to)));
+    const [from, to] = [wanted.from ?? undefined, wanted.to ?? undefined];
     return (
-      (want.from === undefined || is >= want.from) && (want.to === undefined || isUpTo(want.to))
+      (from === undefined || isFrom(compared(value, from))) &&
+      (to === undefined || isUpTo(compared(value, to)))
     );
   };
+  /** The words a person sees on a card. */
+  const wordsOn = (value) => {
+    if (typeof value?.カード === "string") return byId.get(value.カード)?.name ?? "";
+    if (typeof value !== "object" || value === null) return String(value ?? "");
+    return Object.values(value).map(wordsOn).join("\n");
+  };
+  const known = new Set(cards.flatMap(({ fields }) => Object.keys(fields)));
+  const checkField = (field) =>
+    known.has(field) ||
+    no(`「${field}」という項目を持つカードはありません。項目は ${[...known].join("、")}`);
 
-  const perula = {
+  /** What one script can use. It puts what it changes in `changes`, until it is done. */
+  const perulaFor = (changes, isDone) => ({
     find({ kind, in: note, text, ...where } = {}) {
       if (note !== undefined) get(note);
-      const known = new Set(cards.flatMap(({ fields }) => Object.keys(fields)));
       const kinds = new Set(cards.map((card) => card.kind));
-      const strange = Object.keys(where).find((key) => key !== "name" && !known.has(key));
-      if (strange)
-        no(`「${strange}」という項目を持つカードはありません。項目は ${[...known].join("、")}`);
+      for (const field of Object.keys(where)) if (field !== "name") checkField(field);
       const wanted = kind === undefined ? undefined : [kind].flat();
       if (wanted && !wanted.some((one) => kinds.has(one)))
         no(`種類「${wanted.join("、")}」のカードはありません。種類は ${[...kinds].join("、")}`);
@@ -100,9 +120,9 @@ export function open(given) {
             (!wanted || wanted.includes(card.kind)) &&
             (note === undefined || isIn(card, note)) &&
             (text === undefined ||
-              `${card.name ?? ""}${JSON.stringify(card.fields)}`
-                .toLowerCase()
-                .includes(String(text).toLowerCase())) &&
+              [card.name ?? "", ...Object.values(card.fields).map(wordsOn)].some((words) =>
+                words.toLowerCase().includes(String(text).toLowerCase()),
+              )) &&
             Object.entries(where).every(([key, want]) =>
               fits(key === "name" ? card.name : card.fields[key], want),
             ),
@@ -112,6 +132,7 @@ export function open(given) {
     get: (id) => copy(get(id)),
     total(list, field) {
       if (!Array.isArray(list)) no("total の 1 つ目は、カードの配列です");
+      checkField(field);
       const sums = {};
       for (const { fields } of list) {
         const value = fields?.[field];
@@ -120,25 +141,18 @@ export function open(given) {
       }
       return sums;
     },
-    distance(one, other) {
-      const [from, to] = [one, other].map(
-        (id) => places.get(get(id).id) ?? no(`${id} は場所の分からないカードです`),
-      );
-      const [a, b, c, d] = [from[0], to[0], from[1], to[1]].map(
-        (degrees) => (degrees * Math.PI) / 180,
-      );
-      const half =
-        Math.sin((b - a) / 2) ** 2 + Math.cos(a) * Math.cos(b) * Math.sin((d - c) / 2) ** 2;
-      return Math.round(2 * 6_371_000 * Math.asin(Math.sqrt(half)));
-    },
+    distance: (one, other) =>
+      distanceOf(...[one, other].map((id) => long.get(get(id).id))) ??
+      no(`${one} か ${other} は、場所の分からないカードです`),
     visits({ from, to } = {}) {
       if (!given.visits) no("行った所を見ることは、本人がまだ許していません");
       return given.visits
-        .filter((visit) => fits(visit.from, { ...(from && { from }), ...(to && { to }) }))
+        .filter((visit) => fits(visit.from, { from, to }))
         .map(({ card, ...visit }) => ({ ...visit, card: short.get(card) ?? null }));
     },
     memories: () => memories.map((memory) => ({ ...memory, about: about(memory) })),
     remember({ id, about: whose, text, ...rest } = {}) {
+      if (isDone()) no(LATE);
       if (Object.keys(rest).length > 0 || typeof text !== "string" || !text.trim())
         no("remember には {about, text} か {id, text} を渡してください");
       if (text.length > MOST_MEMORY) no(`覚えることは ${MOST_MEMORY} 文字までです`);
@@ -153,59 +167,76 @@ export function open(given) {
       const theirs = whose === "me" ? "me" : long.get(get(whose).id);
       const same = memories.find((memory) => memory.about === theirs && memory.text === words);
       if (same) return { id: same.id, about: whose, text: words };
-      const memory = { id: `new${(made += 1)}`, about: theirs, text: words };
+      do made += 1;
+      while (memories.some((one) => one.id === `new${made}`));
+      const memory = { id: `new${made}`, about: theirs, text: words };
       memories.push(memory);
       changes.push({ does: "remember", ...memory });
       return { id: memory.id, about: whose, text: words };
     },
     forget(id) {
+      if (isDone()) no(LATE);
       if (!memories.some((memory) => memory.id === id)) no(`${id} という覚えはありません`);
       memories = memories.filter((memory) => memory.id !== id);
       changes.push({ does: "forget", id });
       return { forgot: id };
     },
-  };
+  });
 
-  /** Runs what Claude wrote. All of its changes are given back, or none. */
-  async function run(code) {
+  let last = Promise.resolve();
+  /** Runs what Claude wrote, one script after another. All of its changes are given back, or none. */
+  const run = (code) => (last = last.then(() => runOne(code)));
+  async function runOne(code) {
     const before = [copy(memories), made],
+      changes = [],
       logs = [];
+    let isDone = false;
     const say = (value) =>
       typeof value === "string" ? value : (JSON.stringify(value) ?? "undefined");
     const console = { log: (...values) => logs.push(values.map(say).join(" ")) };
     const told = () => (logs.length > 0 ? `\nlog:\n${logs.join("\n")}` : "");
-    changes = [];
     try {
       const Script = (async () => {}).constructor;
-      const value = await new Script("perula", "console", code)(perula, console);
+      const value = await new Script("perula", "console", code)(
+        perulaFor(changes, () => isDone),
+        console,
+      );
       return { failed: false, output: cut(`${JSON.stringify(value) ?? "null"}${told()}`), changes };
     } catch (error) {
       [memories, made] = before;
       return {
         failed: true,
-        output: cut(`誤り: ${error?.message ?? error}${told()}`),
+        output: cut(`誤り: ${String(error?.message ?? error)}${told()}`),
         changes: [],
       };
+    } finally {
+      isDone = true;
     }
   }
 
   /** What there is, in few enough words to go along with every question. */
   function overview() {
-    const inside = Map.groupBy(cards, (card) => (byId.has(card.in) ? card.in : null));
+    const isNote = (card) => card?.kind === "ノート";
+    const inside = Map.groupBy(cards, (card) => (isNote(byId.get(card.in)) ? card.in : null));
+    const seen = new Set();
+    const label = ({ id, name }) => (name ? `${id}「${name}」` : id);
     const told = (whose) => {
       const all = memories.filter((memory) => about(memory) === whose).map(({ text }) => text);
       return all.length > 0 ? ` 覚えていること: ${all.join("、")}` : "";
     };
     const lines = (note, deep) => {
+      if (seen.has(note.id)) return [];
+      seen.add(note.id);
       const here = inside.get(note.id) ?? [];
       const own = columns.get(note.id).map(({ name, type }) => `${name}(${type})`);
-      const count = here.filter(({ kind }) => kind !== "ノート").length;
+      const count = here.filter((card) => !isNote(card)).length;
       return [
-        `${"  ".repeat(deep)}- ${note.id}「${note.name}」${count} 枚${note.fields.日付 ? ` 日付 ${note.fields.日付}` : ""}${own.length > 0 ? ` 欄: ${own.join("、")}` : ""}${told(note.id)}`,
-        ...here.filter(({ kind }) => kind === "ノート").flatMap((child) => lines(child, deep + 1)),
+        `${"  ".repeat(deep)}- ${label(note)} ${count} 枚${note.fields.日付 ? ` 日付 ${note.fields.日付}` : ""}${own.length > 0 ? ` 欄: ${own.join("、")}` : ""}${told(note.id)}`,
+        ...here.filter(isNote).flatMap((child) => lines(child, deep + 1)),
       ];
     };
-    const notes = (inside.get(null) ?? []).filter(({ kind }) => kind === "ノート");
+    // Those in a circle are in none that stands at the top.
+    const notes = [...(inside.get(null) ?? []), ...cards].filter(isNote);
     const kinds = [...Map.groupBy(cards, ({ kind }) => kind)].map(([kind, all]) => {
       const fields = new Map(
         all.flatMap((card) =>
@@ -214,18 +245,24 @@ export function open(given) {
       );
       return `- ${kind} ${all.length} 枚: ${[...fields].map(([key, type]) => `${key}(${type})`).join("、")}`;
     });
-    const others = cards.filter((card) => card.kind !== "ノート" && told(card.id));
-    return cut(
-      [
-        `本人(me)${told("me")}`,
-        ...others.map((card) => `${card.id}「${card.name}」${told(card.id)}`),
-        "ノート:",
-        ...notes.flatMap((note) => lines(note, 0)),
-        "種類と、使われている項目:",
-        ...kinds,
-      ].join("\n"),
-      MOST_IN_OVERVIEW,
-    );
+    const others = cards.filter((card) => !isNote(card) && told(card.id));
+    // Each has room of its own, so that much of one never takes the place of another.
+    return [
+      cut(`本人(me)${told("me")}`, 5000),
+      cut(["ノート:", ...notes.flatMap((note) => lines(note, 0))].join("\n"), 7000),
+      cut(["種類と、使われている項目:", ...kinds].join("\n"), 4000),
+      ...(others.length > 0
+        ? [
+            cut(
+              [
+                "ほかに覚えていること:",
+                ...others.map((card) => `- ${label(card)}${told(card.id)}`),
+              ].join("\n"),
+              3000,
+            ),
+          ]
+        : []),
+    ].join("\n");
   }
 
   const isWords = (value) => typeof value === "string" && value.trim() !== "";
@@ -237,7 +274,7 @@ export function open(given) {
       if (!list(ids, isWords) || !Array.isArray(fields)) return false;
       const all = [...new Set(ids)].map(get);
       for (const field of fields)
-        if (!all.some((card) => field in card.fields))
+        if (!all.some((card) => Object.hasOwn(card.fields, field)))
           no(`「${field}」という項目は、どのカードにもありません`);
       const sorted = all.every(whenOf)
         ? all.toSorted((one, other) => (whenOf(one) < whenOf(other) ? -1 : 1))
