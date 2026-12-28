@@ -37,4 +37,6 @@ await Promise.all([
   failsWith(['show', { blocks: [{ type: 'hero', text: 'x' }] }], /という部品はありません/),
   failsWith(['show', { blocks: [{ type: 'split', in: 'n17', items: [{ name: 'x', amount: 1, who: 'sora' }] }] }], /形が違います/),
 ]);
+const denied = SCENES.find((scene) => scene.id === 'near-denied');
+assert.match((await run(denied, [['show', { blocks: [{ type: 'location' }] }]], 'はい')).steps[0].output, /許可しない/);
 console.log(`${SCENES.length} 場面と仕組みは正しく動いています。`);

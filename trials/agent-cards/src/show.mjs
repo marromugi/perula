@@ -10,7 +10,7 @@ blocks に並べた順に出る。題は付けない。
 使える部品:
 {type:"cards", ids:[...], fields?:[見せる項目]} カードを並べる。名前、写真、日付の書き方、絵文字、開く操作は iPhone が付ける。日時のあるカードは早い順に並ぶ
 {type:"places", names:[...]} perula.nearby() で見つけた店を並べる。歩く時間は iPhone が付ける
-{type:"times", items:[{at:"10:05", label, note?}]} 時刻の順に並べる
+{type:"times", items:[{at:"10:05", label:"珈琲店", note?:"11:00 まで"}]} 1 日の流れ。at は時刻だけ。何日もある予定は cards を使う
 {type:"bars", items:[{label, value}], unit?} 量を比べる
 {type:"weather", from, to} 天気。from と to は日付
 {type:"check", items:["…"]} 印を付けられる一覧
@@ -63,7 +63,7 @@ export function drawScreen(input, world) {
     },
     routine: (b) => typeof b.title === 'string' && strings(b.days) && b.days.every((d) => DAYS.includes(d)) && /^\d{2}:\d{2}$/.test(b.time) ? b : null,
     memories(b) { if (!strings(b.ids)) return null; return { ...b, texts: b.ids.map((id) => world.memories.find((m) => m.id === id)?.text ?? (() => { throw new Error(`${id} という覚えはありません`); })()) }; },
-    location: (b) => b,
+    location(b) { if (world.location === 'denied') throw new Error('位置は許可しないになっています。どのあたりで探すかを言葉で聞いてください'); return b; },
   };
   return { blocks: input.blocks.map((block, i) => {
     if (!Object.hasOwn(DRAW, block?.type)) throw new Error(`blocks[${i}]: 「${block?.type}」という部品はありません`);
