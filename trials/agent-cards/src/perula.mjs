@@ -78,6 +78,7 @@ export function openPerula(world) {
           next.fields[key] = value;
         }
       }
+      if (!old && next.kind === '記録' && next.in && get(next.in).people) throw new PerulaError(`「${get(next.in).name}」は共有のノートなので、記録は本人が確かめてから入ります。お金なら show の split、ほかは new で出してください`);
       if (old) world.cards[world.cards.indexOf(old)] = next; else { world.next += 1; world.cards.push(next); }
       return out(next);
     },
@@ -134,11 +135,11 @@ export function openPerula(world) {
     weather(from, to = from) {
       return Object.entries(world.weather).filter(([day]) => day >= from && day <= to).map(([day, [sky, high]]) => ({ day, sky, high }));
     },
-    nearby() {
+    nearby({ within } = {}) {
       if (world.location === 'ask') return { permission: 'まだ聞いていない', places: [] };
       if (world.location === 'denied') return { permission: '許可しない', places: [] };
       if (world.location === 'rough') return { permission: 'だいたいの場所だけ', places: world.around.map(({ minutes, ...place }) => place) };
-      return { permission: '許可', places: structuredClone(world.around) };
+      return { permission: '許可', places: structuredClone(world.around.filter((place) => within === undefined || place.minutes <= within)) };
     },
     visits: ({ from, to } = {}) => structuredClone(world.stays.filter((s) => (!from || s.from >= from) && (!to || s.from.slice(0, to.length) <= to))),
   };

@@ -9,13 +9,13 @@ blocks に並べた順に出る。題は付けない。
 {type:"words", text} 言葉。部品の前か後に、ひとこと
 使える部品:
 {type:"cards", ids:[...], fields?:[見せる項目]} カードを並べる。名前、写真、日付の書き方、絵文字、開く操作は iPhone が付ける。日時のあるカードは早い順に並ぶ
-{type:"places", names:[...]} nearby() で見つけた店を並べる。歩く時間は iPhone が付ける
+{type:"places", names:[...]} perula.nearby() で見つけた店を並べる。歩く時間は iPhone が付ける
 {type:"times", items:[{at:"10:05", label, note?}]} 時刻の順に並べる
 {type:"bars", items:[{label, value}], unit?} 量を比べる
 {type:"weather", from, to} 天気。from と to は日付
 {type:"check", items:["…"]} 印を付けられる一覧
 {type:"choice", options:["…"], many?:true} 選んでもらう。押すと、その言葉が返事になる
-{type:"edit", id, fields:[...]} いまあるカードの項目を、その場で直せる欄にする
+{type:"edit", id, fields:[...]} いまあるカードの項目を、その場で直せる欄にする。ノートの日付や予算は、ノートの id で直す
 {type:"new", kind, name, in?, fields} 新しいカードを、本人が直してから入れる欄
 {type:"split", in: ノートの id, items:[{name, amount, who:"me"|"both"|人の id}]} 誰の分かを 1 つずつ直せる一覧。合計は iPhone が出す
 {type:"routine", title, days:["木"], time:"21:00"} 定期的に知らせる頼みごとを、本人が直してから頼む欄

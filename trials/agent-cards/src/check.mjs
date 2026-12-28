@@ -33,6 +33,7 @@ await Promise.all([
   failsWith(['run', { code: 'while (true) {}' }], /timed out/),
   failsWith(['run', { code: "perula.remember({ about: 'mem1', text: 'x' })" }], /ありません/),
   failsWith(['run', { code: 'return typeof fetch + typeof process + typeof require' }], /undefinedundefinedundefined/),
+  failsWith(['run', { code: "perula.save({ kind: '記録', name: 'x', in: 'n17' })" }], /本人が確かめてから/),
   failsWith(['show', { blocks: [{ type: 'hero', text: 'x' }] }], /という部品はありません/),
   failsWith(['show', { blocks: [{ type: 'split', in: 'n17', items: [{ name: 'x', amount: 1, who: 'sora' }] }] }], /形が違います/),
 ]);
