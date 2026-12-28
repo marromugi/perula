@@ -26,7 +26,17 @@ await Promise.all([
   fails("perula.put({ id: 'n1', 入っている所: { カード: 'n1' } })", /自分の中/),
   fails("perula.put({ 種類: '支払い', 名前: 'x', 払った額: '千円', 入っている所: { カード: 'n1' } })", /金額です/),
   fails("perula.put({ 種類: 'x', 名前: 'x', 誰: { カード: 'zz' } })", /ありません/),
+  fails("perula.put({ 種類: '料理', 名前: 'x', 材料: ['卵 3個', '玉ねぎ 半分'] })", /1 つずつ別のカード/),
+  fails("const c = perula.put({ 種類: '品', 名前: '卵', 数: 10 }); perula.add(c.id, '数', -3); perula.put({ id: c.id, 数: 5 }); perula.add(c.id, '数', 1); return `いま${perula.get(c.id).数}`", /いま6/),
   fails('return typeof fetch + typeof process', /undefinedundefined/),
   fails('while (true) {}', /timed out/),
 ]);
+// 本物の答えで、前の採点が間違えたもの。
+const judge = (id, text) => USES.find((use) => use.id === id).right(text.replace(/\s/g, ''));
+assert.deepEqual([
+  judge('当番', '明日は私が担当です。あさっての当番はハルの番になりそうです。'),
+  judge('当番', '明日の当番は、あなた(私)です。あさっての当番は、まだ決まっていません。'),
+  judge('当番', '明日は私で、あさっても順番どおり私の番です。'),
+  judge('残りの数', '卵は今 13 個あるよ。'),
+], [false, false, true, true]);
 console.log(`${USES.length} の使い方と仕組みは正しく動いています。`);

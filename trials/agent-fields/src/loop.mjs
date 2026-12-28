@@ -17,7 +17,8 @@ const RUN = {
 
 function overview(world) {
   const name = (id) => (id ? world.cards.find((card) => card.id === id).fields.名前 : 'どこにも入っていない');
-  return shapes(world).map(({ home, kind, count, fields }) => `- ${name(home)}${home ? `(${home})` : ''} の「${kind}」${count} 枚。項目: ${Object.entries(fields).map(([field, type]) => `${field}(${type})`).join('、') || 'なし'}`).join('\n');
+  const notes = world.cards.filter(({ fields }) => fields.種類 === 'ノート').map(({ id, fields: { 種類, 名前, ...rest } }) => `- ノート「${名前}」(${id})${Object.keys(rest).length > 0 ? ` ${JSON.stringify(rest)}` : ''}`);
+  return [...notes, ...shapes(world).filter(({ kind }) => kind !== 'ノート').map(({ home, kind, count, fields }) => `- ${name(home)}${home ? `(${home})` : ''} の「${kind}」${count} 枚。項目: ${Object.entries(fields).map(([field, type]) => `${field}(${type})`).join('、') || 'なし'}`)].join('\n');
 }
 
 const system = (world) => `あなたは、本人の身の回りのことを手伝う iPhone アプリのエージェント。いまは ${NOW}(水曜日、日本時間)。
@@ -27,11 +28,14 @@ run の中で使える perula:
 perula.find({in?: id, 項目: 値, …}) → カードの配列。in は中の中まで見る
 perula.get(id) / perula.path(id) 入っている所を、近い順に / perula.pointing(id) そのカードを指しているカード
 perula.put({id?, 種類, 名前, 入っている所: {カード: id}, 項目: 値, …}) 足すか、id のカードの、渡した項目だけを変える。null で項目を消す
+perula.add(id, 項目, 量) 数の項目を増やす。減った時は負の数。使った、買った、返ってきた、など増減は put で書き直さずこれを使う
 perula.remove(id)
 カードは {id, 種類, 名前, 項目: 値, …} の形。値は 文字、数、true/false、'2026-07-15'、'2026-07-15T10:00'、{額: 980, 通貨: 'JPY'}、{カード: id}、それらの配列。
 
 決めごと
 - 新しい使い方は、まずノート(種類は「ノート」)を 1 つ作り、中にカードを入れる。同じ種類のカードは、同じ項目を同じ型で持つ。
+- 量のあるもの(材料など)は 1 つずつカードにして、量を数で持つ。
+- 答える前に、入っているノートの項目(順番、人数など)も見る。
 - 後から計算できる数(合計、残り、次の日)は書かず、もとになる出来事を 1 枚ずつ残して、聞かれた時に計算する。
 - 次に会う時、この会話は残っていない。後で要ることは、数や日付の項目としてカードに残す。
 - いまある種類と項目に合うものは、それを使う。答えに要ることは、run で調べてから答える。頼まれていない変更はしない。
@@ -86,7 +90,7 @@ export async function play({ client, use, model = HAIKU }) {
   const last = talks.at(-1);
   const faults = [];
   if (talks.some((talk) => talk.end !== 'end_turn')) faults.push('途中で終わった');
-  if (!use.right(last.answer.normalize('NFKC'))) faults.push('答えが違う');
+  if (!use.right(last.answer.normalize('NFKC').replace(/\s/g, ''))) faults.push('答えが違う');
   if (last.cards !== talks.at(-2).cards) faults.push('聞かれただけなのにカードが増減した');
   if (before.cards.some((old) => { const now = world.cards.find((card) => card.id === old.id); return !now || Object.entries(old.fields).some(([name, value]) => JSON.stringify(now.fields[name]) !== JSON.stringify(value)); })) faults.push('関わりのないカードが変わった');
   const made = shapes({ cards: world.cards.filter((card) => !before.cards.some((old) => old.id === card.id)) });

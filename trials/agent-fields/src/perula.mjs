@@ -10,11 +10,14 @@ export const typeOf = (value) => {
   throw new PerulaError(`${JSON.stringify(value)} は入れられません。文字、数、true/false、'2026-07-15'、'2026-07-15T10:00'、{額, 通貨}、{カード: id}、それらの配列のどれかです`);
 };
 const HOME = '入っている所';
+const STEP = '増減';
+/** 「卵 3個」のように、数を文字にしまったもの。 */
+const HIDDEN = /^\D{1,20}?\s*(\d+(\.\d+)?\s*(個|本|枚|冊|g|kg|ml|L|杯|袋)|半分)$/;
 
 /** どの中に、どの種類のカードが、どの項目を持って入っているか。使われている値から毎回求める。 */
 export function shapes(world) {
   const groups = new Map();
-  for (const { fields } of world.cards) {
+  for (const { fields } of world.cards.filter((card) => card.fields.種類 !== STEP)) {
     const home = fields[HOME]?.カード ?? null;
     const key = `${home}|${fields.種類}`;
     const group = groups.get(key) ?? { home, kind: fields.種類, count: 0, fields: {} };
@@ -32,16 +35,22 @@ export function openPerula(world) {
     return card;
   };
   const refs = (value) => (Array.isArray(value) ? value.flatMap(refs) : value?.カード ? [value.カード] : []);
-  const out = (card) => structuredClone({ id: card.id, ...card.fields });
+  const steps = (id, name) => world.cards.filter(({ fields }) => fields.種類 === STEP && fields.もの.カード === id && (name === undefined || fields.名前 === name));
+  /** 増えた、減ったを足した、いまの数で返す。 */
+  const out = (card) => {
+    const now = structuredClone({ id: card.id, ...card.fields });
+    for (const { fields } of steps(card.id)) now[fields.名前] = (now[fields.名前] ?? 0) + fields.量;
+    return now;
+  };
   const homes = (id) => { const all = []; for (let up = at(id).fields[HOME]?.カード; up; up = at(up).fields[HOME]?.カード) all.push(up); return all; };
   return {
     find({ in: home, ...where } = {}) {
       if (home) at(home);
-      return world.cards.filter((card) => (!home || homes(card.id).includes(home)) && Object.entries(where).every(([name, want]) => JSON.stringify(card.fields[name]) === JSON.stringify(want))).map(out);
+      return world.cards.filter((card) => card.fields.種類 !== STEP && (!home || homes(card.id).includes(home)) && Object.entries(where).every(([name, want]) => JSON.stringify(card.fields[name]) === JSON.stringify(want))).map(out);
     },
     get: (id) => out(at(id)),
     path: (id) => homes(id).map((up) => out(at(up))),
-    pointing: (id) => { at(id); return world.cards.filter((card) => Object.entries(card.fields).some(([name, value]) => name !== HOME && refs(value).includes(id))).map(out); },
+    pointing: (id) => { at(id); return world.cards.filter((card) => card.fields.種類 !== STEP && Object.entries(card.fields).some(([name, value]) => name !== HOME && refs(value).includes(id))).map(out); },
     put({ id, ...fields }) {
       const old = id === undefined ? null : at(id);
       if (!old && (!fields.種類 || !fields.名前)) throw new PerulaError('新しいカードには 種類 と 名前 が要ります');
@@ -49,6 +58,9 @@ export function openPerula(world) {
       for (const [name, value] of Object.entries(fields)) {
         if (value === null || value === undefined) { delete next.fields[name]; continue; }
         typeOf(value);
+        if (Array.isArray(value) && value.some((one) => HIDDEN.test(one))) throw new PerulaError(`「${name}」に数が文字で入っています。後で計算できるよう、1 つずつ別のカードにして、量を数、単位を文字の項目にしてください`);
+        // 数え直した時は、それまでの増減はもう足さない。
+        if (id !== undefined) world.cards = world.cards.filter((one) => !steps(id, name).includes(one));
         refs(value).forEach(at);
         next.fields[name] = structuredClone(value);
       }
@@ -61,6 +73,14 @@ export function openPerula(world) {
       }
       if (old) world.cards[world.cards.indexOf(old)] = next; else { world.next += 1; world.cards.push(next); }
       return out(next);
+    },
+    /** いまの数に足す。1 回ずつ残るので、2 人が同時に変えても消えない。 */
+    add(id, name, 量) {
+      const card = at(id);
+      if (typeOf(card.fields[name] ?? 0) !== '数' || typeOf(量) !== '数') throw new PerulaError('add は、数の項目に数を足します。減った時は負の数です');
+      world.cards.push({ id: `c${world.next}`, fields: { 種類: STEP, 名前: name, もの: { カード: id }, 量 } });
+      world.next += 1;
+      return out(card);
     },
     remove(id) {
       const card = at(id);
