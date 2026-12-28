@@ -158,7 +158,11 @@ final class StubServer: Sendable {
       }
     }
     if let step {
-      return send("200 OK", "text/event-stream", Self.stream(step(request.body)), on: connection)
+      let told = Self.stream(step(request.body))
+      queue.asyncAfter(deadline: .now() + delay) {
+        self.send("200 OK", "text/event-stream", told, on: connection)
+      }
+      return
     }
     if let given = state.withLock({ $0.given[String(request.path.prefix { $0 != "?" })] }) {
       queue.asyncAfter(deadline: .now() + delay) {

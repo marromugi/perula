@@ -287,6 +287,55 @@ import XCTest
     }
   }
 
+  /// What the agent forgot by itself is told of, and can be put back.
+  func testShowsWhatTheAgentForgot() throws {
+    server.give(
+      "/v1/turns",
+      steps: [
+        { _ in
+          Self.step(calls: [
+            ("run", ["code": "return perula.remember({about: 'me', text: '辛いものは苦手'})"])
+          ])
+        }, { _ in Self.step("わかった。") },
+        { _ in
+          Self.step(calls: [("run", ["code": "return perula.forget(perula.memories()[0].id)"])])
+        }, { _ in Self.step("OK") },
+      ])
+    try begin(kept: false)
+    say("辛いものは苦手")
+    XCTAssertTrue(app.buttons["忘れて"].waitForExistence(timeout: 10))
+    say("?!")
+    shows("覚えていたことを忘れたよ")
+    XCTAssertFalse(app.buttons["忘れて"].exists)
+    press("元に戻す")
+    XCTAssertTrue(app.buttons["忘れて"].waitForExistence(timeout: 5))
+  }
+
+  /// Left for a new talk while the answer still comes, what was changed until then is shown there.
+  func testTellsInTheNewTalkWhatTheLastOneChanged() throws {
+    server.delay = 3
+    server.give(
+      "/v1/turns",
+      steps: [
+        { _ in
+          Self.step(calls: [
+            ("run", ["code": "return perula.remember({about: 'me', text: '辛いものは苦手'})"])
+          ])
+        }, { _ in Self.step("わかった。") },
+      ])
+    try begin(kept: false)
+    say("?!")
+    let asked = Date.now
+    while server.sent(to: "/v1/turns").count < 2, asked.timeIntervalSinceNow > -20 {
+      Thread.sleep(forTimeInterval: 0.1)
+    }
+    XCTAssertEqual(server.sent(to: "/v1/turns").count, 2)
+    app.buttons["新しい会話"].tap()
+    shows("辛いものは苦手")
+    XCTAssertTrue(app.buttons["忘れて"].isEnabled)
+    XCTAssertFalse(any("?!").exists)
+  }
+
   // MARK: Talks from before the agent
 
   /// Leaves a talk behind whose last answer has this in it.
