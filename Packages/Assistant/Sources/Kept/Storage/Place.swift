@@ -1,7 +1,7 @@
 import Foundation
 
 /// Somewhere the person registered. `places.json` is a list of these.
-public struct Place: Codable, Identifiable, Equatable {
+public nonisolated struct Place: Codable, Identifiable, Equatable, Sendable {
   public static let home = "home"
   /// No place on the map and never in `places.json`: arriving is getting in, leaving is getting out.
   public static let car = "car"

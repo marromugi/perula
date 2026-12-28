@@ -19,14 +19,14 @@ open Perula.xcodeproj
 スキームは 2 つある。
 
 - `Perula`: 本番用。詳しい記録を残すコードも、それを見る画面も入らない。
-- `PerulaTestFlight`: TestFlight とテスト用。何が起きたかを会話と予定の中身ごと iPhone の中に残し、右上のメニューの「記録を見る」で見られる。30 日で消え、自動ではどこにも送らない。
+- `PerulaTestFlight`: TestFlight とテスト用。何が起きたかを会話と予定の中身ごと iPhone の中に残し、右上のメニューの「記録を見る」で見られる。30 日で消え、自動ではどこにも送らない。保存したものを新しいデータの形でも `book.json` に書き、今のファイルと食い違わないかを比べる。アプリは `book.json` を読まない。
 
 置き場所は次のとおり。
 
 - `App/`: 最初の画面と、そこから開く画面(まとまり、ノート、会話、場所、行った所、つながる)
 - `Share/`: 共有シート。`Shared/` は、`App/` と `Share/` の両方が使うもの
 - `Packages/Modules`: 予定についての会話の画面と、iPhone の機能に触るコード
-- `Packages/Assistant`: 画面の要らない判断。`Kept` は iPhone に残す物の型と判断、`Cards` は残す物をカード、項目、値で表す新しい形(まだ使っていない)、`Together` は二人の iPhone の間だけで読める鍵と合わせ方、`Assistant` は会話の進みとサーバーとの通信
+- `Packages/Assistant`: 画面の要らない判断。`Kept` は iPhone に残す物の型と判断、`Cards` は残す物をカード、項目、値で表す新しい形(アプリはまだ読まない)、`Together` は二人の iPhone の間だけで読める鍵と合わせ方、`Assistant` は会話の進みとサーバーとの通信
 
 残す物の型(`Storage/`)の名前と形を変えると、前の版が残した物を読めなくなる。`Packages/Assistant/Tests/KeptTests/Files` の見本と、`CardsTests` に書いた文字の見本で確かめている。
 

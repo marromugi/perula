@@ -2,7 +2,7 @@ import Assistant
 import Foundation
 
 /// What the page behind a link shows of itself.
-public struct PagePreview: Codable, Equatable {
+public nonisolated struct PagePreview: Codable, Equatable, Sendable {
   public var title: String?
   public var words: String?
 
@@ -12,8 +12,8 @@ public struct PagePreview: Codable, Equatable {
 }
 
 /// Something the person shared to remember, and what was found out about it. `kept.json` is a list of these.
-public struct KeptItem: Codable, Identifiable, Equatable {
-  public enum State: String, Codable {
+public nonisolated struct KeptItem: Codable, Identifiable, Equatable, Sendable {
+  public enum State: String, Codable, Sendable {
     case waiting, found
     /// Read, and no name was in it.
     case unread
@@ -21,7 +21,7 @@ public struct KeptItem: Codable, Identifiable, Equatable {
     case settled
   }
 
-  public struct Shop: Codable, Equatable, Identifiable {
+  public struct Shop: Codable, Equatable, Identifiable, Sendable {
     public var id: UUID
     public var name: String
     public var area: String?

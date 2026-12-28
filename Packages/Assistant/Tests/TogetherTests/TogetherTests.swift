@@ -226,6 +226,17 @@ struct Changing {
     let late = a.take(first)
     #expect(late.isEmpty && a.text("x", "name") == nil)
   }
+  @Test func whatIsForgottenIsAsIfItHadNeverBeen() throws {
+    var a = Replica(me: "a")
+    let first = a.set("i", ["n": "1"])
+    a.unsay(try #require(first))
+    a.forget("i")
+    #expect(a.items["i"] == nil && a.unsaid("i").isEmpty)
+    let none = a.set("i", ["n": nil])
+    #expect(none == nil)
+    let again = a.set("i", ["n": "2"])
+    #expect(again?.stamp == Stamp(count: 2, by: "a"))
+  }
 }
 
 private func said(_ change: Change?) throws -> Change { try #require(change) }

@@ -407,6 +407,9 @@ func write(_ value: some Encodable, _ name: String) throws {
   var url = file(name), keep = URLResourceValues()
   keep.isExcludedFromBackup = true
   try url.setResourceValues(keep)
+  #if TESTFLIGHT
+    Shadow.shared.saved(name)
+  #endif
 }
 func save(_ value: some Encodable, _ name: String) {
   do { try write(value, name) } catch { assertionFailure("could not save \(name): \(error)") }

@@ -21,7 +21,7 @@ public struct Column: Equatable, Identifiable, Sendable {
   }
 
   /// Written in parts, so that one person can rename it while another takes it off.
-  var written: [Slot: Value] {
+  public var written: [Slot: Value] {
     [
       Slot("column.name", id): .text(name), Slot("column.type", id): .text(type),
       Slot("column.holds", id): .text(holds.rawValue), Slot("column.hidden", id): .flag(isHidden),

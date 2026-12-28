@@ -81,6 +81,9 @@ struct PerulaApp: App {
             await Now.shared.check()
             await Handing.shared.opened()
             await Bag.shared.check()
+            #if TESTFLIGHT
+              Shadow.shared.opened()
+            #endif
           }
           .onAppear {
             Bag.shared.reader = { account.reader }

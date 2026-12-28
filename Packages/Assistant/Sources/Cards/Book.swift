@@ -20,7 +20,7 @@ public struct Card: Equatable, Identifiable, Sendable {
 /// All the cards, as this iPhone knows them. In whatever order changes come in, every iPhone ends up with the same.
 public struct Book: Codable, Equatable, Sendable {
   var replica: Replica
-  var me: String { replica.me }
+  public var me: String { replica.me }
 
   public init(me: String = freshID()) { replica = Replica(me: me) }
 
@@ -61,6 +61,18 @@ public struct Book: Codable, Equatable, Sendable {
     let all = old.same(as: old.id(of: id))
     let changes = all.compactMap { replica.set($0, [Replica.gone: "1"], at: at) }
     return changes + settle(old, Set(all), at)
+  }
+  /// Takes cards out with every word on them, as `remove` does not. One that someone else sees or spoke of stays, since
+  /// they have to be told that it is gone.
+  public mutating func discard(_ ids: Set<Card.ID>) {
+    guard !ids.isEmpty else { return }
+    let now = reading()
+    for id in ids where now.others(id).isEmpty {
+      guard let words = replica.items[id], words.values.allSatisfy({ $0.stamp.by == me }) else {
+        continue
+      }
+      replica.forget(id)
+    }
   }
   /// The one is the same as the other. What both say is taken from the other. Not when more people see one of them:
   /// what is written on what looks like the private one would be told.

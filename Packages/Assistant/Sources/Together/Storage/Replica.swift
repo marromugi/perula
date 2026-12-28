@@ -80,6 +80,11 @@ public struct Replica: Codable, Equatable, Sendable {
       unsaid?[change.item, default: []].insert(field)
     }
   }
+  /// As if it had never been. Only for what nobody else was told of: another's older word would bring it back.
+  public mutating func forget(_ item: String) {
+    items[item] = nil
+    unsaid?[item] = nil
+  }
   /// The fields that are not as they were before.
   @discardableResult public mutating func take(_ change: Change) -> Set<String> {
     change.stamp.count <= Self.most ? write(change) : []
