@@ -234,7 +234,13 @@ const CARDS: Given = {
       ],
     },
     { id: "s1", kind: "もの", name: "そば処いろは", in: "n1", fields: { 分類: "店" } },
-    { id: "s2", kind: "もの", name: "激辛麺ほむら", in: "n1", fields: { 分類: "店" } },
+    {
+      id: "s2",
+      kind: "もの",
+      name: "麺処ほむら",
+      in: "n1",
+      fields: { 分類: "店", メモ: "激辛が売り" },
+    },
     ...[1280, 640, 2200].map((額, index) => ({
       id: `r${index}`,
       kind: "記録",

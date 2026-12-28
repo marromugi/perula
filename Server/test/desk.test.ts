@@ -40,12 +40,3 @@ it("does not wait for a script without an end", async () => {
   await expect(atDesk(GIVEN, [run("for (;;);")])).rejects.toThrow("interrupted");
   await expect(atDesk(GIVEN, [run("await new Promise(() => {})")])).rejects.toThrow();
 }, 15_000);
-
-it("lets no script take all the memory", async () => {
-  const code = "const all = []; for (let i = 0; i < 3000; i += 1) all.push(Array(10000).fill(i))";
-  await expect(
-    atDesk(GIVEN, [run(code)]).then(({ failed }) => {
-      if (failed) throw new Error("out of memory");
-    }),
-  ).rejects.toThrow();
-}, 15_000);

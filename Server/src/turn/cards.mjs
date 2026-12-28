@@ -6,6 +6,14 @@ const no = (why) => {
 };
 const MOST_LETTERS = 12_000,
   MOST_MEMORY = 200;
+/** Anything can be thrown, also what can't be put in words. */
+const wordsOf = (error) => {
+  try {
+    return String(error?.message ?? error);
+  } catch {
+    return "言葉にできないものが投げられました";
+  }
+};
 const cut = (words, most = MOST_LETTERS) =>
   words.length > most ? `${words.slice(0, most)}\n(長いので切りました)` : words;
 const copy = (value) => (value === undefined ? undefined : JSON.parse(JSON.stringify(value)));
@@ -204,11 +212,7 @@ export function open(given, distanceOf) {
       return { failed: false, output: cut(`${JSON.stringify(value) ?? "null"}${told()}`), changes };
     } catch (error) {
       [memories, made] = before;
-      return {
-        failed: true,
-        output: cut(`誤り: ${String(error?.message ?? error)}${told()}`),
-        changes: [],
-      };
+      return { failed: true, output: cut(`誤り: ${wordsOf(error)}${told()}`), changes: [] };
     } finally {
       isDone = true;
     }

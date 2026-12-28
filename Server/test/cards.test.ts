@@ -308,6 +308,9 @@ describe("remembering", () => {
     expect(changes).toHaveLength(1);
     for (const code of [`perula.forget("m9")`, `throw Symbol("x")`, "throw null"])
       expect(await open(WORLD).run(code)).toMatchObject({ failed: true, changes: [] });
+    const desk = open(WORLD);
+    expect(await desk.run("throw Object.create(null)")).toMatchObject({ failed: true });
+    expect(await run("return 1", desk)).toBe(1);
   });
 
   it("does nothing for what is remembered already", async () => {
