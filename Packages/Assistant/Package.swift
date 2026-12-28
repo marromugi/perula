@@ -44,9 +44,10 @@ let package = Package(
     .testTarget(
       name: "CardsTests", dependencies: ["Cards", "Together"], swiftSettings: concurrency),
     // What the iPhone keeps, in the form it is written down.
-    .target(name: "Kept", dependencies: ["Assistant", "Together"], swiftSettings: mainActor),
+    .target(
+      name: "Kept", dependencies: ["Assistant", "Cards", "Together"], swiftSettings: mainActor),
     .testTarget(
-      name: "KeptTests", dependencies: ["Kept"], resources: [.copy("Files")],
+      name: "KeptTests", dependencies: ["Cards", "Kept"], resources: [.copy("Files")],
       swiftSettings: mainActor),
     // Only the TestFlight build takes this in.
     .target(
