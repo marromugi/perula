@@ -85,6 +85,7 @@ struct Sight {
           at: .now))
     }
     mine.set("C", [.name: .text("C")])
+    #expect(mine.fill("A", [.home: .card("C")]).isEmpty && mine.reading().home(of: "A") == "B")
     mine.set("A", [.person("b"): .flag(true)])
     #expect(mine.reading().others("B") == [])
     #expect(mine.fill("A", [.home: .card("C")]).isEmpty && mine.reading().others("B") == [])
@@ -108,6 +109,7 @@ struct Sight {
   }
   @Test mutating func whatWasReadInPrivateIsNotWrittenWhereOthersSee() {
     #expect(mine.fill("旅", [memo: .text("ひみつ")], from: ["ひみつの店"]).isEmpty)
+    #expect(mine.fill("新しい店", [.home: .card("二人")], from: ["ひみつの店"]).isEmpty)
     #expect(!mine.fill("旅", [memo: .text("晴れ")], from: ["二人"]).isEmpty)
     #expect(!mine.fill("ひみつの店", [memo: .text("旅の近く")], from: ["旅"]).isEmpty)
     #expect(!toldOfMe)

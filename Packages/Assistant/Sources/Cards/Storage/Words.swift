@@ -23,7 +23,6 @@ struct Words {
       let slot = Slot(written: written)
       if let text = word.text, text != Self.empty {
         said[slot] = Word(value: Value(written: text), stamp: word.stamp)
-        emptied.remove(slot)
       } else {
         said[slot] = nil
         emptied.insert(slot)
