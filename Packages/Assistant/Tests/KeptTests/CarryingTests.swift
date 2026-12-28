@@ -288,7 +288,8 @@ struct CarryingTests {
           fields[0].id: .init(text: money, source: .said),
           fields[1].id: .init(text: number, source: .said),
         ],
-        split: [.init(name: "a", amount: 1)], project: UUID())
+        items: [.init(id: "1", name: "x", price: 2)], split: [.init(name: "a", amount: 1)],
+        project: UUID())
     }
     var file = NotebooksFile()
     (file.books, file.entries) = ([book], entries)
@@ -296,8 +297,11 @@ struct CarryingTests {
     let cards = now.cards(in: book.id.uuidString)
     #expect(now.total(fields[0].id.uuidString, of: cards) == ["USD": 5.75])
     #expect(now.total(fields[1].id.uuidString, of: cards) == ["": 1203])
-    #expect(
-      cards.map { $0[Slot("分担の額", "0000")] } == [.number(1, unit: nil), .number(1, unit: nil)])
+    for card in cards {
+      #expect(card[Slot("分担の額", "0000")] == .number(1, unit: nil))
+      #expect(card[Slot("明細の額", "0000")] == .number(2, unit: nil))
+      #expect(Array(card.all("shown").values) == [.flag(true)])
+    }
   }
   @Test func moreThanTenPicturesStayInOrder() throws {
     var all = Everything()
