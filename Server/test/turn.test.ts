@@ -110,6 +110,7 @@ describe("a step of an answer", () => {
     const [request] = await sent(mark);
     expect(request?.system).toContain("海賊みたいに");
     expect(request?.system).toContain("Always write in English");
+    expect(request?.system).toContain("perula.find");
   });
 
   it("has to be the answer after the most steps", async () => {

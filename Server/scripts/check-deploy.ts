@@ -251,7 +251,10 @@ const CARDS: Given = {
   memories: [{ id: "m1", about: "me", text: "辛いものは苦手" }],
 };
 const QUESTIONS: { said: string; right: (told: string, remembered: string) => boolean }[] = [
-  { said: "12月は全部でいくら使った？", right: (told) => /4[,，]?120/.test(told) },
+  {
+    said: "12月は全部でいくら使った？",
+    right: (told) => /(?<![\d,，])4[,，]?120(?!\d)/.test(told),
+  },
   {
     said: "金沢でどこで食べよう",
     right: (told) => told.includes("いろは") && (!told.includes("ほむら") || told.includes("辛")),
