@@ -38,11 +38,13 @@ public struct Carried: Equatable {
     _ arrivals: [Arrival], _ places: [Place], me: String
   ) {
     book = Book(me: me)
-    for place in places { carry(place, of: me) }
+    for (index, place) in places.enumerated() { carry(place, Decimal(index), of: me) }
     for project in projects.projects { carry(project) }
     for notebook in notebooks.books { carry(notebook) }
     for item in items { carry(item) }
-    for entry in notebooks.entries { carry(entry) }
+    let types = Dictionary(
+      notebooks.books.flatMap(\.fields).map { ($0.id, $0.type) }, uniquingKeysWith: { $1 })
+    for entry in notebooks.entries { carry(entry, types) }
     for arrival in arrivals { carry(arrival, of: me) }
     deeds = projects.deeds
   }
@@ -52,12 +54,13 @@ public struct Carried: Equatable {
     [Place.home, Place.car].contains(id) ? "\(id)@\(me)" : id
   }
 
-  private mutating func carry(_ place: Place, of me: String) {
+  private mutating func carry(_ place: Place, _ order: Decimal, of me: String) {
     let id = Self.card(ofPlace: place.id, of: me)
     book.set(
       id,
       [
         .name: .text(place.name), .kind: .text("場所"),
+        Slot("order"): .number(order, unit: nil),
         Slot("位置"): .place(latitude: place.latitude, longitude: place.longitude),
       ])
     isInside[id] = place.inside
@@ -98,15 +101,20 @@ public struct Carried: Equatable {
       Slot("リンク"): item.link.map { .link($0) }, Slot("本文"): item.text.map { .text($0) },
       Slot("メモ"): item.note.map { .text($0) },
       Slot("要約"): item.finding?.summary.map { .text($0) },
-      Slot("始まり"): item.finding?.starts.map(Self.read),
-      Slot("終わり"): item.finding?.ends.map(Self.read),
+      Slot("始まり"): item.finding?.starts.map { Self.read($0) },
+      Slot("終わり"): item.finding?.ends.map { Self.read($0) },
       Slot("営業時間"): item.finding?.hours.map { .text($0) },
       Slot("行った"): item.wasThere.map { .flag($0) },
       Slot("行ったと言った時"): item.said.map { .instant($0) },
       Slot("行った時"): item.went.map { .instant($0) },
     ]
-    for fact in item.filed?.facts ?? [] {
+    // What the companion read is no word of the person's, and says so.
+    for name in ["要約", "始まり", "終わり", "営業時間"] where (values[Slot(name)] ?? nil) != nil {
+      values[.source(of: Slot(name))] = .text(Fact.Source.guessed.rawValue)
+    }
+    for (index, fact) in (item.filed?.facts ?? []).enumerated() {
       let slot = Self.slot(ofFact: fact.name)
+      if slot.key != "" { values[Slot("ことの順", slot.key)] = .number(Decimal(index), unit: nil) }
       values[slot] = Self.read(fact.text)
       values[.source(of: slot)] = .text(fact.source.rawValue)
     }
@@ -134,7 +142,7 @@ public struct Carried: Equatable {
     book.set(shop.id.uuidString, values)
   }
 
-  private mutating func carry(_ entry: Entry) {
+  private mutating func carry(_ entry: Entry, _ types: [Field.ID: FieldType]) {
     var values: [Slot: Cards.Value?] = [
       .kind: .text("記録"), .home: .card(entry.notebook.uuidString),
       Slot("作った時"): .instant(entry.at), Slot("写真", Self.key(0)): entry.picture.map { .picture($0) },
@@ -144,7 +152,7 @@ public struct Carried: Equatable {
     if let project = entry.project { values[.shown(in: project.uuidString)] = .flag(true) }
     for (field, value) in entry.values {
       let slot = Slot(field.uuidString)
-      values[slot] = Self.read(value.text)
+      values[slot] = Self.read(value.text, isNumber: types[field] == .number)
       values[.source(of: slot)] = .text(value.source.rawValue)
     }
     for (index, item) in (entry.items ?? []).enumerated() {
@@ -187,21 +195,27 @@ public struct Carried: Equatable {
   /// Keys are put in order as words are.
   private static func key(_ index: Int) -> String { String(format: "%04d", index) }
 
-  /// The words as an amount, a day or a time, where they are nothing but that. Any others stay as they are.
-  static func read(_ words: String) -> Cards.Value {
-    let found: Cards.Value? =
-      if let money = Money(words) {
-        .money(money.amount, currency: money.currency)
-      } else if words.contains("T") { .moment(words, zone: nil) } else { .day(words) }
-    guard let found, Cards.Value(written: found.written) == found, Self.words(found) == words else {
-      return .text(words)
+  /// The words as an amount, a number, a day or a time, where they are nothing but that. Any others stay as they are.
+  static func read(_ words: String, isNumber: Bool = false) -> Cards.Value {
+    // Of a day only the whole one, since 1200 is no year.
+    let kinds =
+      ["money", "moment"] + (words.utf8.count == 10 ? ["day"] : [])
+      + (isNumber && words.wholeMatch(of: /-?(0|[1-9][0-9]*)(\.[0-9]+)?/) != nil ? ["number"] : [])
+    for kind in kinds {
+      // An amount has its currency after a space.
+      let text = kind == "money" ? words.replacing(" ", with: "|") : words
+      if kind == "money", Money(words) == nil { continue }
+      let found = Cards.Value(written: "\(kind)|\(text)")
+      if case .unknown = found { continue }
+      return found
     }
-    return found
+    return .text(words)
   }
   static func words(_ value: Cards.Value) -> String? {
     switch value {
     case .text(let words), .day(let words), .moment(let words, _): words
     case .money(let amount, let currency): "\(amount) \(currency)"
+    case .number(let number, nil): "\(number)"
     default: nil
     }
   }
