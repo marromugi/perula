@@ -5,11 +5,14 @@ import SwiftUI
 struct BlockView: View {
   let block: Block
   /// Whether its choices still stand.
-  let isLive: Bool
+  let isLast: Bool
+  /// While something is being answered, nothing it goes by is changed.
+  let isBusy: Bool
   let open: (String) -> Void
   let say: (String) -> Void
   let tick: (Int) -> Void
   let forget: (String) -> Void
+  let putBack: (Block.Memory) -> Void
 
   var body: some View {
     switch block {
@@ -53,16 +56,20 @@ struct BlockView: View {
           Button(options[index]) { say(options[index]) }.buttonStyle(Small())
             .accessibilityIdentifier("option")
         }
-      }.disabled(!isLive).opacity(isLive ? 1 : 0.6)
+      }.disabled(!isLast || isBusy).opacity(isLast && !isBusy ? 1 : 0.6)
     case .memories(let memories):
       sheet {
         ForEach(memories) { memory in
           if memory.id != memories.first?.id {
             Divider().padding(.leading, 52).padding(.trailing, 14)
           }
-          MemoryRow(memory: memory) { forget(memory.id) }
+          MemoryRow(memory: memory) {
+            forget(memory.id)
+          } putBack: {
+            putBack(memory)
+          }
         }
-      }
+      }.disabled(isBusy)
     case .unknown:
       Text(.chatCannotShow).font(.footnote).foregroundStyle(.primary.opacity(0.6))
     }
@@ -233,20 +240,33 @@ private struct Bars: View {
 private struct MemoryRow: View {
   let memory: Block.Memory
   let forget: () -> Void
+  let putBack: () -> Void
   var body: some View {
     // What it says by now. It may have been told anew since.
     let now = Memories.shared.kept.memories.first { $0.id == memory.id }
+    // Only while what the answer wrote still stands.
+    let was = now?.text == memory.text ? memory.was : nil
     HStack(alignment: .firstTextBaseline, spacing: 12) {
       Image(systemName: "brain.head.profile").foregroundStyle(.primary.opacity(0.55)).frame(
         width: 26
       ).accessibilityHidden(true)
       VStack(alignment: .leading, spacing: 2) {
-        if let about = memory.of {
-          Text(.talkAbout(about)).font(.footnote).foregroundStyle(.primary.opacity(0.6))
+        VStack(alignment: .leading, spacing: 2) {
+          if let about = memory.of {
+            Text(.talkAbout(about)).font(.footnote).foregroundStyle(.primary.opacity(0.6))
+          }
+          Text(now?.text ?? memory.text).strikethrough(now == nil).foregroundStyle(
+            .primary.opacity(now == nil ? 0.5 : 1))
+          if let was {
+            Text(.memoryWas(was)).font(.footnote).foregroundStyle(.primary.opacity(0.6))
+          }
+        }.accessibilityElement(children: .combine)
+        if was != nil {
+          Button(.actionUndo, action: putBack).font(.subheadline.weight(.semibold)).buttonStyle(
+            .borderless
+          ).tint(.primary.opacity(0.7)).frame(minHeight: 44)
         }
-        Text(now?.text ?? memory.text).strikethrough(now == nil).foregroundStyle(
-          .primary.opacity(now == nil ? 0.5 : 1))
-      }.accessibilityElement(children: .combine)
+      }
       Spacer(minLength: 0)
       if now != nil {
         Button(.memoryForget, action: forget).font(.subheadline.weight(.semibold)).buttonStyle(

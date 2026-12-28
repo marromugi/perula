@@ -19,8 +19,10 @@ public nonisolated enum Block: Codable, Equatable, Sendable {
     public var id: String, text: String
     /// What it is about, when that is not the person.
     public var of: String?
-    public init(id: String, text: String, of: String? = nil) {
-      (self.id, self.text, self.of) = (id, text, of)
+    /// What it said before the answer it is shown in wrote over it.
+    public var was: String?
+    public init(id: String, text: String, of: String? = nil, was: String? = nil) {
+      (self.id, self.text, self.of, self.was) = (id, text, of, was)
     }
   }
   case words(String), cards([Shown]), times([Time]), bars([Bar], unit: String?)

@@ -39,6 +39,13 @@ public struct Permits {
   }
   /// What the agent is told of as well where the person lets it. Without a yes it answers from the rest.
   public static let ofTalkIfAllowed: [Kind] = [.records, .todos]
+  /// What the person is to be asked before a talk goes on. What it can do without is asked by itself, so that a no to
+  /// that leaves the talk.
+  public func unasked(ofTalk isReceipt: Bool) -> [Kind] {
+    let needed = Self.ofTalk(isReceipt: isReceipt), first = unasked(needed)
+    if !first.isEmpty || isReceipt || !allows(needed) { return first }
+    return unasked(Self.ofTalkIfAllowed)
+  }
   /// What handing something to a notebook sends.
   public static func ofHanded(hasWords: Bool, hasPicture: Bool) -> [Kind] {
     (hasWords ? [.words] : []) + (hasPicture ? [.pictures] : [])

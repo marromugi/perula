@@ -113,6 +113,8 @@ struct ChatView: View {
           }
         }
       }
+      // Undone under an answer, it would change what the answer is about.
+      .disabled(chat.isThinking)
       .padding(16).frame(maxWidth: .infinity, alignment: .leading)
       .background(.surface.opacity(0.6), in: .rect(cornerRadius: 24, style: .continuous))
       .transition(.blurReplace)
@@ -138,11 +140,13 @@ private struct AnswerView: View {
         case .words(let words): Prose(words: chat.fill(words))
         case .block(let block):
           BlockView(
-            block: block, isLive: chat.latest == id && !chat.isThinking, open: open, say: say
+            block: block, isLast: chat.latest == id, isBusy: chat.isThinking, open: open, say: say
           ) {
             chat.tick(id, index, $0)
           } forget: {
             chat.forget($0)
+          } putBack: {
+            chat.putBack($0)
           }.transition(.blurReplace.combined(with: .offset(y: 14)))
         case .drawing: Drawing().transition(.blurReplace)
         case .lost:

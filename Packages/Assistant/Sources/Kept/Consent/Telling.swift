@@ -71,7 +71,7 @@ public struct Telling {
   public static func unseen(_ permits: Permits) -> String {
     let kinds: [(Permits.Kind, String)] = [(.records, "ノートの記録"), (.todos, "頼みごとと、その予定")]
     let closed = kinds.filter { permits.may($0.0) != true }.map(\.1)
-    return "カレンダーは、ここからは見えない。"
+    return "カレンダーと、行った所は、ここからは見えない。見せる設定も、まだない。"
       + (closed.isEmpty ? "" : "本人が見せていないもの: \(closed.joined(separator: "、"))。")
       + "見えないものは、ないとは言わずに、見えないと言う。"
   }
@@ -100,7 +100,7 @@ public struct Telling {
     }
   }
   /// Whether and when the person was somewhere is not among them, and neither is where something is.
-  private static let fields =
+  static let fields =
     [
       "作った時", "日付", "しまった", "分類", "棚", "リンク", "本文", "メモ", "要約", "始まり", "終わり", "営業時間", "地域", "駅",
       "確か", "頼んだ言葉", "始まる時", "について", "答え", "答えた時",

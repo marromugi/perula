@@ -176,9 +176,14 @@ import SwiftUI
     }
   }
   func startAnew() {
+    // What the last question changed is still to be seen, and the talk it was in goes.
+    let last = desk
+    desk = nil
     stop()
     withAnimation(.smooth) {
       talks[key] = nil; (offers, spots, colors) = ([:], [:], [:]); greet()
+      desk = last
+      confess()
     }
     write()
   }
@@ -366,11 +371,12 @@ import SwiftUI
     }
   }
   /// The kinds still to be asked about.
-  var unasked: [Sending.Kind] {
-    Sending.shared.permits.unasked(needed + (receipt == nil ? Permits.ofTalkIfAllowed : []))
-  }
+  var unasked: [Sending.Kind] { Sending.shared.permits.unasked(ofTalk: receipt != nil) }
   private var needed: [Sending.Kind] { Permits.ofTalk(isReceipt: receipt != nil) }
-  func allowed() { isAsking = false; send() }
+  func allowed() {
+    guard unasked.isEmpty else { return }
+    isAsking = false; send()
+  }
 
   private func send() {
     guard let (words, key) = waiting else { return }
@@ -454,7 +460,8 @@ import SwiftUI
   private func confess() {
     guard let desk else { return }
     self.desk = nil
-    let untold = desk.untold(), gone = desk.forgotten()
+    desk.keep()
+    let untold = desk.untold(), gone = desk.forgotten
     if !untold.isEmpty { answer { $0.append(.block(.memories(untold))) } }
     if !gone.isEmpty { didForget(gone) }
   }
@@ -469,6 +476,11 @@ import SwiftUI
     guard !gone.isEmpty else { return }
     Memories.shared.change { $0.memories.removeAll { $0.id == id } }
     didForget(gone)
+  }
+  /// Puts back what a memory said before it was written over.
+  func putBack(_ memory: Block.Memory) {
+    guard let was = memory.was else { return }
+    Memories.shared.change { $0.rewrite(memory.id, was) }
   }
   func tick(_ message: Int, _ bit: Int, _ item: Int) {
     guard let index = talk.messages.firstIndex(where: { $0.id == message }),

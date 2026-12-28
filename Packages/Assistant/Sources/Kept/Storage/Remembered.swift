@@ -34,6 +34,11 @@ public struct Remembered: Codable, Equatable {
     memories += gone.filter { old in !memories.contains { $0.id == old.id } }
   }
 
+  public mutating func rewrite(_ id: String, _ text: String) {
+    guard let index = memories.firstIndex(where: { $0.id == id }) else { return }
+    memories[index].text = text
+  }
+
   /// The script names what is new by itself, so `names` keeps which one each came to be for the rest of the question.
   public mutating func take(_ changes: [Change], names: inout [String: String], at: Date = .now) {
     for change in changes {

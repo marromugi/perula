@@ -112,8 +112,7 @@ extension SharedReader {
     } catch Refusal.failed {
       throw .failed
     } catch {
-      // The connection broke, which is no more than a step that broke off.
-      step.made = nil
+      // The connection broke. A step that had come to its end is still whole.
       return step
     }
   }

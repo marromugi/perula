@@ -5,13 +5,15 @@ import XCTest
   private let app = XCUIApplication()
   private var server: StubServer!
   private struct Words {
-    let language, menu, title, usual, polite, brief, own, example, field, attempt, yes, no, back,
+    let language, menu, title, usual, polite, brief, own, example, field, attempt, yes, no, records,
+      back,
       sample, politely, usually, full, untried, answer, asked, off, unreached, usedUp: String
   }
   private static let ja = Words(
     language: "ja", menu: "メニュー", title: "話し方", usual: "いつもの", polite: "ていねい", brief: "あっさり",
     own: "自分で書く", example: "関西弁で、ちょっと毒舌", field: "どう話してほしいか", attempt: "ためす", yes: "送っていい",
-    no: "送らない", back: "もどる", sample: "見本", politely: "いいですね", usually: "おお、いいね", full: "200/200",
+    no: "送らない", records: "ノートの記録", back: "もどる", sample: "見本", politely: "いいですね", usually: "おお、いいね",
+    full: "200/200",
     untried: "ここで話します",
     answer: "ええなあ、どこのカレーなん？", asked: "カレー食べてきた！", off: "Claude に送るのを切ってあるよ",
     unreached: "うまく答えられなかった", usedUp: "今日はもういっぱい話したみたい")
@@ -19,6 +21,7 @@ import XCTest
     language: "en", menu: "Menu", title: "Voice", usual: "As usual", polite: "Polite",
     brief: "Brief", own: "Write your own", example: "Like a dry old sea captain",
     field: "How you'd like it to talk", attempt: "Try It", yes: "OK to Send", no: "Don't Send",
+    records: "Notebook records",
     back: "Back", sample: "Sample", politely: "How lovely", usually: "Ooh, nice",
     full: "200 of 200",
     untried: "it talks here",
@@ -77,11 +80,12 @@ import XCTest
     ).firstMatch
     XCTAssertTrue(sample.waitForExistence(timeout: 15), text)
   }
+  private func any(_ text: String) -> XCUIElement {
+    app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", text))
+      .firstMatch
+  }
   private func shows(_ text: String) {
-    let found = app.descendants(matching: .any).matching(
-      NSPredicate(format: "label CONTAINS %@", text)
-    ).firstMatch
-    XCTAssertTrue(found.waitForExistence(timeout: 15), text)
+    XCTAssertTrue(any(text).waitForExistence(timeout: 15), text)
   }
   private func holds(_ text: String) {
     let field = app.descendants(matching: .any).matching(NSPredicate(format: "value == %@", text))
@@ -144,7 +148,15 @@ import XCTest
     shot("\(words.language)-5-tried")
     app.buttons[words.back].tap()
     say(words.asked)
-    if yes.waitForExistence(timeout: 3) { yes.tap() }
+    // What the talk needs is asked first. A no to what it can do without leaves the talk.
+    XCTAssertTrue(yes.waitForExistence(timeout: 5))
+    XCTAssertFalse(any(words.records).exists)
+    shot("\(words.language)-6-needed")
+    yes.tap()
+    shows(words.records)
+    shot("\(words.language)-6-more")
+    XCTAssertTrue(server.sent(to: "/v1/turns").isEmpty)
+    app.buttons[words.no].tap()
     shows(words.answer)
     shot("\(words.language)-6-talk")
     app.terminate()

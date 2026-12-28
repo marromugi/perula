@@ -34,7 +34,7 @@ final class Desk: CardWork {
   private let cards: CardDesk
   private let looks: () -> Void
   private let show: ([Block]) -> Void
-  private var doings = Doings()
+  private var doings: Doings
 
   init(
     _ permits: Permits, looks: @escaping () -> Void, show: @escaping ([Block]) -> Void
@@ -45,6 +45,7 @@ final class Desk: CardWork {
       me: "me")
     Memories.shared.load()
     let telling = Telling(carried, Memories.shared.kept.memories, permits: permits)
+    doings = Doings(Memories.shared.kept)
     (self.telling, self.looks, self.show) = (telling, looks, show)
     let spots = telling.spots
     cards = CardDesk(script: Self.script, given: telling.given) { spots.distance($0, $1) }
@@ -56,28 +57,29 @@ final class Desk: CardWork {
     if !Task.isCancelled { looks() }
     let ran = await cards.run(code)
     // What was asked is no longer wanted once the person left.
-    if !Task.isCancelled, !ran.changes.isEmpty {
-      Memories.shared.change { doings.take(ran.changes, into: &$0) }
-    }
+    if !Task.isCancelled { doings.take(ran.changes) }
     return (ran.output, ran.isFailed)
   }
   func show(_ pieces: String) async -> String? {
     switch await cards.show(pieces) {
     case .failure(let unshown): return unshown.why
     case .success(let blocks):
-      if !Task.isCancelled { show(doings.show(blocks)) }
+      if !Task.isCancelled {
+        let shown = doings.show(blocks)
+        keep()
+        show(shown)
+      }
       return nil
     }
   }
 
+  /// Keeps what was changed. Whoever calls it shows the person what `untold` and `forgotten` tell.
+  func keep() { if !doings.isEmpty { Memories.shared.change { $0 = doings.after } } }
   /// What Claude wrote down without showing it.
   func untold() -> [Block.Memory] {
-    doings.untold(in: Memories.shared.kept).map { memory in
-      .init(
-        id: memory.id, text: memory.text, of: telling.cards.first { $0.id == memory.about }?.name)
-    }
+    doings.untold { about in telling.cards.first { $0.id == about }?.name }
   }
-  func forgotten() -> [Remembered.Memory] { doings.forgotten(in: Memories.shared.kept) }
+  var forgotten: [Remembered.Memory] { doings.forgotten }
 
   /// The same as the server's checks run.
   private static let script: String = {

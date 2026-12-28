@@ -61,6 +61,28 @@ struct PermitsTests {
     #expect(Permits.ofHanded(hasWords: false, hasPicture: true) == [.pictures])
   }
 
+  @Test func aTalkAsksFirstForWhatItNeeds() {
+    #expect(Permits.ofTalkIfAllowed == [.records, .todos])
+    var asked = permits()
+    #expect(asked.unasked(ofTalk: false) == [.words, .collected])
+    #expect(asked.unasked(ofTalk: true) == [.words, .receipts])
+    asked.set(.words, true)
+    #expect(asked.unasked(ofTalk: false) == [.collected])
+    asked.set(.collected, true)
+    #expect(asked.unasked(ofTalk: false) == [.records, .todos])
+    asked.set(.records, false)
+    #expect(asked.unasked(ofTalk: false) == [.todos])
+    asked.set(.todos, false)
+    #expect(asked.unasked(ofTalk: false).isEmpty)
+    #expect(asked.allows(Permits.ofTalk(isReceipt: false)))
+  }
+  @Test func aTalkThatWasRefusedAsksForNothingMore() {
+    let refused = permits(["maySend-words": false, "maySend-collected-looked-up": false])
+    #expect(refused.unasked(ofTalk: false).isEmpty)
+    let receipts = permits(["maySend-words": true, "maySend-receipts": true])
+    #expect(receipts.unasked(ofTalk: true).isEmpty)
+  }
+
   @Test func aSharedThingAsksForWhatItHolds() {
     let yes = permits(["maySend-words": true])
     #expect(yes.answers(for: KeptItem(text: "a")) == [.words: true])

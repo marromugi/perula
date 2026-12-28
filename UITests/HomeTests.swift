@@ -229,11 +229,14 @@ import XCTest
     }
   }
 
-  /// What the agent wrote down is shown even where it says nothing of it, and the person can take it back.
-  func testShowsWhatIsRememberedAndForgetsIt() throws {
-    for (language, words, memory, forget, gone, undo) in [
-      ("ja", "わかった。", "辛いものは苦手", "忘れて", "覚えていたことを忘れたよ", "元に戻す"),
-      ("en", "Got it.", "No spicy food", "Forget", "Forgot what I remembered", "Undo"),
+  /// What the agent wrote down or over is shown even where it says nothing of it, and the person can take it back.
+  func testShowsWhatIsRememberedAndTakesItBack() throws {
+    for (language, words, memory, forget, gone, undo, other, was) in [
+      ("ja", "わかった。", "辛いものは苦手", "忘れて", "覚えていたことを忘れたよ", "元に戻す", "辛いのも平気", "前は: 辛いものは苦手"),
+      (
+        "en", "Got it.", "No spicy food", "Forget", "Forgot what I remembered", "Undo",
+        "Spicy is fine", "Before: No spicy food"
+      ),
     ] {
       speak(language)
       server.give(
@@ -244,7 +247,18 @@ import XCTest
               ("run", ["code": "return perula.remember({about: 'me', text: '\(memory)'})"])
             ])
           },
-          { _ in Self.step(words) }, { _ in Self.step("OK") },
+          { _ in Self.step(words) },
+          { _ in
+            Self.step(calls: [
+              (
+                "run",
+                [
+                  "code":
+                    "return perula.remember({id: perula.memories()[0].id, text: '\(other)'})"
+                ]
+              )
+            ])
+          }, { _ in Self.step("OK") },
         ])
       try begin(kept: false)
       say(memory)
@@ -264,6 +278,11 @@ import XCTest
         JSONSerialization.jsonObject(with: try XCTUnwrap(server.sent(to: "/v1/turns").last))
           as? [String: Any])
       XCTAssertTrue((sent["overview"] as? String ?? "").contains(memory))
+      shows(was)
+      shot("\(language)-written-over")
+      press(undo)
+      XCTAssertTrue(any(was).waitForNonExistence(timeout: 5))
+      XCTAssertFalse(any(other).exists)
       app.terminate()
     }
   }

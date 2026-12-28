@@ -62,6 +62,21 @@ struct BlockTests {
     #expect(block == .words("ここ"))
   }
 
+  /// As the first version with pieces wrote it.
+  @Test func readsAPieceInATalkThatWasKept() throws {
+    let kept =
+      #"{"numbers":[],"earlier":[],"at":788000000,"messages":[{"id":0,"kind":{"answer":{"_0":[{"block":{"_0":{"type":"memories","memories":[{"id":"a","text":"y","was":"x"}]}}}]}}}]}"#
+    let talk = try JSONDecoder().decode(KeptTalk.self, from: Data(kept.utf8))
+    guard case .answer(let bits) = talk.messages[0].kind, case .block(let block) = bits[0] else {
+      Issue.record("no block"); return
+    }
+    #expect(block == .memories([.init(id: "a", text: "y", was: "x")]))
+  }
+
+  @Test func tellsALargeAmountWithoutMarksInIt() {
+    #expect(Block.bars([.init(label: "宿", value: 1200)], unit: "円").told == "[見せた量: 宿 1200円]")
+  }
+
   @Test func tellsClaudeWhatWasSeen() {
     let told = Self.written.map(\.1.told)
     #expect(
@@ -69,6 +84,17 @@ struct BlockTests {
         "ここ", "[見せたカード: 麺屋]", "[見せた流れ: 9:05 出発、10:00 着く]", "[見せた量: 宿 12.5円]", "[見せた量: 宿 0]",
         "[見せた一覧: 傘]", "[見せた一覧: 傘、本(済み)]", "[選んでもらうもの: a、b]", "[見せた、覚えていること: x、y]",
       ])
+  }
+
+  /// A piece that is not known leaves no line of its own.
+  @Test func tellsNothingOfAPieceItDoesNotKnow() {
+    var talk = KeptTalk()
+    talk.messages = [
+      .init(id: 0, kind: .said("どこ", about: nil)),
+      .init(id: 1, kind: .answer([.words("ここ"), .block(.unknown), .words("だよ")])),
+      .init(id: 2, kind: .said("いま", about: nil)),
+    ]
+    #expect(talk.answered { $0 }.map(\.answer) == ["ここ\nだよ"])
   }
 
   /// Only what was answered goes along, and an older answer in its words alone.

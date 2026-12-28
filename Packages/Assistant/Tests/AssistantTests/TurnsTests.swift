@@ -9,11 +9,12 @@ struct TurnsTests {
   private final class Work: CardWork {
     var ran: [String] = [], shown: [String] = []
     var refusals: [String] = []
+    var told: String?
     var whenRun: () -> Void = {}
     func run(_ code: String) async -> (output: String, isFailed: Bool) {
       ran.append(code)
       whenRun()
-      return ("見つけた \(ran.count)", code == "throw")
+      return (told ?? "見つけた \(ran.count)", code == "throw")
     }
     func show(_ pieces: String) async -> String? {
       shown.append(pieces)
@@ -71,6 +72,7 @@ struct TurnsTests {
     #expect(sent[0]["id"] as? String == question.id.uuidString.lowercased())
     #expect((sent[0]["steps"] as? [Any])?.isEmpty == true)
     let steps = try #require(sent[2]["steps"] as? [[String: Any]])
+    #expect(sent.allSatisfy { ($0["voice"] as? [String: String])?["name"] == "brief" })
     #expect(steps.map { $0["made"] as? String } == ["1", "2"])
     let results = try #require(steps[0]["results"] as? [[String: Any]])
     #expect(results.map { $0["id"] as? String } == ["a", "b"])
@@ -106,6 +108,16 @@ struct TurnsTests {
     #expect(work.shown.count == 2)
   }
 
+  @Test func cutsWhatAScriptToldToWhatTheServerTakes() async throws {
+    work.told = String(repeating: "あ", count: 30_000)
+    await server.line(
+      "takeTurn", .events([Self.run("a"), Self.end("1")]), .events([Self.end("2")]))
+    _ = try await answer()
+    let steps = try #require(try await bodies()[1]["steps"] as? [[String: Any]])
+    let result = try #require((steps[0]["results"] as? [[String: Any]])?.first)
+    #expect((result["output"] as? String)?.utf16.count == 20_000)
+  }
+
   /// Nothing is carried out for a step that has no end, or it would be carried out twice.
   @Test(arguments: [true, false])
   func asksOnceMoreForAStepThatBrokeOff(isCut: Bool) async throws {
@@ -117,6 +129,15 @@ struct TurnsTests {
     #expect(work.ran.isEmpty)
     let sent = try await bodies()
     #expect(sent.count == 2 && NSDictionary(dictionary: sent[0]).isEqual(to: sent[1]))
+  }
+
+  @Test func aStepThatCameToItsEndIsWholeThoughTheConnectionBreaks() async throws {
+    await server.line(
+      "takeTurn", .brokenEvents([Self.words("これ"), Self.run("a"), Self.end("1")]),
+      .events([Self.words("だよ"), Self.end("2")]))
+    #expect(try await answer() == "これ\nだよ")
+    #expect(work.ran == ["return 1"])
+    #expect(await server.requests.count == 2)
   }
 
   @Test func givesUpWhenItBreaksOffAgainOrWasPartlyReadOut() async throws {
@@ -151,18 +172,44 @@ struct TurnsTests {
     #expect(await server.requests.count == 1)
   }
 
+  @Test func runsNothingOnceItIsStoppedInTheWords() async throws {
+    await server.line("takeTurn", .events([Self.words("こ"), Self.run("a"), Self.end("1")]))
+    let task = Task {
+      try? await reader.answer(.init(said: "x", about: "", overview: ""), with: work) { _ in
+        withUnsafeCurrentTask { $0?.cancel() }
+      }
+    }
+    _ = await task.value
+    #expect(work.ran.isEmpty)
+    #expect(await server.requests.count == 1)
+  }
+
+  @Test func tellsThatThePersonIsSignedOut() async throws {
+    await server.line("takeTurn", .json(401, Said.problem("signedOut")))
+    var count = 0
+    let reader = SharedReader(server: .init(url: address, transport: server, token: "ours")) {
+      count += 1
+    }
+    await #expect(throws: SharedRefusal.signedOut) {
+      try await reader.answer(.init(said: "x", about: "", overview: ""), with: work) { _ in }
+    }
+    #expect(count == 1)
+  }
+
   @Test func staysWithinTheServersLimits() async throws {
     let long = String(repeating: "あ", count: 30_000)
     await server.line("takeTurn", .events([Self.end("1")]))
     _ = try? await answer(
       .init(
         said: long, about: long, overview: long,
-        earlier: Array(repeating: (said: long, answer: long), count: 13)))
+        earlier: (1...13).map { (said: "\($0) \(long)", answer: long) }))
     let sent = try #require(try await bodies().first)
     let length = { (key: String) in (sent[key] as? String)?.utf16.count }
     #expect(length("said") == 2000 && length("about") == 600 && length("overview") == 20_000)
     let earlier = try #require(sent["earlier"] as? [[String: String]])
     #expect(earlier.count == 12 && earlier.allSatisfy { $0["said"]?.utf16.count == 2000 })
+    #expect(earlier.first?["said"]?.hasPrefix("2 ") == true)
+    #expect(earlier.last?["said"]?.hasPrefix("13 ") == true)
     #expect(earlier.allSatisfy { $0["answer"]?.utf16.count == 20_000 })
   }
 }

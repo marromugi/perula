@@ -85,7 +85,7 @@ struct TellingTests {
     #expect(told().contains("ノートの記録") && told().contains("頼みごと"))
     #expect(told(.records).contains("頼みごと") && !told(.records).contains("ノートの記録"))
     #expect(!told(.records, .todos).contains("見せていない"))
-    #expect(told(.records, .todos).contains("カレンダー"))
+    #expect(told(.records, .todos).contains("カレンダーと、行った所"))
   }
 
   /// A card that is not told of leaves no trace on the others.
@@ -170,6 +170,66 @@ struct TellingTests {
     #expect(telling(.collected, .records, .todos).given == all.given)
   }
 
+  /// A field that is new has to be added here too, and to what the person is told is sent.
+  @Test func tellsTheseFieldsAndNoOthers() {
+    #expect(
+      Set(Telling.fields).subtracting(Filed.names) == [
+        "作った時", "日付", "しまった", "分類", "棚", "リンク", "本文", "メモ", "要約", "始まり", "終わり", "営業時間", "地域",
+        "駅", "確か", "頼んだ言葉", "始まる時", "について", "答え", "答えた時",
+      ])
+    let names = Set(telling(.collected, .records, .todos, .pictures).cards.flatMap(\.fields.keys))
+    #expect(
+      names == [
+        "作った時", "しまった", "メモ", "分類", Filed.cost, "席", "地域", "確か", "始まる時", "について", "店", "合計", "明細",
+        "分担", "写真の文字",
+      ])
+  }
+
+  @Test func aToDoIsToldOnlyWithAYesToToDos() {
+    let todo = Arrival(id: Self.id(50), title: "牛乳", kept: ramen.id)
+    let book = Carried(
+      [ramen], ProjectsFile(projects: [trip]), NotebooksFile(), [todo], [], me: "a"
+    ).book.reading()
+    let told = { (yes: Permits.Kind) in
+      Telling(book, [], permits: Permits { $0 == yes.key ? true : nil })
+    }
+    #expect(told(.todos).cards.map(\.kind) == ["やること"])
+    #expect(!told(.collected).given.contains("牛乳"))
+    #expect(!told(.todos).given.contains(trip.id.uuidString))
+    #expect(!told(.todos).given.contains(ramen.id.uuidString))
+  }
+
+  /// What the person wrote as a fact doesn't take the place of the app's own field of that name.
+  @Test func aFactDoesNotHideAFieldOfTheSameName() {
+    var item = ramen
+    item.filed?.facts.append(Fact(name: "メモ", text: "べつの字", source: .said))
+    let book = Carried(
+      [item], ProjectsFile(projects: [trip]), NotebooksFile(), [], [], me: "a"
+    ).book.reading()
+    let all = Telling(book, [], permits: Permits { _ in true })
+    #expect(all.cards.first { $0.kind == "もの" }?.fields["メモ"] == .words("気になる"))
+  }
+
+  @Test func ofTwoColumnsOfOneNameTheFirstIsTold() {
+    let columns = [
+      Field(id: Self.id(60), name: "欄", type: .text),
+      Field(id: Self.id(61), name: "欄", type: .text),
+    ]
+    let entry = Entry(
+      id: Self.id(62), at: Self.at, notebook: Self.id(63),
+      values: [
+        columns[0].id: .init(text: "先", source: .said),
+        columns[1].id: .init(text: "後", source: .said),
+      ])
+    let file = NotebooksFile(
+      books: [Notebook(id: Self.id(63), at: Self.at, name: "帳面", isMoney: true, fields: columns)],
+      entries: [entry])
+    let book = Carried([], ProjectsFile(), file, [], [], me: "a").book.reading()
+    let told = Telling(book, [], permits: Permits { _ in true }).cards.first { $0.kind == "記録" }
+    #expect(told?.fields["欄"] == .words("先"))
+    #expect(told?.columns == nil && told?.fields["明細"] == nil && told?.fields["分担"] == nil)
+  }
+
   @Test func isWrittenAsTheScriptsReadIt() throws {
     let given = try #require(
       try JSONSerialization.jsonObject(with: Data(telling(.records).given.utf8)) as? [String: Any])
@@ -208,6 +268,27 @@ struct RememberedTests {
         .init(does: .remember, id: "new1", about: "me", text: "x"), .init(does: .forget, id: "b"),
       ])
   }
+  @Test func putsBackWhatAMemorySaid() {
+    var kept = Remembered(memories: [.init(id: "a", about: "me", text: "x")])
+    kept.rewrite("a", "w")
+    kept.rewrite("gone", "v")
+    #expect(kept.memories.map(\.text) == ["w"])
+  }
+  @Test func marksWhenItWasWrittenOver() {
+    var kept = Remembered(memories: [.init(id: "a", about: "me", text: "x", at: .distantPast)])
+    var names: [String: String] = [:]
+    let now = Date(timeIntervalSince1970: 1_797_919_200)
+    kept.take([.init(does: .remember, id: "a", about: "me", text: "y")], names: &names, at: now)
+    #expect(kept.memories.map(\.at) == [now])
+  }
+  @Test func readsTheFileAsBuildsBeforeWroteIt() throws {
+    let file = #"{"memories":[{"id":"a","about":"me","text":"x","at":788000000}]}"#
+    #expect(
+      try JSONDecoder().decode(Remembered.self, from: Data(file.utf8)).memories == [
+        .init(
+          id: "a", about: "me", text: "x", at: Date(timeIntervalSinceReferenceDate: 788_000_000))
+      ])
+  }
   @Test func comesBackAsItWasWritten() throws {
     let kept = Remembered(memories: [.init(id: "a", about: "me", text: "x", at: .distantPast)])
     #expect(try JSONDecoder().decode(Remembered.self, from: JSONEncoder().encode(kept)) == kept)
@@ -215,44 +296,76 @@ struct RememberedTests {
 }
 
 struct DoingsTests {
-  private var kept = Remembered(memories: [
-    .init(id: "a", about: "me", text: "x"), .init(id: "b", about: "me", text: "y"),
-  ])
-  private var doings = Doings()
+  private var doings = Doings(
+    Remembered(memories: [
+      .init(id: "a", about: "me", text: "x"), .init(id: "b", about: "me", text: "y"),
+    ]))
+
+  private static func remember(_ id: String, _ text: String, about: String = "me")
+    -> Remembered.Change
+  { .init(does: .remember, id: id, about: about, text: text) }
+  private static func forget(_ id: String) -> Remembered.Change { .init(does: .forget, id: id) }
 
   @Test mutating func tellsWhatClaudeDidNotShow() throws {
-    doings.take(
-      [
-        .init(does: .remember, id: "new1", about: "me", text: "n1"),
-        .init(does: .remember, id: "new2", about: "me", text: "n2"),
-        .init(does: .remember, id: "a", about: "me", text: "xx"),
-      ], into: &kept)
-    let shown = doings.show([.words("w"), .memories([.init(id: "new1", text: "n1")])])
-    guard case .memories(let memories) = shown[1] else { Issue.record("no memories"); return }
-    #expect(memories.map(\.id) == [kept.memories[2].id])
-    #expect(doings.untold(in: kept).map(\.text) == ["n2", "xx"])
-    #expect(doings.untold(in: kept).isEmpty && doings.forgotten(in: kept).isEmpty)
+    #expect(doings.isEmpty)
+    doings.take([
+      Self.remember("new1", "n1"), Self.remember("new2", "n2", about: "card"),
+      Self.remember("a", "xx"),
+    ])
+    #expect(!doings.isEmpty)
+    let shown = doings.show([.words("w"), .memories([.init(id: "new1", text: "n1", of: "金沢")])])
+    #expect(
+      shown == [
+        .words("w"), .memories([.init(id: doings.after.memories[2].id, text: "n1", of: "金沢")]),
+      ])
+    let untold = doings.untold { $0 == "card" ? "麺屋" : nil }
+    #expect(
+      untold == [
+        .init(id: doings.after.memories[3].id, text: "n2", of: "麺屋"),
+        .init(id: "a", text: "xx", was: "x"),
+      ])
+    #expect(doings.forgotten.isEmpty)
+  }
+
+  @Test mutating func showsWhatAMemorySaidBefore() {
+    doings.take([Self.remember("a", "xx")])
+    #expect(
+      doings.show([.memories([.init(id: "a", text: "xx"), .init(id: "b", text: "y")])]) == [
+        .memories([.init(id: "a", text: "xx", was: "x"), .init(id: "b", text: "y")])
+      ])
+    #expect(doings.untold { _ in nil }.isEmpty)
   }
 
   /// What was shown is told of again once another script wrote over it.
   @Test mutating func tellsWhatWasWrittenOverAfterItWasShown() {
-    doings.take([.init(does: .remember, id: "new1", about: "me", text: "n")], into: &kept)
+    doings.take([Self.remember("new1", "n")])
     _ = doings.show([.memories([.init(id: "new1", text: "n")])])
-    doings.take([.init(does: .remember, id: "new1", about: "me", text: "m")], into: &kept)
-    #expect(doings.untold(in: kept).map(\.text) == ["m"])
+    doings.take([Self.remember("new1", "m")])
+    #expect(doings.untold { _ in nil }.map(\.text) == ["m"])
+    #expect(doings.after.memories.map(\.text) == ["x", "y", "m"])
   }
 
   @Test mutating func tellsWhatWasForgottenAndPutsItBack() {
-    doings.take(
-      [
-        .init(does: .remember, id: "new1", about: "me", text: "n"),
-        .init(does: .forget, id: "new1"), .init(does: .forget, id: "b"),
-      ], into: &kept)
-    let gone = doings.forgotten(in: kept)
-    #expect(gone.map(\.id) == ["b"] && doings.untold(in: kept).isEmpty)
-    #expect(doings.forgotten(in: kept).isEmpty)
-    kept.restore(gone)
-    kept.restore(gone)
+    doings.take([Self.remember("new1", "n"), Self.forget("new1"), Self.forget("b")])
+    #expect(doings.forgotten.map(\.id) == ["b"] && doings.untold { _ in nil }.isEmpty)
+    var kept = doings.after
+    kept.restore(doings.forgotten)
+    kept.restore(doings.forgotten)
     #expect(kept.memories.map(\.id) == ["a", "b"])
+  }
+
+  /// Written over first, it is still what it was before the question that comes back.
+  @Test(arguments: [true, false])
+  mutating func bringsBackWhatWasWrittenOverAndThenForgotten(isInOneScript: Bool) {
+    let changes = [Self.remember("a", "xx"), Self.forget("a")]
+    if isInOneScript { doings.take(changes) } else { changes.forEach { doings.take([$0]) } }
+    #expect(doings.forgotten.map(\.text) == ["x"] && doings.untold { _ in nil }.isEmpty)
+  }
+
+  @Test mutating func tellsOfOneThingForgottenAndAnotherRemembered() {
+    doings.take([Self.forget("b")])
+    doings.take([Self.remember("new1", "n")])
+    #expect(doings.forgotten.map(\.id) == ["b"])
+    #expect(doings.untold { _ in nil }.map(\.text) == ["n"])
   }
 }

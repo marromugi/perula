@@ -179,7 +179,7 @@ struct StillView<Conversation: View>: View {
           Task { await still.handing.permitted() }
           if isAllowed { Task { await still.bag.lookUp() } }
           if chat.isAsking { chat.allowed() }
-        }.presentationBackground(.ground).interactiveDismissDisabled()
+        }.id(unasked).presentationBackground(.ground).interactiveDismissDisabled()
       }
       .confirmationDialog(
         .removeAsk(removing.count),
