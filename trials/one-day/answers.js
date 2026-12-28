@@ -47,6 +47,13 @@ export const PROMPTS = {
   exact: ["正確な位置を一度だけ許可しますか?", "歩く時間を出すのに使います。", [["exact", "一度だけ許可"], ["rough", "許可しない"]]],
 };
 
+const ABOUT = { hinata: "カフェ・歩いて 5 分", aoba: "ごはん・駅の向こう", glass: "体験・車で 12 分" };
+/** 付いている絵文字で絞る。付けた事実だけを使い、気持ちは言い当てない。 */
+const reacted = (people) => {
+  const shops = Object.keys(ABOUT).filter((of) => people.every((who) => Object.values(reactions[of]).some((all) => all.includes(who))));
+  return shops.length === 0 ? ["いまはないよ。"] : [`${shops.length} つあったよ。`, { state: {}, view: list(...shops.map((of) => place(of, ABOUT[of]))) }];
+};
+
 export const ANSWERS = [
   { id: "print", idea: "お便りを渡す", picture: "print", words: /お便り|プリント|遠足/, bits: [
     "22日の金曜、8:20 に集合だって。晴れそうだけど、朝は寒いよ。",
@@ -71,8 +78,15 @@ export const ANSWERS = [
         press("家計簿に入れる", (s) => s.book === "mine" ? ["自分の家計簿に入れました", yen(2880)] : ["ふたりの家計簿に入れました", `私 ${yen(parts(s).me)}・ハル ${yen(parts(s).haru)}`, null, beer && known("beer") && s.beer !== beer.who ? relearn(s.beer) : null])) }];
   }, next: ["今月あといくら?", ["あと 22,500円。外食が先月より少ないぶん、余裕あるよ。"]] },
   { id: "near", idea: "近くでごはん食べたい", words: /近く|この辺|ごはん食べ/, bits: () => nearby() },
+  { id: "learn", idea: "ハルは牡蠣だめって覚えて", words: /って覚えて|牡蠣/, bits: () => {
+    const oyster = memories.find((one) => one.id === "oyster");
+    if (oyster && !oyster.isForgotten) return ["それ、もう覚えてるよ。", { state: {}, view: list({ part: "memory", of: "oyster" }) }];
+    if (oyster) oyster.isForgotten = false; else memories.push({ id: "oyster", where: "haru", words: "牡蠣は食べられない" });
+    return ["覚えたよ。ハルのことだから、自分にだけ見える所に。", { state: {}, view: list({ part: "memory", of: "oyster" }) }];
+  }, next: ["何を覚えてる?", () => ANSWERS.find((one) => one.id === "memory").bits()] },
   { id: "memory", idea: "何を覚えてる?", words: /覚えて/, bits: () => ["いま覚えてるのはこれ。", { state: {}, view: col("medium", ...Object.entries(WHERE).flatMap(([where, [name, seen]]) => [T(`${name}(${seen})`, "small quiet"), list(...memories.filter((one) => one.where === where).map((one) => ({ part: "memory", of: one.id })))])) }] },
-  { id: "shops", idea: "行きたい店を見せて", words: /店|カフェ/, bits: ["ハルと見てるリストはこの 3 つ。", { state: {}, view: list(place("hinata", "カフェ・歩いて 5 分"), place("aoba", "ごはん・駅の向こう"), place("glass", "体験・車で 12 分")) }] },
+  { id: "reacted", idea: "ハルが絵文字つけた店は?", words: /絵文字|リアクション/, bits: () => reacted(["haru"]), next: ["2人ともつけたのは?", () => reacted(["haru", "me"])] },
+  { id: "shops", idea: "行きたい店を見せて", words: /店|カフェ/, bits: ["ハルと見てるリストはこの 3 つ。", { state: {}, view: list(...Object.keys(ABOUT).map((of) => place(of, ABOUT[of]))) }] },
   { id: "today", idea: "今日のこと", words: /今日|振り返/, bits: () => [
     ...(location.now === "always" ? ["けっこう動いた日だったね。", { state: {}, view: { part: "time", items: [["10:05", "珈琲ひなた", "50 分"], ["11:20", "青果店", "15 分・1,240円"], ["13:05", "麺処あおば", "40 分・2,300円"], ["14:10", "運転", "35 分"], ["14:45", "灯台の岬", "1 時間 30 分"]] } }]
       : ["今日使ったのは 3,540円。", { state: {}, view: col("medium", { part: "time", items: [["11:30", "青果店", "1,240円"], ["13:40", "麺処あおば", "2,300円"]] }, ...(location.now === "denied" ? [] : [{ part: "button", isLesser: true, text: "行った所も残す", does: () => ({ ask: "always" }) }])) }]),
