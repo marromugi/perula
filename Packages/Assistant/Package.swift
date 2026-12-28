@@ -12,6 +12,7 @@ let package = Package(
     .library(name: "Assistant", targets: ["Assistant"]),
     .library(name: "PhoneLog", targets: ["PhoneLog"]),
     .library(name: "Together", targets: ["Together"]),
+    .library(name: "Cards", targets: ["Cards"]),
     .library(name: "Kept", targets: ["Kept"]),
   ],
   dependencies: [
@@ -38,6 +39,10 @@ let package = Package(
         .product(name: "Crypto", package: "swift-crypto", condition: .when(platforms: [.linux]))
       ], swiftSettings: concurrency),
     .testTarget(name: "TogetherTests", dependencies: ["Together"], swiftSettings: concurrency),
+    // Everything the person keeps, in one form. Nothing in the app uses it yet.
+    .target(name: "Cards", dependencies: ["Together"], swiftSettings: concurrency),
+    .testTarget(
+      name: "CardsTests", dependencies: ["Cards", "Together"], swiftSettings: concurrency),
     // What the iPhone keeps, in the form it is written down.
     .target(name: "Kept", dependencies: ["Assistant", "Together"], swiftSettings: mainActor),
     .testTarget(

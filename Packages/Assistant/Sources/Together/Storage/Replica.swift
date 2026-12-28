@@ -4,6 +4,7 @@ import Foundation
 public struct Stamp: Codable, Comparable, Hashable, Sendable {
   public var count: Int
   public var by: String
+  public init(count: Int, by: String) { (self.count, self.by) = (count, by) }
   public static func < (a: Stamp, b: Stamp) -> Bool { (a.count, a.by) < (b.count, b.by) }
 }
 
@@ -14,6 +15,9 @@ public struct Change: Codable, Equatable, Sendable {
   public var fields: [String: String?]
   public var stamp: Stamp
   public var at: Date
+  public init(item: String, fields: [String: String?], stamp: Stamp, at: Date) {
+    (self.item, self.fields, self.stamp, self.at) = (item, fields, stamp, at)
+  }
 }
 
 /// What two people keep together, as this iPhone knows it. Whatever order changes come in, both end up with the same.
