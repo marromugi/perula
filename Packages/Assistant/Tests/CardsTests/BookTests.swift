@@ -115,17 +115,6 @@ struct Apart {
 }
 
 struct AnyOrder {
-  private struct Dice: RandomNumberGenerator {
-    var state: UInt64
-    mutating func next() -> UInt64 {
-      state &+= 0x9E37_79B9_7F4A_7C15
-      var z = state
-      z = (z ^ (z >> 30)) &* 0xBF58_476D_1CE4_E5B9
-      z = (z ^ (z >> 27)) &* 0x94D0_49BB_1331_11EB
-      return z ^ (z >> 31)
-    }
-  }
-
   /// Three iPhones move, join, take away and write at random, and hear of each other in any order.
   @Test func threeEndUpWithTheSameAndEveryCardIsReached() {
     for seed in 0..<2000 as Range<UInt64> {
@@ -183,5 +172,17 @@ struct AnyOrder {
       #expect(reached == Set(now[0].cards.keys), "seed \(seed)")
       for id in ids { #expect(now[0].home(of: id) == now[1].home(of: id), "seed \(seed)") }
     }
+  }
+}
+
+/// The same runs every time.
+struct Dice: RandomNumberGenerator {
+  var state: UInt64
+  mutating func next() -> UInt64 {
+    state &+= 0x9E37_79B9_7F4A_7C15
+    var z = state
+    z = (z ^ (z >> 30)) &* 0xBF58_476D_1CE4_E5B9
+    z = (z ^ (z >> 27)) &* 0x94D0_49BB_1331_11EB
+    return z ^ (z >> 31)
   }
 }

@@ -19,7 +19,7 @@ public struct Card: Equatable, Identifiable, Sendable {
 
 /// All the cards, as this iPhone knows them. In whatever order changes come in, every iPhone ends up with the same.
 public struct Book: Codable, Equatable, Sendable {
-  private var replica: Replica
+  var replica: Replica
   var me: String { replica.me }
 
   public init(me: String = freshID()) { replica = Replica(me: me) }
@@ -78,7 +78,11 @@ public struct Book: Codable, Equatable, Sendable {
   }
 
   private mutating func write(_ id: Card.ID, _ values: [Slot: Value?], _ at: Date) -> [Change] {
-    let fields = values.map { ($0.key.written, $0.value?.written) }
+    let guesses = replica.items[id].map { Words.byAgents(in: $0) } ?? [:]
+    let fields = values.map { slot, value in
+      // To empty what an agent put in is to say something where nobody had.
+      (slot.written, value?.written ?? (guesses[slot] == nil ? nil : Words.empty))
+    }
     let change = replica.set(id, Dictionary(uniqueKeysWithValues: fields), at: at)
     return change.map { [$0] } ?? []
   }
@@ -94,6 +98,8 @@ public struct Book: Codable, Equatable, Sendable {
   }
 
   public mutating func take(_ change: Change) { replica.take(change) }
+  /// What was changed together is taken together, so that nobody sees half of it.
+  public mutating func take(_ changes: [Change]) { for change in changes { replica.take(change) } }
 
   // MARK: Reading
 
@@ -108,18 +114,21 @@ public struct Book: Codable, Equatable, Sendable {
 
     init(_ replica: Replica) {
       var cards: [Card.ID: Card] = [:]
+      var words: [Card.ID: Words] = [:]
       for id in replica.items.keys where !replica.isGone(id) {
-        let values = replica.fields(id).map { (Slot(written: $0.key), Value(written: $0.value)) }
-        cards[id] = Card(id: id, values: Dictionary(uniqueKeysWithValues: values))
+        words[id] = Words(replica.items[id] ?? [:])
+        cards[id] = Card(id: id, values: words[id]?.values ?? [:])
       }
-      let sames = Self.forest(.same, replica, cards) { $0 }
+      let own = words
+      let sames = Self.forest(.same, words, cards) { $0 }
       let first = { (id: Card.ID) in Self.end(of: id, sames) }
       // What only the other of two that are the same knows is not lost.
       for id in sames.keys.sorted() {
-        guard let card = cards[id] else { continue }
-        cards[first(id)]?.values.merge(card.values.filter { $0.key != .same }) { mine, _ in mine }
+        guard let more = words[id] else { continue }
+        words[first(id)]?.add(more)
       }
-      let homes = Self.forest(.home, replica, cards, first)
+      for id in Set(sames.keys.map(first)) { cards[id]?.values = words[id]?.values ?? [:] }
+      let homes = Self.forest(.home, own, cards, first)
       var inside: [Card.ID: Set<Card.ID>] = [:]
       for (id, card) in cards where sames[id] == nil {
         if let home = homes[id] { inside[home, default: []].insert(id) }
@@ -133,15 +142,14 @@ public struct Book: Codable, Equatable, Sendable {
     /// Follows the pointers from the oldest on. One that would close a circle is left out, as is one to a card that is
     /// gone, so that every card can be reached.
     private static func forest(
-      _ slot: Slot, _ replica: Replica, _ cards: [Card.ID: Card],
+      _ slot: Slot, _ words: [Card.ID: Words], _ cards: [Card.ID: Card],
       _ first: (Card.ID) -> Card.ID
     ) -> [Card.ID: Card.ID] {
       var parents: [Card.ID: Card.ID] = [:]
       let pointers = cards.values.compactMap { card -> (Stamp, Card.ID, Card.ID)? in
-        guard case .card(let to) = card[slot], cards[to] != nil,
-          let stamp = replica.items[card.id]?[slot.written]?.stamp
+        guard let word = words[card.id]?[slot], case .card(let to) = word.value, cards[to] != nil
         else { return nil }
-        return (stamp, first(card.id), first(to))
+        return (word.stamp, first(card.id), first(to))
       }
       for (_, from, to) in pointers.sorted(by: { ($0.0, $0.1) < ($1.0, $1.1) })
       where !sequence(first: to, next: { parents[$0] }).contains(from) { parents[from] = to }

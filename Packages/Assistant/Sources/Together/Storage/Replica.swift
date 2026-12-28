@@ -4,6 +4,7 @@ import Foundation
 public struct Stamp: Codable, Comparable, Hashable, Sendable {
   public var count: Int
   public var by: String
+  public init(count: Int, by: String) { (self.count, self.by) = (count, by) }
   public static func < (a: Stamp, b: Stamp) -> Bool { (a.count, a.by) < (b.count, b.by) }
 }
 

@@ -6,4 +6,4 @@
 - `src/perula.mjs` `run` の窓口。`src/uses.mjs` 使い方と採点。`src/loop.mjs` 指示とループ
 - `npm run check` Claude を呼ばずに、どの使い方も書けることと採点を確かめる
 - `npm run trial -- --yes` 本物の Claude で試す。費用がかかる。既定は Haiku 5.5 で 3 回ずつ、上限 0.5 ドル
-- `model/` カードの形の形式検証(TLA+)。`Cards.tla` は 2 台がどの順に変えても決まりが守られるか、`Rules.tla` は使い方の決まりごとが守れるか
+- `model/` カードの形の形式検証(TLA+)。`Cards.tla` は 2 台がどの順に変えても決まりが守られるか、`Rules.tla` は使い方の決まりごとが守れるか、`Agents.tla` は 2 人のエージェントが裏で動いても崩れないか(`now_` は直す前、`fix_` は直した後)
