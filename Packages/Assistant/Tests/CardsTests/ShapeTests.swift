@@ -96,12 +96,12 @@ struct Shapes {
     book.add("投稿1", "もの", in: "行きたい店", [Slot("住所"): .text("一丁目")])
     book.add("投稿2", "もの", in: "行きたい店", [Slot("予算"): yen(3000)])
     book.add("記念日", "予定", [Slot("どこで"): .card("投稿2")])
-    book.set("投稿2", [.same: .card("投稿1")])
+    book.join("投稿2", with: "投稿1")
     let now = book.reading()
     #expect(names(now.cards(in: "行きたい店")) == ["投稿1"])
     #expect(now.card("投稿2")?.name == "投稿1" && now.card("投稿2")?["予算"] == yen(3000))
     #expect(now.pointing(at: "投稿1").map(\.card.name) == ["記念日"])
-    book.set("投稿2", [.same: nil])
+    book.separate("投稿1")
     #expect(book.reading().cards(in: "行きたい店").count == 2)
   }
 

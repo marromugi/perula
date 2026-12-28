@@ -26,20 +26,73 @@ public struct Book: Codable, Equatable, Sendable {
 
   // MARK: Changing
 
-  /// Nothing where a slot is emptied. The change is for the others to hear; there is none when nothing is different.
+  // What a person does to a card is done to all that turned out to be the same as it, and a pointer that was left out
+  // for closing a circle never comes to life by itself. The changes are for the others to hear.
+
+  /// Nothing where a slot is emptied. A home inside the card itself is not taken.
   @discardableResult
-  public mutating func set(_ id: Card.ID, _ values: [Slot: Value?], at: Date = .now) -> Change? {
-    let fields = values.map { ($0.key.written, $0.value?.written) }
-    return replica.set(id, Dictionary(uniqueKeysWithValues: fields), at: at)
+  public mutating func set(_ id: Card.ID, _ values: [Slot: Value?], at: Date = .now) -> [Change] {
+    guard replica.items[id] != nil, values.keys.contains(.home) || hasSames else {
+      return write(id, values, at)
+    }
+    let old = reading()
+    let card = old.id(of: id)
+    var values = values
+    if case .card(let to)?? = values[.home], old.isIn(to, card) { values[.home] = nil }
+    let emptied = values.filter { $0.value == nil }
+    var changes = write(card, values, at)
+    for other in old.same(as: card) where other != card { changes += write(other, emptied, at) }
+    return changes + settle(old, [card], at)
   }
   @discardableResult
-  public mutating func remove(_ id: Card.ID, at: Date = .now) -> Change? {
-    replica.set(id, [Replica.gone: "1"], at: at)
-  }
-  @discardableResult
-  public mutating func set(_ column: Column, in note: Card.ID, at: Date = .now) -> Change? {
+  public mutating func set(_ column: Column, in note: Card.ID, at: Date = .now) -> [Change] {
     set(note, column.written, at: at)
   }
+  @discardableResult
+  public mutating func remove(_ id: Card.ID, at: Date = .now) -> [Change] {
+    let old = reading()
+    let all = old.same(as: old.id(of: id))
+    let changes = all.compactMap { replica.set($0, [Replica.gone: "1"], at: at) }
+    return changes + settle(old, Set(all), at)
+  }
+  /// The one is the same as the other. What both say is taken from the other.
+  @discardableResult
+  public mutating func join(_ id: Card.ID, with other: Card.ID, at: Date = .now) -> [Change] {
+    let old = reading()
+    let (from, to) = (old.id(of: id), old.id(of: other))
+    guard from != to, old.cards[from] != nil, old.cards[to] != nil else { return [] }
+    let touched = Set([from, to] + old.cards(in: from).map(\.id) + old.cards(in: to).map(\.id))
+    return write(from, [.same: .card(to)], at) + settle(old, touched, at)
+  }
+  /// All that were joined into this card stand on their own again.
+  @discardableResult
+  public mutating func separate(_ id: Card.ID, at: Date = .now) -> [Change] {
+    let old = reading()
+    let all = old.same(as: old.id(of: id))
+    let changes = all.flatMap { write($0, [.same: nil], at) }
+    return changes + settle(old, Set(all + old.cards(in: id).map(\.id)), at)
+  }
+
+  private var hasSames: Bool {
+    replica.items.values.contains { $0[Slot.same.written]?.text != nil }
+  }
+
+  private mutating func write(_ id: Card.ID, _ values: [Slot: Value?], _ at: Date) -> [Change] {
+    let fields = values.map { ($0.key.written, $0.value?.written) }
+    let change = replica.set(id, Dictionary(uniqueKeysWithValues: fields), at: at)
+    return change.map { [$0] } ?? []
+  }
+  /// Tells the cards nobody touched to stay where they were.
+  private mutating func settle(_ old: Reading, _ touched: Set<Card.ID>, _ at: Date) -> [Change] {
+    let now = reading()
+    let moved = old.cards.keys.sorted().filter { id in
+      guard !touched.contains(id), now.cards[id] != nil else { return false }
+      let home = old.home(of: id)
+      return now.home(of: id) != home && home.map { now.cards[$0] != nil } ?? true
+    }
+    return moved.flatMap { write($0, [.home: old.home(of: $0).map { .card($0) }], at) }
+  }
+
   public mutating func take(_ change: Change) { replica.take(change) }
 
   // MARK: Reading
@@ -101,7 +154,15 @@ public struct Book: Codable, Equatable, Sendable {
     }
 
     /// The card, or the one it turned out to be the same as.
-    public func card(_ id: Card.ID) -> Card? { cards[Self.end(of: id, sames)] }
+    public func card(_ id: Card.ID) -> Card? { cards[self.id(of: id)] }
+    func id(of id: Card.ID) -> Card.ID { Self.end(of: id, sames) }
+    func same(as id: Card.ID) -> [Card.ID] {
+      [id] + sames.keys.filter { self.id(of: $0) == id }.sorted()
+    }
+    /// Whether a card is another, or in it however deep.
+    func isIn(_ id: Card.ID, _ other: Card.ID) -> Bool {
+      sequence(first: self.id(of: id), next: { homes[$0] }).contains(other)
+    }
     public func home(of id: Card.ID) -> Card.ID? { homes[Self.end(of: id, sames)] }
 
     /// What is in a note or shown there, in its order. `deep` takes in what is in the notes in it.

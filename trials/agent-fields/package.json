@@ -1,0 +1,7 @@
+{
+  "name": "agent-fields-trial",
+  "private": true,
+  "type": "module",
+  "scripts": { "check": "node src/check.mjs", "trial": "node src/trial.mjs" },
+  "dependencies": { "@anthropic-ai/sdk": "1.25.0" }
+}
