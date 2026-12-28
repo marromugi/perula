@@ -1,0 +1,162 @@
+import Foundation
+import Together
+
+/// Anything the person keeps. A note is a card that others are in.
+public struct Card: Equatable, Identifiable, Sendable {
+  public typealias ID = String
+  public let id: ID
+  public var values: [Slot: Value]
+
+  public subscript(slot: Slot) -> Value? { values[slot] }
+  public subscript(field: String) -> Value? { values[Slot(field)] }
+  public var name: String? { if case .text(let name) = self[.name] { name } else { nil } }
+  /// Every value of a field that holds several, by key.
+  public func all(_ field: String) -> [String: Value] {
+    Dictionary(
+      uniqueKeysWithValues: values.filter { $0.key.field == field }.map { ($0.key.key, $0.value) })
+  }
+}
+
+/// All the cards, as this iPhone knows them. In whatever order changes come in, every iPhone ends up with the same.
+public struct Book: Codable, Equatable, Sendable {
+  private var replica: Replica
+  var me: String { replica.me }
+
+  public init(me: String = freshID()) { replica = Replica(me: me) }
+
+  // MARK: Changing
+
+  /// Nothing where a slot is emptied. The change is for the others to hear; there is none when nothing is different.
+  @discardableResult
+  public mutating func set(_ id: Card.ID, _ values: [Slot: Value?], at: Date = .now) -> Change? {
+    let fields = values.map { ($0.key.written, $0.value?.written) }
+    return replica.set(id, Dictionary(uniqueKeysWithValues: fields), at: at)
+  }
+  @discardableResult
+  public mutating func remove(_ id: Card.ID, at: Date = .now) -> Change? {
+    replica.set(id, [Replica.gone: "1"], at: at)
+  }
+  @discardableResult
+  public mutating func set(_ column: Column, in note: Card.ID, at: Date = .now) -> Change? {
+    set(note, column.written, at: at)
+  }
+  public mutating func take(_ change: Change) { replica.take(change) }
+
+  // MARK: Reading
+
+  public func reading() -> Reading { Reading(replica) }
+
+  /// The cards at one moment, with who is in whom worked out once.
+  public struct Reading: Sendable {
+    public let cards: [Card.ID: Card]
+    private let homes: [Card.ID: Card.ID]
+    private let sames: [Card.ID: Card.ID]
+    private let inside: [Card.ID: [Card.ID]]
+
+    init(_ replica: Replica) {
+      var cards: [Card.ID: Card] = [:]
+      for id in replica.items.keys where !replica.isGone(id) {
+        let values = replica.fields(id).map { (Slot(written: $0.key), Value(written: $0.value)) }
+        cards[id] = Card(id: id, values: Dictionary(uniqueKeysWithValues: values))
+      }
+      let sames = Self.forest(.same, replica, cards) { $0 }
+      let first = { (id: Card.ID) in Self.end(of: id, sames) }
+      // What only the other of two that are the same knows is not lost.
+      for id in sames.keys.sorted() {
+        guard let card = cards[id] else { continue }
+        cards[first(id)]?.values.merge(card.values.filter { $0.key != .same }) { mine, _ in mine }
+      }
+      let homes = Self.forest(.home, replica, cards, first)
+      var inside: [Card.ID: Set<Card.ID>] = [:]
+      for (id, card) in cards where sames[id] == nil {
+        if let home = homes[id] { inside[home, default: []].insert(id) }
+        for note in card.all("shown").keys { inside[first(note), default: []].insert(id) }
+      }
+      for id in sames.keys { cards[id] = nil }
+      (self.cards, self.homes, self.sames) = (cards, homes, sames)
+      self.inside = inside.mapValues { $0.sorted() }
+    }
+
+    /// Follows the pointers from the oldest on. One that would close a circle is left out, as is one to a card that is
+    /// gone, so that every card can be reached.
+    private static func forest(
+      _ slot: Slot, _ replica: Replica, _ cards: [Card.ID: Card],
+      _ first: (Card.ID) -> Card.ID
+    ) -> [Card.ID: Card.ID] {
+      var parents: [Card.ID: Card.ID] = [:]
+      let pointers = cards.values.compactMap { card -> (Stamp, Card.ID, Card.ID)? in
+        guard case .card(let to) = card[slot], cards[to] != nil,
+          let stamp = replica.items[card.id]?[slot.written]?.stamp
+        else { return nil }
+        return (stamp, first(card.id), first(to))
+      }
+      for (_, from, to) in pointers.sorted(by: { ($0.0, $0.1) < ($1.0, $1.1) })
+      where !sequence(first: to, next: { parents[$0] }).contains(from) { parents[from] = to }
+      return parents
+    }
+    private static func end(of id: Card.ID, _ parents: [Card.ID: Card.ID]) -> Card.ID {
+      var id = id
+      while let next = parents[id] { id = next }
+      return id
+    }
+
+    /// The card, or the one it turned out to be the same as.
+    public func card(_ id: Card.ID) -> Card? { cards[Self.end(of: id, sames)] }
+    public func home(of id: Card.ID) -> Card.ID? { homes[Self.end(of: id, sames)] }
+
+    /// What is in a note or shown there, in its order. `deep` takes in what is in the notes in it.
+    public func cards(in note: Card.ID, deep: Bool = false) -> [Card] {
+      let note = Self.end(of: note, sames)
+      var (found, seen, next): ([Card], Set<Card.ID>, [Card.ID]) = ([], [note], [note])
+      while let id = next.popLast() {
+        let here = (inside[id] ?? []).filter { seen.insert($0).inserted }.compactMap { cards[$0] }
+        found += here.sorted { order(of: $0, in: id) < order(of: $1, in: id) }
+        if deep { next += here.map(\.id).reversed() }
+      }
+      return found
+    }
+    private func order(of card: Card, in note: Card.ID) -> (Decimal, String) {
+      let value =
+        homes[card.id] == note
+        ? card["order"]
+        : card.all("shown").first { Self.end(of: $0.key, sames) == note }?.value
+      if case .number(let order, _) = value { return (order, card.id) }
+      return (.greatestFiniteMagnitude, card.id)
+    }
+
+    /// The cards that point to this one, and the field they do it in.
+    public func pointing(at id: Card.ID) -> [(card: Card, field: String)] {
+      let id = Self.end(of: id, sames)
+      return cards.values.sorted { $0.id < $1.id }.flatMap { card in
+        card.values.filter { $0.key != .home && $0.key != .same }.compactMap { slot, value in
+          if case .card(let to) = value, Self.end(of: to, sames) == id { slot.field } else { nil }
+        }.sorted().map { (card, $0) }
+      }
+    }
+
+    /// The columns a card in this note can have, those of the notes around it first.
+    public func columns(in note: Card.ID) -> [Column] {
+      var (all, at): ([Column], Card.ID?) = ([], Self.end(of: note, sames))
+      while let id = at {
+        let here = cards[id].map { note in
+          note.all("column.name").keys.sorted().compactMap { Column(id: $0, on: note) }
+        }
+        (all, at) = ((here ?? []) + all, homes[id])
+      }
+      return all
+    }
+
+    /// One sum for each unit or currency.
+    public func total(_ field: String, of cards: [Card]) -> [String: Decimal] {
+      var sums: [String: Decimal] = [:]
+      for card in cards {
+        switch card[field] {
+        case .money(let amount, let currency): sums[currency, default: 0] += amount
+        case .number(let number, let unit): sums[unit ?? "", default: 0] += number
+        default: break
+        }
+      }
+      return sums
+    }
+  }
+}
