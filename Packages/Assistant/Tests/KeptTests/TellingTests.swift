@@ -73,6 +73,16 @@ struct TellingTests {
     #expect(kinds(telling(.todos)) == ["予定"])
   }
 
+  @Test func saysWhatIsNotAmongTheCards() {
+    let told = { (yes: Permits.Kind...) in
+      Telling.unseen(Permits { key in yes.contains { $0.key == key } })
+    }
+    #expect(told().contains("ノートの記録") && told().contains("頼みごと"))
+    #expect(told(.records).contains("頼みごと") && !told(.records).contains("ノートの記録"))
+    #expect(!told(.records, .todos).contains("見せていない"))
+    #expect(told(.records, .todos).contains("カレンダー"))
+  }
+
   /// A card that is not told of leaves no trace on the others.
   @Test func pointsToNothingThatIsNotTold() throws {
     let entry = try #require(telling(.records).cards.first { $0.kind == "記録" })
@@ -194,5 +204,48 @@ struct RememberedTests {
   @Test func comesBackAsItWasWritten() throws {
     let kept = Remembered(memories: [.init(id: "a", about: "me", text: "x", at: .distantPast)])
     #expect(try JSONDecoder().decode(Remembered.self, from: JSONEncoder().encode(kept)) == kept)
+  }
+}
+
+struct DoingsTests {
+  private var kept = Remembered(memories: [
+    .init(id: "a", about: "me", text: "x"), .init(id: "b", about: "me", text: "y"),
+  ])
+  private var doings = Doings()
+
+  @Test mutating func tellsWhatClaudeDidNotShow() throws {
+    doings.take(
+      [
+        .init(does: .remember, id: "new1", about: "me", text: "n1"),
+        .init(does: .remember, id: "new2", about: "me", text: "n2"),
+        .init(does: .remember, id: "a", about: "me", text: "xx"),
+      ], into: &kept)
+    let shown = doings.show([.words("w"), .memories([.init(id: "new1", text: "n1")])])
+    guard case .memories(let memories) = shown[1] else { Issue.record("no memories"); return }
+    #expect(memories.map(\.id) == [kept.memories[2].id])
+    #expect(doings.untold(in: kept).map(\.text) == ["n2", "xx"])
+    #expect(doings.untold(in: kept).isEmpty && doings.forgotten(in: kept).isEmpty)
+  }
+
+  /// What was shown is told of again once another script wrote over it.
+  @Test mutating func tellsWhatWasWrittenOverAfterItWasShown() {
+    doings.take([.init(does: .remember, id: "new1", about: "me", text: "n")], into: &kept)
+    _ = doings.show([.memories([.init(id: "new1", text: "n")])])
+    doings.take([.init(does: .remember, id: "new1", about: "me", text: "m")], into: &kept)
+    #expect(doings.untold(in: kept).map(\.text) == ["m"])
+  }
+
+  @Test mutating func tellsWhatWasForgottenAndPutsItBack() {
+    doings.take(
+      [
+        .init(does: .remember, id: "new1", about: "me", text: "n"),
+        .init(does: .forget, id: "new1"), .init(does: .forget, id: "b"),
+      ], into: &kept)
+    let gone = doings.forgotten(in: kept)
+    #expect(gone.map(\.id) == ["b"] && doings.untold(in: kept).isEmpty)
+    #expect(doings.forgotten(in: kept).isEmpty)
+    kept.restore(gone)
+    kept.restore(gone)
+    #expect(kept.memories.map(\.id) == ["a", "b"])
   }
 }

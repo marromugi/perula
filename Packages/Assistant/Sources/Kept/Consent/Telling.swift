@@ -60,6 +60,15 @@ public struct Telling {
     cards.firstIndex { $0.id == id }.map { "c\($0 + 1)" }
   }
 
+  /// What is not among the cards, so that Claude doesn't say that there is none.
+  public static func unseen(_ permits: Permits) -> String {
+    let kinds: [(Permits.Kind, String)] = [(.records, "ノートの記録"), (.todos, "頼みごとと、その予定")]
+    let closed = kinds.filter { permits.may($0.0) != true }.map(\.1)
+    return "カレンダーは、ここからは見えない。"
+      + (closed.isEmpty ? "" : "本人が見せていないもの: \(closed.joined(separator: "、"))。")
+      + "見えないものは、ないとは言わずに、見えないと言う。"
+  }
+
   /// As the scripts take it.
   public var given: String {
     struct Given: Encodable { var cards: [Told], memories: [Memory] }

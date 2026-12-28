@@ -32,7 +32,7 @@ public struct KeptTalk: Codable {
     public var kind: Kind
     public init(id: Int, kind: Kind) { (self.id, self.kind) = (id, kind) }
   }
-  /// What was said and answered before, as Claude is given it again.
+  /// What was said and answered before about a receipt being split, as Claude is given it again.
   public struct Before: Codable {
     public var said: String, answer: String
     public init(said: String, answer: String) { (self.said, self.answer) = (said, answer) }
@@ -43,4 +43,32 @@ public struct KeptTalk: Codable {
   public var numbers: [UUID: Int] = [:]
   public var at = Date.now
   public init() {}
+
+  /// What was asked and answered so far, as the agent is told it. `fill` puts names where older answers only point.
+  public func answered(_ fill: (String) -> String) -> [(said: String, answer: String)] {
+    var all: [(said: String, answer: String)] = []
+    var asked: String?
+    for message in messages {
+      switch message.kind {
+      case .said(let words, let about): asked = Self.asked(words, about: about)
+      case .answer(let bits):
+        guard let said = asked else { continue }
+        let told = bits.compactMap { bit -> String? in
+          switch bit {
+          case .words(let words): fill(words)
+          case .block(let block): block.told
+          case .drawing, .piece, .tool, .lost: nil
+          }
+        }.filter { !$0.isEmpty }.joined(separator: "\n")
+        if !told.isEmpty { all.append((said, told)) }
+        asked = nil
+      case .note, .found: break
+      }
+    }
+    return all
+  }
+  /// The words with what they are about, which the person sees above them.
+  public static func asked(_ words: String, about: String?) -> String {
+    about.map { "「\($0)」について: \(words)" } ?? words
+  }
 }

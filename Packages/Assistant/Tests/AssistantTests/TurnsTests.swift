@@ -78,6 +78,14 @@ struct TurnsTests {
     #expect(results.map { $0["failed"] as? Bool } == [false, true])
   }
 
+  @Test func beginsAParagraphForWhatIsSaidAfterALook() async throws {
+    await server.line(
+      "takeTurn", .events([Self.words("見る"), Self.words("ね"), Self.run("a"), Self.end("1")]),
+      .events([Self.run("b"), Self.end("2")]),
+      .events([Self.words("あった"), Self.words("よ"), Self.end("3")]))
+    #expect(try await answer() == "見るね\nあったよ")
+  }
+
   @Test func isOverOnceThePiecesAreShown() async throws {
     await server.line("takeTurn", .events([Self.show("a"), Self.end("1")]))
     #expect(try await answer().isEmpty)

@@ -44,9 +44,15 @@ extension SharedReader {
         .init(said: $0.said.cut(toUTF16: 2000), answer: $0.answer.cut(toUTF16: 20_000))
       },
       said: question.said.cut(toUTF16: 2000), voice: question.voice.sent, steps: [])
-    var hasBrokenOff = false
+    var hasBrokenOff = false, hasSpoken = false
     while true {
-      let step = try await turn(input, words)
+      // What is said after a look is a paragraph of its own.
+      var isFirst = true
+      let step = try await turn(input) { more in
+        words(isFirst && hasSpoken ? "\n\(more)" : more)
+        isFirst = false
+      }
+      if step.hasWords { hasSpoken = true }
       guard !Task.isCancelled else { throw .failed }
       guard let made = step.made else {
         // Once more, unless part of it was already read out.

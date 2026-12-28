@@ -29,6 +29,11 @@ public struct Remembered: Codable, Equatable {
 
   public init(memories: [Memory] = []) { self.memories = memories }
 
+  /// Puts back what was forgotten, unless it is there.
+  public mutating func restore(_ gone: [Memory]) {
+    memories += gone.filter { old in !memories.contains { $0.id == old.id } }
+  }
+
   /// The script names what is new by itself, so `names` keeps which one each came to be for the rest of the question.
   public mutating func take(_ changes: [Change], names: inout [String: String], at: Date = .now) {
     for change in changes {
