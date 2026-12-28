@@ -313,10 +313,10 @@ import XCTest
 
   /// Left for a new talk while the answer still comes, what was changed until then is shown there.
   func testTellsInTheNewTalkWhatTheLastOneChanged() throws {
-    server.delay = 3
     server.give(
       "/v1/turns",
       steps: [
+        { _ in Self.step("やあ。") },
         { _ in
           Self.step(calls: [
             ("run", ["code": "return perula.remember({about: 'me', text: '辛いものは苦手'})"])
@@ -324,12 +324,15 @@ import XCTest
         }, { _ in Self.step("わかった。") },
       ])
     try begin(kept: false)
+    say("こんにちは")
+    shows("やあ。")
+    server.delay = 3
     say("?!")
     let asked = Date.now
-    while server.sent(to: "/v1/turns").count < 2, asked.timeIntervalSinceNow > -20 {
+    while server.sent(to: "/v1/turns").count < 3, asked.timeIntervalSinceNow > -20 {
       Thread.sleep(forTimeInterval: 0.1)
     }
-    XCTAssertEqual(server.sent(to: "/v1/turns").count, 2)
+    XCTAssertEqual(server.sent(to: "/v1/turns").count, 3)
     app.buttons["新しい会話"].tap()
     shows("辛いものは苦手")
     XCTAssertTrue(app.buttons["忘れて"].isEnabled)
