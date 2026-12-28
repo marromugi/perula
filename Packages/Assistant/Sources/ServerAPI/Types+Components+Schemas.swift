@@ -2550,6 +2550,362 @@ extension Components {
                 case words
             }
         }
+        /// A step without an end broke off.
+        ///
+        /// - Remark: Generated from `#/components/schemas/Turned`.
+        @frozen package enum Turned: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/Turned/TurnedCall`.
+            case call(Components.Schemas.TurnedCall)
+            /// - Remark: Generated from `#/components/schemas/Turned/TurnedEnd`.
+            case end(Components.Schemas.TurnedEnd)
+            /// - Remark: Generated from `#/components/schemas/Turned/TurnedWords`.
+            case words(Components.Schemas.TurnedWords)
+            package enum CodingKeys: String, CodingKey {
+                case _type = "type"
+            }
+            package init(from decoder: any Swift.Decoder) throws {
+                let container = try decoder.container(keyedBy: CodingKeys.self)
+                let discriminator = try container.decode(
+                    Swift.String.self,
+                    forKey: ._type
+                )
+                switch discriminator {
+                case "call":
+                    self = .call(try .init(from: decoder))
+                case "end":
+                    self = .end(try .init(from: decoder))
+                case "words":
+                    self = .words(try .init(from: decoder))
+                default:
+                    throw Swift.DecodingError.unknownOneOfDiscriminator(
+                        discriminatorKey: CodingKeys._type,
+                        discriminatorValue: discriminator,
+                        codingPath: decoder.codingPath
+                    )
+                }
+            }
+            package func encode(to encoder: any Swift.Encoder) throws {
+                switch self {
+                case let .call(value):
+                    try value.encode(to: encoder)
+                case let .end(value):
+                    try value.encode(to: encoder)
+                case let .words(value):
+                    try value.encode(to: encoder)
+                }
+            }
+        }
+        /// More of the answer's words, to go right after the last
+        ///
+        /// - Remark: Generated from `#/components/schemas/TurnedWords`.
+        package struct TurnedWords: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/TurnedWords/type`.
+            @frozen package enum _TypePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case words = "words"
+            }
+            /// - Remark: Generated from `#/components/schemas/TurnedWords/type`.
+            package var _type: Components.Schemas.TurnedWords._TypePayload
+            /// - Remark: Generated from `#/components/schemas/TurnedWords/words`.
+            package var words: Swift.String
+            /// Creates a new `TurnedWords`.
+            ///
+            /// - Parameters:
+            ///   - _type:
+            ///   - words:
+            package init(
+                _type: Components.Schemas.TurnedWords._TypePayload,
+                words: Swift.String
+            ) {
+                self._type = _type
+                self.words = words
+            }
+            package enum CodingKeys: String, CodingKey {
+                case _type = "type"
+                case words
+            }
+        }
+        /// For the iPhone to carry out once the step has ended
+        ///
+        /// - Remark: Generated from `#/components/schemas/TurnedCall`.
+        package struct TurnedCall: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/TurnedCall/type`.
+            @frozen package enum _TypePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case call = "call"
+            }
+            /// - Remark: Generated from `#/components/schemas/TurnedCall/type`.
+            package var _type: Components.Schemas.TurnedCall._TypePayload
+            /// - Remark: Generated from `#/components/schemas/TurnedCall/id`.
+            package var id: Swift.String
+            /// - Remark: Generated from `#/components/schemas/TurnedCall/name`.
+            @frozen package enum NamePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case run = "run"
+                case show = "show"
+            }
+            /// - Remark: Generated from `#/components/schemas/TurnedCall/name`.
+            package var name: Components.Schemas.TurnedCall.NamePayload
+            /// JSON
+            ///
+            /// - Remark: Generated from `#/components/schemas/TurnedCall/input`.
+            package var input: Swift.String
+            /// Creates a new `TurnedCall`.
+            ///
+            /// - Parameters:
+            ///   - _type:
+            ///   - id:
+            ///   - name:
+            ///   - input: JSON
+            package init(
+                _type: Components.Schemas.TurnedCall._TypePayload,
+                id: Swift.String,
+                name: Components.Schemas.TurnedCall.NamePayload,
+                input: Swift.String
+            ) {
+                self._type = _type
+                self.id = id
+                self.name = name
+                self.input = input
+            }
+            package enum CodingKeys: String, CodingKey {
+                case _type = "type"
+                case id
+                case name
+                case input
+            }
+        }
+        /// The step is whole. With calls in it, their results are sent along with it to take the next step, unless one of them showed the answer.
+        ///
+        /// - Remark: Generated from `#/components/schemas/TurnedEnd`.
+        package struct TurnedEnd: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/TurnedEnd/type`.
+            @frozen package enum _TypePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case end = "end"
+            }
+            /// - Remark: Generated from `#/components/schemas/TurnedEnd/type`.
+            package var _type: Components.Schemas.TurnedEnd._TypePayload
+            /// - Remark: Generated from `#/components/schemas/TurnedEnd/made`.
+            package var made: Swift.String
+            /// Creates a new `TurnedEnd`.
+            ///
+            /// - Parameters:
+            ///   - _type:
+            ///   - made:
+            package init(
+                _type: Components.Schemas.TurnedEnd._TypePayload,
+                made: Swift.String
+            ) {
+                self._type = _type
+                self.made = made
+            }
+            package enum CodingKeys: String, CodingKey {
+                case _type = "type"
+                case made
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/TurnInput`.
+        package struct TurnInput: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/TurnInput/id`.
+            package struct IdPayload: Codable, Hashable, Sendable {
+                /// - Remark: Generated from `#/components/schemas/TurnInput/id/value1`.
+                package var value1: Components.Schemas.MessageId
+                /// The question's own. All steps of its answer count as one of the day's messages.
+                ///
+                /// - Remark: Generated from `#/components/schemas/TurnInput/id/value2`.
+                package var value2: OpenAPIRuntime.OpenAPIValueContainer
+                /// Creates a new `IdPayload`.
+                ///
+                /// - Parameters:
+                ///   - value1:
+                ///   - value2: The question's own. All steps of its answer count as one of the day's messages.
+                package init(
+                    value1: Components.Schemas.MessageId,
+                    value2: OpenAPIRuntime.OpenAPIValueContainer
+                ) {
+                    self.value1 = value1
+                    self.value2 = value2
+                }
+                package init(from decoder: any Swift.Decoder) throws {
+                    self.value1 = try decoder.decodeFromSingleValueContainer()
+                    self.value2 = try .init(from: decoder)
+                }
+                package func encode(to encoder: any Swift.Encoder) throws {
+                    try encoder.encodeToSingleValueContainer(self.value1)
+                }
+            }
+            /// - Remark: Generated from `#/components/schemas/TurnInput/id`.
+            package var id: Components.Schemas.TurnInput.IdPayload
+            /// - Remark: Generated from `#/components/schemas/TurnInput/timeZone`.
+            package var timeZone: Swift.String
+            /// What the summary is written in
+            ///
+            /// - Remark: Generated from `#/components/schemas/TurnInput/language`.
+            @frozen package enum LanguagePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case en = "en"
+                case ja = "ja"
+            }
+            /// What the summary is written in
+            ///
+            /// - Remark: Generated from `#/components/schemas/TurnInput/language`.
+            package var language: Components.Schemas.TurnInput.LanguagePayload
+            /// When it was asked, the same in every step
+            ///
+            /// - Remark: Generated from `#/components/schemas/TurnInput/askedAt`.
+            package var askedAt: Foundation.Date
+            /// Where in the app the person began to talk
+            ///
+            /// - Remark: Generated from `#/components/schemas/TurnInput/about`.
+            package var about: Swift.String
+            /// What there is, as cards.mjs tells it, the same in every step
+            ///
+            /// - Remark: Generated from `#/components/schemas/TurnInput/overview`.
+            package var overview: Swift.String
+            /// - Remark: Generated from `#/components/schemas/TurnInput/EarlierPayload`.
+            package struct EarlierPayloadPayload: Codable, Hashable, Sendable {
+                /// - Remark: Generated from `#/components/schemas/TurnInput/EarlierPayload/said`.
+                package var said: Swift.String
+                /// - Remark: Generated from `#/components/schemas/TurnInput/EarlierPayload/answer`.
+                package var answer: Swift.String
+                /// Creates a new `EarlierPayloadPayload`.
+                ///
+                /// - Parameters:
+                ///   - said:
+                ///   - answer:
+                package init(
+                    said: Swift.String,
+                    answer: Swift.String
+                ) {
+                    self.said = said
+                    self.answer = answer
+                }
+                package enum CodingKeys: String, CodingKey {
+                    case said
+                    case answer
+                }
+            }
+            /// What was said and answered before, oldest first
+            ///
+            /// - Remark: Generated from `#/components/schemas/TurnInput/earlier`.
+            package typealias EarlierPayload = [Components.Schemas.TurnInput.EarlierPayloadPayload]
+            /// What was said and answered before, oldest first
+            ///
+            /// - Remark: Generated from `#/components/schemas/TurnInput/earlier`.
+            package var earlier: Components.Schemas.TurnInput.EarlierPayload
+            /// - Remark: Generated from `#/components/schemas/TurnInput/said`.
+            package var said: Swift.String
+            /// - Remark: Generated from `#/components/schemas/TurnInput/voice`.
+            package var voice: Components.Schemas.Voice?
+            /// - Remark: Generated from `#/components/schemas/TurnInput/StepsPayload`.
+            package struct StepsPayloadPayload: Codable, Hashable, Sendable {
+                /// What the step before ended with, as it came
+                ///
+                /// - Remark: Generated from `#/components/schemas/TurnInput/StepsPayload/made`.
+                package var made: Swift.String
+                /// - Remark: Generated from `#/components/schemas/TurnInput/StepsPayload/ResultsPayload`.
+                package struct ResultsPayloadPayload: Codable, Hashable, Sendable {
+                    /// - Remark: Generated from `#/components/schemas/TurnInput/StepsPayload/ResultsPayload/id`.
+                    package var id: Swift.String
+                    /// - Remark: Generated from `#/components/schemas/TurnInput/StepsPayload/ResultsPayload/output`.
+                    package var output: Swift.String
+                    /// - Remark: Generated from `#/components/schemas/TurnInput/StepsPayload/ResultsPayload/failed`.
+                    package var failed: Swift.Bool
+                    /// Creates a new `ResultsPayloadPayload`.
+                    ///
+                    /// - Parameters:
+                    ///   - id:
+                    ///   - output:
+                    ///   - failed:
+                    package init(
+                        id: Swift.String,
+                        output: Swift.String,
+                        failed: Swift.Bool
+                    ) {
+                        self.id = id
+                        self.output = output
+                        self.failed = failed
+                    }
+                    package enum CodingKeys: String, CodingKey {
+                        case id
+                        case output
+                        case failed
+                    }
+                }
+                /// - Remark: Generated from `#/components/schemas/TurnInput/StepsPayload/results`.
+                package typealias ResultsPayload = [Components.Schemas.TurnInput.StepsPayloadPayload.ResultsPayloadPayload]
+                /// - Remark: Generated from `#/components/schemas/TurnInput/StepsPayload/results`.
+                package var results: Components.Schemas.TurnInput.StepsPayloadPayload.ResultsPayload
+                /// Creates a new `StepsPayloadPayload`.
+                ///
+                /// - Parameters:
+                ///   - made: What the step before ended with, as it came
+                ///   - results:
+                package init(
+                    made: Swift.String,
+                    results: Components.Schemas.TurnInput.StepsPayloadPayload.ResultsPayload
+                ) {
+                    self.made = made
+                    self.results = results
+                }
+                package enum CodingKeys: String, CodingKey {
+                    case made
+                    case results
+                }
+            }
+            /// What was made and done for this question so far, oldest first
+            ///
+            /// - Remark: Generated from `#/components/schemas/TurnInput/steps`.
+            package typealias StepsPayload = [Components.Schemas.TurnInput.StepsPayloadPayload]
+            /// What was made and done for this question so far, oldest first
+            ///
+            /// - Remark: Generated from `#/components/schemas/TurnInput/steps`.
+            package var steps: Components.Schemas.TurnInput.StepsPayload
+            /// Creates a new `TurnInput`.
+            ///
+            /// - Parameters:
+            ///   - id:
+            ///   - timeZone:
+            ///   - language: What the summary is written in
+            ///   - askedAt: When it was asked, the same in every step
+            ///   - about: Where in the app the person began to talk
+            ///   - overview: What there is, as cards.mjs tells it, the same in every step
+            ///   - earlier: What was said and answered before, oldest first
+            ///   - said:
+            ///   - voice:
+            ///   - steps: What was made and done for this question so far, oldest first
+            package init(
+                id: Components.Schemas.TurnInput.IdPayload,
+                timeZone: Swift.String,
+                language: Components.Schemas.TurnInput.LanguagePayload,
+                askedAt: Foundation.Date,
+                about: Swift.String,
+                overview: Swift.String,
+                earlier: Components.Schemas.TurnInput.EarlierPayload,
+                said: Swift.String,
+                voice: Components.Schemas.Voice? = nil,
+                steps: Components.Schemas.TurnInput.StepsPayload
+            ) {
+                self.id = id
+                self.timeZone = timeZone
+                self.language = language
+                self.askedAt = askedAt
+                self.about = about
+                self.overview = overview
+                self.earlier = earlier
+                self.said = said
+                self.voice = voice
+                self.steps = steps
+            }
+            package enum CodingKeys: String, CodingKey {
+                case id
+                case timeZone
+                case language
+                case askedAt
+                case about
+                case overview
+                case earlier
+                case said
+                case voice
+                case steps
+            }
+        }
         /// - Remark: Generated from `#/components/schemas/Tool`.
         package struct Tool: Codable, Hashable, Sendable {
             /// JSON: say, and, when there is something to press, people, state, and view, as the iPhone's engine reads them. It was pressed at random before it was sent.

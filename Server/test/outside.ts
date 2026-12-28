@@ -112,6 +112,8 @@ async function claude(body: string, key: string | null): Promise<Response> {
       { status: 529 },
     );
   }
+  if (wordsOf(messages[0]?.content ?? "").includes("本人が話し始めた所: "))
+    return turned(model, messages);
   if (asked.startsWith("The app can't use this tool.")) {
     const said = wordsOf(messages[1]?.content ?? "");
     const begun = new TextEncoder().encode('{"id":');
@@ -175,6 +177,14 @@ async function claude(body: string, key: string | null): Promise<Response> {
     question,
   );
   return stream(model, parts, question.includes("ゆっくり"));
+}
+
+/** What Claude does at each step is written in the question, after "手順:", as a list. */
+function turned(model: string, messages: z.infer<typeof ClaudeRequest>["messages"]): Response {
+  const [first] = messages;
+  const said = typeof first?.content === "string" ? "" : (first?.content.at(-1)?.text ?? "");
+  const steps = JSON.parse(said.split("手順:")[1] ?? '[[{"text":"うん"}]]') as Part[][];
+  return stream(model, steps[(messages.length - 1) / 2] ?? [], said.includes("ゆっくり"));
 }
 
 function reading(asked: string): unknown {

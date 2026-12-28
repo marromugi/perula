@@ -27,6 +27,8 @@ import {
   Tool,
   ToolInput,
   Told,
+  Turned,
+  TurnInput,
 } from "./contract";
 import { ERASED } from "./erased";
 import {
@@ -47,6 +49,7 @@ import { readShared } from "./shared/reading";
 import { eventsOf } from "./talk/events";
 import { talk } from "./talk/talking";
 import { makeTool } from "./tool/making";
+import { turn } from "./turn/turning";
 import { CHECKER, personFromApple, personFromSession, sessionFor } from "./signin";
 
 export { AgentDoor } from "./agent/door";
@@ -370,6 +373,37 @@ app.openapi(
     if (!(await assistantOf(c).spend(asked.timeZone))) return c.json(problem("dailyLimit"), 429);
     return eventStream(
       eventsOf((signal) => talk(asked, c.env.MODEL, c.env.ANTHROPIC_API_KEY, signal)),
+    );
+  },
+);
+
+app.openapi(
+  createRoute({
+    method: "post",
+    path: "/v1/turns",
+    operationId: "takeTurn",
+    description:
+      "Takes one step of an answer. Claude can call on what the iPhone keeps, which carries it out and asks for the next step with all that was done so far. Nothing of it is kept.",
+    security,
+    middleware: signedIn,
+    request: body(TurnInput),
+    responses: {
+      200: {
+        description: "Server-Sent Events. Each one holds a Turned.",
+        content: { "text/event-stream": { schema: Turned } },
+      },
+      400: invalid,
+      401: signedOut,
+      429: problemResponse("Today's messages are used up, or this one took too many steps"),
+      ...anywhere,
+    },
+  }),
+  async (c) => {
+    const asked = c.req.valid("json");
+    if (!(await assistantOf(c).step(asked.id, asked.timeZone)))
+      return c.json(problem("dailyLimit"), 429);
+    return eventStream(
+      eventsOf((signal) => turn(asked, c.env.MODEL, c.env.ANTHROPIC_API_KEY, signal)),
     );
   },
 );

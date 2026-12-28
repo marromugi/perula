@@ -1,0 +1,170 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { z } from "zod";
+import { MOST_STEPS, Turned } from "../src/contract";
+import { claudeSaw, eventsIn, Phone } from "./phone";
+
+const question = (given: Record<string, unknown> = {}) => ({
+  id: crypto.randomUUID(),
+  timeZone: "Asia/Tokyo",
+  language: "ja",
+  askedAt: "2026-12-28T18:00:00+09:00",
+  about: "全部",
+  overview: "ノート:\n- c1「金沢」2 枚",
+  earlier: [],
+  said: "x",
+  steps: [],
+  ...given,
+});
+const steps = (...all: unknown[][]) => `手順:${JSON.stringify(all)}`;
+const RUN = { tool: "run", input: { code: "return 1" } };
+const SHOW = { tool: "show", input: { blocks: [{ type: "cards", ids: ["c1"] }] } };
+
+async function take(phone: Phone, given: Record<string, unknown>) {
+  const all = await eventsIn(Turned, await phone.call("POST", "/v1/turns", question(given)));
+  const calls = all.filter((step) => step.type === "call");
+  const words = all.map((step) => (step.type === "words" ? step.words : "")).join("");
+  return { calls, words, made: all.find((step) => step.type === "end")?.made, last: all.at(-1) };
+}
+const Sent = z.looseObject({
+  tools: z.array(z.looseObject({ name: z.string() })),
+  tool_choice: z.unknown().optional(),
+  system: z.string(),
+  messages: z.array(z.looseObject({ role: z.string(), content: z.unknown() })),
+});
+const sent = async (text: string) =>
+  (await claudeSaw(text)).map(({ body }) => Sent.parse(JSON.parse(body)));
+
+afterEach(() => vi.restoreAllMocks());
+
+describe("a step of an answer", () => {
+  it("is the answer itself when nothing is called on", async () => {
+    const { words, made, calls, last } = await take(new Phone(), {
+      said: steps([{ text: "金沢のこと？" }]),
+    });
+    expect({ words, calls }).toEqual({ words: "金沢のこと？", calls: [] });
+    expect(JSON.parse(made ?? "")).toEqual([{ type: "text", text: "金沢のこと？" }]);
+    expect(last?.type).toBe("end");
+  });
+
+  it("goes on from what the iPhone found, with all before it as it was", async () => {
+    const phone = new Phone();
+    const said = `${crypto.randomUUID()}${steps([RUN], [{ text: "これ" }, SHOW])}`;
+    const id = crypto.randomUUID();
+    const first = await take(phone, { id, said });
+    expect(first.calls).toEqual([
+      { type: "call", id: expect.any(String), name: "run", input: '{"code":"return 1"}' },
+    ]);
+    const results = [{ id: first.calls[0]?.id, output: "見つけた 1", failed: true }];
+    const second = await take(phone, { id, said, steps: [{ made: first.made, results }] });
+    expect(second.words).toBe("これ");
+    expect(second.calls.map(({ name }) => name)).toEqual(["show"]);
+
+    const [before, after] = await sent(said.slice(0, 36));
+    expect(after?.system).toBe(before?.system);
+    expect(after?.tools).toEqual(before?.tools);
+    expect(after?.messages.slice(0, 1)).toEqual(before?.messages);
+    expect(after?.messages.slice(1)).toEqual([
+      { role: "assistant", content: JSON.parse(first.made ?? "") },
+      {
+        role: "user",
+        content: [
+          {
+            type: "tool_result",
+            tool_use_id: first.calls[0]?.id,
+            content: "見つけた 1",
+            is_error: true,
+          },
+        ],
+      },
+    ]);
+  });
+
+  it("tells Claude the time it was asked at, what there is, and what was said before", async () => {
+    const mark = crypto.randomUUID();
+    await take(new Phone(), { said: mark, earlier: [{ said: "前の問い", answer: "前の答え" }] });
+    const [request] = await sent(mark);
+    const told = JSON.stringify(request?.messages[0]);
+    for (const words of ["2026-12-28T18:00:00+09:00", "c1「金沢」", "前の問い", "前の答え"])
+      expect(told).toContain(words);
+    expect(request?.system).not.toContain("2026-12-28");
+  });
+
+  it("speaks in the person's language and voice", async () => {
+    const mark = crypto.randomUUID();
+    const voice = { from: "person", words: "海賊みたいに" };
+    await take(new Phone(), { said: mark, language: "en", voice });
+    const [request] = await sent(mark);
+    expect(request?.system).toContain("海賊みたいに");
+    expect(request?.system).toContain("Always write in English");
+  });
+
+  it("has to be the answer after the most steps", async () => {
+    const call = { type: "tool_use", id: "t", name: "run", input: {} };
+    const step = {
+      made: JSON.stringify([call]),
+      results: [{ id: "t", output: "", failed: false }],
+    };
+    const mark = crypto.randomUUID();
+    const all = Array.from({ length: MOST_STEPS }, () => step);
+    const phone = new Phone();
+    await take(phone, { said: mark, steps: all.slice(1) });
+    await take(phone, { said: mark, steps: all });
+    const choices = (await sent(mark)).map((request) => request.tool_choice);
+    expect(choices).toEqual([undefined, { type: "none" }]);
+    const tooMany = await phone.call(
+      "POST",
+      "/v1/turns",
+      question({ said: mark, steps: [...all, step] }),
+    );
+    expect(tooMany.status).toBe(400);
+  });
+
+  it.each(["断る", "あふれる"])("has no end when it broke off: %s", async (text) => {
+    const { last } = await take(new Phone(), { said: steps([{ text }]) });
+    expect(last?.type).toBe("words");
+  });
+
+  it("has no end when nothing was said or called on", async () => {
+    const response = await new Phone().call("POST", "/v1/turns", question({ said: steps([]) }));
+    expect(await response.text()).toBe("");
+  });
+
+  it("logs nothing of what was said or found", async () => {
+    const lines: unknown[] = [];
+    vi.spyOn(console, "log").mockImplementation((line) => lines.push(line));
+    await take(new Phone(), { said: `ひみつ${steps([{ text: "ないしょ" }, RUN])}` });
+    const logged = lines.map(String).filter((line) => line.includes('"turned"'));
+    expect(logged).toHaveLength(1);
+    expect(JSON.parse(logged[0] ?? "")).toMatchObject({ step: 0, calls: 1, stopped: "tool_use" });
+    expect(lines.join("")).not.toMatch(/ひみつ|ないしょ|金沢|return 1/);
+  });
+});
+
+describe("what an iPhone may send", () => {
+  const call = { type: "tool_use", id: "t", name: "run", input: {} };
+  const result = { id: "t", output: "", failed: false };
+  it.each([
+    ["a made step that is not JSON", { made: "{", results: [result] }],
+    ["no result", { made: JSON.stringify([call]), results: [] }],
+    ["another's result", { made: JSON.stringify([call]), results: [{ ...result, id: "u" }] }],
+    ["a result too many", { made: JSON.stringify([call]), results: [result, result] }],
+    [
+      "a block of another kind",
+      { made: JSON.stringify([call, { type: "image" }]), results: [result] },
+    ],
+  ])("is not %s", async (_, step) => {
+    const response = await new Phone().call("POST", "/v1/turns", question({ steps: [step] }));
+    expect(response.status).toBe(400);
+  });
+
+  it("counts as one message with all of its steps, which come to an end", async () => {
+    const phone = new Phone();
+    const id = crypto.randomUUID();
+    const ask = async (given = {}) =>
+      (await phone.call("POST", "/v1/turns", question(given))).status;
+    const tries = [];
+    for (let each = 0; each <= MOST_STEPS + 4; each += 1) tries.push(await ask({ id }));
+    expect(tries).toEqual([...Array.from({ length: MOST_STEPS + 4 }, () => 200), 429]);
+    expect([await ask(), await ask(), await ask()]).toEqual([200, 200, 429]);
+  });
+});

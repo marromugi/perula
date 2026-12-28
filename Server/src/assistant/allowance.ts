@@ -1,8 +1,12 @@
 import { daysIn } from "../clock";
+import { MOST_STEPS } from "../contract";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 /** How long the time of a message counts. A day can last 25 hours, where the clocks go back. */
 export const COUNTED_MS = 2 * DAY_MS;
+
+/** The first step, those after it, and a few that broke off on the way. */
+const MOST_TRIES = MOST_STEPS + 4;
 
 /** Counts the messages a person sends in a day. Each message id counts once, however often it is sent. */
 export class Allowance {
@@ -31,6 +35,18 @@ export class Allowance {
     return true;
   }
 
+  /** False as well when the message has taken all of its steps, or more would be free for one who sends them for ever. */
+  step(messageId: string, timeZone: string, now = new Date()): boolean {
+    if (!this.take(messageId, timeZone, now)) return false;
+    const { taken } = this.sql
+      .exec<{ taken: number }>(
+        "INSERT INTO steps (id, taken) VALUES (?, 1) ON CONFLICT (id) DO UPDATE SET taken = taken + 1 RETURNING taken",
+        messageId,
+      )
+      .one();
+    return taken <= MOST_TRIES;
+  }
+
   /** When each message that has not been forgotten was sent, in milliseconds. */
   spent(): number[] {
     return this.sql
@@ -52,5 +68,8 @@ export class Allowance {
   private createTables(): void {
     this.sql.exec("CREATE TABLE IF NOT EXISTS sent (at INTEGER NOT NULL)");
     this.sql.exec("CREATE TABLE IF NOT EXISTS asked (id TEXT PRIMARY KEY) WITHOUT ROWID");
+    this.sql.exec(
+      "CREATE TABLE IF NOT EXISTS steps (id TEXT PRIMARY KEY, taken INTEGER NOT NULL) WITHOUT ROWID",
+    );
   }
 }

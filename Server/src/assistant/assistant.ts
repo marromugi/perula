@@ -144,6 +144,11 @@ export class Assistant extends DurableObject<Env> {
     return this.allowance.take(crypto.randomUUID(), timeZone);
   }
 
+  /** Counts a step of an answer, all of which are one of the day's messages. False when there are none left, or no steps. */
+  step(questionId: string, timeZone: string): boolean {
+    return this.allowance.step(questionId, timeZone);
+  }
+
   /** The answer to a message sent before, as a stream, or undefined when there is no such message. */
   async follow(messageId: string): Promise<ReadableStream<Uint8Array> | undefined> {
     return (await this.knows(messageId)) ? this.stream(messageId) : undefined;

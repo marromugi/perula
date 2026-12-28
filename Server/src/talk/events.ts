@@ -1,8 +1,6 @@
-import type { Told } from "../contract";
-
 /** Each step as a Server-Sent Event. Tells the talk to stop once nobody listens. */
-export function eventsOf(
-  talk: (signal: AbortSignal) => AsyncGenerator<Told>,
+export function eventsOf<Step>(
+  talk: (signal: AbortSignal) => AsyncGenerator<Step>,
 ): ReadableStream<Uint8Array> {
   const leaving = new AbortController();
   const steps = talk(leaving.signal);

@@ -649,6 +649,117 @@ export const TalkInput = z
   .openapi("TalkInput");
 export type TalkInput = z.infer<typeof TalkInput>;
 
+/** JSON inside of a string. */
+function written<T extends z.ZodType>(schema: T, most: number) {
+  return z
+    .string()
+    .max(most)
+    .transform((text, context): unknown => {
+      try {
+        return JSON.parse(text);
+      } catch {
+        context.addIssue({ code: "custom", message: "not JSON" });
+        return z.NEVER;
+      }
+    })
+    .pipe(schema);
+}
+
+/** What Claude made in one step, as the iPhone sends it back. The words and the thinking are Claude's own. */
+export const MadeStep = z
+  .array(
+    z.discriminatedUnion("type", [
+      z.strictObject({ type: z.literal("text"), text: z.string().min(1) }),
+      z.strictObject({ type: z.literal("thinking"), thinking: z.string(), signature: z.string() }),
+      z.strictObject({ type: z.literal("redacted_thinking"), data: z.string() }),
+      z.strictObject({
+        type: z.literal("tool_use"),
+        id: z.string().min(1),
+        name: z.string().min(1),
+        input: z.record(z.string(), z.unknown()),
+      }),
+    ]),
+  )
+  .min(1);
+export type MadeStep = z.infer<typeof MadeStep>;
+
+/** After this many the answer has to come. */
+export const MOST_STEPS = 8;
+const Step = z
+  .object({
+    made: written(MadeStep, 60_000).openapi({
+      type: "string",
+      maxLength: 60_000,
+      description: "What the step before ended with, as it came",
+    }),
+    results: z
+      .array(
+        z.object({
+          id: z.string().min(1).max(200),
+          output: z.string().max(20_000),
+          failed: z.boolean(),
+        }),
+      )
+      .min(1)
+      .max(20),
+  })
+  .refine(
+    ({ made, results }) => {
+      const calls = made.flatMap((block) => (block.type === "tool_use" ? [block.id] : []));
+      return (
+        calls.length === results.length && calls.every((id, index) => results[index]?.id === id)
+      );
+    },
+    { error: "a result for each call, in the same order" },
+  );
+
+export const TurnInput = z
+  .object({
+    id: MessageInput.shape.id.openapi({
+      description:
+        "The question's own. All steps of its answer count as one of the day's messages.",
+    }),
+    timeZone: MessageInput.shape.timeZone,
+    language: SharedInput.shape.language,
+    askedAt: z.iso
+      .datetime({ offset: true })
+      .openapi({ description: "When it was asked, the same in every step" }),
+    about: TalkInput.shape.about,
+    overview: z
+      .string()
+      .max(20_000)
+      .openapi({ description: "What there is, as cards.mjs tells it, the same in every step" }),
+    earlier: TalkInput.shape.earlier,
+    said: TalkInput.shape.said,
+    voice: Voice.optional().openapi({ description: "The usual one when left out" }),
+    steps: z
+      .array(Step)
+      .max(MOST_STEPS)
+      .openapi({ description: "What was made and done for this question so far, oldest first" }),
+  })
+  .openapi("TurnInput");
+export type TurnInput = z.infer<typeof TurnInput>;
+
+export const Turned = z
+  .discriminatedUnion("type", [
+    told("words", { words: z.string() }).openapi("TurnedWords", {
+      description: "More of the answer's words, to go right after the last",
+    }),
+    told("call", {
+      id: z.string(),
+      name: z.enum(["run", "show"]),
+      input: z.string().openapi({ description: "JSON" }),
+    }).openapi("TurnedCall", {
+      description: "For the iPhone to carry out once the step has ended",
+    }),
+    told("end", { made: z.string() }).openapi("TurnedEnd", {
+      description:
+        "The step is whole. With calls in it, their results are sent along with it to take the next step, unless one of them showed the answer.",
+    }),
+  ])
+  .openapi("Turned", { description: "A step without an end broke off." });
+export type Turned = z.infer<typeof Turned>;
+
 const Rows = z
   .array(z.looseObject({ id: z.string() }))
   .refine((rows) => new Set(rows.map(({ id }) => id)).size === rows.length);
@@ -656,18 +767,7 @@ const Rows = z
 export const Tabled = z
   .object({ people: Rows.optional(), total: z.int().nonnegative().optional() })
   .catchall(z.union([Rows, z.string(), z.number(), z.boolean(), z.null()]));
-const Tables = z
-  .string()
-  .max(20_000)
-  .transform((written, context): unknown => {
-    try {
-      return JSON.parse(written);
-    } catch {
-      context.addIssue({ code: "custom", message: "not JSON" });
-      return z.NEVER;
-    }
-  })
-  .pipe(Tabled);
+const Tables = written(Tabled, 20_000);
 export type Tables = z.infer<typeof Tables>;
 export const ToolInput = z
   .object({
