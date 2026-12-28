@@ -1,55 +1,45 @@
 <!DOCTYPE html>
-<html lang="ja"><head><meta charset="utf-8"><title>perula の 1 日の試作</title>
-<meta name="claude:search" content="iPhone の身の回りエージェントの画面の試作。片付け、お便り、展示と天気、家計簿、夜の振り返り、結婚式、旅行の雨、1 年の振り返りを、決まった部品だけで組んだ画面として押して試せる。2 人それぞれの画面と、裏で起きたことも見られる。">
+<html lang="ja"><head><meta charset="utf-8"><title>perula のチャットの試作</title>
+<meta name="claude:search" content="iPhone の身の回りエージェントの試作。何もないグラデーションの最初の画面から話しかけると、普通のチャットの中に、天気、チェック、レシートの振り分け、絵文字のリアクションなどの部品が出る。1 日 1 回の通知と、定期的な頼みごとも試せる。">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#fff,#0f0e10);--ink:light-dark(#171416,#f5f0f2);--faint:light-dark(#635f64,#a9a6ae);--live:light-dark(#c94a06,#f58444);--on:light-dark(#fff,#1c0d04);--sunk:light-dark(#33202413,#ffffff1f);--sheet:light-dark(#ffffffc4,#ffffff17);--line:light-dark(#17141614,#ffffff1a);--phone:light-dark(#fdf6f3,#171417)}
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0f0e10);--ink:light-dark(#171416,#f5f0f2);--faint:light-dark(#635f64,#b4b0b8);--live:light-dark(#c94a06,#f58444);--on:light-dark(#fff,#1c0d04);--sunk:light-dark(#33202413,#ffffff1f);--sheet:light-dark(#ffffffc4,#ffffff17);--line:light-dark(#17141614,#ffffff1a);--phone:light-dark(#fdf6f3,#171417);--p1:light-dark(#f7b7c9,#5b3344);--p2:light-dark(#ffb37a,#5e3a22);--p3:light-dark(#ffe2a6,#4c3f22)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 -apple-system,"Hiragino Sans","Noto Sans JP",sans-serif;overflow-x:clip}
-button,input{font:inherit;color:inherit}button{border:0;background:none;cursor:pointer}:focus-visible{outline:3px solid var(--live);outline-offset:2px}
-header,main,.rules{max-width:1080px;margin:auto;padding-inline:16px}header{padding-top:28px}
-h1{font-size:32px;line-height:1.2;margin:0 0 8px;text-wrap:balance}h2{font-size:22px;line-height:1.35;margin:0 0 12px}h3{font-size:16px;margin:0 0 8px}p{margin:0 0 12px;max-width:62ch}
-.tabs{display:flex;gap:8px;overflow-x:auto;padding:12px 16px;margin-inline:-16px;scrollbar-width:none}
-.tabs button,.pill{flex:none;min-height:44px;padding:6px 16px;border-radius:22px;background:var(--sunk);font-weight:600}
-[aria-pressed=true].pill,.tabs button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
-main{display:grid;grid-template-columns:minmax(0,402px) minmax(0,1fr);gap:16px 56px;align-items:start;padding-bottom:56px}
-.phone{height:780px;border-radius:44px;border:1px solid var(--line);box-shadow:0 20px 60px #0000001f;overflow:hidden;display:flex;flex-direction:column;background:radial-gradient(circle at 10% 2%,light-dark(var(--a),color-mix(in srgb,var(--a) 32%,#171417)),transparent 50%),radial-gradient(circle at 98% 14%,light-dark(var(--b),color-mix(in srgb,var(--b) 28%,#171417)),transparent 52%),var(--phone)}
-.clock{display:flex;justify-content:space-between;padding:16px 28px 4px;font-weight:600;font-size:14px}
-.view{flex:1;overflow-y:auto;padding:16px 20px 32px;scrollbar-width:none}
-.ctl{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:20px}
-.back{list-style:none;margin:0 0 20px;padding:0}.back li{display:grid;grid-template-columns:7.5em minmax(0,1fr);gap:12px;padding:12px 0;border-top:1px solid var(--line)}
-.back b{font-size:14px}.back .k1{color:var(--faint)}.back .k2{color:var(--live)}
-details{border-top:1px solid var(--line);padding:12px 0}summary{cursor:pointer;min-height:32px;font-weight:600}pre{overflow:auto;max-height:360px;font:13px/1.5 ui-monospace,Menlo,monospace;background:var(--sunk);padding:14px;border-radius:16px}
-.col{display:flex;flex-direction:column;gap:12px}.g-none{gap:2px}.g-small{gap:6px}.g-large{gap:24px}
-.row{display:flex;gap:12px;align-items:center}.row>*{flex:1 1 0}.row>.fix{flex:0 0 auto}
-.grid{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:10px}.side{display:flex;gap:10px;overflow-x:auto;margin-inline:-20px;padding-inline:20px;scrollbar-width:none}.side>*{flex:0 0 62%}
-.card{background:var(--sheet);border:1px solid var(--line);border-radius:26px;padding:16px;text-align:left}.card.flush{padding:0;overflow:hidden}.card.flush>.col{padding:0}.card.flush .t{padding-inline:16px}.card.flush .t:last-child{padding-bottom:14px}.card.quiet{opacity:.62}.card.on{outline:3px solid var(--live);outline-offset:-1px}
-button.card{width:100%;display:block}
-.each{background:var(--sheet);border:1px solid var(--line);border-radius:26px;padding:4px 16px}.each>*{padding-block:12px}.each>*+*{border-top:1px solid var(--line)}
-.t{font-variant-numeric:tabular-nums;line-height:1.55}.huge{font-size:42px;font-weight:700;line-height:1.12}.title{font-size:21px;font-weight:650;line-height:1.38}.big{font-size:27px;font-weight:700;line-height:1.35}.small{font-size:14px}.quiet{color:var(--faint)}.live{color:var(--live)}.strike{text-decoration:line-through;color:var(--faint)}
-.photo{display:block;width:100%;border-radius:22px;overflow:hidden}.photo svg{display:block;width:100%;height:100%}.hero{height:230px}.wide{height:140px}.square{aspect-ratio:1}.tiny{width:52px;height:52px;border-radius:16px}.card.flush .photo{border-radius:0}
-.badge{display:inline-block;align-self:flex-start;background:var(--sunk);border-radius:12px;padding:2px 10px;font-size:13px;font-weight:600}
-.faces{display:flex}.faces span{display:grid;place-items:center;width:34px;height:34px;border-radius:50%;color:#fff;font-size:12px;font-weight:700;margin-left:-6px;border:2px solid var(--phone)}.faces span:first-child{margin-left:0}
-.meter{height:10px;border-radius:8px;background:var(--sunk);overflow:hidden}.meter i{display:block;height:100%;border-radius:8px;background:var(--live);transition:width .25s}
-.bars button{display:grid;grid-template-columns:5em minmax(0,1fr) auto;gap:10px;align-items:center;width:100%;min-height:44px;text-align:left}.bars [aria-pressed=true]{font-weight:700}
-.time{display:grid;grid-template-columns:52px minmax(0,1fr);gap:0 14px;align-items:baseline}.time>*{padding-block:9px}
-.main{width:100%;min-height:52px;border-radius:26px;background:var(--live);color:var(--on);font-weight:650;padding:8px 18px}.plain{width:100%;min-height:44px;color:var(--faint)}
-.chips{display:flex;flex-wrap:wrap;gap:8px}
-.step{display:flex;align-items:center;background:var(--sunk);border-radius:22px;height:44px}.step button{width:44px;height:44px;font-size:20px}.step output{flex:1;text-align:center;font-weight:600}
-.say{display:flex;gap:8px}.say input{flex:1;height:48px;border-radius:24px;border:1px solid var(--line);background:var(--sheet);padding:0 18px}.say button{flex:none;min-height:48px;border-radius:24px;background:var(--live);color:var(--on);font-weight:650;padding:0 18px}
-.sky{display:grid;grid-auto-flow:column;gap:8px;text-align:center;font-size:14px}.sky svg{width:34px;height:34px;display:block;margin:2px auto}
-.rules{padding-block:40px;border-top:1px solid var(--line)}.three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px 32px;margin-bottom:36px}.three ul{margin:0;padding-left:1.2em}
-.view .t{word-break:auto-phrase;text-wrap:pretty}.strike{margin-left:8px}.g-none>.strike{margin-left:0}button.card.flush{display:flex;flex-direction:column;justify-content:flex-start}button.card.flush>.col{width:100%}
-.note{color:var(--faint);font-size:14px}
-@media(max-width:820px){main{display:flex;flex-direction:column}.phone{width:100%;max-width:402px;margin:auto;height:720px}.info{display:contents}.info>*{width:100%}.ctl{order:-1;margin:0}.three{grid-template-columns:minmax(0,1fr)}h1{font-size:28px}}
-@media(prefers-reduced-motion:no-preference){.in{animation:in .35s ease-out}@keyframes in{from{opacity:0;transform:translateY(8px)}}}
-</style></head><body>
-<header><h1>perula の 1 日の試作</h1><p>どの画面も、同じ部品だけで組んであります。押せる所は押せます。</p><div class="tabs" id="tabs"></div></header>
-<main><div class="phone" id="phone"><div class="clock"><span id="clock"></span><span id="whose"></span></div><div class="view" id="view" aria-live="polite"></div></div>
-<div class="info"><div class="ctl" id="ctl"></div><h2 id="name"></h2><p id="about"></p><h3>裏で起きたこと</h3><ul class="back" id="back"></ul>
-<details><summary>エージェントが渡した組み方を見る</summary><p class="note">名前は {…} の印だけで、中身は iPhone が入れます。見本では、金額の一部を直接書いています。</p><pre id="spec"></pre></details>
-<p class="note">人、店、金額、天気、文はすべて手で書いた見本です。Claude の答えではありません。</p></div></main>
-<section class="rules"><h2>どこまで自由にするか</h2><div class="three"><div><h3>いつも同じ</h3><ul><li>色、文字の大きさ、余白、動き</li><li>部品の形と、押した時の動き</li><li>日付と金額の書き方</li></ul></div><div><h3>エージェントが決める</h3><ul><li>何を主役にするか</li><li>どの部品を、どう並べるか</li><li>言葉と、出さないという判断</li></ul></div><div><h3>させない</h3><ul><li>新しい見た目や部品を、その場で作る</li><li>名前や金額を自分で書く</li><li>押す前に、相手に届くことをする</li></ul></div></div>
-<h2>エージェントどうしが裏でする範囲</h2><div class="three"><div><h3>だまってしてよい</h3><ul><li>共有ノートの重なりをまとめる</li><li>済んだこと、買ったものをそろえる</li><li>天気や営業時間を添える</li></ul></div><div><h3>自分の人にだけ見せる</h3><ul><li>相手がしてくれたこと</li><li>2 人とも気になっているもの</li><li>予定をずらす案</li></ul></div><div><h3>しない</h3><ul><li>空いていると決めつけて予定を入れる</li><li>相手の居場所や様子を伝える</li><li>催促、件数の比較、お礼の代筆</li></ul></div></div></section>
-<script type="module" src="scenes.js"></script></body></html>
+button,input{font:inherit;color:inherit}button{border:0;background:none;padding:0;cursor:pointer}:focus-visible{outline:3px solid var(--live);outline-offset:2px}
+main{max-width:980px;margin:auto;padding:24px 16px 56px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,402px);gap:20px 56px;align-items:start}
+h1{font-size:30px;line-height:1.2;margin:0 0 8px}h2{font-size:18px;margin:24px 0 8px}p{margin:0 0 12px}.note{color:var(--faint);font-size:14px}ul{padding-left:1.2em;margin:0}
+.try{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}.pill{min-height:44px;padding:6px 16px;border-radius:22px;background:var(--sunk);font-weight:600}.pill[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.phone{position:relative;grid-column:2;grid-row:1/3;height:800px;border-radius:44px;border:1px solid var(--line);box-shadow:0 20px 60px #0000001f;overflow:hidden;display:flex;flex-direction:column;isolation:isolate;background:radial-gradient(circle at 12% 14%,var(--p1),transparent 52%),radial-gradient(circle at 94% 6%,var(--p2),transparent 54%),radial-gradient(circle at 62% 38%,var(--p3),transparent 42%),var(--phone)}
+.clock{display:flex;justify-content:space-between;align-items:center;padding:14px 28px 0;font-weight:600;font-size:14px;min-height:44px}.clock button{min-width:44px;min-height:44px;margin-right:-14px;font-size:20px}
+.view{flex:1;overflow-y:auto;padding:12px 20px 24px;scrollbar-width:none;display:flex;flex-direction:column;gap:20px}.view>*{flex:none}
+.said{align-self:flex-end;max-width:84%;background:var(--sunk);border-radius:21px;padding:10px 16px}.sent{align-self:flex-end;width:120px;height:150px;border-radius:21px;overflow:hidden}
+.words{font-size:16.5px;line-height:1.75;word-break:auto-phrase}.told b{display:block}.told button{margin-top:8px}
+.dots i{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--live);margin-right:6px}
+.ask{padding:8px 16px 0}.ask:has(.grab[hidden]){padding-bottom:18px}.ideas{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;margin:0 -16px 10px;padding-inline:16px}.ideas .pill{flex:none;background:var(--sheet);border:1px solid var(--line);font-size:15px}
+.bar{display:flex;gap:10px}.bar>button{flex:none;width:52px;height:52px;border-radius:50%;font-size:26px;line-height:1}.bar>button,.bar form{background:var(--sheet);border:1px solid var(--line);backdrop-filter:blur(16px)}.bar form{flex:1;display:flex;border-radius:26px;height:52px;align-items:center;padding-left:18px}.bar input{flex:1;border:0;background:none;outline:0;height:44px}.bar form button{width:44px;height:44px;color:var(--live);font-size:22px}
+.grab{display:block;width:100%;height:30px}[hidden]{display:none!important}.grab::before{content:"";display:block;width:42px;height:5px;border-radius:5px;background:var(--ink);opacity:.28;margin:auto}
+.push{position:absolute;z-index:2;inset:52px 12px auto;background:light-dark(#fffffff0,#2b272cf5);border-radius:24px;padding:14px 16px;text-align:left;box-shadow:0 10px 30px #0000002e;display:grid;grid-template-columns:38px minmax(0,1fr);gap:0 12px}.push i{grid-row:1/3;width:38px;height:38px;border-radius:10px;background:linear-gradient(135deg,#f7b7c9,#ff9d5c)}.push b{font-size:15px}.push span{font-size:14px;line-height:1.45}
+.col{display:flex;flex-direction:column;gap:12px}.g-none{gap:0}.g-small{gap:6px}.row{display:flex;gap:12px;align-items:center}.row>*{flex:1 1 0}.row>.fix{flex:0 0 auto}
+.card,.list{background:var(--sheet);border:1px solid var(--line);border-radius:24px}.card{padding:14px 16px}.list{padding:2px 16px}.list>*{padding-block:11px}.list>*+*{border-top:1px solid var(--line)}
+.t{font-variant-numeric:tabular-nums;line-height:1.5;word-break:auto-phrase}.title{font-size:20px;font-weight:650}.small{font-size:14px}.quiet{color:var(--faint)}.live{color:var(--live)}
+.photo{overflow:hidden;border-radius:16px}.photo svg,.sent svg{display:block;width:100%;height:100%}.tiny{width:48px;height:48px;border-radius:14px}.square{width:92px;height:92px}.wide{height:130px}
+.sky{display:grid;grid-auto-flow:column;gap:6px;text-align:center;font-size:14px}.sky svg{width:32px;height:32px;display:block;margin:auto}
+.opt{display:flex;gap:12px;align-items:center;width:100%;min-height:44px;text-align:left}.opt i{flex:none;width:22px;height:22px;border:2px solid var(--faint);border-radius:7px;display:grid;place-items:center;font:700 14px/1 sans-serif;color:var(--on)}.opt.one i{border-radius:50%}.opt[aria-pressed=true] i{background:var(--live);border-color:var(--live)}
+.list>.opt{padding-block:6px}.chips{display:flex;flex-wrap:wrap;gap:6px}.chips .pill{padding:4px 14px;font-size:15px}.chips.many{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}.chips.many .pill{padding:0}
+.who{display:flex}.who button{width:44px;height:44px;display:grid;place-items:center}.who span{display:grid;place-items:center;width:36px;height:36px;border-radius:50%;background:var(--sunk);color:var(--faint);font-size:12px;font-weight:700}.who [aria-pressed=true] span{color:#fff;background:var(--c)}
+.step{display:flex;align-items:center;background:var(--sunk);border-radius:22px;height:44px}.step button{width:44px;height:44px;font-size:20px}.step output{flex:1;text-align:center;font-weight:600;min-width:64px}
+.main{width:100%;min-height:50px;border-radius:25px;background:var(--live);color:var(--on);font-weight:650;padding:8px 18px}.main:disabled{background:var(--sunk);color:var(--faint);cursor:default}.lesser{min-height:44px;padding:4px 16px;border-radius:22px;background:var(--sheet);border:1px solid var(--line);font-weight:600;font-size:15px}
+.react{display:flex;flex-wrap:wrap;gap:6px}.react button{min-width:44px;height:36px;padding:0 10px;border-radius:18px;background:var(--sunk);font-size:15px;font-weight:600;border:1.5px solid transparent;position:relative}.react button::after{content:"";position:absolute;inset:-4px 0}.react [aria-pressed=true]{border-color:var(--live);color:var(--live);background:color-mix(in srgb,var(--live) 12%,transparent)}
+.time{display:grid;grid-template-columns:50px minmax(0,1fr);gap:0 12px;align-items:baseline}.time>*{padding-block:8px}
+.switch{width:52px;height:44px;display:grid;place-items:center}.switch i{width:50px;height:30px;border-radius:15px;background:var(--sunk);padding:3px;display:flex}.switch i::before{content:"";width:24px;height:24px;border-radius:50%;background:#fff;box-shadow:0 1px 4px #0004}.switch[aria-pressed=true] i{background:var(--live);justify-content:flex-end}
+.tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.tiles .photo{aspect-ratio:1;border-radius:24px}
+@media(max-width:820px){main{display:flex;flex-direction:column;gap:12px;padding-top:16px}main>*{width:100%}.phone{height:740px;max-width:402px;margin:auto;order:1}.after{order:2}.lead p{display:none}.try{flex-wrap:nowrap;overflow-x:auto;margin:8px -16px 0;padding-inline:16px;scrollbar-width:none}.try .pill{flex:none}h1{font-size:24px;margin:0}}
+@media(prefers-reduced-motion:no-preference){.in{animation:in .35s ease-out}@keyframes in{from{opacity:0;transform:translateY(8px)}}.dots i{animation:dot 1s infinite alternate}.dots i:nth-child(2){animation-delay:.2s}.dots i:nth-child(3){animation-delay:.4s}@keyframes dot{to{opacity:.25}}}
+</style></head><body><main>
+<div class="lead"><h1>perula のチャットの試作</h1><p>最初の画面には何も置きません。話しかけるか、写真を渡すと、普通のチャットの中に必要な部品だけが出ます。</p><div class="try" id="try"></div></div>
+<div class="phone"><div class="clock"><span id="clock">9:41</span><button id="away" aria-label="最初の画面に戻る" hidden>×</button></div><div class="view" id="view" aria-live="polite"></div>
+<div class="ask"><div class="ideas" id="ideas" hidden></div><div class="bar"><button id="plus" aria-label="写真を渡す">+</button><form id="form"><input id="field" placeholder="話しかける" aria-label="話しかける" autocomplete="off" enterkeyhint="send"><button aria-label="送る">↑</button></form></div><button class="grab" id="grab" aria-label="ためたものを見る"></button></div></div>
+<div class="after"><h2>この試作で決めたいこと</h2><ul><li>答えに題や決まった並べ方を付けず、言葉の間に部品が入る形でよいか</li><li>レシートの分け方は、この量を最初から出してよいか</li><li>1 日の振り返りに、行った所をどこまで出すか</li></ul><p class="note" style="margin-top:20px">人、店、金額、天気、返事はすべて手で書いた見本で、Claude の答えではありません。決めた言葉のほかには答えられません。</p></div>
+</main><script type="module" src="chat.js"></script></body></html>
