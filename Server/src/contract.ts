@@ -653,7 +653,7 @@ export type TalkInput = z.infer<typeof TalkInput>;
 function written<T extends z.ZodType>(schema: T, most: number) {
   return z
     .string()
-    .max(most)
+    .max(most, { abort: true })
     .transform((text, context): unknown => {
       try {
         return JSON.parse(text);

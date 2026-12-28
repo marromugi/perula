@@ -277,7 +277,9 @@ export function open(given, distanceOf) {
         if (!all.some((card) => Object.hasOwn(card.fields, field)))
           no(`「${field}」という項目は、どのカードにもありません`);
       const sorted = all.every(whenOf)
-        ? all.toSorted((one, other) => (whenOf(one) < whenOf(other) ? -1 : 1))
+        ? all.toSorted(
+            (one, other) => (whenOf(one) > whenOf(other)) - (whenOf(one) < whenOf(other)),
+          )
         : all;
       return {
         cards: sorted.map(({ id, name, fields: values }) => ({

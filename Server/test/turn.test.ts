@@ -89,6 +89,20 @@ describe("a step of an answer", () => {
     expect(request?.system).not.toContain("2026-12-28");
   });
 
+  it("tells of nothing said before where nothing was", async () => {
+    const mark = crypto.randomUUID();
+    await take(new Phone(), { said: mark });
+    const [request] = await sent(mark);
+    expect(JSON.stringify(request?.messages[0])).not.toContain("これまでの会話");
+  });
+
+  it("answers as many calls as it may", async () => {
+    const { calls } = await take(new Phone(), {
+      said: steps(Array.from({ length: 20 }, () => RUN)),
+    });
+    expect(calls).toHaveLength(20);
+  });
+
   it("speaks in the person's language and voice", async () => {
     const mark = crypto.randomUUID();
     const voice = { from: "person", words: "海賊みたいに" };
@@ -150,6 +164,21 @@ describe("a step of an answer", () => {
     expect(await response.text()).toBe("");
   });
 
+  it("has Claude stop once the iPhone is gone", async () => {
+    const fetches = vi.spyOn(globalThis, "fetch");
+    const said = `ゆっくり${steps([{ text: "あ".repeat(200) }])}`;
+    const response = await new Phone().call("POST", "/v1/turns", question({ said }));
+    const reader = response.body?.getReader();
+    await reader?.read();
+    const isStopped = () =>
+      fetches.mock.calls.find(
+        ([to]) => typeof to === "string" && to.includes("api.anthropic.com"),
+      )?.[1]?.signal?.aborted;
+    expect(isStopped()).toBe(false);
+    await reader?.cancel();
+    await vi.waitFor(() => expect(isStopped()).toBe(true), { timeout: 1000 });
+  });
+
   it("logs nothing of what was said or found", async () => {
     const lines: unknown[] = [];
     vi.spyOn(console, "log").mockImplementation((line) => lines.push(line));
@@ -164,10 +193,34 @@ describe("a step of an answer", () => {
 describe("what an iPhone may send", () => {
   const call = { type: "tool_use", id: "t", name: "run", input: {} };
   const result = { id: "t", output: "", failed: false };
+  const many = (count: number) => {
+    const ids = Array.from({ length: count }, (_, id) => `t${id}`);
+    return {
+      made: JSON.stringify(ids.map((id) => ({ ...call, id }))),
+      results: ids.map((id) => ({ ...result, id })),
+    };
+  };
+  it("is as much as Claude may have called on, and long", async () => {
+    const { made, ...rest } = many(20);
+    const text = "あ".repeat(90_000);
+    const long = JSON.stringify([{ type: "text", text }, ...(JSON.parse(made) as unknown[])]);
+    const response = await new Phone().call(
+      "POST",
+      "/v1/turns",
+      question({ steps: [{ made: long, ...rest }] }),
+    );
+    expect(response.status).toBe(200);
+  });
+
   it.each([
     ["a made step that is not JSON", { made: "{", results: [result] }],
     ["no result", { made: JSON.stringify([call]), results: [] }],
     ["another's result", { made: JSON.stringify([call]), results: [{ ...result, id: "u" }] }],
+    [
+      "an empty text",
+      { made: JSON.stringify([{ type: "text", text: "" }, call]), results: [result] },
+    ],
+    ["more results than it may hold", many(21)],
     ["a result too many", { made: JSON.stringify([call]), results: [result, result] }],
     [
       "a block of another kind",
@@ -181,14 +234,18 @@ describe("what an iPhone may send", () => {
   it.each([
     ["the overview", { overview: "あ".repeat(20_001) }],
     ["what a script gave", { output: "あ".repeat(20_001) }],
+    ["what Claude made", { text: "あ".repeat(100_000) }],
+    ["the years before an iPhone", { askedAt: "2019-12-31T23:59:59Z" }],
     ["the years", { askedAt: "9999-12-31T23:59:59-12:00" }],
-  ])("is not more than %s may be", async (_, { output, ...given }: Record<string, string>) => {
-    const steps = output
-      ? [{ made: JSON.stringify([call]), results: [{ ...result, output }] }]
-      : [];
-    const response = await new Phone().call("POST", "/v1/turns", question({ ...given, steps }));
-    expect(response.status).toBe(400);
-  });
+  ])(
+    "is not more than %s may be",
+    async (_, { output = "", text = "x", ...given }: Record<string, string>) => {
+      const made = JSON.stringify([{ type: "text", text }, call]);
+      const steps = [{ made, results: [{ ...result, output }] }];
+      const response = await new Phone().call("POST", "/v1/turns", question({ ...given, steps }));
+      expect(response.status).toBe(400);
+    },
+  );
 
   it("is not paid for by a message with the same id", async () => {
     const phone = new Phone();

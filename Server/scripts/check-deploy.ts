@@ -1,8 +1,4 @@
-import { spawn } from "node:child_process";
 import { randomBytes, randomUUID } from "node:crypto";
-import { dirname } from "node:path";
-import { text } from "node:stream/consumers";
-import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { z } from "zod";
 import {
@@ -22,6 +18,7 @@ import { begin, parts, work } from "../src/tool/engine.mjs";
 import { Composed, faultsIn, joined } from "../src/tool/faults";
 import { CHECKER, sessionFor } from "../src/signin";
 import { type Given, open } from "../src/turn/cards.mjs";
+import { atDesk, type Job } from "./desk.ts";
 
 // To a Worker that was just deployed: one real question, which it answers with a made-up event it asks the phone for, and
 // one invitation, made and ended, a made-up receipt split between two, four made-up talks, three
@@ -256,25 +253,6 @@ const QUESTIONS: { said: string; right: (told: string, remembered: string) => bo
   { said: "歩くのは15分までって覚えて", right: (_, remembered) => remembered.includes("15") },
 ];
 
-type Job = { name: "run" | "show"; input: unknown };
-const Done = z.object({
-  output: z.string(),
-  failed: z.boolean(),
-  changes: z.array(z.unknown()).optional(),
-  blocks: z.array(z.unknown()).optional(),
-});
-/** What Claude wrote is run apart from this process, whose environment holds the secrets of the deploy. */
-async function atDesk(jobs: Job[]): Promise<z.infer<typeof Done>> {
-  const folder = `${dirname(dirname(fileURLToPath(import.meta.url)))}/`;
-  const child = spawn(
-    process.execPath,
-    ["--permission", `--allow-fs-read=${folder}`, `${folder}scripts/desk.mjs`],
-    { env: {}, stdio: ["pipe", "pipe", "ignore"], timeout: 5000, killSignal: "SIGKILL" },
-  );
-  child.stdin.end(JSON.stringify({ given: CARDS, jobs }));
-  return Done.parse(JSON.parse(await text(child.stdout)));
-}
-
 /** Carries out what Claude calls on, as the iPhone does. */
 async function turning({ said, right }: (typeof QUESTIONS)[number]): Promise<void> {
   // What Claude does differs from one time to the next, so it is asked again once.
@@ -307,7 +285,7 @@ async function turning({ said, right }: (typeof QUESTIONS)[number]): Promise<voi
       for (const event of events) {
         if (event.type !== "call") continue;
         done.push({ name: event.name, input: JSON.parse(event.input) });
-        const { output, failed, changes, blocks } = await atDesk(done);
+        const { output, failed, changes, blocks } = await atDesk(CARDS, done);
         remembered += JSON.stringify(changes ?? []);
         if (blocks) [told, isDone] = [told + JSON.stringify(blocks), true];
         results.push({ id: event.id, output, failed });

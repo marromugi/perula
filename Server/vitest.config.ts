@@ -3,7 +3,7 @@ import { defineConfig } from "vitest/config";
 import { outside } from "./test/outside.ts";
 
 /** The iPhone runs these as they are, and the Worker, which can't run code it is given, never does. */
-const ON_THE_PHONE = ["test/cards.test.ts"];
+const ON_THE_PHONE = ["test/cards.test.ts", "test/desk.test.ts"];
 
 export default defineConfig({
   test: {
