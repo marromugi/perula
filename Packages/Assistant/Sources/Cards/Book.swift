@@ -140,6 +140,7 @@ public struct Book: Codable, Equatable, Sendable {
       while let id = at {
         let here = cards[id].map { note in
           note.all("column.name").keys.sorted().compactMap { Column(id: $0, on: note) }
+            .sorted { ($0.order, $0.id) < ($1.order, $1.id) }
         }
         (all, at) = ((here ?? []) + all, homes[id])
       }

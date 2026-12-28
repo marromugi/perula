@@ -19,9 +19,16 @@ public struct Slot: Hashable, Sendable {
   /// Another card it is shown in as well. The value is its place in the order there.
   public static func shown(in note: Card.ID) -> Slot { Slot("shown", note) }
 
-  init(written: String) {
+  /// How the value of a slot is known.
+  public static func source(of slot: Slot) -> Slot { Slot("source", slot.written) }
+
+  public init(written: String) {
     let parts = written.split(separator: "#", maxSplits: 1, omittingEmptySubsequences: false)
-    self.init(String(parts[0]), parts.count == 2 ? String(parts[1]) : "")
+    let field = String(parts[0]).replacing("%23", with: "#").replacing("%25", with: "%")
+    self.init(field, parts.count == 2 ? String(parts[1]) : "")
   }
-  var written: String { key.isEmpty ? field : "\(field)#\(key)" }
+  var written: String {
+    let field = field.replacing("%", with: "%25").replacing("#", with: "%23")
+    return key.isEmpty ? field : "\(field)#\(key)"
+  }
 }

@@ -10,6 +10,12 @@ public enum Value: Equatable, Hashable, Sendable {
   /// The time on the clocks where it happens, like 2026-12-28T18:00, and whose clocks those are when they are not the
   /// person's own.
   case moment(String, zone: String?)
+  /// When something was, whatever the clocks there showed.
+  case instant(Date)
+  case place(latitude: Double, longitude: Double)
+  case link(URL)
+  /// The name of a picture's file.
+  case picture(String)
   case flag(Bool)
   case card(Card.ID)
   /// Written by a newer version. It is kept and told on as it came.
@@ -24,6 +30,10 @@ public enum Value: Equatable, Hashable, Sendable {
     case .money(let amount, let currency): "money|\(amount)|\(currency)"
     case .day(let day): "day|\(day)"
     case .moment(let time, let zone): "moment|\(time)|\(zone ?? "")"
+    case .instant(let date): "instant|\(date.timeIntervalSinceReferenceDate)"
+    case .place(let latitude, let longitude): "place|\(latitude)|\(longitude)"
+    case .link(let link): "link|\(link.absoluteString)"
+    case .picture(let file): "picture|\(file)"
     case .flag(let isOn): "flag|\(isOn ? 1 : 0)"
     case .card(let id): "card|\(id)"
     case .unknown(let written): written
@@ -47,6 +57,16 @@ public enum Value: Equatable, Hashable, Sendable {
     case "moment":
       guard halves[0].wholeMatch(of: /\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/) != nil else { return nil }
       return .moment(halves[0], zone: second)
+    case "instant":
+      guard let seconds = Double(text), seconds.isFinite else { return nil }
+      return .instant(Date(timeIntervalSinceReferenceDate: seconds))
+    case "place":
+      guard let latitude = Double(halves[0]), let longitude = second.flatMap({ Double($0) }),
+        latitude.isFinite, longitude.isFinite
+      else { return nil }
+      return .place(latitude: latitude, longitude: longitude)
+    case "link": return URL(string: text).map { .link($0) }
+    case "picture": return text.isEmpty ? nil : .picture(text)
     case "flag": return text == "1" ? .flag(true) : text == "0" ? .flag(false) : nil
     case "card": return text.isEmpty ? nil : .card(text)
     default: return nil

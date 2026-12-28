@@ -9,17 +9,20 @@ struct Written {
     Value.text("a|b\nc"), .text(""), .number(-2.5, unit: nil), .number(60.5, unit: "kg"),
     .money(2480, currency: "JPY"), .day("1998"), .day("2026-12"), .day("2026-12-28"),
     .moment("2026-08-01T10:00", zone: nil), .moment("2026-08-01T10:00", zone: "Asia/Tokyo"),
-    .flag(true), .flag(false), .card("x"), .unknown("tune|la la"),
+    .instant(Date(timeIntervalSinceReferenceDate: 788000000.123)),
+    .place(latitude: 35.1, longitude: -139.25), .picture("a.jpg"), .flag(true), .flag(false),
+    .card("x"), .unknown("tune|la la"),
   ]) func comesBackTheSame(_ value: Value) { #expect(Value(written: value.written) == value) }
 
   @Test(arguments: [
     "", "text", "number|12abc|", "money|10|", "day|28.12.", "moment|2026-12-28|", "flag|2", "card|",
+    "instant|nan", "place|35|", "picture|",
   ]) func whatCannotBeReadIsKeptAsItIs(_ written: String) {
     #expect(Value(written: written) == .unknown(written))
     #expect(Value(written: written).written == written)
   }
   @Test func aSlotComesBackTheSame() {
-    for slot in [Slot.name, .shown(in: "n"), Slot("点", "a#b")] {
+    for slot in [Slot.name, .shown(in: "n"), Slot("点", "a#b"), Slot("a#b%23", "c")] {
       #expect(Slot(written: slot.written) == slot)
     }
   }

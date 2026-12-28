@@ -10,13 +10,14 @@ public struct Column: Equatable, Identifiable, Sendable {
   public var holds: Holds
   /// Taken off by the person. What was written under it stays.
   public var isHidden: Bool
+  public var order: Decimal
 
   public init(
     id: String = UUID().uuidString, name: String, type: String, holds: Holds = .one,
-    isHidden: Bool = false
+    isHidden: Bool = false, order: Decimal = 0
   ) {
     (self.id, self.name, self.type) = (id, name, type)
-    (self.holds, self.isHidden) = (holds, isHidden)
+    (self.holds, self.isHidden, self.order) = (holds, isHidden, order)
   }
 
   /// Written in parts, so that one person can rename it while another takes it off.
@@ -24,6 +25,7 @@ public struct Column: Equatable, Identifiable, Sendable {
     [
       Slot("column.name", id): .text(name), Slot("column.type", id): .text(type),
       Slot("column.holds", id): .text(holds.rawValue), Slot("column.hidden", id): .flag(isHidden),
+      Slot("column.order", id): .number(order, unit: nil),
     ]
   }
   init?(id: String, on note: Card) {
@@ -35,6 +37,8 @@ public struct Column: Equatable, Identifiable, Sendable {
         .init(rawValue: words) ?? .one
       } else { .one }
     let isHidden = note[Slot("column.hidden", id)] == .flag(true)
-    self.init(id: id, name: name, type: type, holds: holds, isHidden: isHidden)
+    let order: Decimal =
+      if case .number(let order, _) = note[Slot("column.order", id)] { order } else { 0 }
+    self.init(id: id, name: name, type: type, holds: holds, isHidden: isHidden, order: order)
   }
 }
