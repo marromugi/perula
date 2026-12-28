@@ -93,9 +93,10 @@
         let answer = Once(waiting)
         queue.async { [self] in
           guard let theirs = context?.evaluateScript("theirs"), theirs.isObject else {
-            return answer.give(nil)
+            answer.give(nil)
+            return
           }
-          what(theirs, answer.give)
+          what(theirs) { answer.give($0) }
         }
         DispatchQueue.global().asyncAfter(deadline: .now() + longest / .seconds(1)) { [self] in
           if answer.give(nil) { lock.withLock { isStuck = true } }

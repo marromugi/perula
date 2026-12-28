@@ -17,7 +17,7 @@ struct BlockView: View {
     case .cards(let cards):
       sheet {
         ForEach(cards) { card in
-          if card.id != cards.first?.id { Divider().padding(.leading, 72) }
+          if card.id != cards.first?.id { Divider().padding(.leading, 72).padding(.trailing, 14) }
           CardRow(card: card, open: open)
         }
       }
@@ -31,7 +31,7 @@ struct BlockView: View {
     case .check(let items, let ticked):
       sheet {
         ForEach(items.indices, id: \.self) { index in
-          if index > 0 { Divider().padding(.leading, 52) }
+          if index > 0 { Divider().padding(.leading, 52).padding(.trailing, 14) }
           let isTicked = ticked.contains(index)
           Button {
             tick(index)
@@ -57,7 +57,7 @@ struct BlockView: View {
     case .memories(let memories):
       sheet {
         ForEach(memories) { memory in
-          if memory.id != memories.first?.id { Divider().padding(.leading, 52) }
+          if memory.id != memories.first?.id { Divider().padding(.leading, 52).padding(.trailing, 14) }
           MemoryRow(memory: memory) { forget(memory.id) }
         }
       }
@@ -69,7 +69,7 @@ struct BlockView: View {
   private func sheet(@ViewBuilder _ rows: () -> some View) -> some View {
     VStack(alignment: .leading, spacing: 0, content: rows).padding(.vertical, 6).frame(
       maxWidth: .infinity, alignment: .leading
-    ).background(.surface.opacity(0.72), in: .rect(cornerRadius: 26, style: .continuous))
+    ).background(.primary.opacity(0.055), in: .rect(cornerRadius: 26, style: .continuous))
   }
 }
 
@@ -220,7 +220,7 @@ private struct Bars: View {
         }.accessibilityElement(children: .combine)
       }
     }.padding(16).frame(maxWidth: .infinity, alignment: .leading).background(
-      .surface.opacity(0.72), in: .rect(cornerRadius: 26, style: .continuous))
+      .primary.opacity(0.055), in: .rect(cornerRadius: 26, style: .continuous))
   }
   private func said(_ value: Double) -> String {
     let number = value.formatted(.number.precision(.fractionLength(0...2)))

@@ -19,6 +19,9 @@ public nonisolated enum Block: Codable, Equatable, Sendable {
     public var id: String, text: String
     /// What it is about, when that is not the person.
     public var of: String?
+    public init(id: String, text: String, of: String? = nil) {
+      (self.id, self.text, self.of) = (id, text, of)
+    }
   }
   case words(String), cards([Shown]), times([Time]), bars([Bar], unit: String?)
   /// Which of them the person ticked off is told by where they stand.

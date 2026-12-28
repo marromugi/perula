@@ -15,8 +15,8 @@ public struct Remembered: Codable, Equatable {
     }
   }
   /// What a script did, as `cards.mjs` tells it.
-  public struct Change: Decodable, Equatable {
-    public enum Does: String, Decodable { case remember, forget }
+  public nonisolated struct Change: Decodable, Equatable, Sendable {
+    public enum Does: String, Decodable, Sendable { case remember, forget }
     public var does: Does
     public var id: String
     public var about: Card.ID?

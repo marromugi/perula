@@ -175,7 +175,7 @@ import XCTest
                 [
                   "blocks": [
                     ["type": "words", "text": look],
-                    ["type": "cards", "ids": [id], "fields": ["費用", "人数"]],
+                    ["type": "cards", "ids": [id], "fields": ["費用", "ひとこと"]],
                     [
                       "type": "times",
                       "items": [
