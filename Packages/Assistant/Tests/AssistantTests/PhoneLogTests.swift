@@ -78,6 +78,8 @@ final class PhoneLogTests {
         "\(isRetry ? "retry" : "start") \(operation)"
       case .requestEnded(let operation, let end, _): "\(name(of: end)) \(operation)"
       case .signIn: "sign-in"
+      case .bookCompared(let cards, let differences, _): "book \(cards) \(differences)"
+      case .bookFailed(let error): "book failed \(error.domain)"
       }
     }
   }
@@ -94,6 +96,16 @@ final class PhoneLogTests {
   }
 
   // MARK: - What is kept
+
+  @Test func keepsHowTheBookCompared() async throws {
+    let log = log()
+    log.bookCompared(cards: 3, differences: ["kept.shelf": 2], seconds: 0.5)
+    log.bookFailed(CocoaError(.fileReadNoPermission))
+    #expect(
+      try await told(log) == [
+        "book 3 [\"kept.shelf\": 2]", "book failed \(CocoaError.errorDomain)",
+      ])
+  }
 
   @Test func keepsAQuestionToItsAnswer() async throws {
     await server.line("sendMessage", .events([Said.working, Said.waiting]))

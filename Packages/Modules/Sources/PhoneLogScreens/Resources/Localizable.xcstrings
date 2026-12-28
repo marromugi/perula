@@ -35,6 +35,57 @@
         }
       }
     },
+    "log.book.differs": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "New form of the data: differs (kinds: %1$lld, cards: %2$lld, %3$@)"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "新しいデータの形: 食い違いあり(種類 %1$lld、カード %2$lld、%3$@)"
+          }
+        }
+      }
+    },
+    "log.book.failed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "New form of the data: failed (%@)"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "新しいデータの形: 失敗(%@)"
+          }
+        }
+      }
+    },
+    "log.book.same": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "New form of the data: the same (cards: %1$lld, %2$@)"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "新しいデータの形: 一致(カード %1$lld、%2$@)"
+          }
+        }
+      }
+    },
     "log.build": {
       "extractionState": "manual",
       "localizations": {

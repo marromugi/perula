@@ -10,7 +10,7 @@ public struct Ask: Equatable {
   public var place: String?
 
   /// What the person's own car is called.
-  static let ownCar = "(?:(?:自分|私|わたし|僕|ぼく|俺|うち|家)の)?(?:車|クルマ|くるま|マイカー|愛車)\\s*"
+  nonisolated static let ownCar = "(?:(?:自分|私|わたし|僕|ぼく|俺|うち|家)の)?(?:車|クルマ|くるま|マイカー|愛車)\\s*"
 
   public static func read(
     _ sentence: String, places: [String] = [], now: Date = .now, calendar: Calendar = .current

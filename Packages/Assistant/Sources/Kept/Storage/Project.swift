@@ -1,7 +1,7 @@
 import Foundation
 
 /// Gathers whatever belongs to one undertaking, such as a wedding, until it is over.
-public struct Project: Codable, Identifiable, Equatable {
+public nonisolated struct Project: Codable, Identifiable, Equatable, Sendable {
   public var id: UUID
   public var at: Date
   public var name: String
@@ -16,8 +16,10 @@ public struct Project: Codable, Identifiable, Equatable {
 }
 
 /// One thing known about something, and how it is known.
-public struct Fact: Codable, Equatable, Identifiable {
-  public enum Source: String, Codable { case written, said, guessed, looked, theirs, agent, told }
+public nonisolated struct Fact: Codable, Equatable, Identifiable, Sendable {
+  public enum Source: String, Codable, Sendable {
+    case written, said, guessed, looked, theirs, agent, told
+  }
   public var name: String
   public var text: String
   public var source: Source
@@ -32,7 +34,7 @@ public struct Fact: Codable, Equatable, Identifiable {
 ///
 /// The names of the facts and the two kinds below are written down, sent to others, and known to the server. They stay
 /// as they are in every language, and a screen shows its own words for them.
-public struct Filed: Codable, Equatable {
+public nonisolated struct Filed: Codable, Equatable, Sendable {
   public static let cost = "費用"
   public static let people = "人数"
   public static let when = "日時"
@@ -68,9 +70,9 @@ public struct Filed: Codable, Equatable {
 }
 
 /// Something the companion did, for the person to read.
-public struct Deed: Codable, Identifiable, Equatable {
+public nonisolated struct Deed: Codable, Identifiable, Equatable, Sendable {
   /// What it was before and what the agent made of it. Nothing before, for something it put in.
-  public struct Undo: Codable, Equatable {
+  public struct Undo: Codable, Equatable, Sendable {
     public var before: [String: String]?
     public var changed: [String]
     public var after: [String: String]?
@@ -82,7 +84,7 @@ public struct Deed: Codable, Identifiable, Equatable {
     }
   }
   /// What kind of news it is, for the face that brings it.
-  public enum Sign: String, Codable { case added, like, day, done, near, time, met, gone }
+  public enum Sign: String, Codable, Sendable { case added, like, day, done, near, time, met, gone }
 
   public var id: UUID
   public var at: Date
@@ -119,7 +121,7 @@ public struct Deed: Codable, Identifiable, Equatable {
 }
 
 /// `projects.json`.
-public struct ProjectsFile: Codable {
+public nonisolated struct ProjectsFile: Codable, Sendable {
   public var projects: [Project]
   public var deeds: [Deed]
 

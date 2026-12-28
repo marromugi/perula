@@ -58,6 +58,10 @@ public final class PhoneLog: Sendable {
   }
 
   public func signInEnded(_ end: Event.SignIn) { add(.signIn(end)) }
+  public func bookCompared(cards: Int, differences: [String: Int], seconds: Double) {
+    add(.bookCompared(cards: cards, differences: differences, seconds: seconds))
+  }
+  public func bookFailed(_ error: any Error) { add(.bookFailed(LoggedError(error))) }
 
   var talk: Talk { state.withLock { $0.talk } }
 

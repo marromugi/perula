@@ -22,6 +22,10 @@ public enum Event: Codable, Equatable, Sendable {
   case requestStarted(operation: String, isRetry: Bool)
   case requestEnded(operation: String, end: RequestEnd, seconds: Double)
   case signIn(SignIn)
+  /// The files were compared with the book made of them. `differences` counts them by the file and the field, and holds
+  /// nothing of what is kept.
+  case bookCompared(cards: Int, differences: [String: Int], seconds: Double)
+  case bookFailed(LoggedError)
 
   public enum Found: Codable, Equatable, Sendable {
     case denied
@@ -59,7 +63,8 @@ public enum Event: Codable, Equatable, Sendable {
   var holdsConversation: Bool {
     switch self {
     case .asked, .calendarRead, .answer, .conversationRead: true
-    case .conversationDeleted, .requestStarted, .requestEnded, .signIn: false
+    case .conversationDeleted, .requestStarted, .requestEnded, .signIn, .bookCompared, .bookFailed:
+      false
     }
   }
 }

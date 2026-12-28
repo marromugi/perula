@@ -35,6 +35,11 @@ nonisolated enum LogText {
     case .requestStarted(let operation, false): String(localized: .logRequestStarted(operation))
     case .requestEnded(let operation, let end, let seconds):
       String(localized: .logRequestEnded(operation, name(of: end), duration(seconds)))
+    case .bookCompared(let cards, let differences, let seconds) where differences.isEmpty:
+      String(localized: .logBookSame(cards, duration(seconds)))
+    case .bookCompared(let cards, let differences, let seconds):
+      String(localized: .logBookDiffers(differences.count, cards, duration(seconds)))
+    case .bookFailed(let error): String(localized: .logBookFailed(name(of: error)))
     case .signIn(.done): String(localized: .logSignInDone)
     case .signIn(.canceled): String(localized: .logSignInCanceled)
     case .signIn(.failed(let error)): String(localized: .logSignInFailed(name(of: error)))
@@ -51,7 +56,10 @@ nonisolated enum LogText {
     case .conversationRead(_, let question, let answer):
       return [question, answer.map { summary(of: .answer($0)) }].compactMap(\.self)
         + (answer?.plans ?? []).map(line)
-    case .asked, .conversationDeleted, .requestStarted, .requestEnded, .signIn: return []
+    case .bookCompared(_, let differences, _):
+      return differences.sorted { $0.key < $1.key }.map { "\($0.key): \($0.value)" }
+    case .asked, .conversationDeleted, .requestStarted, .requestEnded, .signIn, .bookFailed:
+      return []
     }
   }
 

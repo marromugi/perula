@@ -5,211 +5,31 @@ import Testing
 @testable import Assistant
 @testable import Kept
 
-/// Everything as it was, made again from what was carried over.
-private struct Back {
-  let now: Book.Reading
-  let from: Carried
-  init(_ from: Carried) { (self.from, now) = (from, from.book.reading()) }
-
-  private func ofKind(_ kinds: String...) -> [Card] {
-    now.cards.values.filter { card in kinds.contains { card[.kind] == .text($0) } }
-  }
-  private func words(_ value: Cards.Value?) -> String? { value.flatMap(Carried.words) }
-  private func date(_ value: Cards.Value?) -> Date? {
-    if case .instant(let date) = value { date } else { nil }
-  }
-  private func flag(_ value: Cards.Value?) -> Bool? {
-    if case .flag(let isOn) = value { isOn } else { nil }
-  }
-  private func id(_ value: Cards.Value?) -> UUID? {
-    if case .card(let id) = value { UUID(uuidString: id) } else { nil }
-  }
-  private func number(_ value: Cards.Value?) -> Decimal? {
-    if case .number(let number, _) = value { number } else { nil }
-  }
-  private func spot(_ value: Cards.Value?) -> (Double, Double)? {
-    if case .place(let latitude, let longitude) = value { (latitude, longitude) } else { nil }
-  }
-  private func list(_ card: Card, _ field: String) -> [Cards.Value] {
-    card.all(field).sorted { $0.key < $1.key }.map(\.value)
-  }
-  private func pictures(_ card: Card) -> [String] {
-    list(card, "写真").compactMap { if case .picture(let file) = $0 { file } else { nil } }
-  }
-
-  private func place(_ id: String) -> String {
-    [Place.home, Place.car].first { id == "\($0)@a" } ?? id
-  }
-
-  func places() throws -> [Place] {
-    try ofKind("場所").sorted {
-      (number($0["order"]) ?? -1, $0.id) < (number($1["order"]) ?? -1, $1.id)
-    }.map { card in
-      let spot = try #require(spot(card["位置"]))
-      return Place(
-        id: place(card.id), name: try #require(card.name), latitude: spot.0, longitude: spot.1,
-        inside: from.isInside[card.id])
-    }
-  }
-  func projects() throws -> [Project] {
-    try ofKind("ノート").filter { $0["しまった"] != nil }.map { card in
-      Project(
-        id: try #require(UUID(uuidString: card.id)), at: try #require(date(card["作った時"])),
-        name: try #require(card.name),
-        day: words(card["日付"]).flatMap { KeptItem.day($0)?.date },
-        isPutAway: try #require(flag(card["しまった"]) as Bool?))
-    }
-  }
-  func notebooks() throws -> [Notebook] {
-    try ofKind("ノート").filter { $0["お金"] != nil }.map { card in
-      Notebook(
-        id: try #require(UUID(uuidString: card.id)), at: try #require(date(card["作った時"])),
-        name: try #require(card.name), isMoney: try #require(flag(card["お金"]) as Bool?),
-        fields: try now.columns(in: card.id).map {
-          Field(
-            id: try #require(UUID(uuidString: $0.id)), name: $0.name,
-            type: try #require(FieldType(rawValue: $0.type)), isHidden: $0.isHidden)
-        })
-    }
-  }
-  func items() throws -> [KeptItem] {
-    try ofKind("もの").map { card in
-      let look = try #require(from.looks[card.id])
-      var item = KeptItem(
-        id: try #require(UUID(uuidString: card.id)), at: try #require(date(card["作った時"])),
-        text: words(card["本文"]), note: words(card["メモ"]), preview: look.preview,
-        pictures: pictures(card), state: look.state, finding: look.finding)
-      if case .link(let link) = card["リンク"] { item.link = link }
-      item.shops = try now.cards(in: card.id).filter { $0[.kind] == .text("店") }.map { shop in
-        KeptItem.Shop(
-          id: try #require(UUID(uuidString: shop.id)), name: try #require(shop.name),
-          area: words(shop["地域"]), address: words(shop["住所"]), station: words(shop["駅"]),
-          latitude: spot(shop["位置"])?.0, longitude: spot(shop["位置"])?.1,
-          isSure: try #require(flag(shop["確か"]) as Bool?))
-      }
-      if let project = id(card[.home]) {
-        item.filed = Filed(project: project, kind: words(card["分類"]))
-        let read = ["要約", "始まり", "終わり", "営業時間"]
-        let sources = card.all("source").sorted {
-          let (a, b) = (Slot(written: $0.key).key, Slot(written: $1.key).key)
-          return (number(card[Slot("ことの順", a)]) ?? -1) < (number(card[Slot("ことの順", b)]) ?? -1)
-        }
-        for (written, source) in sources where !read.contains(written) {
-          let source = try #require(words(source).flatMap(Fact.Source.init))
-          let slot = Slot(written: written)
-          item.filed?.set(slot.key.isEmpty ? slot.field : slot.key, words(card[slot]), source)
-        }
-      }
-      (item.isPictured, item.shape, item.wordsInPicture) = (
-        look.isPictured, look.shape, look.wordsInPicture
-      )
-      (item.tries, item.next, item.shelf) = (look.tries, look.next, words(card["棚"]))
-      (item.wasThere, item.said, item.went) = (
-        flag(card["行った"]), date(card["行ったと言った時"]), date(card["行った時"])
-      )
-      return item
-    }
-  }
-  func entries() throws -> [Entry] {
-    try ofKind("記録").map { card in
-      var values: [Field.ID: Kept.Value] = [:]
-      for (written, source) in card.all("source") {
-        values[try #require(UUID(uuidString: written))] = Kept.Value(
-          text: try #require(words(card[written])),
-          source: try #require(words(source).flatMap(Kept.Value.Source.init)))
-      }
-      let lines = try zip(
-        zip(list(card, "明細の番号"), list(card, "明細の名前")), list(card, "明細の額")
-      ).map {
-        Entry.Item(
-          id: try #require(words($0.0)), name: try #require(words($0.1)),
-          price: try #require(number($1)))
-      }
-      let split = try zip(list(card, "分担の人"), list(card, "分担の額")).map {
-        Entry.Share(name: try #require(words($0)), amount: try #require(number($1)))
-      }
-      return Entry(
-        id: try #require(UUID(uuidString: card.id)), at: try #require(date(card["作った時"])),
-        notebook: try #require(id(card[.home])), values: values, picture: pictures(card).first,
-        wordsInPicture: words(card["写真の文字"]), request: words(card["頼んだ言葉"]),
-        items: lines.isEmpty ? nil : lines, split: split.isEmpty ? nil : split,
-        project: card.all("shown").keys.first.flatMap { UUID(uuidString: $0) })
-    }
-  }
-  func arrivals() throws -> [Arrival] {
-    try ofKind("やること", "予定").map { card in
-      let call = try #require(from.calls[card.id])
-      return Arrival(
-        id: try #require(UUID(uuidString: card.id)), title: try #require(card.name), cue: call.cue,
-        place: call.place.map(place), at: call.at, event: call.event, starts: date(card["始まる時"]),
-        answer: words(card["答え"]).flatMap(Arrival.Answer.init), answered: date(card["答えた時"]),
-        kept: id(card["について"]), wish: call.wish, wishAt: call.wishAt,
-        project: id(card[.home]))
-    }
-  }
-}
-
-private struct Everything {
-  var items: [KeptItem] = []
-  var projects = ProjectsFile()
-  var notebooks = NotebooksFile()
-  var arrivals: [Arrival] = []
-  var places: [Place] = []
-
-  func comesBack(_ note: Comment) throws {
-    let carried = Carried(items, projects, notebooks, arrivals, places, me: "a")
-    let back = Back(carried)
-    // A list with nothing in it says no more than no list.
-    let entries = notebooks.entries.map { entry in
-      var entry = entry
-      if entry.items == [] { entry.items = nil }
-      if entry.split == [] { entry.split = nil }
-      entry.values = entry.values.mapValues {
-        Kept.Value(text: Self.asCarried($0.text), source: $0.source)
-      }
-      return entry
-    }
-    let order = { (a: UUID, b: UUID) in a.uuidString < b.uuidString }
-    #expect(
-      try back.items().sorted { order($0.id, $1.id) }
-        == items.map(Self.asCarried).sorted { order($0.id, $1.id) }, note)
-    #expect(
-      try back.projects().sorted { order($0.id, $1.id) }
-        == projects.projects.sorted { order($0.id, $1.id) }, note)
-    #expect(
-      try back.notebooks().sorted { order($0.id, $1.id) }
-        == notebooks.books.sorted { order($0.id, $1.id) }, note)
-    #expect(
-      try back.entries().sorted { order($0.id, $1.id) }
-        == entries.sorted { order($0.id, $1.id) }, note)
-    #expect(
-      try back.arrivals().sorted { order($0.id, $1.id) } == arrivals.sorted { order($0.id, $1.id) },
-      note)
-    #expect(try back.places() == places, note)
-    #expect(carried.deeds == projects.deeds, note)
+extension KeptFiles {
+  /// As `differences` sees it, and looked at once more without its help.
+  fileprivate func comesBack(_ note: Comment) throws { try comesBack(Carried(self, me: "a"), note) }
+  fileprivate func comesBack(_ carried: Carried, _ note: Comment) throws {
+    let back = carried.files()
+    #expect(differences(from: back) == [:], note)
+    #expect(back.items.map(\.id) == items.map(\.id), note)
+    #expect(back.projects.projects.map(\.name) == projects.projects.map(\.name), note)
+    #expect(back.projects.deeds == projects.deeds, note)
+    #expect(back.notebooks.books == notebooks.books, note)
+    #expect(back.notebooks.entries.map(\.id) == notebooks.entries.map(\.id), note)
+    #expect(back.arrivals == arrivals, note)
+    #expect(back.places == places, note)
+    let now = carried.book.reading()
+    let even = { (text: String) in Money(text).map { "\($0.amount) \($0.currency)" } ?? text }
     for item in items {
-      let card = try #require(back.now.card(item.id.uuidString))
+      let card = try #require(now.card(item.id.uuidString))
       for (field, text) in [
-        ("要約", item.finding?.summary), ("始まり", item.finding?.starts.map(Self.asCarried)),
-        ("終わり", item.finding?.ends.map(Self.asCarried)),
-        ("営業時間", item.finding?.hours),
+        ("要約", item.finding?.summary), ("始まり", item.finding?.starts.map(even)),
+        ("終わり", item.finding?.ends.map(even)), ("営業時間", item.finding?.hours),
       ] {
         #expect(card[field].flatMap(Carried.words) == text, note)
         #expect(card[.source(of: Slot(field))] == text.map { _ in .text("guessed") }, note)
       }
     }
-  }
-  /// An amount says the same without the zeros around it.
-  static func asCarried(_ text: String) -> String {
-    Money(text).map { "\($0.amount) \($0.currency)" } ?? text
-  }
-  private static func asCarried(_ item: KeptItem) -> KeptItem {
-    var item = item
-    let facts = item.filed?.facts.map {
-      Fact(name: $0.name, text: asCarried($0.text), source: $0.source)
-    }
-    item.filed?.facts = facts ?? []
-    return item
   }
 }
 
@@ -218,29 +38,21 @@ struct CarryingTests {
     let url = Bundle.module.url(forResource: name, withExtension: "json", subdirectory: "Files")
     return try JSONDecoder().decode(T.self, from: Data(contentsOf: #require(url)))
   }
-  private func stored() throws -> Everything {
+  private func stored() throws -> KeptFiles {
     let arrivals: ArrivalsFile = try stored("arrivals")
-    return Everything(
+    return KeptFiles(
       items: try stored("kept"), projects: try stored("projects"),
       notebooks: try stored("notebooks"), arrivals: arrivals.arrivals, places: try stored("places"))
   }
 
   @Test func nothingOfTheStoredFilesIsLost() throws {
-    var all = try stored()
-    // Only the day of a project was ever the person's to choose.
-    for index in all.projects.projects.indices {
-      all.projects.projects[index].day = all.projects.projects[index].day.map {
-        KeptItem.calendar.startOfDay(for: $0)
-      }
-    }
+    let all = try stored()
     try all.comesBack("stored")
   }
 
   @Test func theHallIsACardLikeAnyOther() throws {
     let all = try stored()
-    let now = Carried(
-      all.items, all.projects, all.notebooks, all.arrivals, all.places, me: "a"
-    ).book.reading()
+    let now = Carried(all, me: "a").book.reading()
     let wedding = "AAAAAAAA-0000-4000-8000-000000000001"
     let hall = try #require(now.card("AAAAAAAA-0000-4000-8000-000000000010"))
     #expect(hall.name == "川辺のホール" && now.home(of: hall.id) == wedding)
@@ -260,7 +72,7 @@ struct CarryingTests {
     }
     let arrival = Arrival(id: UUID(), title: "帰る", cue: .home, place: Place.home)
     let carried = ["a", "b"].map {
-      Carried([], ProjectsFile(), NotebooksFile(), [arrival], places, me: $0)
+      Carried(KeptFiles(arrivals: [arrival], places: places), me: $0)
     }
     let cards = carried.map { $0.book.reading().cards.values.filter { $0[.kind] == .text("場所") } }
     #expect(Set(cards[0].map(\.id)) == ["home@a", "car@a"])
@@ -293,7 +105,7 @@ struct CarryingTests {
     }
     var file = NotebooksFile()
     (file.books, file.entries) = ([book], entries)
-    let now = Carried([], ProjectsFile(), file, [], [], me: "a").book.reading()
+    let now = Carried(KeptFiles(notebooks: file), me: "a").book.reading()
     let cards = now.cards(in: book.id.uuidString)
     #expect(now.total(fields[0].id.uuidString, of: cards) == ["USD": 5.75])
     #expect(now.total(fields[1].id.uuidString, of: cards) == ["": 1203])
@@ -304,7 +116,7 @@ struct CarryingTests {
     }
   }
   @Test func moreThanTenPicturesStayInOrder() throws {
-    var all = Everything()
+    var all = KeptFiles()
     all.items = [KeptItem(pictures: (0..<12).map { "\($0).jpg" })]
     try all.comesBack("pictures")
   }
@@ -316,7 +128,155 @@ struct CarryingTests {
     }
   }
 
+  // MARK: One book kept up with the files
+
+  @Test func whateverChangesIsKeptUpWith() throws {
+    for seed in 0..<50 as Range<UInt64> {
+      var dice = Seeded(state: seed)
+      var carried = Carried(me: "a")
+      var files = KeptFiles()
+      for step in 0..<6 {
+        files = Self.changed(files, &dice)
+        carried.update(files)
+        // As it is written down and read again between two saves.
+        carried = try JSONDecoder().decode(Carried.self, from: JSONEncoder().encode(carried))
+        try files.comesBack(carried, "seed \(seed), step \(step)")
+        // But for the numbers they are put in order by, it is the book that would be made anew.
+        let books = [carried, Carried(files, me: "a")].map {
+          $0.book.reading().cards.mapValues { $0.values.filter { $0.key != Slot("order") } }
+        }
+        #expect(books[0] == books[1], "seed \(seed), step \(step)")
+      }
+    }
+  }
+  @Test func whatStayedTheSameIsNotWrittenAgain() throws {
+    var files = try stored()
+    var carried = Carried(files, me: "a")
+    let before = carried
+    carried.update(files)
+    #expect(carried == before)
+
+    let words = { (carried: Carried) throws -> Int in
+      let written = try JSONEncoder().encode(carried.book)
+      let object = try #require(JSONSerialization.jsonObject(with: written) as? [String: Any])
+      let replica = try #require(object["replica"] as? [String: Any])
+      return try #require(replica["clock"] as? Int)
+    }
+    // One put in before all the others is one change.
+    files.items.insert(KeptItem(text: "新しい"), at: 0)
+    carried.update(files)
+    #expect(try words(carried) == words(before) + 1)
+    try files.comesBack(carried, "put in")
+  }
+  @Test func nothingIsLeftOfWhatWasTakenOut() throws {
+    let item = KeptItem(text: "ひみつの贈りもの", shops: [.init(name: "ひみつの店")])
+    var carried = Carried(KeptFiles(items: [item]), me: "a")
+    carried.update(KeptFiles())
+    let written = String(decoding: try JSONEncoder().encode(carried), as: UTF8.self)
+    #expect(!written.contains("ひみつ") && !written.contains(item.id.uuidString))
+    carried.update(KeptFiles(items: [item]))
+    try KeptFiles(items: [item]).comesBack(carried, "back again")
+  }
+  @Test func manyPutInBetweenTheSameTwoStayInOrder() throws {
+    var files = KeptFiles(items: [KeptItem(text: "a"), KeptItem(text: "b")])
+    var carried = Carried(files, me: "a")
+    for _ in 0..<150 {
+      files.items.insert(KeptItem(), at: 1)
+      carried.update(files)
+    }
+    #expect(carried.files().items == files.items)
+  }
+
+  // MARK: What differs
+
+  @Test func everyKindOfDifferenceIsToldWithoutWhatItSays() throws {
+    let files = try stored()
+    let told = { (change: (inout KeptFiles) -> Void) in
+      var other = files
+      change(&other)
+      return files.differences(from: other)
+    }
+    #expect(told { _ in } == [:])
+    #expect(told { $0.items[0].shelf = "ひみつ" } == ["kept.shelf": 1])
+    #expect(told { $0.items[0].at += 0.001 } == ["kept.at": 1])
+    #expect(told { $0.items.removeFirst() } == ["kept.missing": 1])
+    #expect(told { $0.items.append(KeptItem()) } == ["kept.extra": 1])
+    #expect(told { $0.items.append($0.items[0]) } == ["kept.extra": 1])
+    #expect(told { $0.items.reverse() } == ["kept.order": 1])
+    #expect(told { $0.projects.projects[0].name += "x" } == ["projects.name": 1])
+    #expect(told { $0.projects.deeds = [] } == ["deeds.missing": files.projects.deeds.count])
+    #expect(told { $0.notebooks.books[0].isMoney.toggle() } == ["notebooks.isMoney": 1])
+    #expect(told { $0.notebooks.entries[0].values = [:] } == ["entries.values": 1])
+    #expect(told { $0.arrivals[0].title += "x" } == ["arrivals.title": 1])
+    #expect(told { $0.places[0].latitude += 1 } == ["places.latitude": 1])
+  }
+  @Test func theSameInOtherWordsIsNoDifference() throws {
+    let day = KeptItem.calendar.startOfDay(for: .now)
+    let files = { (amount: String, hours: Double, items: [Entry.Item]?) in
+      let id = UUID(uuid: (1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1))
+      return KeptFiles(
+        items: [
+          KeptItem(
+            id: id, at: day,
+            filed: Filed(project: id, facts: [.init(name: "費用", text: amount, source: .said)]))
+        ],
+        projects: ProjectsFile(projects: [
+          Project(id: id, at: day, name: "旅", day: day + hours * 3600)
+        ]),
+        notebooks: NotebooksFile(entries: [
+          Entry(
+            id: id, at: day, notebook: id, values: [id: .init(text: amount, source: .said)],
+            items: items)
+        ]))
+    }
+    #expect(files("2.50 USD", 3, []).differences(from: files("2.5 USD", 0, nil)) == [:])
+    #expect(files("2.50 USD", 25, []).differences(from: files("2.5 USD", 0, nil)).count == 1)
+  }
+
   // MARK: Made up
+
+  /// Some go, some change, some move and some come in.
+  private static func changed(_ files: KeptFiles, _ dice: inout Seeded) -> KeptFiles {
+    func mix<T: Identifiable>(
+      _ old: [T], _ new: [T], _ dice: inout Seeded, _ change: (inout T, inout Seeded) -> Void
+    ) -> [T] {
+      var all = old.filter { _ in Int.random(in: 0..<4, using: &dice) > 0 }
+      for index in all.indices where Bool.random(using: &dice) { change(&all[index], &dice) }
+      for one in new { all.insert(one, at: Int.random(in: 0...all.count, using: &dice)) }
+      if Int.random(in: 0..<4, using: &dice) == 0 { all.shuffle(using: &dice) }
+      return all
+    }
+    let new = anything(&dice)
+    var all = files
+    all.projects.projects = mix(files.projects.projects, new.projects.projects, &dice) {
+      ($0.name, $0.day) = (words(&$1), nil)
+    }
+    all.notebooks.books = mix(files.notebooks.books, new.notebooks.books, &dice) { book, _ in
+      book.fields = book.fields.reversed().dropLast()
+      book.isMoney.toggle()
+    }
+    let homes = all.projects.projects.map(\.id) + [id(&dice)]
+    all.items = mix(files.items, new.items, &dice) {
+      $0.pictures = Array($0.pictures.dropFirst())
+      $0.shops = $0.shops.reversed().dropLast()
+      ($0.note, $0.shelf) = (maybe(&$1, words), maybe(&$1, words))
+      $0.filed = maybe(&$1) { Filed(project: homes.randomElement(using: &$0) ?? homes[0]) }
+      ($0.tries, $0.next) = ($0.tries + 1, maybe(&$1, date))
+    }
+    all.notebooks.entries = mix(files.notebooks.entries, new.notebooks.entries, &dice) {
+      $0.items = $0.items?.dropLast()
+      $0.values = $0.values.filter { $0.key.uuid.0 > 100 }
+      $0.project = maybe(&$1) { homes.randomElement(using: &$0) ?? homes[0] }
+    }
+    all.arrivals = mix(files.arrivals, new.arrivals, &dice) {
+      ($0.starts, $0.project) = (maybe(&$1, date), nil)
+    }
+    let own = [Place.home]
+    all.places = mix(
+      files.places, new.places.filter { !own.contains($0.id) }, &dice
+    ) { $0.inside = maybe(&$1) { Bool.random(using: &$0) } }
+    return all
+  }
 
   private static let odd = [
     "", " ", "あ", "a|b", "#", "%23", "text|x", "2480 JPY", "007 JPY", "2.50 USD", "2026-12-24",
@@ -344,8 +304,8 @@ struct CarryingTests {
   private static func one<T: CaseIterable>(_ dice: inout Seeded, _ type: T.Type) -> T
   where T.AllCases.Index == Int { T.allCases[Int.random(in: 0..<T.allCases.count, using: &dice)] }
 
-  private static func anything(_ dice: inout Seeded) -> Everything {
-    var all = Everything()
+  private static func anything(_ dice: inout Seeded) -> KeptFiles {
+    var all = KeptFiles()
     let projects = some(&dice) { dice in
       Project(
         id: id(&dice), at: date(&dice), name: words(&dice),

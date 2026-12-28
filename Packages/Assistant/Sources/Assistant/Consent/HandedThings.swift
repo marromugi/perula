@@ -7,12 +7,12 @@ import ServerAPI
   import FoundationNetworking
 #endif
 
-public enum FieldType: String, Codable, CaseIterable, Sendable {
+public nonisolated enum FieldType: String, Codable, CaseIterable, Sendable {
   case text, number, money, moment, place, person
 }
 
 /// What a notebook keeps, without anything that is written in it.
-public struct NotebookShape: Equatable, Sendable {
+public nonisolated struct NotebookShape: Equatable, Sendable {
   public struct Field: Equatable, Sendable {
     public var name: String
     public var type: FieldType

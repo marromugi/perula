@@ -1,7 +1,7 @@
 import Assistant
 import Foundation
 
-public struct Field: Codable, Identifiable, Equatable {
+public nonisolated struct Field: Codable, Identifiable, Equatable, Sendable {
   public var id: UUID
   public var name: String
   public var type: FieldType
@@ -13,8 +13,8 @@ public struct Field: Codable, Identifiable, Equatable {
   }
 }
 
-public struct Value: Codable, Equatable {
-  public enum Source: String, Codable { case written, said, guessed }
+public nonisolated struct Value: Codable, Equatable, Sendable {
+  public enum Source: String, Codable, Sendable { case written, said, guessed }
   public var text: String
   public var source: Source
 
@@ -22,7 +22,7 @@ public struct Value: Codable, Equatable {
 }
 
 /// Keeps entries of one kind.
-public struct Notebook: Codable, Identifiable, Equatable {
+public nonisolated struct Notebook: Codable, Identifiable, Equatable, Sendable {
   public var id: UUID
   public var at: Date
   public var name: String
@@ -48,9 +48,9 @@ public struct Notebook: Codable, Identifiable, Equatable {
   public func first(_ type: FieldType) -> Field? { shown.first { $0.type == type } }
 }
 
-public struct Entry: Codable, Identifiable, Equatable {
+public nonisolated struct Entry: Codable, Identifiable, Equatable, Sendable {
   /// A line of a receipt, as it was read. The lines may not add up to the total.
-  public struct Item: Codable, Equatable {
+  public struct Item: Codable, Equatable, Sendable {
     public var id: String
     public var name: String
     public var price: Decimal
@@ -59,7 +59,7 @@ public struct Entry: Codable, Identifiable, Equatable {
       (self.id, self.name, self.price) = (id, name, price)
     }
   }
-  public struct Share: Codable, Equatable {
+  public struct Share: Codable, Equatable, Sendable {
     public var name: String
     public var amount: Decimal
 
@@ -92,7 +92,7 @@ public struct Entry: Codable, Identifiable, Equatable {
 }
 
 /// `notebooks.json`.
-public struct NotebooksFile: Codable {
+public nonisolated struct NotebooksFile: Codable, Sendable {
   public var books: [Notebook]
   public var entries: [Entry]
 

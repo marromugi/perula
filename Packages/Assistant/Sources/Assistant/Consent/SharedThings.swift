@@ -18,7 +18,7 @@ public struct SharedThing: Sendable {
 }
 
 /// What was found in it.
-public struct SharedFinding: Codable, Equatable, Sendable {
+public nonisolated struct SharedFinding: Codable, Equatable, Sendable {
   public enum Kind: String, Codable, Sendable { case place, event, product, article, other }
   public struct Place: Codable, Equatable, Sendable {
     public var name: String

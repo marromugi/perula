@@ -1,11 +1,11 @@
 import Foundation
 
 /// What brings something asked for.
-public enum Cue: String, Codable { case time, leaving, home, undecided }
+public nonisolated enum Cue: String, Codable, Sendable { case time, leaving, home, undecided }
 
 /// One thing to bring, asked for by the person or put in by someone a project is shared with.
-public struct Arrival: Codable, Identifiable, Equatable {
-  public enum Answer: String, Codable { case yes, no }
+public nonisolated struct Arrival: Codable, Identifiable, Equatable, Sendable {
+  public enum Answer: String, Codable, Sendable { case yes, no }
   public var id: UUID
   public var title: String
   public var cue: Cue
@@ -40,7 +40,7 @@ public struct Arrival: Codable, Identifiable, Equatable {
 }
 
 /// `arrivals.json`, which is a list.
-public struct ArrivalsFile: Codable {
+public nonisolated struct ArrivalsFile: Codable, Sendable {
   /// Builds up to 20261225.122450 also wrote made-up ones there, to try the notifications with. Those are not taken up.
   private struct Written: Decodable {
     let arrival: Arrival?

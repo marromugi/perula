@@ -269,6 +269,26 @@ struct AnyOrder {
       for id in ids { #expect(now[0].home(of: id) == now[1].home(of: id), "seed \(seed)") }
     }
   }
+
+  @Test func whatIsDiscardedLeavesNoWordBehind() throws {
+    var book = Book(me: "a")
+    book.set("旅", [.name: .text("旅")])
+    book.set("宿", [.name: .text("ひみつの宿"), .home: .card("旅")])
+    book.discard(["宿"])
+    #expect(book.reading().cards.keys.sorted() == ["旅"])
+    #expect(!String(decoding: try JSONEncoder().encode(book), as: UTF8.self).contains("宿"))
+    book.set("宿", [.name: .text("別の宿")])
+    #expect(book.reading().card("宿")?.values == [.name: .text("別の宿")])
+  }
+  @Test func whatOthersKnowOfIsNotDiscarded() {
+    var (a, b) = (Book(me: "a"), Book(me: "b"))
+    a.set("旅", [.name: .text("旅"), .person("b"): .flag(true)])
+    a.set("宿", [.home: .card("旅")])
+    a.set("店", [.name: .text("店")])
+    a.take(b.set("店", [Slot("点"): .text("5")]))
+    a.discard(["旅", "宿", "店", "ない"])
+    #expect(a.reading().cards.keys.sorted() == ["宿", "店", "旅"])
+  }
 }
 
 /// The same runs every time.
