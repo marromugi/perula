@@ -57,7 +57,9 @@ struct BlockView: View {
     case .memories(let memories):
       sheet {
         ForEach(memories) { memory in
-          if memory.id != memories.first?.id { Divider().padding(.leading, 52).padding(.trailing, 14) }
+          if memory.id != memories.first?.id {
+            Divider().padding(.leading, 52).padding(.trailing, 14)
+          }
           MemoryRow(memory: memory) { forget(memory.id) }
         }
       }
