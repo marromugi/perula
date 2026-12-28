@@ -1,6 +1,6 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import { parseArgs } from "node:util";
-import type { z } from "zod";
+import { z } from "zod";
 import {
   Answer,
   type CalendarEvent,
@@ -10,14 +10,19 @@ import {
   Told,
   Tool,
   ToolInput,
+  Turned,
+  TurnInput,
 } from "../src/contract";
 import type { InviteInput } from "../src/link/contract";
 import { begin, parts, work } from "../src/tool/engine.mjs";
 import { Composed, faultsIn, joined } from "../src/tool/faults";
 import { CHECKER, sessionFor } from "../src/signin";
+import { type Given, open } from "../src/turn/cards.mjs";
+import { atDesk, type Job } from "./desk.ts";
 
 // To a Worker that was just deployed: one real question, which it answers with a made-up event it asks the phone for, and
-// one invitation, made and ended, a made-up receipt split between two, four made-up talks, the way in for outside agents, asked for, and a
+// one invitation, made and ended, a made-up receipt split between two, four made-up talks, three
+// made-up questions that Claude looks into cards for, the way in for outside agents, asked for, and a
 // picture, which nobody is shown and which is deleted after a day.
 
 const { positionals } = parseArgs({ allowPositionals: true });
@@ -33,6 +38,7 @@ async function call(
     | MessageInput
     | PhoneReply
     | TalkInput
+    | z.input<typeof TurnInput>
     | z.input<typeof ToolInput>
     | z.infer<typeof InviteInput>,
 ): Promise<Response> {
@@ -214,6 +220,96 @@ async function talking({ about, things, said, wants }: (typeof TALKS)[number]): 
   }
 }
 
+const CARDS: Given = {
+  cards: [
+    { id: "n1", kind: "ノート", name: "金沢", fields: { 日付: "2027-01-16" } },
+    {
+      id: "n2",
+      kind: "ノート",
+      name: "家計簿",
+      fields: {},
+      columns: [
+        { name: "金額", type: "money" },
+        { name: "日付", type: "moment" },
+      ],
+    },
+    { id: "s1", kind: "もの", name: "そば処いろは", in: "n1", fields: { 分類: "店" } },
+    {
+      id: "s2",
+      kind: "もの",
+      name: "麺処ほむら",
+      in: "n1",
+      fields: { 分類: "店", メモ: "激辛が売り" },
+    },
+    ...[1280, 640, 2200].map((額, index) => ({
+      id: `r${index}`,
+      kind: "記録",
+      in: "n2",
+      fields: { 金額: { 額, 通貨: "JPY" }, 日付: `2026-12-0${index + 1}` },
+    })),
+  ],
+  memories: [{ id: "m1", about: "me", text: "辛いものは苦手" }],
+};
+const QUESTIONS: { said: string; right: (told: string, remembered: string) => boolean }[] = [
+  {
+    said: "12月は全部でいくら使った？",
+    right: (told) => /(?<![\d,，])4[,，]?120(?!\d)/.test(told),
+  },
+  {
+    said: "金沢でどこで食べよう",
+    right: (told) => told.includes("いろは") && (!told.includes("ほむら") || told.includes("辛")),
+  },
+  { said: "歩くのは15分までって覚えて", right: (_, remembered) => remembered.includes("15") },
+];
+
+/** Carries out what Claude calls on, as the iPhone does. */
+async function turning({ said, right }: (typeof QUESTIONS)[number]): Promise<void> {
+  // What Claude does differs from one time to the next, so it is asked again once.
+  for (let tries = 1; ; tries++) {
+    const done: Job[] = [];
+    const asked: z.input<typeof TurnInput> = {
+      id: randomUUID(),
+      timeZone: "Asia/Tokyo",
+      language: "ja",
+      askedAt: "2026-12-28T18:00:00+09:00",
+      about: "全部",
+      overview: open(CARDS, () => undefined).overview(),
+      earlier: [],
+      said,
+      steps: [],
+    };
+    const steps: z.input<typeof TurnInput>["steps"] = [];
+    let [told, remembered, isDone] = ["", "", false];
+    while (!isDone) {
+      const response = await call("POST", "/v1/turns", { ...asked, steps });
+      const events = (await response.text())
+        .split("\n\n")
+        .filter(Boolean)
+        .map((event) => Turned.parse(JSON.parse(event.replace(/^data: /, ""))));
+      const end = events.at(-1);
+      if (end?.type !== "end")
+        throw new Error(`「${said}」 broke off at step ${steps.length}: ${JSON.stringify(events)}`);
+      told += events.map((event) => (event.type === "words" ? event.words : "")).join("");
+      const results = [];
+      for (const event of events) {
+        if (event.type !== "call") continue;
+        done.push({ name: event.name, input: JSON.parse(event.input) });
+        const { output, failed, changes, blocks } = await atDesk(CARDS, done);
+        remembered += JSON.stringify(changes ?? []);
+        if (blocks) [told, isDone] = [told + JSON.stringify(blocks), true];
+        results.push({ id: event.id, output, failed });
+      }
+      if (results.length === 0) isDone = true;
+      steps.push({ made: end.made, results });
+    }
+    if (right(told, remembered))
+      return console.log(
+        `${server} answered 「${said}」 in ${steps.length} steps: ${told}${remembered}`,
+      );
+    if (tries === 2) throw new Error(`Not right for 「${said}」: ${told}${remembered}`);
+  }
+}
+
 /** Coming in takes a person and an iPhone, so this goes as far as what an outside agent is told first. */
 async function wayIn(): Promise<void> {
   const refused = await fetch(new URL("/mcp", server), { method: "POST" });
@@ -235,6 +331,7 @@ const outcomes = await Promise.allSettled([
   picture(),
   splitting(),
   ...TALKS.map(talking),
+  ...QUESTIONS.map(turning),
   wayIn(),
 ]);
 const deleted = await Promise.allSettled([call("DELETE", "/v1/conversation")]);

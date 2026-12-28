@@ -48,6 +48,11 @@ package protocol APIProtocol: Sendable {
     /// - Remark: HTTP `POST /v1/talks`.
     /// - Remark: Generated from `#/paths//v1/talks/post(talk)`.
     func talk(_ input: Operations.Talk.Input) async throws -> Operations.Talk.Output
+    /// Takes one step of an answer. Claude can call on what the iPhone keeps, which carries it out and asks for the next step with all that was done so far. Nothing of it is kept.
+    ///
+    /// - Remark: HTTP `POST /v1/turns`.
+    /// - Remark: Generated from `#/paths//v1/turns/post(takeTurn)`.
+    func takeTurn(_ input: Operations.TakeTurn.Input) async throws -> Operations.TakeTurn.Output
     /// Puts together a small screen to press for what the person has to settle, such as who pays for what on a receipt. The iPhone does its sums. It counts as one of the day's messages, and nothing of it is kept.
     ///
     /// - Remark: HTTP `POST /v1/tools`.
@@ -217,6 +222,19 @@ extension APIProtocol {
         body: Operations.Talk.Input.Body
     ) async throws -> Operations.Talk.Output {
         try await talk(Operations.Talk.Input(
+            headers: headers,
+            body: body
+        ))
+    }
+    /// Takes one step of an answer. Claude can call on what the iPhone keeps, which carries it out and asks for the next step with all that was done so far. Nothing of it is kept.
+    ///
+    /// - Remark: HTTP `POST /v1/turns`.
+    /// - Remark: Generated from `#/paths//v1/turns/post(takeTurn)`.
+    package func takeTurn(
+        headers: Operations.TakeTurn.Input.Headers = .init(),
+        body: Operations.TakeTurn.Input.Body
+    ) async throws -> Operations.TakeTurn.Output {
+        try await takeTurn(Operations.TakeTurn.Input(
             headers: headers,
             body: body
         ))

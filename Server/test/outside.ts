@@ -14,7 +14,10 @@ const ClaudeRequest = z.looseObject({
   output_config: z.looseObject({ format: z.unknown().optional() }).optional(),
   messages: z.array(z.object({ role: z.string(), content: z.union([z.string(), z.array(Block)]) })),
 });
-type Part = { text: string } | { tool: string; input: unknown };
+type Part =
+  | { text: string }
+  | { tool: string; input: unknown }
+  | { block: Record<string, unknown> };
 
 const FAKE_APPLE_KEY = "test-key";
 const { publicKey, privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
@@ -112,6 +115,8 @@ async function claude(body: string, key: string | null): Promise<Response> {
       { status: 529 },
     );
   }
+  if (wordsOf(messages[0]?.content ?? "").includes("本人が話し始めた所: "))
+    return turned(model, messages);
   if (asked.startsWith("The app can't use this tool.")) {
     const said = wordsOf(messages[1]?.content ?? "");
     const begun = new TextEncoder().encode('{"id":');
@@ -175,6 +180,14 @@ async function claude(body: string, key: string | null): Promise<Response> {
     question,
   );
   return stream(model, parts, question.includes("ゆっくり"));
+}
+
+/** What Claude does at each step is written in the question, after "手順:", as a list. */
+function turned(model: string, messages: z.infer<typeof ClaudeRequest>["messages"]): Response {
+  const [first] = messages;
+  const said = typeof first?.content === "string" ? "" : (first?.content.at(-1)?.text ?? "");
+  const steps = JSON.parse(said.split("手順:")[1] ?? '[[{"text":"うん"}]]') as Part[][];
+  return stream(model, steps[(messages.length - 1) / 2] ?? [], said.includes("ゆっくり"));
 }
 
 function reading(asked: string): unknown {
@@ -324,6 +337,12 @@ function stream(model: string, parts: Part[], slowly: boolean): Response {
 }
 
 function block(part: Part, index: number): Record<string, unknown>[] {
+  // Whole from the start, for what no test needs in pieces.
+  if ("block" in part)
+    return [
+      { type: "content_block_start", index, content_block: part.block },
+      { type: "content_block_stop", index },
+    ];
   const pieces =
     "text" in part
       ? (part.text.match(/.{1,4}/gsu) ?? []).map((text) => ({ type: "text_delta", text }))
