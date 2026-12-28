@@ -122,4 +122,23 @@ struct Shapes {
     let now = book.reading()
     #expect(now.total("額", of: now.cards(in: "旅", deep: true)) == ["JPY": 100])
   }
+
+  @Test func columnsKeepTheirOrderAndHowManyTheyHold() {
+    var book = Book(me: "a")
+    let columns = [
+      Column(id: "2", name: "点", type: "number", holds: .each, order: 1),
+      Column(id: "1", name: "写真", type: "picture", holds: .many, order: 2),
+    ]
+    for column in columns { book.set(column, in: "本") }
+    #expect(book.reading().columns(in: "本") == columns)
+  }
+  @Test func amountsInTwoUnitsAreNotMixed() {
+    var book = Book(me: "a")
+    let amounts: [(Decimal, String?)] = [(1, "kg"), (2, "kg"), (3, "個"), (4, nil)]
+    for (count, amount) in amounts.enumerated() {
+      book.set("\(count)", [Slot("量"): .number(amount.0, unit: amount.1)])
+    }
+    let now = book.reading()
+    #expect(now.total("量", of: Array(now.cards.values)) == ["kg": 3, "個": 3, "": 4])
+  }
 }

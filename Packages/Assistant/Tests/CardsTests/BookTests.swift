@@ -159,6 +159,28 @@ struct Apart {
     a.set(inside, [.home: nil])
     #expect(a.reading().home(of: "春") == nil && a.reading().home(of: "夏") == nil)
   }
+  @Test mutating func takingAwayANoteOrSeparatingTwoMovesNoOther() {
+    begin("A", "B", "C", "D", "E")
+    // Three iPhones put each in the next, and the last of it closes a circle.
+    for (count, pair) in [("A", "B"), ("B", "C"), ("C", "A")].enumerated() {
+      a.take(
+        Change(
+          item: pair.0, fields: ["home": "card|\(pair.1)"],
+          stamp: .init(count: 90 + count, by: "c"),
+          at: .now))
+    }
+    #expect(a.reading().home(of: "C") == nil)
+    // C waits, and nothing else is said of what was in the note.
+    #expect(a.remove("B").map(\.item) == ["B", "C"])
+    #expect(a.reading().home(of: "C") == nil && a.reading().home(of: "A") == nil)
+    a.set("E", [.home: .card("D")])
+    begin("F")
+    a.set("D", [.home: .card("F")])
+    a.join("E", with: "F")
+    let home = a.reading().home(of: "D")
+    a.separate("F")
+    #expect(a.reading().home(of: "D") == home)
+  }
   @Test mutating func aCardShownInTwoNotesThatAreTheSameHasOnePlaceInTheOrder() {
     begin("N1", "N2", "店1", "店2")
     a.set("店1", [.shown(in: "N1"): .number(1, unit: nil), .shown(in: "N2"): .number(3, unit: nil)])

@@ -138,6 +138,11 @@ struct ByThemselves {
     #expect(!a.fill("新しい箱", [.name: .text("箱")]).isEmpty)
     #expect(a.reading().home(of: "店") == "新しい箱")
   }
+  @Test mutating func takingAwayANoteDoesNotMakeAnAgentsWordAPersons() {
+    a.set("店", [.name: .text("店")])
+    a.fill("店", [.home: .card("旅")])
+    #expect(a.remove("旅").map(\.item) == ["旅"])
+  }
   @Test mutating func anAgentDoesNotSayThatTwoAreTheSameNorWriteOnWhatIsGone() {
     a.set("店", [.name: .text("店")])
     #expect(a.fill("店", [.same: .card("旅")]).isEmpty && a.reading().cards.count == 2)
