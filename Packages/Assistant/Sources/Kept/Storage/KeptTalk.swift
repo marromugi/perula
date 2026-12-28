@@ -10,7 +10,7 @@ public enum Found: Codable, Hashable {
 public struct KeptTalk: Codable {
   /// What an answer is made of, in its order.
   public enum Bit: Codable {
-    case words(String), drawing, piece(TalkPiece), tool(Tool), lost
+    case words(String), drawing, piece(TalkPiece), tool(Tool), lost, block(Block)
   }
   /// A small screen to press, with the tables it is about and where it stands after the presses.
   public struct Tool: Codable, Equatable {

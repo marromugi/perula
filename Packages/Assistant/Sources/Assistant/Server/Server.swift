@@ -132,6 +132,23 @@ struct Server {
     }
   }
 
+  /// One step of an answer to what was asked about the cards.
+  func turn(_ input: Components.Schemas.TurnInput, each: (Components.Schemas.Turned) -> Void)
+    async throws
+  {
+    switch try await client.takeTurn(body: .json(input)) {
+    case .ok(let ok):
+      for try await event in try ok.body.textEventStream.asDecodedServerSentEventsWithJSONData(
+        of: Components.Schemas.Turned.self)
+      {
+        if let turned = event.data { each(turned) }
+      }
+    case .unauthorized: throw Refusal.signedOut
+    case .tooManyRequests: throw Refusal.dailyLimit
+    case .badRequest, .contentTooLarge, .internalServerError, .undocumented: throw Refusal.failed
+    }
+  }
+
   func deleteConversation() async throws {
     switch try await client.deleteConversation() {
     case .noContent: return
