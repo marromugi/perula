@@ -16,6 +16,37 @@ let trashAt = null;
 const routines = [["book", "先月の家計簿をまとめる", "毎月 1 日の朝"], ["water", "ベランダの水やり", "雨でない日の朝"]];
 const place = (of, words) => col("small", row(fix(photo(of)), col("none", T({ hinata: "珈琲ひなた", aoba: "麺処あおば", glass: "岬のガラス工房" }[of]), T(words, "small quiet"))), reacts(of));
 
+/** 覚えていること。置き場所で、いつ使うかと誰に見えるかが決まる。 */
+export const WHERE = { you: ["あなたのこと", "自分だけ"], ours: ["ふたりの家計簿", "ハルにも見える"], haru: ["ハルのこと", "自分だけ"] };
+export const memories = [
+  { id: "spicy", where: "you", words: "辛いものは苦手" }, { id: "walk", where: "you", words: "歩くのは 15 分まで" },
+  { id: "beer", where: "ours", words: "ビールはハル", who: "haru" }, { id: "daily", where: "ours", words: "日用品は 2 人で分ける" },
+  { id: "coffee", where: "haru", words: "コーヒーは浅煎りが好き" },
+];
+const known = (id) => memories.find((one) => one.id === id && !one.isForgotten);
+const relearn = (who) => ["ビール、前はハルのだったけど、これからも変える?", { state: { keep: "once" }, view: col("medium", { part: "radio", key: "keep", options: [["once", "今回だけ"], ["on", "これからも"]] }, press("決める", (s) => {
+  if (s.keep === "once") return ["今回だけにしました", "次もビールはハルで分けます"];
+  const beer = known("beer"), was = { ...beer }; Object.assign(beer, { who, words: `ビールは${FACES[who][0]}` });
+  return ["覚えました", `${beer.words}・ふたりの家計簿で使います`, () => Object.assign(beer, was)];
+})) }];
+
+/** iOS の位置情報の許可。ask, once, using, always, denied, rough のどれか。 */
+export const location = { now: "ask" };
+const SHOPS = [["kinari", "食堂きなり", "定食・17時から", 4], ["aoba", "麺処あおば", "ラーメン・保存してた店", 9], ["tomato", "トマトの庭", "洋食・予約なしで入れる", 13], ["spicy", "赤鍋", "担々麺・辛め", 6, "spicy"], ["walk", "丘のそば屋", "そば・日没まで", 22, "walk"]];
+const found = (from) => ({ state: {}, view: col("medium", list(...SHOPS.filter(([, , , , not]) => !not || !known(not)).map(([, name, about, away]) => row(col("none", T(name), T(about, "small quiet")), fix(T(from === "rough" ? "" : `歩いて ${away} 分`, "small quiet"))))), { part: "uses", of: from === "rough" ? ["spicy"] : ["spicy", "walk"] }) });
+export function nearby() {
+  if (location.now === "ask") return ["いまいる所のまわりで探そうか。", { state: {}, view: col("small", press("現在地を使う", () => ({ ask: "using" })), { part: "button", isLesser: true, text: "場所を選ぶ", does: () => ({ say: elsewhere() }) }) }];
+  if (location.now === "denied") return elsewhere();
+  if (location.now === "rough") return ["だいたいの場所しか分からないから、歩く時間は出せないけど、このあたり。", found("rough"), { state: {}, view: { part: "button", isLesser: true, text: "今回だけ正確な位置を使う", does: () => ({ ask: "exact" }) } }];
+  return ["いま行けるのはこのあたり。", found("here")];
+}
+const elsewhere = () => ["どのあたりで探す? 駅の名前を書いてもいいよ。", { state: { from: "家" }, view: col("medium", { part: "chips", key: "from", options: [["家", "家のまわり"], ["会社", "会社のまわり"]] }, press("ここで探す", (s) => ({ say: [`${s.from}からだと、このあたり。`, found("place")] }))) }];
+export const PROMPTS = {
+  using: ["位置情報の使用を許可しますか?", "近くの店を探すのに使います。位置は iPhone の地図検索だけに使い、Claude には送りません。", [["once", "一度だけ許可"], ["using", "アプリの使用中は許可"], ["denied", "許可しない"]]],
+  always: ["アプリを使っていない時も許可しますか?", "行った所を、この iPhone の中だけに残します。", [["using", "アプリの使用中のみ"], ["always", "常に許可"]]],
+  exact: ["正確な位置を一度だけ許可しますか?", "歩く時間を出すのに使います。", [["exact", "一度だけ許可"], ["rough", "許可しない"]]],
+};
+
 export const ANSWERS = [
   { id: "print", idea: "お便りを渡す", picture: "print", words: /お便り|プリント|遠足/, bits: [
     "22日の金曜、8:20 に集合だって。晴れそうだけど、朝は寒いよ。",
@@ -28,18 +59,23 @@ export const ANSWERS = [
     "日曜は雨だから、屋内がよさそう。前に残してた版画展、24日で終わるよ。",
     { state: {}, view: card(col("medium", row(fix(photo("expo", "square")), col("small", T("海と灯台の版画展"), T("駅から歩いて 6 分・17時まで", "small quiet"))), { part: "weather", days: [["土", "sun", "12°"], ["日", "rain", "7°"]] }, press("日曜の予定に入れる", () => ["海と灯台の版画展を予定に入れました", "1月17日(日)"]))) }],
     next: ["ほかには?", ["雨でも平気なのは、あとはここかな。歩いて行けるのはカフェのほう。", { state: {}, view: list(place("hinata", "歩いて 5 分"), place("glass", "車で 12 分・16時まで")) }]] },
-  { id: "receipt", idea: "レシートを渡す", picture: "receipt", words: /レシート|家計簿に/, bits: [
-    "2,880円だね。ハルと使ってる家計簿でいい? ビールはハルの、って前に決めてたから、そう分けてみた。",
-    { state: { book: "ours", ...Object.fromEntries(goods.map(([id, , , who]) => [id, who])) }, view: col("medium", { part: "chips", key: "book", options: [["ours", "ふたりの家計簿"], ["mine", "自分の家計簿"]] },
-      list(...goods.map(([id, name, price]) => row(col("none", T(name), T(yen(price), "small quiet")), { ...fix({ part: "who", key: id }), if: (s) => s.book === "ours" }))),
-      { ...row(T((s) => `私 ${yen(parts(s).me)}`, "title"), T((s) => `ハル ${yen(parts(s).haru)}`, "title")), if: (s) => s.book === "ours" },
-      { ...T(yen(2880), "title"), if: (s) => s.book === "mine" },
-      press("家計簿に入れる", (s) => s.book === "ours" ? ["ふたりの家計簿に入れました", `私 ${yen(parts(s).me)}・ハル ${yen(parts(s).haru)}`] : ["自分の家計簿に入れました", yen(2880)])) }],
-    next: ["今月あといくら?", ["あと 22,500円。外食が先月より少ないぶん、余裕あるよ。"]] },
-  { id: "shops", idea: "行きたい店を見せて", words: /店|カフェ|ごはん/, bits: ["ハルと見てるリストはこの 3 つ。", { state: {}, view: list(place("hinata", "カフェ・歩いて 5 分"), place("aoba", "ごはん・駅の向こう"), place("glass", "体験・車で 12 分")) }] },
-  { id: "today", idea: "今日のこと", words: /今日|振り返/, bits: [
-    "けっこう動いた日だったね。",
-    { state: {}, view: { part: "time", items: [["10:05", "珈琲ひなた", "50 分"], ["11:20", "青果店", "15 分・1,240円"], ["13:05", "麺処あおば", "40 分・2,300円"], ["14:10", "運転", "35 分"], ["14:45", "灯台の岬", "1 時間 30 分"]] } },
+  { id: "receipt", idea: "レシートを渡す", picture: "receipt", words: /レシート|家計簿に/, bits: () => {
+    const beer = known("beer"), split = { ...Object.fromEntries(goods.map(([id, , , who]) => [id, who])), beer: beer?.who ?? "both" };
+    return [
+      beer ? "2,880円だね。ハルと使ってる家計簿でいい? 分け方はこうしてみた。" : "2,880円だね。ハルと使ってる家計簿でいい? 全部 2 人で分けてあるよ。",
+      { state: { book: "ours", ...split }, view: col("medium", { part: "chips", key: "book", options: [["ours", "ふたりの家計簿"], ["mine", "自分の家計簿"]] },
+        list(...goods.map(([id, name, price]) => row(col("none", T(name), T(yen(price), "small quiet")), { ...fix({ part: "who", key: id }), if: (s) => s.book === "ours" }))),
+        { part: "uses", of: ["beer"], if: (s) => s.book === "ours" },
+        { ...row(T((s) => `私 ${yen(parts(s).me)}`, "title"), T((s) => `ハル ${yen(parts(s).haru)}`, "title")), if: (s) => s.book === "ours" },
+        { ...T(yen(2880), "title"), if: (s) => s.book === "mine" },
+        press("家計簿に入れる", (s) => s.book === "mine" ? ["自分の家計簿に入れました", yen(2880)] : ["ふたりの家計簿に入れました", `私 ${yen(parts(s).me)}・ハル ${yen(parts(s).haru)}`, null, beer && known("beer") && s.beer !== beer.who ? relearn(s.beer) : null])) }];
+  }, next: ["今月あといくら?", ["あと 22,500円。外食が先月より少ないぶん、余裕あるよ。"]] },
+  { id: "near", idea: "近くでごはん食べたい", words: /近く|この辺|ごはん食べ/, bits: () => nearby() },
+  { id: "memory", idea: "何を覚えてる?", words: /覚えて/, bits: () => ["いま覚えてるのはこれ。", { state: {}, view: col("medium", ...Object.entries(WHERE).flatMap(([where, [name, seen]]) => [T(`${name}(${seen})`, "small quiet"), list(...memories.filter((one) => one.where === where).map((one) => ({ part: "memory", of: one.id })))])) }] },
+  { id: "shops", idea: "行きたい店を見せて", words: /店|カフェ/, bits: ["ハルと見てるリストはこの 3 つ。", { state: {}, view: list(place("hinata", "カフェ・歩いて 5 分"), place("aoba", "ごはん・駅の向こう"), place("glass", "体験・車で 12 分")) }] },
+  { id: "today", idea: "今日のこと", words: /今日|振り返/, bits: () => [
+    ...(location.now === "always" ? ["けっこう動いた日だったね。", { state: {}, view: { part: "time", items: [["10:05", "珈琲ひなた", "50 分"], ["11:20", "青果店", "15 分・1,240円"], ["13:05", "麺処あおば", "40 分・2,300円"], ["14:10", "運転", "35 分"], ["14:45", "灯台の岬", "1 時間 30 分"]] } }]
+      : ["今日使ったのは 3,540円。", { state: {}, view: col("medium", { part: "time", items: [["11:30", "青果店", "1,240円"], ["13:40", "麺処あおば", "2,300円"]] }, ...(location.now === "denied" ? [] : [{ part: "button", isLesser: true, text: "行った所も残す", does: () => ({ ask: "always" }) }])) }]),
     "うちでは、ハルがこれをやってくれてた。",
     { state: {}, view: list(col("small", row(fix(photo("lamp")), T("廊下の電球を替えた")), reacts("lamp")), col("small", row(fix(photo("drain")), T("排水口の掃除")), reacts("drain"))) }],
     keeps: "今日のひとことに残しました" },

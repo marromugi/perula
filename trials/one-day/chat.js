@@ -1,4 +1,4 @@
-import { ANSWERS, FACES, reactions } from "./answers.js";
+import { ANSWERS, FACES, PROMPTS, location, memories, nearby, reactions } from "./answers.js";
 import { PICTURES, SKY } from "./pictures.js";
 const $ = (id) => document.getElementById(id);
 const el = (tag, cls, ...kids) => { const node = document.createElement(tag); if (cls) node.className = cls; node.append(...kids.filter((kid) => kid != null)); return node; };
@@ -25,7 +25,9 @@ function piece(message, at) {
     stepper: (n) => { const now = state[n.key], side = (sign, to, text) => { const one = button("", name(n.key + sign), () => set(n.key, to), undefined, sign); one.ariaLabel = text; one.disabled = to < n.min || to > n.max; return one; }; return el("div", "step", side("−", now - 1, "早くする"), el("output", "", now + n.unit), side("+", now + 1, "遅くする")); },
     switch: (n) => { const one = button("switch", name(n.key), () => set(n.key, !state[n.key]), Boolean(state[n.key]), el("i")); one.ariaLabel = n.text; return one; },
     time: (n) => el("div", "time", ...n.items.flatMap(([at, text, more]) => [el("div", "t live", at), el("div", "t", text, el("div", "small quiet", more))])),
-    button: (n) => { const one = button("main", name("main"), () => { const [text, more, takeBack] = n.does(state); message.isDone = true; messages.push({ kind: "told", text, more, takeBack, of: message }); draw(true); }, undefined, n.text); one.disabled = message.isDone || Boolean(n.when && !n.when(state)); return one; },
+    memory: (n) => { const one = memories.find((memory) => memory.id === n.of), text = el("div", `t ${one.isForgotten ? "quiet gone" : ""}`, one.words), turn = button("lesser fix", name(n.of), () => { one.isForgotten = !one.isForgotten; draw(); }, undefined, one.isForgotten ? "元に戻す" : "忘れる"); return el("div", "row", text, turn); },
+    uses: (n) => { const used = message.uses ??= n.of.filter((id) => !memories.find((one) => one.id === id).isForgotten), all = used.map((id) => memories.find((one) => one.id === id)); if (all.length === 0) return el("div", "none"); const open = button("used", name("uses"), () => set("isUsesOpen", !state.isUsesOpen), undefined, `覚えてたこと:${all.map((one) => one.words).join("、")}`); open.ariaExpanded = Boolean(state.isUsesOpen); return el("div", "col g-small", open, ...(state.isUsesOpen ? [el("div", "list", ...all.map((one) => DRAW.memory({ of: one.id })))] : [])); },
+    button: (n) => { const one = button(n.isLesser ? "lesser" : "main", name(n.text), () => { const got = n.does(state); if (got.ask) return prompt(got.ask, message); message.isDone = true; if (got.say) return void answer(got.say); const [text, more, takeBack, then] = got; messages.push({ kind: "told", text, more, takeBack, of: message }); draw(true); if (then) void answer(then); }, undefined, n.text); one.disabled = message.isDone || Boolean(n.when && !n.when(state)); return one; },
     react: (n) => {
       const all = reactions[n.of], toggle = (emoji) => { const now = all[emoji] ?? []; all[emoji] = now.includes("me") ? now.filter((who) => who !== "me") : [...now, "me"]; if (all[emoji].length === 0) delete all[emoji]; picking = null; draw(); };
       const row = Object.entries(all).map(([emoji, who]) => { const one = button("", name(n.of + emoji), () => toggle(emoji), who.includes("me"), `${emoji} ${who.length}`); one.title = who.map((id) => FACES[id][0]).join("、"); one.ariaLabel = `${emoji} ${one.title}`; return one; });
@@ -56,7 +58,21 @@ function showIdeas() {
   box.replaceChildren(...ideas.map(([text, press]) => { const one = button("pill", text, press, undefined, text); one.onpointerdown = (event) => event.preventDefault(); return one; }));
 }
 const wait = (time) => new Promise((done) => setTimeout(done, isCalm ? 0 : time));
-async function answer(bits) {
+function prompt(kind, from) {
+  const [title, why, choices] = PROMPTS[kind], sheet = el("div", "prompt in");
+  const box = el("div", "", el("b", "", title), el("p", "small", why), ...choices.map(([to, text]) => button("lesser", to, () => {
+    sheet.remove(); from.isDone = true;
+    if (to === "exact") { location.now = "once"; const bits = nearby(); location.now = "rough"; return void answer(bits); }
+    location.now = to; showLocation();
+    if (kind === "using") return void answer(nearby());
+    if (to === "always") return void answer(today.bits);
+    draw();
+  }, undefined, text)));
+  box.role = "dialog"; box.ariaModal = "true"; box.ariaLabel = title; sheet.id = "prompt"; sheet.append(box);
+  document.querySelector(".phone").append(sheet); sheet.querySelector("button").focus({ preventScroll: true });
+}
+async function answer(given) {
+  const bits = typeof given === "function" ? given() : given;
   const mine = ++turn; messages.push({ kind: "dots" }); draw(true); await wait(700); if (mine !== turn) return;
   messages.pop();
   for (const bit of bits) { messages.push(typeof bit === "string" ? { kind: "words", text: bit } : { kind: "piece", view: bit.view, state: structuredClone(bit.state) }); draw(true); await wait(350); if (mine !== turn) return; }
@@ -66,11 +82,14 @@ function ask(one, said) { open(); last = { answer: one }; messages.push(one.pict
 function follow() { const [said, bits] = last.answer.next; last.isNextSaid = true; messages.push({ kind: "said", text: said }); return answer(bits); }
 function notify() {
   away(); $("clock").textContent = "21:30";
-  const push = button("push in", "push", () => { open(); last = { answer: today }; return answer(today.bits); }, undefined, el("i"), el("b", "", "今日のこと"), el("span", "", "4 か所に行った日。うちのことも 2 つ"));
+  const push = button("push in", "push", () => { open(); last = { answer: today }; return answer(today.bits); }, undefined, el("i"), el("b", "", "今日のこと"), el("span", "", location.now === "always" ? "4 か所に行った日。うちのことも 2 つ" : "3,540円使った日。うちのことも 2 つ"));
   push.id = "push"; document.querySelector(".phone").append(push);
 }
-function away() { turn += 1; [messages, last, picking, isKeptOpen] = [[], null, null, false]; $("push")?.remove(); $("clock").textContent = "9:41"; draw(); }
+function away() { turn += 1; if (location.now === "once") location.now = "ask"; showLocation(); $("prompt")?.remove(); [messages, last, picking, isKeptOpen] = [[], null, null, false]; $("push")?.remove(); $("clock").textContent = "9:41"; draw(); }
 const today = ANSWERS.find((one) => one.id === "today");
+
+const LOCATION = [["ask", "まだ聞いていない"], ["using", "使用中だけ"], ["always", "常に"], ["rough", "だいたいの場所"], ["denied", "許可しない"]];
+function showLocation() { $("location").replaceChildren(el("span", "small", "位置情報"), ...LOCATION.map(([id, text]) => button("pill", id, () => { away(); location.now = id; showLocation(); }, location.now === id || (id === "ask" && location.now === "once"), text))); }
 
 $("form").onsubmit = (event) => {
   event.preventDefault(); const said = $("field").value.trim(); if (!said) return; $("field").value = "";
@@ -84,4 +103,4 @@ $("field").onfocus = showIdeas; $("field").onblur = () => setTimeout(showIdeas, 
 $("plus").onclick = () => ask(ANSWERS.find((one) => one.id === "receipt"));
 $("away").onclick = away; $("grab").onclick = () => { isKeptOpen = true; draw(); };
 $("try").append(...ANSWERS.map((one) => button("pill", one.id, () => { if (one.id === "today") return notify(); away(); return ask(one, one.picture ? undefined : one.idea); }, undefined, one.id === "today" ? "夜の通知" : one.idea)));
-draw();
+draw(); showLocation();
