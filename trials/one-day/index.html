@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8"><title>perula の 1 日の試作</title>
+<meta name="claude:search" content="iPhone の身の回りエージェントの画面の試作。片付け、お便り、展示と天気、家計簿、夜の振り返り、結婚式、旅行の雨、1 年の振り返りを、決まった部品だけで組んだ画面として押して試せる。2 人それぞれの画面と、裏で起きたことも見られる。">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0f0e10);--ink:light-dark(#171416,#f5f0f2);--faint:light-dark(#635f64,#a9a6ae);--live:light-dark(#c94a06,#f58444);--on:light-dark(#fff,#1c0d04);--sunk:light-dark(#33202413,#ffffff1f);--sheet:light-dark(#ffffffc4,#ffffff17);--line:light-dark(#17141614,#ffffff1a);--phone:light-dark(#fdf6f3,#171417)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 -apple-system,"Hiragino Sans","Noto Sans JP",sans-serif;overflow-x:clip}
+button,input{font:inherit;color:inherit}button{border:0;background:none;cursor:pointer}:focus-visible{outline:3px solid var(--live);outline-offset:2px}
+header,main,.rules{max-width:1080px;margin:auto;padding-inline:16px}header{padding-top:28px}
+h1{font-size:32px;line-height:1.2;margin:0 0 8px;text-wrap:balance}h2{font-size:22px;line-height:1.35;margin:0 0 12px}h3{font-size:16px;margin:0 0 8px}p{margin:0 0 12px;max-width:62ch}
+.tabs{display:flex;gap:8px;overflow-x:auto;padding:12px 16px;margin-inline:-16px;scrollbar-width:none}
+.tabs button,.pill{flex:none;min-height:44px;padding:6px 16px;border-radius:22px;background:var(--sunk);font-weight:600}
+[aria-pressed=true].pill,.tabs button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+main{display:grid;grid-template-columns:minmax(0,402px) minmax(0,1fr);gap:16px 56px;align-items:start;padding-bottom:56px}
+.phone{height:780px;border-radius:44px;border:1px solid var(--line);box-shadow:0 20px 60px #0000001f;overflow:hidden;display:flex;flex-direction:column;background:radial-gradient(circle at 10% 2%,light-dark(var(--a),color-mix(in srgb,var(--a) 32%,#171417)),transparent 50%),radial-gradient(circle at 98% 14%,light-dark(var(--b),color-mix(in srgb,var(--b) 28%,#171417)),transparent 52%),var(--phone)}
+.clock{display:flex;justify-content:space-between;padding:16px 28px 4px;font-weight:600;font-size:14px}
+.view{flex:1;overflow-y:auto;padding:16px 20px 32px;scrollbar-width:none}
+.ctl{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:20px}
+.back{list-style:none;margin:0 0 20px;padding:0}.back li{display:grid;grid-template-columns:7.5em minmax(0,1fr);gap:12px;padding:12px 0;border-top:1px solid var(--line)}
+.back b{font-size:14px}.back .k1{color:var(--faint)}.back .k2{color:var(--live)}
+details{border-top:1px solid var(--line);padding:12px 0}summary{cursor:pointer;min-height:32px;font-weight:600}pre{overflow:auto;max-height:360px;font:13px/1.5 ui-monospace,Menlo,monospace;background:var(--sunk);padding:14px;border-radius:16px}
+.col{display:flex;flex-direction:column;gap:12px}.g-none{gap:2px}.g-small{gap:6px}.g-large{gap:24px}
+.row{display:flex;gap:12px;align-items:center}.row>*{flex:1 1 0}.row>.fix{flex:0 0 auto}
+.grid{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:10px}.side{display:flex;gap:10px;overflow-x:auto;margin-inline:-20px;padding-inline:20px;scrollbar-width:none}.side>*{flex:0 0 62%}
+.card{background:var(--sheet);border:1px solid var(--line);border-radius:26px;padding:16px;text-align:left}.card.flush{padding:0;overflow:hidden}.card.flush>.col{padding:0}.card.flush .t{padding-inline:16px}.card.flush .t:last-child{padding-bottom:14px}.card.quiet{opacity:.62}.card.on{outline:3px solid var(--live);outline-offset:-1px}
+button.card{width:100%;display:block}
+.each{background:var(--sheet);border:1px solid var(--line);border-radius:26px;padding:4px 16px}.each>*{padding-block:12px}.each>*+*{border-top:1px solid var(--line)}
+.t{font-variant-numeric:tabular-nums;line-height:1.55}.huge{font-size:42px;font-weight:700;line-height:1.12}.title{font-size:21px;font-weight:650;line-height:1.38}.big{font-size:27px;font-weight:700;line-height:1.35}.small{font-size:14px}.quiet{color:var(--faint)}.live{color:var(--live)}.strike{text-decoration:line-through;color:var(--faint)}
+.photo{display:block;width:100%;border-radius:22px;overflow:hidden}.photo svg{display:block;width:100%;height:100%}.hero{height:230px}.wide{height:140px}.square{aspect-ratio:1}.tiny{width:52px;height:52px;border-radius:16px}.card.flush .photo{border-radius:0}
+.badge{display:inline-block;align-self:flex-start;background:var(--sunk);border-radius:12px;padding:2px 10px;font-size:13px;font-weight:600}
+.faces{display:flex}.faces span{display:grid;place-items:center;width:34px;height:34px;border-radius:50%;color:#fff;font-size:12px;font-weight:700;margin-left:-6px;border:2px solid var(--phone)}.faces span:first-child{margin-left:0}
+.meter{height:10px;border-radius:8px;background:var(--sunk);overflow:hidden}.meter i{display:block;height:100%;border-radius:8px;background:var(--live);transition:width .25s}
+.bars button{display:grid;grid-template-columns:5em minmax(0,1fr) auto;gap:10px;align-items:center;width:100%;min-height:44px;text-align:left}.bars [aria-pressed=true]{font-weight:700}
+.time{display:grid;grid-template-columns:52px minmax(0,1fr);gap:0 14px;align-items:baseline}.time>*{padding-block:9px}
+.main{width:100%;min-height:52px;border-radius:26px;background:var(--live);color:var(--on);font-weight:650;padding:8px 18px}.plain{width:100%;min-height:44px;color:var(--faint)}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.step{display:flex;align-items:center;background:var(--sunk);border-radius:22px;height:44px}.step button{width:44px;height:44px;font-size:20px}.step output{flex:1;text-align:center;font-weight:600}
+.say{display:flex;gap:8px}.say input{flex:1;height:48px;border-radius:24px;border:1px solid var(--line);background:var(--sheet);padding:0 18px}.say button{flex:none;min-height:48px;border-radius:24px;background:var(--live);color:var(--on);font-weight:650;padding:0 18px}
+.sky{display:grid;grid-auto-flow:column;gap:8px;text-align:center;font-size:14px}.sky svg{width:34px;height:34px;display:block;margin:2px auto}
+.rules{padding-block:40px;border-top:1px solid var(--line)}.three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px 32px;margin-bottom:36px}.three ul{margin:0;padding-left:1.2em}
+.view .t{word-break:auto-phrase;text-wrap:pretty}.strike{margin-left:8px}.g-none>.strike{margin-left:0}button.card.flush{display:flex;flex-direction:column;justify-content:flex-start}button.card.flush>.col{width:100%}
+.note{color:var(--faint);font-size:14px}
+@media(max-width:820px){main{display:flex;flex-direction:column}.phone{width:100%;max-width:402px;margin:auto;height:720px}.info{display:contents}.info>*{width:100%}.ctl{order:-1;margin:0}.three{grid-template-columns:minmax(0,1fr)}h1{font-size:28px}}
+@media(prefers-reduced-motion:no-preference){.in{animation:in .35s ease-out}@keyframes in{from{opacity:0;transform:translateY(8px)}}}
+</style></head><body>
+<header><h1>perula の 1 日の試作</h1><p>どの画面も、同じ部品だけで組んであります。押せる所は押せます。</p><div class="tabs" id="tabs"></div></header>
+<main><div class="phone" id="phone"><div class="clock"><span id="clock"></span><span id="whose"></span></div><div class="view" id="view" aria-live="polite"></div></div>
+<div class="info"><div class="ctl" id="ctl"></div><h2 id="name"></h2><p id="about"></p><h3>裏で起きたこと</h3><ul class="back" id="back"></ul>
+<details><summary>エージェントが渡した組み方を見る</summary><p class="note">名前は {…} の印だけで、中身は iPhone が入れます。見本では、金額の一部を直接書いています。</p><pre id="spec"></pre></details>
+<p class="note">人、店、金額、天気、文はすべて手で書いた見本です。Claude の答えではありません。</p></div></main>
+<section class="rules"><h2>どこまで自由にするか</h2><div class="three"><div><h3>いつも同じ</h3><ul><li>色、文字の大きさ、余白、動き</li><li>部品の形と、押した時の動き</li><li>日付と金額の書き方</li></ul></div><div><h3>エージェントが決める</h3><ul><li>何を主役にするか</li><li>どの部品を、どう並べるか</li><li>言葉と、出さないという判断</li></ul></div><div><h3>させない</h3><ul><li>新しい見た目や部品を、その場で作る</li><li>名前や金額を自分で書く</li><li>押す前に、相手に届くことをする</li></ul></div></div>
+<h2>エージェントどうしが裏でする範囲</h2><div class="three"><div><h3>だまってしてよい</h3><ul><li>共有ノートの重なりをまとめる</li><li>済んだこと、買ったものをそろえる</li><li>天気や営業時間を添える</li></ul></div><div><h3>自分の人にだけ見せる</h3><ul><li>相手がしてくれたこと</li><li>2 人とも気になっているもの</li><li>予定をずらす案</li></ul></div><div><h3>しない</h3><ul><li>空いていると決めつけて予定を入れる</li><li>相手の居場所や様子を伝える</li><li>催促、件数の比較、お礼の代筆</li></ul></div></div></section>
+<script type="module" src="scenes.js"></script></body></html>
