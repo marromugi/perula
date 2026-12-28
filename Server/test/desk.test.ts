@@ -17,7 +17,13 @@ it("goes on from what the scripts before it did", async () => {
   expect(all).toEqual({ output: '"静か"', failed: false, changes: [] });
   const show: Job = { name: "show", input: { blocks: [{ type: "cards", ids: ["c1"] }] } };
   expect(await atDesk(GIVEN, [show])).toMatchObject({ failed: false, blocks: [{ type: "cards" }] });
-  expect(await atDesk(GIVEN, [{ name: "show", input: {} }])).toMatchObject({ failed: true });
+  expect(await atDesk(GIVEN, [{ name: "show", input: {} }])).toMatchObject({
+    output: expect.stringContaining("blocks"),
+    failed: true,
+  });
+  expect(await atDesk(GIVEN, [run(`return perula.distance("c1", "c1")`)])).toMatchObject({
+    failed: true,
+  });
 });
 
 it("gives a script nothing of this process", async () => {
@@ -31,6 +37,15 @@ it("gives a script nothing of this process", async () => {
 });
 
 it("does not wait for a script without an end", async () => {
-  await expect(atDesk(GIVEN, [run("for (;;);")])).rejects.toThrow();
+  await expect(atDesk(GIVEN, [run("for (;;);")])).rejects.toThrow("interrupted");
   await expect(atDesk(GIVEN, [run("await new Promise(() => {})")])).rejects.toThrow();
+}, 15_000);
+
+it("lets no script take all the memory", async () => {
+  const code = "const all = []; for (let i = 0; i < 3000; i += 1) all.push(Array(10000).fill(i))";
+  await expect(
+    atDesk(GIVEN, [run(code)]).then(({ failed }) => {
+      if (failed) throw new Error("out of memory");
+    }),
+  ).rejects.toThrow();
 }, 15_000);

@@ -244,6 +244,17 @@ describe("making a tool", () => {
       split(),
     );
   });
+  it("takes no tables that are no JSON", async () => {
+    const response = await new Phone().call("POST", "/v1/tools", {
+      timeZone: "Asia/Tokyo",
+      language: "ja",
+      about: "x",
+      data: "{",
+      earlier: [],
+      said: "x",
+    });
+    expect(response.status).toBe(400);
+  });
   it("tells Claude where the presses left the last one", async () => {
     const { saw } = await made(split(), undefined, {
       earlier: [{ said: "分けたい", tool: "{}" }],

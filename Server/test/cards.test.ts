@@ -88,6 +88,7 @@ describe("looking through the cards", () => {
     ["by another month than it is in", `{始まる時: "2027-02"}`, []],
     ["up to a number, whatever the currency", `{金額: {to: 500}}`, ["c8", "c9"]],
     ["by a number, not by the same in letters", `{席: "4"}`, []],
+    ["up to a number, not to one in letters", `{席: {to: "5"}}`, []],
     ["by a lack left undefined", `{kind: "もの", 分類: undefined}`, ["ガラス展"]],
     ["by a range without ends, only those that have it", `{席: {}}`, ["二人展"]],
     ["from no day on, up to one", `{始まり: {from: null, to: "2027-02"}}`, ["ガラス展"]],
@@ -170,13 +171,19 @@ describe("looking through the cards", () => {
         shown: ["GONE", "A"],
         fields: { 相手: { カード: "C" } },
       },
+      { id: "E", kind: "ノート", fields: {} },
+      { id: "F", kind: "もの", in: "B", shown: ["E"], fields: { メモ: "ABC-1" } },
+      { id: "G", kind: "もの", in: "E", fields: { メモ: "2027年の本" } },
     ];
     const desk = open({ cards });
     expect(await run(`return perula.find({in: "c1"}).map((c) => c.id)`, desk)).toEqual([
       "c2",
       "c3",
       "c4",
+      "c6",
     ]);
+    expect(await run(`return perula.find({メモ: ["ABC", "2027"]})`, desk)).toEqual([]);
+    expect(await run(`return perula.total([1], "メモ")`, desk)).toEqual({});
     expect(await run(`return perula.get("c3").fields`, desk)).toEqual({ 友: [{ カード: "c4" }] });
     expect(await run(`return perula.find({text: "x"})`, desk)).toEqual([]);
     const drawn = desk.show({ blocks: [{ type: "cards", ids: ["c3"], fields: ["友"] }] });
@@ -258,9 +265,14 @@ describe("remembering", () => {
     await Promise.all([
       desk.run(`for (let i = 0; i < 9; i += 1) await null; throw 1`),
       desk.run(remember),
-      desk.run(`for (let i = 0; i < 9; i += 1) await null; throw 1`),
     ]);
     expect(await run("return perula.memories().length", desk)).toBe(3);
+    await Promise.all([
+      desk.run(remember.replace('"a"', '"b"')),
+      desk.run(`for (let i = 0; i < 9; i += 1) await null; throw 1`),
+      desk.run(remember.replace('"a"', '"c"')),
+    ]);
+    expect(await run("return perula.memories().length", desk)).toBe(5);
   });
 
   it.each([`perula.forget("m1")`, `perula.remember({about: "me", text: "後"})`])(
@@ -270,6 +282,7 @@ describe("remembering", () => {
       const { changes } = await desk.run(
         `(async () => { for (let i = 0; i < 9; i += 1) await null; try { ${late} } catch {} })()`,
       );
+      await desk.run("for (let i = 0; i < 50; i += 1) await null");
       expect(changes).toEqual([]);
       expect(await run("return perula.memories().length", desk)).toBe(2);
     },
