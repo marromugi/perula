@@ -1,6 +1,6 @@
 import Foundation
 
-public struct Position: Equatable, Sendable {
+public nonisolated struct Position: Equatable, Sendable {
   public var latitude: Double
   public var longitude: Double
 

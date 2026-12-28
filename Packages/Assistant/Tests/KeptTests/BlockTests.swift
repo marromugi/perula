@@ -27,7 +27,10 @@ struct BlockTests {
       #"{"type":"bars","items":[{"label":"宿","value":12.5}],"unit":"円"}"#,
       .bars([.init(label: "宿", value: 12.5)], unit: "円")
     ),
-    (#"{"type":"bars","items":[{"label":"宿","value":0}]}"#, .bars([.init(label: "宿", value: 0)], unit: nil)),
+    (
+      #"{"type":"bars","items":[{"label":"宿","value":0}]}"#,
+      .bars([.init(label: "宿", value: 0)], unit: nil)
+    ),
     (#"{"type":"check","items":["傘"]}"#, .check(["傘"], ticked: [])),
     (#"{"type":"check","items":["傘","本"],"ticked":[1]}"#, .check(["傘", "本"], ticked: [1])),
     (#"{"type":"choice","options":["a","b"]}"#, .choice(["a", "b"])),
@@ -72,7 +75,8 @@ struct BlockTests {
   @Test func tellsWhatWasAnsweredBefore() {
     var talk = KeptTalk()
     let kinds: [KeptTalk.Message.Kind] = [
-      .answer([.words("はじめに")]), .said("どこ？", about: "旅行"), .note("だめ", nil), .said("どこ", about: nil),
+      .answer([.words("はじめに")]), .said("どこ？", about: "旅行"), .note("だめ", nil),
+      .said("どこ", about: nil),
       .found([]), .answer([.words("{#1.name}"), .lost, .block(.choice(["a", "b"]))]),
       .answer([.words("続き")]), .said("それで", about: nil), .answer([.drawing]),
       .said("旅行は？", about: "春"), .answer([.words("いいね")]), .said("いま", about: nil),

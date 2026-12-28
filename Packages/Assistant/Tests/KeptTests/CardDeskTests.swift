@@ -9,8 +9,10 @@
     private static let given =
       #"{"cards":[{"id":"SOBA","kind":"もの","name":"そば処","fields":{"分類":"店"}},{"id":"SHOW","kind":"もの","name":"展","fields":{}}],"memories":[{"id":"m1","about":"me","text":"辛いものは苦手"}]}"#
     private func desk(_ longest: Duration = .seconds(5)) throws -> CardDesk {
-      let file = URL(filePath: #filePath).appending(path: "../../../../../Server/src/turn/cards.mjs")
-        .standardized
+      let file = URL(filePath: #filePath).appending(
+        path: "../../../../../Server/src/turn/cards.mjs"
+      )
+      .standardized
       return CardDesk(
         script: try String(contentsOf: file, encoding: .utf8), given: Self.given, longest: longest
       ) { $0 == "SOBA" && $1 == "SHOW" ? 187 : nil }

@@ -35,6 +35,9 @@ targetTemplates:
       # The sums of a tool are done by the server's own engine, so that both read it alike.
       - path: Server/src/tool/engine.mjs
         buildPhase: resources
+      # What the agent's scripts reach. The server's checks run the same.
+      - path: Server/src/turn/cards.mjs
+        buildPhase: resources
     dependencies:
       - target: PerulaShare
       - package: Modules

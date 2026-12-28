@@ -32,6 +32,9 @@ struct TellingTests {
           Fact(name: "席", text: "8", source: .said),
         ]))
     item.wordsInPicture = "写真にあった字"
+    (item.wasThere, item.said, item.went) = (
+      true, Self.at, Date(timeIntervalSince1970: 1_700_000_000)
+    )
     return item
   }
   private var paid: Entry {
@@ -49,14 +52,16 @@ struct TellingTests {
       [ramen], ProjectsFile(projects: [trip]),
       NotebooksFile(
         books: [
-          Notebook(id: Self.id(2), at: Self.at, name: "家計簿", isMoney: true, fields: [shop, sum, gone])
+          Notebook(
+            id: Self.id(2), at: Self.at, name: "家計簿", isMoney: true, fields: [shop, sum, gone])
         ], entries: [paid]),
       [Arrival(id: Self.id(7), title: "予約", starts: Self.at, kept: ramen.id)],
       [Place(id: "home", name: "うち", latitude: 35.6, longitude: 139.6)], me: "a"
     ).book.reading()
   }
   private func telling(_ yes: Permits.Kind..., memories: [Remembered.Memory] = []) -> Telling {
-    Telling(book, memories, permits: Permits { key in yes.contains { $0.key == key } ? true : nil },
+    Telling(
+      book, memories, permits: Permits { key in yes.contains { $0.key == key } ? true : nil },
       in: Self.tokyo)
   }
 
@@ -118,7 +123,7 @@ struct TellingTests {
   /// All the kinds let go, and still none of this is in what the scripts can reach.
   @Test(arguments: [
     "35.5", "139.5", "35.6", "うち", "架空町", "picture-file", "かくした", "ひみつの欄", "写真にあった字", "レシートの字",
-    "written", "source", "位置",
+    "written", "source", "位置", "行った", "2023-11",
   ])
   func neverTells(_ words: String) {
     #expect(!telling(.words, .collected, .records, .todos).given.contains(words))
@@ -141,17 +146,18 @@ struct TellingTests {
       [ramen, far, two], ProjectsFile(), NotebooksFile(), [], [], me: "a"
     ).book.reading()
     let all = Telling(book, [], permits: Permits { _ in true })
-    #expect(all.distance(ramen.id.uuidString, far.id.uuidString) == 1112)
-    #expect(all.distance(Self.id(4).uuidString, Self.id(31).uuidString) == 1112)
-    #expect(all.distance(ramen.id.uuidString, two.id.uuidString) == nil)
+    #expect(all.spots.distance(ramen.id.uuidString, far.id.uuidString) == 1112)
+    #expect(all.spots.distance(Self.id(4).uuidString, Self.id(31).uuidString) == 1112)
+    #expect(all.spots.distance(ramen.id.uuidString, two.id.uuidString) == nil)
     let none = Telling(book, [], permits: Permits { _ in nil })
-    #expect(none.distance(ramen.id.uuidString, far.id.uuidString) == nil)
+    #expect(none.spots.distance(ramen.id.uuidString, far.id.uuidString) == nil)
   }
 
   @Test func tellsWhatIsRememberedOnlyOfWhatIsTold() {
     let all = [
       Remembered.Memory(id: "a", about: "me", text: "x"),
-      .init(id: "b", about: ramen.id.uuidString, text: "y"), .init(id: "c", about: "gone", text: "z"),
+      .init(id: "b", about: ramen.id.uuidString, text: "y"),
+      .init(id: "c", about: "gone", text: "z"),
     ]
     #expect(telling(.collected, memories: all).memories.map(\.id) == ["a", "b"])
     #expect(telling(.records, memories: all).memories.map(\.id) == ["a"])
@@ -195,7 +201,8 @@ struct RememberedTests {
     #expect(kept.memories.map(\.text) == ["w"])
   }
   @Test func readsAChangeAsTheScriptsTellIt() throws {
-    let told = #"[{"does":"remember","id":"new1","about":"me","text":"x"},{"does":"forget","id":"b"}]"#
+    let told =
+      #"[{"does":"remember","id":"new1","about":"me","text":"x"},{"does":"forget","id":"b"}]"#
     #expect(
       try JSONDecoder().decode([Remembered.Change].self, from: Data(told.utf8)) == [
         .init(does: .remember, id: "new1", about: "me", text: "x"), .init(does: .forget, id: "b"),

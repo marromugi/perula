@@ -10,7 +10,9 @@
       public var output: String
       public var changes: [Remembered.Change]
     }
-    private struct Told: Decodable { var failed: Bool, output: String, changes: [Remembered.Change] }
+    private struct Told: Decodable {
+      var failed: Bool, output: String, changes: [Remembered.Change]
+    }
     private struct Shown: Decodable { var blocks: [Block]?, failed: String? }
 
     // Everything of the engine is touched on this queue alone. One whose script has no end is left behind with it.

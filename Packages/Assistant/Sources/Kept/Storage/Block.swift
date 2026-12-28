@@ -27,7 +27,9 @@ public nonisolated enum Block: Codable, Equatable, Sendable {
   /// From a newer version.
   case unknown
 
-  private enum Key: String, CodingKey { case type, text, cards, items, unit, ticked, options, memories }
+  private enum Key: String, CodingKey {
+    case type, text, cards, items, unit, ticked, options, memories
+  }
 
   public init(from decoder: any Decoder) throws {
     let box = try decoder.container(keyedBy: Key.self)

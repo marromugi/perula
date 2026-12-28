@@ -1,0 +1,312 @@
+import Kept
+import SwiftUI
+
+/// Draws one piece of an answer, in perula's own look.
+struct BlockView: View {
+  let block: Block
+  /// Whether its choices still stand.
+  let isLive: Bool
+  let open: (String) -> Void
+  let say: (String) -> Void
+  let tick: (Int) -> Void
+  let forget: (String) -> Void
+
+  var body: some View {
+    switch block {
+    case .words(let words): Prose(words: words)
+    case .cards(let cards):
+      sheet {
+        ForEach(cards) { card in
+          if card.id != cards.first?.id { Divider().padding(.leading, 72) }
+          CardRow(card: card, open: open)
+        }
+      }
+    case .times(let times):
+      sheet {
+        ForEach(times.indices, id: \.self) {
+          TimeRow(time: times[$0], isLast: $0 == times.count - 1)
+        }
+      }
+    case .bars(let bars, let unit): Bars(bars: bars, unit: unit)
+    case .check(let items, let ticked):
+      sheet {
+        ForEach(items.indices, id: \.self) { index in
+          if index > 0 { Divider().padding(.leading, 52) }
+          let isTicked = ticked.contains(index)
+          Button {
+            tick(index)
+          } label: {
+            HStack(spacing: 12) {
+              Image(systemName: isTicked ? "checkmark.circle.fill" : "circle").font(.title3)
+                .foregroundStyle(isTicked ? AnyShapeStyle(.green) : AnyShapeStyle(.tertiary))
+                .frame(width: 26)
+              Text(items[index]).foregroundStyle(.primary.opacity(isTicked ? 0.5 : 1))
+                .multilineTextAlignment(.leading)
+              Spacer(minLength: 0)
+            }.padding(.horizontal, 14).frame(minHeight: 48).contentShape(.rect)
+          }.buttonStyle(.plain).accessibilityAddTraits(isTicked ? .isSelected : [])
+        }
+      }.sensoryFeedback(.selection, trigger: ticked)
+    case .choice(let options):
+      Flow(gap: 8) {
+        ForEach(options.indices, id: \.self) { index in
+          Button(options[index]) { say(options[index]) }.buttonStyle(Small())
+            .accessibilityIdentifier("option")
+        }
+      }.disabled(!isLive).opacity(isLive ? 1 : 0.6)
+    case .memories(let memories):
+      sheet {
+        ForEach(memories) { memory in
+          if memory.id != memories.first?.id { Divider().padding(.leading, 52) }
+          MemoryRow(memory: memory) { forget(memory.id) }
+        }
+      }
+    case .unknown:
+      Text(.chatCannotShow).font(.footnote).foregroundStyle(.primary.opacity(0.6))
+    }
+  }
+
+  private func sheet(@ViewBuilder _ rows: () -> some View) -> some View {
+    VStack(alignment: .leading, spacing: 0, content: rows).padding(.vertical, 6).frame(
+      maxWidth: .infinity, alignment: .leading
+    ).background(.surface.opacity(0.72), in: .rect(cornerRadius: 26, style: .continuous))
+  }
+}
+
+/// A card and what was asked to be seen of it. It opens where it stands, unless it was removed since.
+private struct CardRow: View {
+  let card: Block.Shown
+  let open: (String) -> Void
+
+  var body: some View {
+    let behind = Behind(card.id)
+    Button {
+      open(card.id)
+    } label: {
+      HStack(spacing: 12) {
+        face(behind).frame(width: 46, height: 46).clipShape(
+          .rect(cornerRadius: 13, style: .continuous))
+        VStack(alignment: .leading, spacing: 3) {
+          Text(behind?.title ?? (card.name.isEmpty ? String(localized: .entryNameless) : card.name))
+            .font(.headline)
+          if !card.facts.isEmpty {
+            Flow(gap: 4) {
+              ForEach(card.facts.indices, id: \.self) { index in
+                let fact = card.facts[index], said = fact.value.said(as: fact.name)
+                if !said.isEmpty {
+                  HStack(alignment: .firstTextBaseline, spacing: 4) {
+                    Text(Worth.title(fact.name)).foregroundStyle(.primary.opacity(0.55))
+                    Text(said)
+                  }.font(.footnote).padding(.trailing, 8).accessibilityElement(children: .combine)
+                }
+              }
+            }
+          }
+        }.multilineTextAlignment(.leading)
+        Spacer(minLength: 0)
+      }.padding(.horizontal, 14).padding(.vertical, 9).frame(minHeight: 62).contentShape(.rect)
+        .opacity(behind == nil ? 0.55 : 1)
+    }.buttonStyle(Sinking()).disabled(behind == nil).accessibilityElement(children: .combine)
+      .accessibilityIdentifier("card")
+  }
+  @ViewBuilder private func face(_ behind: Behind?) -> some View {
+    if case .kept(let item)? = behind, let picture = Bag.shared.picture(item) {
+      Color.clear.overlay { Image(uiImage: picture).resizable().scaledToFill() }.clipped()
+        .accessibilityHidden(true)
+    } else {
+      ZStack {
+        Color.primary.opacity(0.07)
+        Image(systemName: behind?.symbol ?? "questionmark").font(.body.weight(.medium))
+          .foregroundStyle(.primary.opacity(0.65))
+      }.accessibilityHidden(true)
+    }
+  }
+}
+
+/// What stands behind a card that was shown, by the id it was told with.
+enum Behind {
+  case kept(KeptItem), entry(Entry, Notebook), arrival(Arrival), project(Project), book(Notebook)
+
+  init?(_ card: String) {
+    guard let id = UUID(uuidString: card) else { return nil }
+    let bag = Bag.shared, books = Notebooks.shared
+    // A shop is seen on the thing it was found for.
+    if let item = bag.items.first(where: { item in
+      item.id == id || item.shops.contains { $0.id == id }
+    }) {
+      self = .kept(item)
+    } else if let entry = books.entry(id), let book = books.book(entry.notebook) {
+      self = .entry(entry, book)
+    } else if let arrival = Now.shared.arrivals.first(where: { $0.id == id }) {
+      self = .arrival(arrival)
+    } else if let project = Projects.shared.project(id) {
+      self = .project(project)
+    } else if let book = books.book(id) {
+      self = .book(book)
+    } else {
+      return nil
+    }
+  }
+  /// Its name as it is now. Nothing for a thing with several shops, any of which may have been meant.
+  var title: String? {
+    switch self {
+    case .kept(let item): item.shops.count > 1 ? nil : item.title
+    case .entry(let entry, let book): entry.title(book)
+    case .arrival(let arrival): arrival.title
+    case .project(let project): project.name
+    case .book(let book): book.name
+    }
+  }
+  var symbol: String {
+    switch self {
+    case .kept(let item): item.symbol
+    case .entry(_, let book), .book(let book): book.symbol
+    case .arrival(let arrival): arrival.starts == nil ? "checklist" : "calendar"
+    case .project: "square.grid.2x2"
+    }
+  }
+}
+
+private struct TimeRow: View {
+  let time: Block.Time
+  let isLast: Bool
+  var body: some View {
+    HStack(alignment: .top, spacing: 12) {
+      Text(said).font(.subheadline.weight(.semibold).monospacedDigit())
+        .foregroundStyle(.deepOrange).frame(minWidth: 52, alignment: .trailing)
+      VStack(spacing: 0) {
+        Circle().fill(.primary.opacity(0.35)).frame(width: 8, height: 8).padding(.top, 6)
+        if !isLast { Rectangle().fill(.primary.opacity(0.14)).frame(width: 2) }
+      }.accessibilityHidden(true)
+      VStack(alignment: .leading, spacing: 2) {
+        Text(time.label).fontWeight(.medium)
+        if let note = time.note {
+          Text(note).font(.footnote).foregroundStyle(.primary.opacity(0.66))
+        }
+      }.padding(.bottom, isLast ? 8 : 18)
+      Spacer(minLength: 0)
+    }.padding(.horizontal, 14).padding(.top, 4).fixedSize(horizontal: false, vertical: true)
+      .accessibilityElement(children: .combine)
+  }
+  private var said: String {
+    let parts = time.at.split(separator: ":").compactMap { Int($0) }
+    guard parts.count == 2,
+      let date = Calendar.current.date(
+        bySettingHour: parts[0], minute: parts[1], second: 0, of: .now)
+    else { return time.at }
+    return date.formatted(.dateTime.hour().minute())
+  }
+}
+
+private struct Bars: View {
+  let bars: [Block.Bar]
+  let unit: String?
+  var body: some View {
+    let most = max(bars.map(\.value).max() ?? 0, .leastNonzeroMagnitude)
+    VStack(alignment: .leading, spacing: 14) {
+      ForEach(bars.indices, id: \.self) { index in
+        let bar = bars[index]
+        VStack(alignment: .leading, spacing: 6) {
+          HStack(alignment: .firstTextBaseline) {
+            Text(bar.label).fontWeight(.medium)
+            Spacer(minLength: 8)
+            Text(said(bar.value)).monospacedDigit().foregroundStyle(.primary.opacity(0.75))
+          }.font(.subheadline)
+          Capsule().fill(.primary.opacity(0.08)).frame(height: 8).overlay(alignment: .leading) {
+            GeometryReader { space in
+              Capsule().fill(.orange).frame(width: space.size.width * bar.value / most)
+            }
+          }.accessibilityHidden(true)
+        }.accessibilityElement(children: .combine)
+      }
+    }.padding(16).frame(maxWidth: .infinity, alignment: .leading).background(
+      .surface.opacity(0.72), in: .rect(cornerRadius: 26, style: .continuous))
+  }
+  private func said(_ value: Double) -> String {
+    let number = value.formatted(.number.precision(.fractionLength(0...2)))
+    return unit.map { String(localized: .barAmount(number, $0)) } ?? number
+  }
+}
+
+private struct MemoryRow: View {
+  let memory: Block.Memory
+  let forget: () -> Void
+  var body: some View {
+    // What it says by now. It may have been told anew since.
+    let now = Memories.shared.kept.memories.first { $0.id == memory.id }
+    HStack(alignment: .firstTextBaseline, spacing: 12) {
+      Image(systemName: "brain.head.profile").foregroundStyle(.primary.opacity(0.55)).frame(
+        width: 26
+      ).accessibilityHidden(true)
+      VStack(alignment: .leading, spacing: 2) {
+        if let about = memory.of {
+          Text(.talkAbout(about)).font(.footnote).foregroundStyle(.primary.opacity(0.6))
+        }
+        Text(now?.text ?? memory.text).strikethrough(now == nil).foregroundStyle(
+          .primary.opacity(now == nil ? 0.5 : 1))
+      }.accessibilityElement(children: .combine)
+      Spacer(minLength: 0)
+      if now != nil {
+        Button(.memoryForget, action: forget).font(.subheadline.weight(.semibold)).buttonStyle(
+          .borderless
+        ).tint(.primary.opacity(0.7)).frame(minHeight: 44)
+      } else {
+        Text(.memoryForgotten).font(.footnote).foregroundStyle(.primary.opacity(0.6)).frame(
+          minHeight: 44)
+      }
+    }.padding(.horizontal, 14)
+  }
+}
+
+extension Worth {
+  /// As it is read on a screen. `field` is what holds it.
+  func said(as field: String) -> String {
+    switch self {
+    case .words(let words):
+      if field == "答え" {
+        return words == Arrival.Answer.yes.rawValue
+          ? String(localized: .todoDone) : String(localized: .cardNotDone)
+      }
+      // Only what is nothing but a day or a time.
+      guard words.contains(/^\d{4}-\d{2}-\d{2}(?:T\d{2}:\d{2})?$/), let day = KeptItem.day(words)
+      else { return words }
+      return KeptItem.say(day.date, day.hasTime)
+    case .number(let number): return number.formatted()
+    case .money(let amount, let currency): return Money(amount: amount, currency: currency).said
+    case .flag(let isOn): return isOn ? String(localized: .cardYes) : String(localized: .cardNo)
+    case .list(let all):
+      return all.map { $0.said(as: field) }.filter { !$0.isEmpty }.formatted(.list(type: .and))
+    case .parts(let parts): return parts.sorted { $0.key > $1.key }.map { $1.said(as: $0) }.dotted
+    // Claude's script looks up the name of a card, so that none is left here.
+    case .card, .nothing: return ""
+    }
+  }
+  /// The name of a field of the app's own in the person's language. Any other is as the person has it.
+  static func title(_ field: String) -> String {
+    switch field {
+    case "作った時": String(localized: .cardMade)
+    case "日付": String(localized: .cardDay)
+    case "しまった": String(localized: .cardPutAway)
+    case "分類": String(localized: .cardKind)
+    case "棚": String(localized: .cardShelf)
+    case "リンク": String(localized: .cardLink)
+    case "本文": String(localized: .fieldText)
+    case "要約": String(localized: .cardSummary)
+    case "始まり": String(localized: .cardStarts)
+    case "終わり": String(localized: .cardEnds)
+    case "営業時間": String(localized: .cardHours)
+    case "地域": String(localized: .cardArea)
+    case "駅": String(localized: .cardStation)
+    case "確か": String(localized: .cardSure)
+    case "頼んだ言葉": String(localized: .cardRequest)
+    case "始まる時": String(localized: .cardBegins)
+    case "について": String(localized: .cardAbout)
+    case "答え": String(localized: .cardAnswer)
+    case "答えた時": String(localized: .cardAnswered)
+    case "写真の文字": String(localized: .cardWordsInPicture)
+    case "明細": String(localized: .entryItems)
+    case "分担": String(localized: .entrySplit)
+    default: Filed.title(field)
+    }
+  }
+}

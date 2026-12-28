@@ -6,7 +6,7 @@ import Foundation
 public struct Telling {
   public let cards: [Told]
   public let memories: [Memory]
-  private let spots: [Card.ID: Position]
+  public let spots: Spots
 
   /// One card. What it points to is always told as well.
   public struct Told: Encodable, Equatable {
@@ -20,7 +20,10 @@ public struct Telling {
     public struct Column: Encodable, Equatable { public var name: String, type: String }
   }
   public struct Memory: Encodable, Equatable { public var id: String, about: String, text: String }
-  public init(
+  public init(_ carried: Carried, _ memories: [Remembered.Memory], permits: Permits) {
+    self.init(carried.book.reading(), memories, permits: permits)
+  }
+  init(
     _ book: Book.Reading, _ memories: [Remembered.Memory], permits: Permits,
     in zone: TimeZone = .current
   ) {
@@ -46,13 +49,17 @@ public struct Telling {
         spots[card.id] = Position(latitude: latitude, longitude: longitude)
       }
     }
-    self.spots = spots
+    self.spots = Spots(all: spots)
   }
 
-  /// How far apart two cards are, in metres. Where they are is not told.
-  public func distance(_ one: Card.ID, _ other: Card.ID) -> Int? {
-    guard let one = spots[one], let other = spots[other] else { return nil }
-    return Int(one.distance(to: other).rounded())
+  /// Where the cards are, which is not told. Only how far apart they are can be asked.
+  public nonisolated struct Spots: Sendable {
+    fileprivate let all: [Card.ID: Position]
+    /// In metres.
+    public func distance(_ one: Card.ID, _ other: Card.ID) -> Int? {
+      guard let one = all[one], let other = all[other] else { return nil }
+      return Int(one.distance(to: other).rounded())
+    }
   }
 
   /// What the scripts call a card, which has to be the same as `cards.mjs` has it.
@@ -92,10 +99,12 @@ public struct Telling {
     default: nil
     }
   }
-  private static let fields = [
-    "作った時", "日付", "しまった", "分類", "棚", "リンク", "本文", "メモ", "要約", "始まり", "終わり", "営業時間", "行った",
-    "行ったと言った時", "行った時", "地域", "駅", "確か", "頼んだ言葉", "始まる時", "について", "答え", "答えた時",
-  ] + Filed.names
+  /// Whether and when the person was somewhere is not among them, and neither is where something is.
+  private static let fields =
+    [
+      "作った時", "日付", "しまった", "分類", "棚", "リンク", "本文", "メモ", "要約", "始まり", "終わり", "営業時間", "地域", "駅",
+      "確か", "頼んだ言葉", "始まる時", "について", "答え", "答えた時",
+    ] + Filed.names
 
   private static func made(_ card: Card) -> Date {
     if case .instant(let at) = card["作った時"] { at } else { .distantPast }

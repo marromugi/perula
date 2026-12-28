@@ -19,6 +19,8 @@ extension Permits.Kind {
     switch self {
     case .words: String(localized: .fieldText);
     case .collected: String(localized: .sendingCollected);
+    case .records: String(localized: .sendingRecords);
+    case .todos: String(localized: .sendingTodos);
     case .pictures: String(localized: .sendingPictures);
     case .plans: String(localized: .sendingPlans);
     case .receipts: String(localized: .sendingReceipts)
@@ -28,6 +30,8 @@ extension Permits.Kind {
     switch self {
     case .words: "text.bubble";
     case .collected: "square.grid.2x2";
+    case .records: "book.closed";
+    case .todos: "checklist";
     case .pictures: "photo";
     case .plans: "calendar";
     case .receipts: "person.2"
@@ -39,6 +43,8 @@ extension Permits.Kind {
       String(localized: .sendingWordsNote)
     case .collected:
       String(localized: .sendingCollectedNote)
+    case .records: String(localized: .sendingRecordsNote)
+    case .todos: String(localized: .sendingTodosNote)
     case .pictures: String(localized: .sendingPicturesNote)
     case .plans: String(localized: .sendingPlansNote)
     case .receipts: String(localized: .sendingReceiptsNote)
@@ -99,7 +105,7 @@ struct SendingView: View {
               } set: {
                 sending.set(kind, $0);
                 let isAllowed = $0
-                if ![.plans, .collected, .receipts].contains(kind) {
+                if [.words, .pictures].contains(kind) {
                   Task {
                     if isAllowed { await Bag.shared.lookUp() }
                     await Handing.shared.permitsChanged()
@@ -118,13 +124,7 @@ struct SendingView: View {
   }
   /// Plans go only as far as the calendar is open to perula, which iOS asks about by itself.
   private func isOn(_ kind: Sending.Kind) -> Bool {
-    switch kind {
-    case .words: sending.may(.words) ?? false;
-    case .collected: sending.may(.collected) ?? false;
-    case .pictures: sending.may(.pictures) ?? false;
-    case .plans: sending.may(.plans) ?? true;
-    case .receipts: sending.may(.receipts) ?? false
-    }
+    sending.may(kind) ?? (kind == .plans)
   }
 }
 

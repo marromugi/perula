@@ -2,7 +2,7 @@ import Assistant
 import Cards
 import Foundation
 
-/// What was kept in a file for each kind of thing, brought into one book. Nothing in the app uses it yet.
+/// What was kept in a file for each kind of thing, brought into one book. It is made anew each time.
 public struct Carried: Equatable {
   /// How far the reading of something shared is, and what was read. It is this iPhone's own work, and no one's to see.
   public struct Look: Equatable {

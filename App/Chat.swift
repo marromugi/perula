@@ -14,7 +14,11 @@ import SwiftUI
     var choices: [(words: String, act: () -> Void)] = []
   }
   private(set) var isOpen = false
-  private(set) var isThinking = false
+  private(set) var isThinking = false {
+    didSet { if !isThinking { isLooking = false } }
+  }
+  /// Looks something up after it has begun to answer.
+  private(set) var isLooking = false
   private(set) var place = Still.Place.all
   /// The person took the place away, and talks about everything.
   private(set) var isWide = false
@@ -37,10 +41,12 @@ import SwiftUI
   private var talks: [String: KeptTalk] = [:]
   private var deeds: [String] = []
   @ObservationIgnored private var isLoaded = false
-  /// What the last words found among the things kept, for Claude to be given and to be shown when it can't be asked.
-  private var found: [UUID] = []
+  /// What the last words found here, to be shown when Claude can't be asked.
+  private var found: [Found] = []
   private var waiting: (words: String, key: String)?
   private var work: Task<Void, Never>?
+  /// What the question that is being answered reaches here.
+  private var desk: Desk?
   @ObservationIgnored private var colors: [Int: [UInt32]] = [:]
 
   let bag = Bag.shared, projects = Projects.shared, now = Now.shared, sharing = Sharing.shared,
@@ -99,12 +105,7 @@ import SwiftUI
       } else {
         bag.loose.filter { talks[Self.key(place, projects)]?.numbers[$0.id] != nil }
       }
-    default:
-      // Those told of before in this talk stay in it, so that "move it" still means something.
-      bag.items.filter { found.contains($0.id) }
-        + bag.items.filter {
-          !found.contains($0.id) && $0.filed != nil && talk.numbers[$0.id] != nil
-        } + bag.loose.filter { !found.contains($0.id) }
+    default: []
     }
   }
   /// What the place is called on the tag by the field. Nothing for the whole.
@@ -140,42 +141,23 @@ import SwiftUI
       bag.items.first { $0.id == found.key }
     }
   }
-  private func thing(_ item: KeptItem) -> CollectedThing {
-    if talk.numbers[item.id] == nil { talk.numbers[item.id] = (talk.numbers.values.max() ?? 0) + 1 }
-    return CollectedThing(
-      id: talk.numbers[item.id] ?? 0, name: item.title, kind: item.filed?.kind ?? item.sort,
-      group: item.filed.map { isWide || place == .all ? projects.project($0.project)?.name : nil }
-        ?? item.group,
-      facts: item.told, hasPicture: !item.pictures.isEmpty,
-      hasPlace: item.shops.contains { $0.center != nil }, hasPage: item.link != nil)
-  }
-  private var surroundings: String {
-    let others = projects.all.prefix(8).map { "「\($0.name)」(\(projects.items($0.id).count) 件)" }
-      .joined(separator: "、")
-    var words: String
-    switch isWide ? .all : place {
-    case .project(let id), .deeds(let id):
-      words = "「\(projects.project(id)?.name ?? "")」という、ひとつのことのために集めたもの"
-    case .kind(let id, let kind):
-      words = "「\(projects.project(id)?.name ?? "")」のために集めたもののうち、「\(kind)」"
-    case .item: words = "ためたもの 1 つ" + (project.map { "(「\($0.name)」のためのもの)" } ?? "")
-    case .shelf(let name):
-      words =
-        "ためたもののうち、「\(name)」のまとまり。ほかのまとまり: \(bag.groups.filter { $0.name != name }.map(\.name).joined(separator: "、"))"
-    default:
-      words =
-        "最初の画面。ここにあるのは、気になってためたもの"
-        + (others.isEmpty ? "" : "。ほかに、別の所で集めているもの: \(others)。その中身は、話した言葉に合うものだけを下に入れてある")
-        + "。予定、頼みごと、ノートの記録は、iPhone が別に探して画面に出す"
-    }
-    if let day = project?.day { words += "。その日は \(KeptItem.say(day, false))" }
-    let goals = projects.all.filter { $0.id != project?.id }.prefix(8).map { "「\($0.name)」" }
-      .joined()
-    let isInside = items(at: isWide ? .all : place).contains { $0.filed != nil }
-    // The contract holds 600.
-    return String(words.prefix(420))
-      + (goals.isEmpty ? "" : "。move で移せる所(to にこの名前をそのまま書く): \(String(goals.prefix(120)))")
-      + (isInside ? "。どこにも入れず出す時の to は「\(Bag.outside)」" : "")
+  /// Where the person stands, for the agent, by what it calls the cards there.
+  private func surroundings(_ telling: Telling) -> String {
+    func called(_ id: UUID) -> String { telling.shortID(of: id.uuidString).map { "(\($0))" } ?? "" }
+    let words =
+      switch isWide ? .all : place {
+      case .project(let id), .deeds(let id):
+        "ノート「\(projects.project(id)?.name ?? "")」\(called(id))を開いている"
+      case .kind(let id, let kind):
+        "ノート「\(projects.project(id)?.name ?? "")」\(called(id))の中の、分類が「\(kind)」のものを開いている"
+      case .item(let id): "カード「\(tag(.item(id)) ?? "")」\(called(id))を開いている"
+      case .shelf(let name):
+        "ノートに入っていないもののうち、「\(name)」のまとまりを開いている。その中のカード: "
+          + items(at: place).prefix(40).compactMap { telling.shortID(of: $0.id.uuidString) }
+          .joined(separator: " ")
+      default: "最初の画面"
+      }
+    return "\(Telling.unseen(Sending.shared.permits))\n\(words)"
   }
 
   // MARK: Talking
@@ -364,25 +346,29 @@ import SwiftUI
       add(.said(said, about: about))
       isThinking = true
     }
-    var words = about.map { "「\($0)」について: \(said)" } ?? said
+    var words = KeptTalk.asked(said, about: about)
     if !deeds.isEmpty { words = "[App: \(deeds.joined(separator: "。"))]\n\(words)" }
     (deeds, about, from) = ([], nil, nil)
-    if receipt != nil {
-      found = []
-    } else if isWide || self.place == .all {
-      let all = Finder.find(said)
-      found = Array(all.compactMap { if case .kept(let id) = $0 { id } else { nil } }.prefix(30))
-      let own = Array(all.filter { if case .kept = $0 { false } else { true } }.prefix(6))
-      if !own.isEmpty, Finder.isAsking(said) { withAnimation(.smooth) { add(.found(own)) } }
-    } else {
-      found = []
-    }
+    found = receipt == nil && (isWide || self.place == .all) ? Finder.find(said) : []
+    // What the agent isn't told of, the iPhone shows by itself.
+    let own = Array(found.filter { !isTold($0) }.prefix(6))
+    if !own.isEmpty, Finder.isAsking(said) { withAnimation(.smooth) { add(.found(own)) } }
     waiting = (words, key)
     guard unasked.isEmpty else { isAsking = true; return }
     send()
   }
+  private func isTold(_ found: Found) -> Bool {
+    switch found {
+    case .kept: true
+    case .arrival: Sending.shared.may(.todos) == true
+    case .entry: Sending.shared.may(.records) == true
+    case .event: false
+    }
+  }
   /// The kinds still to be asked about.
-  var unasked: [Sending.Kind] { Sending.shared.permits.unasked(needed) }
+  var unasked: [Sending.Kind] {
+    Sending.shared.permits.unasked(needed + (receipt == nil ? Permits.ofTalkIfAllowed : []))
+  }
   private var needed: [Sending.Kind] { Permits.ofTalk(isReceipt: receipt != nil) }
   func allowed() { isAsking = false; send() }
 
@@ -398,18 +384,29 @@ import SwiftUI
       return fail(String(localized: .chatNeedsSignIn), String(localized: .chatNeedsSignInNote))
     }
     if receipt != nil { return makeTool(words, key, reader) }
-    let things = items(at: isWide ? .all : place).prefix(100).map(thing), about = surroundings,
-      before = talk.earlier.map { ($0.said, $0.answer) }, pressed = tool?.pressed
+    let desk = Desk(Sending.shared.permits) { [weak self] in
+      self?.isLooking = true
+    } show: { [weak self] in
+      self?.show($0, key)
+    }
+    self.desk = desk
+    let about = surroundings(desk.telling), earlier = talk.answered(fill)
     work = Task {
       do throws(SharedRefusal) {
-        try await reader.talk(
-          words, about: about, things: things, earlier: before, pressed: pressed,
-          voice: Speaking.shared.choice.voice
-        ) { step in
+        guard let overview = await desk.overview() else { throw .failed }
+        let question = Question(
+          said: words, about: about, overview: overview, earlier: earlier,
+          voice: Speaking.shared.choice.voice)
+        try await reader.answer(question, with: desk) { more in
           // A talk left while it was being answered hears no more of it.
           guard !Task.isCancelled, key == self.key else { return }
-          hear(step, words)
+          hear(more)
         }
+        guard !Task.isCancelled, key == self.key else { return }
+        withAnimation(.smooth) {
+          isThinking = false; confess()
+        }
+        write()
       } catch {
         guard !Task.isCancelled, key == self.key else { return }
         refused(error)
@@ -424,41 +421,64 @@ import SwiftUI
     case .failed: fail(String(localized: .chatFailed), String(localized: .chatFailedNote))
     }
   }
-  private func hear(_ step: TalkStep, _ said: String) {
-    if case .end(let answer) = step {
-      talk.earlier = Array((talk.earlier + [.init(said: said, answer: answer)]).suffix(12))
-      withAnimation(.smooth) { isThinking = false }
-      write()
-      return
-    }
+  private func hear(_ more: String) {
     withAnimation(.spring(duration: 0.55, bounce: 0.12)) {
-      var bits: [Bit] = []
-      if case .answer(let already)? = talk.messages.last?.kind {
-        bits = already
-      } else {
-        add(.answer([]))
-      }
-      if case .drawing? = bits.last {
-        switch step {
-        case .piece, .tool, .lost: bits.removeLast();
-        default: break
-        }
-      }
-      switch step {
-      case .words(let more):
+      isLooking = false
+      answer { bits in
         if case .words(let words)? = bits.last {
           bits[bits.count - 1] = .words(words + more)
         } else {
           bits.append(.words(more))
         }
-      case .drawing: bits.append(.drawing)
-      case .piece(let piece): bits.append(.piece(piece)); (spots, colors) = ([:], [:])
-      case .tool(let made, let data): bits.append(.tool(Tool(made: made, data: data)))
-      case .lost: bits.append(.lost)
-      case .end: break
       }
-      talk.messages[talk.messages.count - 1].kind = .answer(bits)
     }
+  }
+  private func show(_ blocks: [Block], _ key: String) {
+    guard key == self.key else { return }
+    withAnimation(.spring(duration: 0.55, bounce: 0.12)) {
+      answer { $0 += blocks.map(Bit.block) }
+    }
+  }
+  /// Goes on with the answer, or begins it.
+  private func answer(_ change: (inout [Bit]) -> Void) {
+    var bits: [Bit] = []
+    if case .answer(let already)? = talk.messages.last?.kind {
+      bits = already
+    } else {
+      add(.answer([]))
+    }
+    change(&bits)
+    talk.messages[talk.messages.count - 1].kind = .answer(bits)
+  }
+  /// Says what was remembered and forgotten where Claude did not, however the answer ended.
+  private func confess() {
+    guard let desk else { return }
+    self.desk = nil
+    let untold = desk.untold(), gone = desk.forgotten()
+    if !untold.isEmpty { answer { $0.append(.block(.memories(untold))) } }
+    if !gone.isEmpty { didForget(gone) }
+  }
+  private func didForget(_ gone: [Remembered.Memory]) {
+    did(String(localized: .memoryForgot), note: gone.map(\.text).joined(separator: "\n")) {
+      Memories.shared.change { $0.restore(gone) }
+    }
+  }
+  /// The person's own word on a memory they are shown.
+  func forget(_ id: String) {
+    let gone = Memories.shared.kept.memories.filter { $0.id == id }
+    guard !gone.isEmpty else { return }
+    Memories.shared.change { $0.memories.removeAll { $0.id == id } }
+    didForget(gone)
+  }
+  func tick(_ message: Int, _ bit: Int, _ item: Int) {
+    guard let index = talk.messages.firstIndex(where: { $0.id == message }),
+      case .answer(var bits) = talk.messages[index].kind, bits.indices.contains(bit),
+      case .block(.check(let items, var ticked)) = bits[bit]
+    else { return }
+    if ticked.remove(item) == nil { ticked.insert(item) }
+    bits[bit] = .block(.check(items, ticked: ticked))
+    talk.messages[index].kind = .answer(bits)
+    write()
   }
   private func add(_ kind: Message.Kind) {
     talk.messages.append(Message(id: (talk.messages.last?.id ?? 0) + 1, kind: kind))
@@ -467,8 +487,9 @@ import SwiftUI
   }
   private func fail(_ words: String, _ note: String) {
     withAnimation(.spring(duration: 0.6)) {
-      settle(); isThinking = false; add(.note(words, note));
-      if !found.isEmpty { add(.found(found.prefix(6).map(Found.kept))) }
+      settle(); isThinking = false; confess(); add(.note(words, note));
+      let left = found.filter(isTold).prefix(6)
+      if !left.isEmpty { add(.found(Array(left))) }
     }
     write()
   }
@@ -483,6 +504,7 @@ import SwiftUI
   func stop() {
     work?.cancel()
     settle()
+    confess()
     (work, isThinking, isAsking, waiting) = (nil, false, false, nil)
   }
   func close() {
@@ -560,6 +582,10 @@ import SwiftUI
         false
       }
     }?.id
+  }
+  /// The last answer, whose choices still stand.
+  var latest: Int? {
+    messages.last { if case .answer = $0.kind { true } else { false } }?.id
   }
   private var piece: TalkPiece? {
     guard

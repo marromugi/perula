@@ -96,7 +96,8 @@ struct TurnsTests {
   @Test func tellsClaudeWhyThePiecesCouldNotBeShown() async throws {
     work.refusals = ["無いカード"]
     await server.line(
-      "takeTurn", .events([Self.show("a"), Self.end("1")]), .events([Self.show("b"), Self.end("2")])
+      "takeTurn", .events([Self.show("a"), Self.end("1")]),
+      .events([Self.show("b"), Self.end("2")])
     )
     _ = try await answer()
     let steps = try #require(try await bodies()[1]["steps"] as? [[String: Any]])
@@ -134,7 +135,8 @@ struct TurnsTests {
     (401, "signedOut", SharedRefusal.signedOut), (429, "dailyLimit", .dailyLimit),
     (400, "invalid", .failed), (500, "broken", .failed),
   ])
-  func saysWhyThereIsNoAnswer(_ status: Int, _ code: String, _ refusal: SharedRefusal) async throws {
+  func saysWhyThereIsNoAnswer(_ status: Int, _ code: String, _ refusal: SharedRefusal) async throws
+  {
     await server.line("takeTurn", .json(status, Said.problem(code)))
     await #expect(throws: refusal) { try await answer() }
     #expect(await server.requests.count == 1)

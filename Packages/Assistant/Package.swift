@@ -39,7 +39,7 @@ let package = Package(
         .product(name: "Crypto", package: "swift-crypto", condition: .when(platforms: [.linux]))
       ], swiftSettings: concurrency),
     .testTarget(name: "TogetherTests", dependencies: ["Together"], swiftSettings: concurrency),
-    // Everything the person keeps, in one form. Nothing in the app uses it yet.
+    // Everything the person keeps, in one form. The agent is told it so.
     .target(name: "Cards", dependencies: ["Together"], swiftSettings: concurrency),
     .testTarget(
       name: "CardsTests", dependencies: ["Cards", "Together"], swiftSettings: concurrency),

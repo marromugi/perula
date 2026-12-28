@@ -99,7 +99,8 @@ import XCTest
     add(shot)
   }
   private func voices() throws -> [[String: String]] {
-    try server.sent(to: "/v1/talks").map {
+    // It is tried in one place, and talked with in another.
+    try (server.sent(to: "/v1/talks") + server.sent(to: "/v1/turns")).map {
       let sent = try XCTUnwrap(JSONSerialization.jsonObject(with: $0) as? [String: Any])
       return try XCTUnwrap(sent["voice"] as? [String: String])
     }
@@ -110,6 +111,9 @@ import XCTest
       events: [
         #"{"type":"words","words":"\#(text)"}"#, #"{"type":"end","answer":"\#(text)"}"#,
       ])
+    server.give(
+      "/v1/turns",
+      events: [#"{"type":"words","words":"\#(text)"}"#, #"{"type":"end","made":"[]"}"#])
   }
 
   func testPicksAndWritesInJapanese() throws { try pickAndWrite(Self.ja) }
