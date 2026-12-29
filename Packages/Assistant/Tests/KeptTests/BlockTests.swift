@@ -31,6 +31,11 @@ struct BlockTests {
       #"{"type":"bars","items":[{"label":"宿","value":0}]}"#,
       .bars([.init(label: "宿", value: 0)], unit: nil)
     ),
+    (
+      #"{"type":"map","stops":[{"id":"A","name":"駅"}],"by":"walk"}"#,
+      .map([.init(id: "A", name: "駅")], by: .walk)
+    ),
+    (#"{"type":"map","stops":[]}"#, .map([], by: nil)),
     (#"{"type":"check","items":["傘"]}"#, .check(["傘"], ticked: [])),
     (#"{"type":"check","items":["傘","本"],"ticked":[1]}"#, .check(["傘", "本"], ticked: [1])),
     (#"{"type":"choice","options":["a","b"]}"#, .choice(["a", "b"])),
@@ -47,7 +52,8 @@ struct BlockTests {
 
   /// A talk with a piece this version doesn't know can still be opened.
   @Test func readsANewerPieceAsOneItDoesNotKnow() throws {
-    let block = try JSONDecoder().decode(Block.self, from: Data(#"{"type":"map","at":1}"#.utf8))
+    let block = try JSONDecoder().decode(
+      Block.self, from: Data(#"{"type":"hologram","at":1}"#.utf8))
     #expect(block == .unknown && block.told.isEmpty)
     #expect(try JSONDecoder().decode(Block.self, from: JSONEncoder().encode(block)) == .unknown)
   }
@@ -82,7 +88,8 @@ struct BlockTests {
     #expect(
       told == [
         "ここ", "[見せたカード: 麺屋]", "[見せた流れ: 9:05 出発、10:00 着く]", "[見せた量: 宿 12.5円]", "[見せた量: 宿 0]",
-        "[見せた一覧: 傘]", "[見せた一覧: 傘、本(済み)]", "[選んでもらうもの: a、b]", "[見せた、覚えていること: x、y]",
+        "[見せた地図(歩きで回る順): 駅]", "[見せた地図: ]", "[見せた一覧: 傘]", "[見せた一覧: 傘、本(済み)]", "[選んでもらうもの: a、b]",
+        "[見せた、覚えていること: x、y]",
       ])
   }
 
@@ -120,5 +127,23 @@ struct BlockTests {
         .parts(["名前": .words("ラーメン"), "額": .number(980)]), .card("A"),
         .parts(["カード": .nothing]),
       ])
+  }
+
+  @Test func tellsWhichPlacesWereOnTheMap() throws {
+    let stops = [Block.Stop(id: "A", name: "駅"), .init(id: "B", name: "ホール")]
+    #expect(Block.map(stops, by: nil).told == "[見せた地図: 駅、ホール]")
+    #expect(Block.map(stops, by: .transit).told == "[見せた地図(電車やバスで回る順): 駅、ホール]")
+    // A way from a newer version is no reason to lose the map.
+    let newer = #"{"type":"map","stops":[{"id":"A","name":"駅"}],"by":"boat"}"#
+    #expect(
+      try JSONDecoder().decode(Block.self, from: Data(newer.utf8)) == .map([stops[0]], by: nil))
+  }
+  @Test func goesThroughAllOfThemInOrder() {
+    let all = [1.5, 2, 3].map { Position(latitude: 35, longitude: $0) }
+    #expect(
+      Block.Way.car.page(through: all)?.absoluteString
+        == "https://maps.apple.com/directions?source=35.0,1.5&waypoint=35.0,2.0&destination=35.0,3.0&mode=driving"
+    )
+    #expect(Block.Way.walk.page(through: [all[0]]) == nil)
   }
 }

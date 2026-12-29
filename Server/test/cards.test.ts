@@ -759,6 +759,45 @@ describe("showing", () => {
     });
   });
 
+  describe("on a map", () => {
+    const placed = (...blocks: unknown[]) =>
+      openWith(
+        {
+          cards: [
+            ...WORLD.cards,
+            { id: "DINNER", kind: "予定", name: "夕飯", fields: { について: { カード: "SOBA" } } },
+          ],
+        },
+        (one, other) => (one === other && ["SOBA", "SHOW"].includes(one) ? 0 : undefined),
+      ).show({ blocks });
+    it("puts the cards in the order given, and a plan where what it is about is", () => {
+      expect(
+        placed({ type: "map", ids: ["c5", "c11"], by: "walk" }, { type: "map", ids: ["c4"] }),
+      ).toEqual({
+        blocks: [
+          {
+            type: "map",
+            stops: [
+              { id: "SHOW", name: "ガラス展" },
+              { id: "SOBA", name: "そば処いろは" },
+            ],
+            by: "walk",
+          },
+          { type: "map", stops: [{ id: "SOBA", name: "そば処いろは" }] },
+        ],
+      });
+    });
+    it.each([
+      ["a card without a place", { ids: ["c4", "c6"] }, "c6 は場所の分からない"],
+      ["a card that isn't there", { ids: ["c99"] }, "c99"],
+      ["no cards", { ids: [] }, "形が違います"],
+      ["eleven", { ids: Array.from({ length: 11 }, () => "c4") }, "形が違います"],
+      ["a way it does not know", { ids: ["c4"], by: "boat" }, "形が違います"],
+    ])("says why it can't show %s", (_, map, why) => {
+      expect(placed({ type: "map", ...map })).toEqual({ failed: expect.stringContaining(why) });
+    });
+  });
+
   it.each([undefined, null, {}, { blocks: "x" }, { blocks: [null] }])("survives %j", (input) => {
     expect(open(WORLD).show(input)).toEqual({ failed: expect.any(String) });
   });

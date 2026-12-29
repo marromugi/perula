@@ -75,6 +75,7 @@ struct BlockView<Changed: View>: View {
           }
         }
       }.disabled(isBusy)
+    case .map(let stops, let way): StopsMap(stops: stops, way: way)
     case .changes(let changes): sheet { change(changes) }.disabled(isBusy)
     case .unknown:
       Text(.chatCannotShow).font(.footnote).foregroundStyle(.primary.opacity(0.6))

@@ -528,6 +528,23 @@ export function open(given, distanceOf) {
     check: ({ items }) => list(items, isWords) && { items },
     choice: ({ options }) =>
       list(options, isWords) && options.length > 1 && options.length <= 6 && { options },
+    map({ ids, by }) {
+      if (!list(ids, isWords) || ids.length > 10) return false;
+      if (by !== undefined && !["walk", "car", "transit"].includes(by)) return false;
+      const isSomewhere = ({ id }) => distanceOf(long.get(id), long.get(id)) !== undefined;
+      return {
+        stops: ids.map((id) => {
+          const card = get(id);
+          // A plan is where what it is about is.
+          const about = byId.get(card.fields.について?.カード);
+          const there =
+            [card, about].find((one) => one && long.has(one.id) && isSomewhere(one)) ??
+            no(`${id} は場所の分からないカードなので、地図に出せません`);
+          return { id: long.get(there.id), name: there.name ?? "" };
+        }),
+        ...(by && { by }),
+      };
+    },
     memories: ({ ids }) =>
       list(ids, isWords) && {
         memories: ids.map((id) => {
