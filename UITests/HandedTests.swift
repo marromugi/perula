@@ -81,6 +81,11 @@ import XCTest
     _ = button.wait(for: \.isHittable, toEqual: true, timeout: 3)
     button.tap()
   }
+  /// What was handed over is told of in one line, which opens.
+  private func openLine() {
+    let line = app.buttons["handed line"].firstMatch
+    if line.exists { line.tap() }
+  }
   private func shot(_ name: String) {
     let shot = XCTAttachment(screenshot: app.screenshot())
     (shot.name, shot.lifetime) = (name, .keepAlways)
@@ -224,6 +229,7 @@ import XCTest
     func isKept(in book: String, _ name: String) {
       shows(say("\(book)ノートに残したよ", "Added to \(book)"))
       shot("\(language)-\(name)")
+      openLine()
       press(say("わかった", "Got It"))
     }
     func isDropped(_ name: String) {
@@ -301,6 +307,7 @@ import XCTest
     hand()
     // Two of the three are the same receipt as the first.
     shows("会計ノートに残したよ", 30)
+    openLine()
     press("わかった")
     shows("さっきのと同じレシート", 30)
     press("同じ。残さない")
@@ -336,7 +343,7 @@ import XCTest
     XCTAssertTrue(yes.waitForNonExistence(timeout: 10))
     XCTAssertNotEqual(app.state, .runningForeground)
     app.activate()
-    press("ためたものを見る")
+    press("ポケット")
     // What comes up from below moves until it is there.
     sleep(2)
     any("会計").tap()
@@ -415,14 +422,18 @@ import XCTest
     XCTAssertTrue(any("預かったよ").waitForNonExistence(timeout: 15))
     shows("会計ノートに残したよ", 30)
     let kept = try notebookPictures()
+    openLine()
     press("取り消す")
     sleep(1)
     XCTAssertEqual(try notebookPictures(), kept - 1, "the picture stays behind")
+    // The way to the settings is longer than an answer usually takes.
+    server.delay = 40
     hand()
     press("取り消す")
     hand()
     shows("預かったよ")
-    app.buttons["メニュー"].firstMatch.tap()
+    press("ポケット")
+    press("メニュー")
     press("Claude に送るもの")
     let pictures = app.switches.matching(NSPredicate(format: "label CONTAINS '写真'")).firstMatch
     XCTAssertTrue(pictures.waitForExistence(timeout: 5))
@@ -430,8 +441,10 @@ import XCTest
     sleep(1)
     XCTAssertEqual(pictures.value as? String, "0")
     app.buttons.matching(NSPredicate(format: "label IN {'もどる', '閉じる'}")).firstMatch.tap()
+    press("しまう")
+    openLine()
     shows("送っていないので、まだ読めていません")
-    sleep(20)
+    sleep(40)
     XCTAssertFalse(any("会計ノートに残したよ").exists)
     XCTAssertFalse(any("同じレシート").exists)
     shows("送っていないので、まだ読めていません")
@@ -444,6 +457,7 @@ import XCTest
     hand()
     letNotify()
     shows("会計ノートに残したよ")
+    openLine()
     press("わかった")
     reads("write", "900 JPY")
     hand()
@@ -456,7 +470,7 @@ import XCTest
     XCTAssertTrue(any("この写真、どうする？").waitForNonExistence(timeout: 5))
     app.terminate()
     reopen()
-    press("ためたものを見る")
+    press("ポケット")
     // What comes up from below moves until it is there.
     sleep(2)
     app.buttons.matching(NSPredicate(format: "label BEGINSWITH '気になったもの'")).firstMatch.tap()
@@ -465,7 +479,7 @@ import XCTest
     shot("ja-copied")
     app.terminate()
     reopen()
-    press("ためたものを見る")
+    press("ポケット")
     sleep(2)
     any("会計").tap()
     shows("ビストロ ハル")
@@ -502,7 +516,7 @@ import XCTest
     try begin(on: folder)
     reads("write")
     server.delay = 5
-    press("ためたものを見る")
+    press("ポケット")
     // What comes up from below moves until it is there.
     sleep(2)
     app.buttons.matching(NSPredicate(format: "label BEGINSWITH '気になったもの'")).firstMatch.tap()
