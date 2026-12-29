@@ -42,7 +42,9 @@ import XCTest
     XCTAssertTrue(any(words).waitForExistence(timeout: time), words)
   }
   private func press(_ words: String) {
-    let button = app.buttons.matching(NSPredicate(format: "label CONTAINS %@ OR value CONTAINS %@", words, words)).firstMatch
+    let button = app.buttons.matching(
+      NSPredicate(format: "label CONTAINS %@ OR value CONTAINS %@", words, words)
+    ).firstMatch
     XCTAssertTrue(button.waitForExistence(timeout: 10), words)
     // A menu still opening closes when swiped.
     _ = button.wait(for: \.isHittable, toEqual: true, timeout: 5)
