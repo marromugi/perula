@@ -169,7 +169,7 @@ struct PocketCell: View {
         HStack(spacing: 3) {
           Image(systemName: look.icon.symbol).font(.title2).foregroundStyle(look.ink)
           Spacer(minLength: 8)
-          ForEach(people.prefix(2), id: \.self) { Initial(name: $0) }
+          ForEach(people.prefix(2), id: \.self) { Initial(name: $0, size: 24) }
           if people.count > 2 {
             Text(verbatim: "+\(people.count - 2)").font(.caption2.weight(.semibold))
           }
@@ -183,17 +183,6 @@ struct PocketCell: View {
     }
     .buttonStyle(Sinks()).accessibilityElement(children: .ignore)
     .accessibilityLabel(pocket.name).accessibilityValue(note).accessibilityAddTraits(.isButton)
-  }
-}
-
-/// A person, by the first letter of their name.
-private struct Initial: View {
-  let name: String
-  var body: some View {
-    let sum = name.unicodeScalars.reduce(0) { ($0 + Int($1.value)) % Person.hues.count }
-    Text(name.prefix(1)).font(.caption2.weight(.bold)).foregroundStyle(.white)
-      .frame(minWidth: 24, minHeight: 24)
-      .background(Person.hues[sum][1], in: .circle)
   }
 }
 
