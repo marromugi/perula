@@ -418,7 +418,10 @@ import XCTest
       let board = XCUIApplication(bundleIdentifier: "com.apple.springboard")
       // The calendar, and then the notice an hour before. Each asks once on a simulator.
       let calendar = board.buttons["kTCCServiceCalendar-allow-button"].firstMatch
-      if calendar.waitForExistence(timeout: 4) {
+      // A new simulator can take a good ten seconds to ask, and one that was asked goes on at once.
+      let end = Date.now.addingTimeInterval(60)
+      while !calendar.waitForExistence(timeout: 1), !any(done).exists, .now < end {}
+      if calendar.exists {
         calendar.tap()
         XCTAssertTrue(calendar.waitForNonExistence(timeout: 5))
       }
