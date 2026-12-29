@@ -36,8 +36,7 @@ import SwiftUI
   /// Reads which calendars there are by now.
   func look() {
     load()
-    let status = EKEventStore.authorizationStatus(for: .event)
-    (isAllowed, isAsked) = (status == .fullAccess, status != .notDetermined)
+    (isAllowed, isAsked) = (access == true, access != nil)
     let found = isAllowed ? store.calendars(for: .event) : []
     all = found.map(\.name).sorted { ($0.account, $0.title) < ($1.account, $1.title) }
     let takes = Set(found.filter(\.allowsContentModifications).map(\.calendarIdentifier))
@@ -50,8 +49,15 @@ import SwiftUI
     }
   }
   func ask() async {
-    _ = try? await store.requestFullAccessToEvents()
+    said = (try? await store.requestFullAccessToEvents()) ?? false
     look()
+  }
+  /// What the person last told iOS here. Its own word can stay at "never asked" until the app is opened anew.
+  @ObservationIgnored private var said: Bool?
+  /// Nothing before iOS has asked.
+  private var access: Bool? {
+    let status = EKEventStore.authorizationStatus(for: .event)
+    return status == .notDetermined ? said : status == .fullAccess
   }
 
   /// Nothing while the iPhone's own takes the new plans.

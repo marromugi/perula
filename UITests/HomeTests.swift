@@ -71,6 +71,8 @@ import XCTest
 
   /// Every sheet the menu opens, with nothing kept, in both languages.
   func testOpensEverySheet() throws {
+    // The names of the calendars are in the language of whoever made them.
+    app.resetAuthorizationStatus(for: .calendar)
     for (language, menu, sheets, closing) in [
       (
         "ja", "メニュー",
