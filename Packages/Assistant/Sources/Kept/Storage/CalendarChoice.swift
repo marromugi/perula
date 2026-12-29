@@ -1,4 +1,4 @@
-/// Which of the iPhone's calendars are looked at, and which one takes the new plans.
+/// `calendars.json`: which of the iPhone's calendars are looked at, and which one takes the new plans.
 public nonisolated struct CalendarChoice: Codable, Equatable, Sendable {
   public struct Name: Codable, Hashable, Identifiable, Sendable {
     public var id: String
@@ -26,8 +26,15 @@ public nonisolated struct CalendarChoice: Codable, Equatable, Sendable {
     Set(hidden.flatMap { Self.matches($0, all) }.map(\.id)).subtracting([target].compactMap(\.self))
   }
   public mutating func show(_ name: Name, _ isShown: Bool, among all: [Name]) {
-    hidden.removeAll { Self.matches($0, all).contains(name) }
+    update(among: all)
+    hidden.removeAll { $0.id == name.id }
     if !isShown { hidden.append(name) }
+  }
+  /// Writes down what each is called now, as that is all it can be known by once its id changes.
+  public mutating func update(among all: [Name]) {
+    let ids = hiddenIDs(among: all, target: nil)
+    hidden = hidden.filter { Self.matches($0, all).isEmpty } + all.filter { ids.contains($0.id) }
+    if let found = target(among: all) { target = found }
   }
 
   /// A full sync gives calendars new ids, so one whose id is gone is known by its names.

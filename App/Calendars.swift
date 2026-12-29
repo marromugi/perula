@@ -5,25 +5,37 @@ import SwiftUI
 /// What the person chose of the calendars of this iPhone.
 @Observable final class Calendars {
   static let shared = Calendars()
-  private static let key = "calendars"
-  private var choice: CalendarChoice
+  private var choice = CalendarChoice()
+  /// False while the file can't be read, as before the first unlock after a restart. Then no calendar is looked at, as it
+  /// is not known which ones the person hid, and nothing may be written over it.
+  @ObservationIgnored private var isLoaded = false
   private(set) var isAllowed = false
   private(set) var isAsked = false
   private(set) var all: [CalendarChoice.Name] = []
   private(set) var writable: [CalendarChoice.Name] = []
   private(set) var own: CalendarChoice.Name?
+  /// What could not be done, for the person to read.
+  var trouble: String?
   @ObservationIgnored private let store = EKEventStore()
 
-  init() {
-    choice =
-      UserDefaults.standard.data(forKey: Self.key).flatMap {
-        try? JSONDecoder().decode(CalendarChoice.self, from: $0)
-      } ?? CalendarChoice()
-    look()
+  init() { look() }
+
+  private func load() {
+    guard !isLoaded else { return }
+    guard FileManager.default.fileExists(atPath: file("calendars").path) else {
+      isLoaded = true; return
+    }
+    guard let data = try? Data(contentsOf: file("calendars")) else { return }
+    do { choice = try JSONDecoder().decode(CalendarChoice.self, from: data) } catch {
+      setAside("calendars")
+      trouble = String(localized: .calendarsNotLoaded)
+    }
+    isLoaded = true
   }
 
   /// Reads which calendars there are by now.
   func look() {
+    load()
     let status = EKEventStore.authorizationStatus(for: .event)
     (isAllowed, isAsked) = (status == .fullAccess, status != .notDetermined)
     let found = isAllowed ? store.calendars(for: .event) : []
@@ -31,6 +43,11 @@ import SwiftUI
     let takes = Set(found.filter(\.allowsContentModifications).map(\.calendarIdentifier))
     writable = all.filter { takes.contains($0.id) }
     own = isAllowed ? store.defaultCalendarForNewEvents?.name : nil
+    if isLoaded, isAllowed {
+      var now = choice
+      now.update(among: all)
+      if now != choice { choice = now; keep() }
+    }
   }
   func ask() async {
     _ = try? await store.requestFullAccessToEvents()
@@ -52,11 +69,14 @@ import SwiftUI
   }
   private var hiddenIDs: Set<String> { choice.hiddenIDs(among: all, target: taking) }
 
-  // A screen asks for the plans while it is drawn, so nothing that is watched may be written from here on.
+  // A screen asks for the plans while it is drawn, so nothing that is watched may be written from here on, but for the
+  // one time that the file can be read at last.
 
   /// As the calendars are now, which may be other ones than when they were last listed.
   func currentHiddenIDs() -> Set<String> {
+    load()
     let all = store.calendars(for: .event)
+    guard isLoaded else { return Set(all.map(\.calendarIdentifier)) }
     return choice.hiddenIDs(
       among: all.map(\.name), target: taking(in: store)?.calendarIdentifier)
   }
@@ -71,6 +91,7 @@ import SwiftUI
   }
   /// The one that takes a new plan, as `store` has it.
   func taking(in store: EKEventStore) -> EKCalendar? {
+    load()
     let writable = store.calendars(for: .event).filter(\.allowsContentModifications)
     return choice.target(among: writable.map(\.name)).flatMap { chosen in
       writable.first { $0.calendarIdentifier == chosen.id }
@@ -78,9 +99,8 @@ import SwiftUI
   }
 
   private func keep() {
-    do { UserDefaults.standard.set(try JSONEncoder().encode(choice), forKey: Self.key) } catch {
-      preconditionFailure("words can always be written: \(error)")
-    }
+    guard isLoaded else { return }
+    save(choice, "calendars")
   }
 }
 

@@ -140,7 +140,12 @@ struct Picture: Equatable {
   /// A plan moved in the calendar app takes its notice along, and one deleted there takes it away.
   private func follow() {
     guard EKEventStore.authorizationStatus(for: .event) == .fullAccess else { gone = []; return }
-    gone = Set(arrivals.filter { $0.answer == nil && isDeleted($0) }.map(\.id))
+    gone = arrivals.deletedPlans {
+      events.event(withIdentifier: $0) != nil
+    } between: { from, to in
+      events.events(matching: events.predicateForEvents(withStart: from, end: to, calendars: nil))
+        .map { ($0.eventIdentifier ?? "", $0.title ?? "") }
+    }
     let quiet = gone.map(\.uuidString)
     center.removePendingNotificationRequests(withIdentifiers: quiet)
     center.removeDeliveredNotifications(withIdentifiers: quiet)
@@ -155,18 +160,6 @@ struct Picture: Equatable {
       center.removePendingNotificationRequests(withIdentifiers: [arrival.id.uuidString])
       store()
     }
-  }
-
-  /// A sync can change the identifier of a plan, so one of the same name around that day may still be it.
-  private func isDeleted(_ arrival: Arrival) -> Bool {
-    guard let id = arrival.event, let starts = arrival.starts,
-      events.event(withIdentifier: id) == nil
-    else { return false }
-    let month: TimeInterval = 30 * 24 * 3600
-    let around = events.predicateForEvents(
-      withStart: starts.addingTimeInterval(-month), end: starts.addingTimeInterval(month),
-      calendars: nil)
-    return !events.events(matching: around).contains { $0.title == arrival.title }
   }
 
   /// Brings what waits for leaving or arriving there. The task ends once its notifications are out.

@@ -62,6 +62,49 @@ struct CalendarChoiceTests {
     #expect(choice.target(among: twins) == nil)
   }
 
+  @Test func goesBackToTheIPhonesOwn() {
+    var choice = CalendarChoice()
+    choice.setTarget(work)
+    choice.setTarget(nil)
+    #expect(choice.target(among: all) == nil)
+  }
+
+  @Test func oneOfTheSameNameInAnotherAccountIsAnother() {
+    var choice = CalendarChoice()
+    choice.show(work, false, among: all)
+    choice.setTarget(work)
+    let other = CalendarChoice.Name(id: "7", title: "Work", account: "iCloud")
+    #expect(choice.hiddenIDs(among: [home, other], target: nil) == [])
+    #expect(choice.target(among: [home, other]) == nil)
+  }
+
+  @Test func isKnownByItsNewNameAfterASync() {
+    var choice = CalendarChoice()
+    choice.show(work, false, among: all)
+    choice.setTarget(work)
+    let renamed = CalendarChoice.Name(id: "2", title: "Job", account: "Google")
+    choice.update(among: [home, renamed])
+    let synced = CalendarChoice.Name(id: "20", title: "Job", account: "Google")
+    #expect(choice.hiddenIDs(among: [home, synced], target: nil) == ["20"])
+    #expect(choice.target(among: [home, synced]) == synced)
+  }
+
+  @Test func showsOnlyTheOneOfTwoWithTheSameName() {
+    var choice = CalendarChoice()
+    let twins = ["5", "6"].map { CalendarChoice.Name(id: $0, title: "Work", account: "Google") }
+    for twin in twins { choice.show(twin, false, among: twins) }
+    let synced = ["50", "60"].map { CalendarChoice.Name(id: $0, title: "Work", account: "Google") }
+    choice.show(synced[0], true, among: synced)
+    #expect(choice.hiddenIDs(among: synced, target: nil) == ["60"])
+  }
+
+  @Test func oneThatIsAwayForAWhileStaysHidden() {
+    var choice = CalendarChoice()
+    choice.show(work, false, among: all)
+    choice.update(among: [home])
+    #expect(choice.hiddenIDs(among: all, target: nil) == ["2"])
+  }
+
   @Test func readsWhatThisBuildWrites() throws {
     let written = #"""
       {"hidden":[{"id":"2","title":"Work","account":"Google"}],"target":{"id":"1","title":"Home","account":"iCloud"}}

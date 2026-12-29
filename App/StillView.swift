@@ -243,6 +243,7 @@ struct StillView<Conversation: View>: View {
               nil, nil, nil, nil
             )
             still.handing.trouble = nil
+            Calendars.shared.trouble = nil
             still.sharing.trouble = nil
           }
         }
@@ -279,7 +280,7 @@ struct StillView<Conversation: View>: View {
   }
   private var trouble: String? {
     still.bag.trouble ?? still.now.trouble ?? still.projects.trouble ?? still.books.trouble
-      ?? still.handing.trouble
+      ?? Calendars.shared.trouble ?? still.handing.trouble
       ?? still.sharing.trouble
   }
 
