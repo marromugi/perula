@@ -190,7 +190,12 @@ public struct Telling {
     for column in (home.map(book.columns) ?? []).reversed() where !column.isHidden {
       if let value = card[column.id].flatMap(worth) { fields[column.name] = value }
     }
-    if !isAmong {
+    if isAmong {
+      // Others hear only that a to-do is done.
+      if card[.kind] == .text("やること"), card["答え"] == .text(Arrival.Answer.yes.rawValue) {
+        fields["答え"] = .words(Arrival.Answer.yes.rawValue)
+      }
+    } else {
       for (name, value) in card.all("こと") where fields[name] == nil { fields[name] = worth(value) }
     }
     for (name, parts) in [

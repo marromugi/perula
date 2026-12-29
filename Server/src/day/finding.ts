@@ -1,7 +1,7 @@
 import { z } from "zod";
 import type { FoundArticle, QuietDayInput } from "../contract";
 import { askTheWeb } from "../reader";
-import { NotWritten } from "./writing";
+import { NotWritten, unstopped } from "./writing";
 
 const INSTRUCTIONS = `You write for perula, an iPhone app. On a morning after a day nothing came about in, the person reads a short piece about one thing found on the web: something small and lasting about how things are, such as which plum blossoms first, or why thick noodles stay warm.
 
@@ -58,7 +58,9 @@ export async function writeFound(
   const parts = draft.parts.flatMap(({ heading, words: told, sources }) => {
     const pages = [...new Set(sources)].flatMap((url) => found.get(url) ?? []);
     if (told.trim() === "" || pages.length === 0) return [];
-    return [{ ...(heading?.trim() && { heading }), words: told, sources: pages }];
+    return [
+      { ...(heading?.trim() && { heading: unstopped(heading) }), words: told, sources: pages },
+    ];
   });
   // The title is what the first part says.
   if (
@@ -67,5 +69,5 @@ export async function writeFound(
     !draft.parts[0]?.sources.some((url) => found.has(url))
   )
     throw new NotWritten("Nothing found has a source");
-  return { title: draft.title, parts };
+  return { title: unstopped(draft.title), parts };
 }

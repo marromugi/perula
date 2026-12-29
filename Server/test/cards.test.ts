@@ -86,6 +86,7 @@ describe("looking through the cards", () => {
     ["by that very amount", `{金額: {額: 8, 通貨: "EUR"}}`, ["c8"]],
     ["between amounts in a currency", `{金額: {from: {額: 1, 通貨: "EUR"}}}`, ["c8"]],
     ["by a kind among some that are not there", `{kind: ["予定", "本"]}`, ["バス"]],
+    ["none of a kind the app has and no card is yet", `{kind: "やること"}`, []],
     ["by the name of a card it is about", `{text: "いろは"}`, ["そば処いろは", "c8"]],
     ["by none of the words the values are kept with", `{text: "通貨"}`, []],
     ["by one of a list", `{人: "ミオ"}`, ["二人展"]],

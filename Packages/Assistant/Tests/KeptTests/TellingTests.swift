@@ -87,6 +87,20 @@ struct TellingTests {
     )
   }
 
+  @Test func othersHearOnlyThatAToDoIsDone() {
+    let all = [
+      Arrival(title: "済み", answer: .yes, answered: Self.at), Arrival(title: "やめた", answer: .no),
+      Arrival(title: "予約", starts: Self.at, answer: .yes),
+    ]
+    let book = Carried([], ProjectsFile(), NotebooksFile(), all, [], me: "a").book.reading()
+    let told = Telling(
+      book, [], permits: Permits { _ in true }, among: Set(all.map(\.id.uuidString))
+    ).cards
+    #expect(told.count == 3)
+    #expect(told.filter { $0.fields["答え"] != nil }.map(\.name) == ["済み"])
+    #expect(told.allSatisfy { $0.fields["答えた時"] == nil })
+  }
+
   @Test func tellsNothingWithoutAYes() {
     #expect(telling().cards.isEmpty && telling(.words, .pictures, .plans, .receipts).cards.isEmpty)
   }

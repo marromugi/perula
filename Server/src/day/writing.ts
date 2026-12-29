@@ -94,11 +94,17 @@ function faultsIn({ title, parts }: Draft, input: DayInput): string[] {
       made(words).map((number) => `${number} is in nothing you were given: ${words}`),
     ),
     ...(title.trim() === "" ? ["The title is empty"] : []),
+    ...(title.normalize("NFKC").includes(input.date.slice(0, 4))
+      ? ["The title has the date in it"]
+      : []),
     ...parts
       .filter(({ heading, words }, index) => (index > 0 && !heading?.trim()) || words.trim() === "")
       .map(({ of }) => `The part about ${of.join(", ")} has no heading or no words`),
   ];
 }
+
+/** A title or a heading, which ends without a full stop. */
+export const unstopped = (words: string) => words.trim().replace(/[。.]$/, "");
 
 /** Only what holds. What no part is left to tell of is named, so that the person misses nothing. */
 function settled({ title, parts }: Draft, input: DayInput): DayArticle {
@@ -109,11 +115,17 @@ function settled({ title, parts }: Draft, input: DayInput): DayArticle {
     if (!holds(words) || (index > 0 && !holds(heading ?? ""))) return [];
     const own = of.filter((id) => left.delete(id));
     if (own.length === 0) return [];
-    return [{ ...(heading !== null && holds(heading) && { heading }), words, of: own }];
+    return [
+      {
+        ...(heading !== null && holds(heading) && { heading: unstopped(heading) }),
+        words,
+        of: own,
+      },
+    ];
   });
   const [first] = kept;
   if (!first) throw new NotWritten("Nothing told of the day");
   const named = [title, ...kept.map(({ heading }) => heading ?? "")].find(holds);
   if (named === undefined) throw new NotWritten("Nothing names the day");
-  return { title: named, parts: kept, rest: [...left] };
+  return { title: unstopped(named), parts: kept, rest: [...left] };
 }
