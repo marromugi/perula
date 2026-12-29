@@ -232,7 +232,7 @@ import XCTest
   /// Places come up on a map in the talk, and with a way to go, the way there can be opened.
   func testShowsPlacesOnAMap() throws {
     for (language, navigate, maps) in [
-      ("ja", "ナビを開く", "地図アプリで開く"), ("en", "Get directions", "Open in Maps"),
+      ("ja", "道案内を始める", "地図で開く"), ("en", "Start directions", "Open in Maps"),
     ] {
       speak(language)
       let look: @Sendable (Data) -> [String] = { _ in

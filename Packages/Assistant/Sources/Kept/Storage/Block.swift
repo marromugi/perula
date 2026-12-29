@@ -28,7 +28,11 @@ public nonisolated enum Block: Codable, Equatable, Sendable {
   /// Somewhere on a map. Where it is stays out of what is said and kept here.
   public struct Stop: Codable, Equatable, Sendable {
     public var id: Card.ID, name: String
-    public init(id: Card.ID, name: String) { (self.id, self.name) = (id, name) }
+    /// When it begins there, or the person comes, as `10:05`.
+    public var at: String?
+    public init(id: Card.ID, name: String, at: String? = nil) {
+      (self.id, self.name, self.at) = (id, name, at)
+    }
   }
   public enum Way: String, Codable, Sendable { case walk, car, transit }
   /// What a question changes of the cards, or would.
@@ -154,7 +158,7 @@ public nonisolated enum Block: Codable, Equatable, Sendable {
       "[見せた、覚えていること: \(memories.map(\.text).joined(separator: "、"))]"
     case .changes(let changes): changes.told
     case .map(let stops, let way):
-      "[見せた地図\(way.map { "(\($0.told)で回る順)" } ?? ""): \(stops.map(\.name).joined(separator: "、"))]"
+      "[見せた地図\(way.map { "(\($0.told)で回る順)" } ?? ""): \(stops.map { [$0.at, $0.name].compactMap(\.self).joined(separator: " ") }.joined(separator: "、"))]"
     case .unknown: ""
     }
   }

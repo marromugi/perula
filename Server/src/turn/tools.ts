@@ -39,7 +39,7 @@ times: 1 日の流れ。at は 10:05 のような時刻だけ。何日もある�
 bars: 量を比べる
 check: 印を付けられる一覧。印は残らない
 choice: 2 つから 6 つの中から選んでもらう。押すと、その言葉が返事になる
-map: カードの場所を地図に出す。by を付けると、ids の順に回る道と、かかる時間と、ナビを開くボタンも出る。1 か所だけなら、今いる所からのナビになる。どこにあるか、どう行くかを聞かれた時や、回る順を決めた時に使う。時間や道は iPhone が調べるので、言葉で言わない
+map: カードの場所を地図に出す。by を付けると、ids の順に回る道と、かかる時間と、道案内を始めるボタンも出る。1 か所だけなら、今いる所からの道案内になる。at は ids と同じ数の、着くか始まる時刻。決まっていない所は空の文字。予定の時刻は iPhone が付ける。どこにあるか、どう行くかを聞かれた時や、回る順を決めた時に使う。時間や道は iPhone が調べるので、言葉で言わない
 memories: 覚えていること。1 つずつ忘れさせられる`,
     input_schema: {
       type: "object",
@@ -67,7 +67,11 @@ memories: 覚えていること。1 つずつ忘れさせられる`,
               block("choice", { options: manyWords }, "options"),
               block(
                 "map",
-                { ids: manyWords, by: { type: "string", enum: ["walk", "car", "transit"] } },
+                {
+                  ids: manyWords,
+                  at: manyWords,
+                  by: { type: "string", enum: ["walk", "car", "transit"] },
+                },
                 "ids",
               ),
               block("memories", { ids: manyWords }, "ids"),

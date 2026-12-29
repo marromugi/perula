@@ -224,12 +224,17 @@ private struct TimeRow: View {
     }.padding(.horizontal, 14).padding(.top, 4).fixedSize(horizontal: false, vertical: true)
       .accessibilityElement(children: .combine)
   }
-  private var said: String {
-    let parts = time.at.split(separator: ":").compactMap { Int($0) }
+  private var said: String { time.at.clock }
+}
+
+extension String {
+  /// A time as Claude writes one, the way the reader's own clock says it.
+  var clock: String {
+    let parts = split(separator: ":").compactMap { Int($0) }
     guard parts.count == 2,
       let date = Calendar.current.date(
         bySettingHour: parts[0], minute: parts[1], second: 0, of: .now)
-    else { return time.at }
+    else { return self }
     return date.formatted(.dateTime.hour().minute())
   }
 }

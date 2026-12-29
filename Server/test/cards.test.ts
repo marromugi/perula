@@ -765,7 +765,12 @@ describe("showing", () => {
         {
           cards: [
             ...WORLD.cards,
-            { id: "DINNER", kind: "予定", name: "夕飯", fields: { について: { カード: "SOBA" } } },
+            {
+              id: "DINNER",
+              kind: "予定",
+              name: "夕飯",
+              fields: { 始まる時: "2027-01-16T18:30", について: { カード: "SOBA" } },
+            },
           ],
         },
         (one, other) => (one === other && ["SOBA", "SHOW"].includes(one) ? 0 : undefined),
@@ -779,7 +784,7 @@ describe("showing", () => {
             type: "map",
             stops: [
               { id: "SHOW", name: "ガラス展" },
-              { id: "SOBA", name: "そば処いろは" },
+              { id: "SOBA", name: "そば処いろは", at: "18:30" },
             ],
             by: "walk",
           },
@@ -787,7 +792,17 @@ describe("showing", () => {
         ],
       });
     });
+    it("says when, and leaves out what is not known", () => {
+      const at = (...times: string[]) =>
+        placed({ type: "map", ids: ["c5", "c11"], at: times }) as unknown as {
+          blocks: { stops: { at?: string }[] }[];
+        };
+      expect(at("9:05", "").blocks[0]?.stops.map((stop) => stop.at)).toEqual(["9:05", "18:30"]);
+      expect(at("", "19:00").blocks[0]?.stops.map((stop) => stop.at)).toEqual([undefined, "19:00"]);
+    });
     it.each([
+      ["a time of no day", { ids: ["c4"], at: ["25:00"] }, "形が違います"],
+      ["fewer times than places", { ids: ["c4", "c5"], at: ["9:00"] }, "同じ数"],
       ["a card without a place", { ids: ["c4", "c6"] }, "c6 は場所の分からない"],
       ["a card that isn't there", { ids: ["c99"] }, "c99"],
       ["no cards", { ids: [] }, "形が違います"],

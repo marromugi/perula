@@ -11,36 +11,49 @@ struct StopsMap: View {
 
   private struct Road {
     var lines: [MKPolyline] = []
-    var time: TimeInterval = 0, metres: CLLocationDistance = 0
+    /// How long each way from one to the next takes.
+    var times: [TimeInterval] = []
   }
-  private struct Spot { var name: String, at: CLLocationCoordinate2D }
+  private struct Spot {
+    var name: String, time: String?, picture: UIImage?, at: CLLocationCoordinate2D
+  }
 
   /// One that was removed since is left out.
   private var spots: [Spot] {
-    let items = Bag.shared.items
+    let bag = Bag.shared
     return stops.compactMap { stop in
-      let placed = { (shops: [KeptItem.Shop]) in shops.count == 1 ? shops[0].center : nil }
-      let at =
-        items.first { $0.id.uuidString == stop.id }.flatMap { placed($0.shops) }
-        ?? items.flatMap(\.shops).first { $0.id.uuidString == stop.id }?.center
-      return at.map { Spot(name: stop.name, at: $0) }
+      guard case .kept(let item)? = Behind(stop.id) else { return nil }
+      let shop =
+        item.shops.first { $0.id.uuidString == stop.id }
+        ?? (item.shops.count == 1 ? item.shops[0] : nil)
+      return shop?.center.map {
+        Spot(name: stop.name, time: stop.at, picture: bag.picture(item), at: $0)
+      }
     }
   }
 
   var body: some View {
     let spots = spots
-    VStack(alignment: .leading, spacing: 10) {
+    VStack(alignment: .leading, spacing: 12) {
       if spots.isEmpty {
         Text(.mapGone).font(.footnote).foregroundStyle(.primary.opacity(0.6))
       } else {
         map(spots)
-        if let way, road.time > 0 { told(way) }
-        Button(
-          way == nil ? .keptOpenMaps : .mapNavigate,
-          systemImage: way == nil ? "map" : "arrow.triangle.turn.up.right.diamond"
-        ) { go(spots) }.buttonStyle(Small()).accessibilityIdentifier("maps")
+        if spots.count > 1 { rows(spots) }
+        Button {
+          go(spots)
+        } label: {
+          HStack(spacing: 8) {
+            Text(way == nil ? .mapOpen : .mapNavigate)
+            Image(systemName: "arrow.up.right").font(.footnote.weight(.bold))
+              .accessibilityHidden(true)
+          }.font(.subheadline.weight(.semibold)).frame(maxWidth: .infinity, minHeight: 44)
+            .background(.primary.opacity(0.07), in: .capsule).contentShape(.capsule)
+        }.buttonStyle(Sinking()).accessibilityIdentifier("maps")
       }
-    }.task(id: stops.map(\.id)) { await look(spots) }
+    }.padding(14).frame(maxWidth: .infinity, alignment: .leading)
+      .glassEffect(.regular, in: .rect(cornerRadius: 30, style: .continuous))
+      .task(id: stops.map(\.id)) { await look(spots) }
   }
 
   private func map(_ spots: [Spot]) -> some View {
@@ -51,40 +64,49 @@ struct StopsMap: View {
       interactionModes: []
     ) {
       ForEach(road.lines.indices, id: \.self) {
-        MapPolyline(road.lines[$0]).stroke(.blue, lineWidth: 5)
+        MapPolyline(road.lines[$0]).stroke(.deepOrange, lineWidth: 6)
       }
       ForEach(spots.indices, id: \.self) { index in
-        if way != nil, spots.count > 1 {
-          Marker(
-            spots[index].name, monogram: Text(index + 1, format: .number),
-            coordinate: spots[index].at
-          )
+        let spot = spots[index]
+        if let picture = spot.picture {
+          Annotation(spot.name, coordinate: spot.at) {
+            Image(uiImage: picture).resizable().scaledToFill().frame(width: 44, height: 52)
+              .clipShape(.rect(cornerRadius: 13, style: .continuous)).padding(3)
+              .background(.white, in: .rect(cornerRadius: 16, style: .continuous))
+              .shadow(color: .black.opacity(0.25), radius: 6, y: 3)
+          }
+        } else if way != nil, spots.count > 1 {
+          Marker(spot.name, monogram: Text(index + 1, format: .number), coordinate: spot.at)
         } else {
-          Marker(spots[index].name, coordinate: spots[index].at)
+          Marker(spot.name, coordinate: spot.at)
         }
       }
-    }.frame(height: 220).clipShape(.rect(cornerRadius: 26, style: .continuous))
-      .accessibilityIdentifier("map")
+    }.mapStyle(.standard(emphasis: .muted))
+      .frame(height: spots.count == 1 ? 150 : 200)
+      .clipShape(.rect(cornerRadius: 20, style: .continuous)).accessibilityIdentifier("map")
   }
 
-  private func told(_ way: Block.Way) -> some View {
-    HStack(spacing: 10) {
-      switch way {
-      case .walk: Label(.mapWalk, systemImage: "figure.walk")
-      case .car: Label(.mapCar, systemImage: "car")
-      case .transit: Label(.mapTransit, systemImage: "tram")
+  /// Where to be when, and how long it takes from one to the next.
+  private func rows(_ spots: [Spot]) -> some View {
+    Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: 12, verticalSpacing: 6) {
+      ForEach(spots.indices, id: \.self) { index in
+        GridRow {
+          if spots.contains(where: { $0.time != nil }) {
+            Text(spots[index].time?.clock ?? "").fontWeight(.bold).monospacedDigit()
+          }
+          Text(spots[index].name)
+        }.accessibilityElement(children: .combine)
+        if let way, road.times.indices.contains(index) {
+          GridRow {
+            if spots.contains(where: { $0.time != nil }) { Text(verbatim: "") }
+            Text(way.said(road.times[index])).foregroundStyle(.primary.opacity(0.66))
+          }.accessibilityElement(children: .combine)
+        }
       }
-      Text(
-        Duration.seconds(max(road.time, 60)).formatted(
-          .units(allowed: [.hours, .minutes], width: .abbreviated)))
-      Text(
-        Measurement(value: road.metres, unit: UnitLength.meters).formatted(
-          .measurement(width: .abbreviated, usage: .road))
-      ).foregroundStyle(.primary.opacity(0.66))
-    }.font(.subheadline.weight(.medium)).accessibilityElement(children: .combine)
+    }.font(.subheadline).padding(.horizontal, 4)
   }
 
-  /// Without all of the road there is no telling how long it takes, so then only the places are shown.
+  /// Without all of the road only the places are shown, and not a part of it as if it were all.
   private func look(_ spots: [Spot]) async {
     guard let way else { return }
     var found = Road()
@@ -95,15 +117,13 @@ struct StopsMap: View {
       if way == .transit {
         // Its road is not given to apps.
         guard let answer = try? await MKDirections(request: request).calculateETA() else { return }
-        found.time += answer.expectedTravelTime
-        found.metres += answer.distance
+        found.times.append(answer.expectedTravelTime)
       } else {
         guard let leg = try? await MKDirections(request: request).calculate().routes.first else {
           return
         }
         found.lines.append(leg.polyline)
-        found.time += leg.expectedTravelTime
-        found.metres += leg.distance
+        found.times.append(leg.expectedTravelTime)
       }
     }
     road = found
@@ -130,6 +150,15 @@ struct StopsMap: View {
 }
 
 private extension Block.Way {
+  func said(_ time: TimeInterval) -> LocalizedStringResource {
+    let long = Duration.seconds(max(time, 60)).formatted(
+      .units(allowed: [.hours, .minutes], width: .abbreviated))
+    return switch self {
+    case .walk: .mapWalk(long)
+    case .car: .mapCar(long)
+    case .transit: .mapTransit(long)
+    }
+  }
   var type: MKDirectionsTransportType {
     switch self {
     case .walk: .walking

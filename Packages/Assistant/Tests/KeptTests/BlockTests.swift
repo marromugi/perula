@@ -130,9 +130,9 @@ struct BlockTests {
   }
 
   @Test func tellsWhichPlacesWereOnTheMap() throws {
-    let stops = [Block.Stop(id: "A", name: "駅"), .init(id: "B", name: "ホール")]
-    #expect(Block.map(stops, by: nil).told == "[見せた地図: 駅、ホール]")
-    #expect(Block.map(stops, by: .transit).told == "[見せた地図(電車やバスで回る順): 駅、ホール]")
+    let stops = [Block.Stop(id: "A", name: "駅"), .init(id: "B", name: "ホール", at: "10:05")]
+    #expect(Block.map(stops, by: nil).told == "[見せた地図: 駅、10:05 ホール]")
+    #expect(Block.map(stops, by: .transit).told == "[見せた地図(電車やバスで回る順): 駅、10:05 ホール]")
     // A way from a newer version is no reason to lose the map.
     let newer = #"{"type":"map","stops":[{"id":"A","name":"駅"}],"by":"boat"}"#
     #expect(

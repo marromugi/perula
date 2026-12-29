@@ -3365,8 +3365,8 @@
     "map.car" : {
       "extractionState" : "manual",
       "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "By car" } },
-        "ja" : { "stringUnit" : { "state" : "translated", "value" : "車" } }
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "%@ by car" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "車で%@" } }
       }
     },
     "map.gone" : {
@@ -3379,22 +3379,29 @@
     "map.navigate" : {
       "extractionState" : "manual",
       "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "Get directions" } },
-        "ja" : { "stringUnit" : { "state" : "translated", "value" : "ナビを開く" } }
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Start directions" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "道案内を始める" } }
+      }
+    },
+    "map.open" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Open in Maps" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "地図で開く" } }
       }
     },
     "map.transit" : {
       "extractionState" : "manual",
       "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "By transit" } },
-        "ja" : { "stringUnit" : { "state" : "translated", "value" : "電車やバス" } }
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "%@ by transit" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "電車やバスで%@" } }
       }
     },
     "map.walk" : {
       "extractionState" : "manual",
       "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "On foot" } },
-        "ja" : { "stringUnit" : { "state" : "translated", "value" : "歩き" } }
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "%@ on foot" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "歩いて%@" } }
       }
     },
     "measure.cheapest" : {
