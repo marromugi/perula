@@ -5003,8 +5003,8 @@
     "sending.plans.note" : {
       "extractionState" : "manual",
       "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "When you talk about your plans, only the ones on your calendar that the answer needs: their title, time, place and the calendar's name." } },
-        "ja" : { "stringUnit" : { "state" : "translated", "value" : "予定のことを話した時に、カレンダーの中から、答えに要る予定の名前、日時、場所、カレンダーの名前だけ。" } }
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "When you talk about your plans, only the ones on your calendar that the answer needs: their title, time, place and the calendar's name. How many there are goes along every time." } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "予定のことを話した時に、カレンダーの中から、答えに要る予定の名前、日時、場所、カレンダーの名前だけ。いくつあるかは、毎回送ります。" } }
       }
     },
     "sending.receipts" : {
@@ -5052,8 +5052,8 @@
     "sending.todos.note" : {
       "extractionState" : "manual",
       "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "When you talk, out of your to-dos and the plans you made in perula, what is looked up to answer you: what it is, what it's about, when, and whether and when it was done. How many there are goes along every time. Other plans in your calendar aren't sent. With this off, you can still talk about everything else." } },
-        "ja" : { "stringUnit" : { "state" : "translated", "value" : "話した時に、頼みごとと、perula で入れた予定から、答えるために調べた分の、題、何についてか、日時、済んだかどうかとその時刻。いくつあるかは、毎回送ります。カレンダーにあるほかの予定は送りません。切っても、ほかのことは話せます。" } }
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "When you talk, out of your to-dos and the plans you made in perula, what is looked up to answer you: what it is, what it's about, when, and whether and when it was done. How many there are goes along every time. Other plans in your calendar are sent only with “Plans” on. With this off, you can still talk about everything else." } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "話した時に、頼みごとと、perula で入れた予定から、答えるために調べた分の、題、何についてか、日時、済んだかどうかとその時刻。いくつあるかは、毎回送ります。カレンダーにあるほかの予定は、「予定」をオンにした時だけ送ります。切っても、ほかのことは話せます。" } }
       }
     },
     "sending.words.note" : {
