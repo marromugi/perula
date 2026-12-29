@@ -189,6 +189,25 @@ struct CardEditsTests {
     let memo = KeptItem(text: text, state: .settled, filed: Filed(project: trip, kind: Filed.memo))
     #expect(back(memo, .init(id: "", name: "x")) == memo)
   }
+  @Test func keepsWhatCameAfterTheChange() {
+    let link = KeptItem(link: URL(string: "https://example.com"))
+    let named = CardEdits.Change(id: "", name: "x")
+    var wrote = link
+    wrote.take(named)
+    var item = wrote
+    item.text = "届いた文"
+    item.giveBack(named, from: link, wrote: wrote)
+    #expect(item.text == "届いた文" && item.finding == link.finding)
+
+    let out = CardEdits.Change(id: "", home: .outside)
+    wrote = soba
+    wrote.filed = nil
+    item = wrote
+    item.filed = Filed(project: UUID())
+    item.state = .waiting
+    item.giveBack(out, from: soba, wrote: wrote)
+    #expect(item.filed?.kind == nil)
+  }
   @Test func isReadAfterAllOnceItsNameIsGivenBack() {
     var filed = KeptItem(link: URL(string: "https://example.com"))
     filed.filed = Filed(project: trip)

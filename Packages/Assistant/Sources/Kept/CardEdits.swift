@@ -147,7 +147,7 @@ extension KeptItem {
     let isTouched = said(self) != said(wrote)
     // Told before anything is put back, since what it is called depends on its kind too.
     let isNamed = change.name != nil && name == wrote.name
-    let isOfKind = filed?.kind == wrote.filed?.kind
+    let isOfKind = wrote.filed != nil && filed?.kind == wrote.filed?.kind
     if change.home != nil, filed?.project == wrote.filed?.project,
       old.filed?.project != wrote.filed?.project
     {
@@ -174,7 +174,11 @@ extension KeptItem {
     }
     // It may have got one only because it was not to be read any more.
     if isOfKind, filed != nil, old.filed != nil { filed?.kind = old.filed?.kind }
-    if isNamed { (finding, text) = (old.finding, old.text) }
+    if isNamed {
+      finding = old.finding
+      // What came with its link meanwhile would not be fetched again.
+      if wrote.text != old.text { text = old.text }
+    }
     if state == wrote.state, filed?.project == old.filed?.project {
       (state, tries, next) = (old.state, old.tries, old.next)
     }
