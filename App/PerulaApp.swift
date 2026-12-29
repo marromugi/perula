@@ -96,6 +96,7 @@ struct PerulaApp: App {
     }
     .backgroundTask(.appRefresh(Watch.refresh)) {
       await Watch.shared.refreshed()
+      await Now.shared.check()
       await Handing.shared.go()
     }
   }

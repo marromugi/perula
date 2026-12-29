@@ -76,7 +76,7 @@ import XCTest
         "ja", "メニュー",
         [
           ("つながっている人", "まだ、だれともつながっていません"), ("行った所", "行った所"), ("家や会社の場所", "場所"),
-          ("話し方", "ていねい"), ("Claude に送るもの", "集めたもの"),
+          ("話し方", "ていねい"), ("カレンダー", "カレンダー"), ("Claude に送るもの", "集めたもの"),
         ], ["もどる", "閉じる"]
       ),
       (
@@ -84,7 +84,7 @@ import XCTest
         [
           ("Connected people", "not connected with anyone"),
           ("Where you've been", "Where you've been"),
-          ("Home, work", "Place"), ("Voice", "Polite"),
+          ("Home, work", "Place"), ("Voice", "Polite"), ("Calendars", "Calendars"),
           ("What goes to Claude", "What you've gathered"),
         ], ["Back", "Close"]
       ),
