@@ -287,7 +287,7 @@ private struct Working: View {
   @Environment(\.accessibilityReduceMotion) private var isStill
 
   var body: some View {
-    label.opacity(isStill ? 0.8 : 0.62)
+    label.opacity(isStill ? 0.9 : 0.75)
       .overlay {
         if !isStill {
           label.mask {
