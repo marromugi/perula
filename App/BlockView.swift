@@ -60,7 +60,7 @@ struct BlockView<Changed: View>: View {
           }
         }
         // Gone once it is answered, so that what stays is what there was to choose from.
-        if isLast { OwnAnswer(say: say) }
+        if isLast, !isBusy { OwnAnswer(say: say) }
       }.disabled(!isLast || isBusy).opacity(isLast && !isBusy ? 1 : 0.6)
     case .memories(let memories):
       sheet {
@@ -94,7 +94,10 @@ private struct OwnAnswer: View {
   @State private var words = ""
 
   var body: some View {
-    TextField(.chatOwnAnswer, text: $words).font(.subheadline.weight(.semibold))
+    TextField(
+      .chatOwnAnswer, text: $words,
+      prompt: Text(.chatOwnAnswer).foregroundStyle(.primary.opacity(0.6))
+    ).font(.subheadline.weight(.semibold))
       .submitLabel(.send).onSubmit {
         let own = words.trimmingCharacters(in: .whitespacesAndNewlines)
         if !own.isEmpty { say(own) }
