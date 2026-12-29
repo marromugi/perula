@@ -243,7 +243,7 @@ private struct PageView: View {
     Text(part.words).font(.callout).lineSpacing(11).padding(.top, part.heading == nil ? 26 : 14)
     if let own = pictures[index], index != first?.key { picture(own, 200).padding(.top, 16) }
     ForEach(Array((part.sources ?? []).enumerated()), id: \.offset) { _, source in
-      Link(destination: source.link) {
+      SwiftUI.Link(destination: source.link) {
         HStack(spacing: 7) {
           Text(source.title).multilineTextAlignment(.leading)
           Image(systemName: "arrow.up.right").font(.caption.weight(.bold))
