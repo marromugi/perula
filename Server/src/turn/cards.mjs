@@ -44,9 +44,10 @@ function typeOf(value) {
 
 /**
  * Opens what the iPhone gives, in which ids are long. Claude is told short ones, and what is drawn has the long ones again.
- * `distanceOf` takes two long ids, and knows the places that are not told here.
+ * `distanceOf` takes two long ids, and knows the places that are not told here. `screens` checks and draws those Claude
+ * writes.
  */
-export function open(given, distanceOf) {
+export function open(given, distanceOf, screens) {
   let memories = copy(given.memories ?? []),
     made = 0,
     // The cards as they were before the script that runs, once it changes any.
@@ -550,6 +551,7 @@ export function open(given, distanceOf) {
         ...(by && { by }),
       };
     },
+    screen: (block) => screenOf(block),
     memories: ({ ids }) =>
       list(ids, isWords) && {
         memories: ids.map((id) => {
@@ -563,6 +565,70 @@ export function open(given, distanceOf) {
     if (Array.isArray(value)) return value.map(named);
     return value?.カード === undefined ? value : (byId.get(value.カード)?.name ?? null);
   };
+
+  /** The rows a screen goes over, told by their long ids, since it is kept longer than the short ones are. */
+  const plainOf = (value) => {
+    if (value === undefined) return null;
+    if (Array.isArray(value)) return value.map(plainOf).join("、");
+    if (value?.カード !== undefined) return byId.get(value.カード)?.name ?? "";
+    return typeof value?.額 === "number" ? value.額 : value;
+  };
+  function dataFor(tables = {}) {
+    const reads = perulaFor([], () => true);
+    const data = { today: given.today ?? "" };
+    const isObject = (it) => typeof it === "object" && it !== null && !Array.isArray(it);
+    if (!isObject(tables)) no("tables は {名前: {find, take}} の形です");
+    for (const [table, asked] of Object.entries(tables)) {
+      const { find: which = {}, take = {}, ...rest } = isObject(asked) ? asked : {};
+      if (!isObject(asked) || !isObject(which) || !isObject(take))
+        no(`tables の ${table} は {find: {…}, take: {…}} の形です`);
+      if (Object.keys(rest).length > 0) no(`tables の ${table} に書けるのは find と take です`);
+      const rows = reads.find(which);
+      for (const [key, field] of Object.entries(take)) {
+        if (!/^[a-z][A-Za-z_]*$/.test(key) || ["id", "name"].includes(key))
+          no(`take の ${key} は使えません。英字だけの、id と name 以外の名前にしてください`);
+        checkField(field);
+        const kinds = new Set(rows.flatMap(({ fields }) => fields[field]?.通貨 ?? []));
+        if (kinds.size > 1)
+          no(
+            `「${field}」に ${[...kinds].join("、")} が混ざっています。find で 1 つの通貨に絞ってください`,
+          );
+      }
+      data[table] = rows.map(({ id, name, fields }) => ({
+        id: long.get(id),
+        name: name ?? "",
+        ...Object.fromEntries(
+          Object.entries(take).map(([key, field]) => [key, plainOf(fields[field])]),
+        ),
+      }));
+    }
+    return data;
+  }
+  const swapped = (words, names) =>
+    words.replace(/(?<![\w-])[\w-]+(?![\w-])/g, (word) => names.get(word) ?? word);
+  const withShort = (design) => JSON.parse(swapped(JSON.stringify(design), short));
+  /** A screen with every id a long one, once nothing is wrong with it. */
+  function screenOf(written) {
+    const design = JSON.parse(swapped(JSON.stringify(written), long));
+    delete design.type;
+    // The tables are looked up with the short ones, as a script would.
+    const data = dataFor(written.tables);
+    const faults = screens.faultsIn(design, data);
+    if (faults.length > 0) no(swapped(faults.join("\n"), short));
+    return { design: JSON.stringify(design) };
+  }
+  /** A screen that is kept, over the cards as they are now. `state` is what its last press left. */
+  function draw(kept, state, press) {
+    try {
+      const design = JSON.parse(kept);
+      const data = dataFor(withShort({ tables: design.tables ?? {} }).tables);
+      const now = press ? screens.set(design, data, state, press.bind, press.now) : state;
+      return screens.drawn(design, data, now ?? undefined);
+    } catch (error) {
+      if (!(error instanceof Unusable)) throw error;
+      return { failed: error.message };
+    }
+  }
 
   /** Looks up what Claude only pointed at, or says why it can't be shown. */
   function show(input) {
@@ -586,5 +652,5 @@ export function open(given, distanceOf) {
       return { failed: error.message };
     }
   }
-  return { run, show, overview };
+  return { run, show, draw, overview };
 }

@@ -4895,6 +4895,13 @@
         "ja" : { "stringUnit" : { "state" : "translated", "value" : "「%@」は、もう使っている名前です。" } }
       }
     },
+    "screen.all" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Show all %lld" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "%lld件をすべて見る" } }
+      }
+    },
     "seen.add" : {
       "extractionState" : "manual",
       "localizations" : {

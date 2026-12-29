@@ -143,6 +143,8 @@ private struct AnswerView: View {
             block: block, isLast: chat.latest == id, isBusy: chat.isThinking, open: open, say: say
           ) {
             chat.tick(id, index, $0)
+          } hold: {
+            chat.hold(id, index, $0)
           } forget: {
             chat.forget($0)
           } putBack: {

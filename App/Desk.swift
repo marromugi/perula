@@ -41,6 +41,15 @@ final class Desk: CardWork {
   init(
     _ permits: Permits, does: @escaping (Chat.Doing) -> Void, show: @escaping ([Block]) -> Void
   ) {
+    let telling = Self.telling(permits)
+    doings = Doings(Memories.shared.kept)
+    (self.telling, self.does, self.show) = (telling, does, show)
+    let spots = telling.spots
+    cards = CardDesk(script: Self.script, given: telling.given) { spots.distance($0, $1) }
+  }
+
+  /// What the person lets be told of what is on this iPhone now.
+  static func telling(_ permits: Permits) -> Telling {
     let now = Now.shared
     now.follow()
     let arrivals = now.arrivals.filter { !now.gone.contains($0.id) }
@@ -52,12 +61,8 @@ final class Desk: CardWork {
       Bag.shared.items, Projects.shared.stored, Notebooks.shared.all, arrivals, [],
       me: "me")
     Memories.shared.load()
-    let telling = Telling(
+    return Telling(
       carried, Memories.shared.kept.memories, calendar: calendar, permits: permits)
-    doings = Doings(Memories.shared.kept)
-    (self.telling, self.does, self.show) = (telling, does, show)
-    let spots = telling.spots
-    cards = CardDesk(script: Self.script, given: telling.given) { spots.distance($0, $1) }
   }
 
   func overview() async -> String? { await cards.overview() }
@@ -96,10 +101,14 @@ final class Desk: CardWork {
   var forgotten: [Remembered.Memory] { doings.forgotten }
 
   /// The same as the server's checks run.
-  private static let script: String = {
-    guard let file = Bundle.main.url(forResource: "cards", withExtension: "mjs"),
-      let script = try? String(contentsOf: file, encoding: .utf8)
-    else { preconditionFailure("The script is part of the app") }
-    return script
+  static let script: DeskScript = {
+    func read(_ name: String) -> String {
+      guard let file = Bundle.main.url(forResource: name, withExtension: "mjs"),
+        let script = try? String(contentsOf: file, encoding: .utf8)
+      else { preconditionFailure("The scripts are part of the app") }
+      return script
+    }
+    return DeskScript(
+      cards: read("cards"), engine: read("engine"), screens: read("screens"))
   }()
 }

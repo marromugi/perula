@@ -83,11 +83,14 @@ public nonisolated enum Block: Codable, Equatable, Sendable {
   case choice([String]), memories([Memory]), changes(Changes)
   /// With a way, they are gone to one after another.
   case map([Stop], by: Way?)
+  /// Drawn from the cards by `screens.mjs`, which wrote both. `state` is what the person set in it.
+  case screen(design: String, state: String?)
   /// From a newer version.
   case unknown
 
   private enum Key: String, CodingKey {
-    case type, text, cards, items, unit, ticked, options, memories, changes, stops, by
+    case type, text, cards, items, unit, ticked, options, memories, changes, stops, by, design,
+      state
   }
 
   public init(from decoder: any Decoder) throws {
@@ -111,6 +114,10 @@ public nonisolated enum Block: Codable, Equatable, Sendable {
         .map(
           try box.decode([Stop].self, forKey: .stops),
           by: try? box.decodeIfPresent(Way.self, forKey: .by))
+      case "screen":
+        .screen(
+          design: try box.decode(String.self, forKey: .design),
+          state: try box.decodeIfPresent(String.self, forKey: .state))
       case "changes":
         (try? box.decode(Changes.self, forKey: .changes)).map(Block.changes) ?? .unknown
       default: .unknown
@@ -138,6 +145,9 @@ public nonisolated enum Block: Codable, Equatable, Sendable {
     case .map(let stops, let way):
       try put("map", .stops, stops)
       try box.encodeIfPresent(way, forKey: .by)
+    case .screen(let design, let state):
+      try put("screen", .design, design)
+      try box.encodeIfPresent(state, forKey: .state)
     case .unknown: try box.encode("unknown", forKey: .type)
     }
   }
@@ -157,6 +167,8 @@ public nonisolated enum Block: Codable, Equatable, Sendable {
     case .memories(let memories):
       "[見せた、覚えていること: \(memories.map(\.text).joined(separator: "、"))]"
     case .changes(let changes): changes.told
+    case .screen(let design, let state):
+      "[見せた画面: \(Self.names(in: design).joined(separator: "、"))\(Self.settled(state))]"
     case .map(let stops, let way):
       "[見せた地図\(way.map { "(\($0.told)で回る順)" } ?? ""): \(stops.map { [$0.at, $0.name].compactMap(\.self).joined(separator: " ") }.joined(separator: "、"))]"
     case .unknown: ""
@@ -224,5 +236,32 @@ nonisolated extension Worth {
     case .words(let words): words
     default: ""
     }
+  }
+}
+nonisolated extension Block {
+  /// What stands over the numbers and the groups of a screen, as far as it is not worked out from the cards.
+  fileprivate static func names(in design: String) -> [String] {
+    struct Part: Decodable { var title, label: String?, children: [Part]? }
+    struct Design: Decodable { var groups: [Part] }
+    func all(_ parts: [Part]) -> [String] {
+      parts.flatMap { [$0.title, $0.label].compactMap(\.self) + all($0.children ?? []) }
+    }
+    let read = try? JSONDecoder().decode(Design.self, from: Data(design.utf8))
+    return all(read?.groups ?? []).filter { !$0.isEmpty && !$0.contains("{") }
+  }
+  /// What the person set for the whole screen. What is set for one card is left out, since only its long id is known here.
+  fileprivate static func settled(_ state: String?) -> String {
+    struct Held: Decodable { var depth: Int, all: [String: Worth] }
+    let read = state.flatMap { try? JSONDecoder().decode([String: Held].self, from: Data($0.utf8)) }
+    let set = (read ?? [:]).filter { $0.value.depth == 0 }.sorted { $0.key < $1.key }.compactMap {
+      name, held -> String? in
+      switch held.all[""] {
+      case .words(let words): "\(name)=\(words)"
+      case .number(let number): "\(name)=\(number)"
+      case .flag(let isOn): "\(name)=\(isOn)"
+      default: nil
+      }
+    }
+    return set.isEmpty ? "" : "。本人が決めた値: \(set.joined(separator: "、"))"
   }
 }

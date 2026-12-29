@@ -1,4 +1,5 @@
 import type Anthropic from "@anthropic-ai/sdk";
+import { ICONS } from "./screens.mjs";
 
 const block = (type: string, properties: Record<string, unknown>, ...required: string[]) => ({
   type: "object",
@@ -11,6 +12,23 @@ const rows = (properties: Record<string, unknown>, ...required: string[]) => ({
   type: "array",
   items: { type: "object", properties, required },
 });
+
+const SCREEN = `screen: 部品で組む画面。集計や比較、選びながら変わるものを、1 つにまとめて見せたい時だけ使う。ほかの部品で足りるなら使わない。計算と検査は iPhone がする。だめな所があると理由が返るので、そこだけ直してもう一度出す。2 回直してもだめなら、ほかの部品か言葉で答える
+{"type":"screen","tables":{"r":{"find":{"in":"c1"},"take":{"yen":"金額","day":"日付","kind":"費目"}}},"state":{},"groups":[{"children":[{"t":"number","label":"今月使ったお金","value":"{num(sum(i in r, i.yen, month(i.day) == month(today)))}","unit":"円","huge":true},{"t":"ratio","of":"r","as":"i","name":"i.kind","value":"i.yen","unit":"円"}]},{"title":"最近のレシート","card":true,"children":[{"t":"list","of":"r","as":"i","sort":"i.day","desc":true,"child":{"t":"row","children":[{"t":"text","text":"{date(i.day)}","size":"small"},{"t":"text","text":"{i.name}","fill":true},{"t":"number","value":"{num(i.yen)}","unit":"円"}]}}]}]}
+tables: 名前は英字。find は perula.find と同じ絞り方、take は {英字の名前: カードの項目名}。行は {id, name, take の名前}。金額は数になる
+state: 本人が変えるもの。{"near":{"start":0.5},"ok":{"per":"r","start":false}}。per は 1 行ごと
+式: 文の中では {…}、value、where、sort、when、if ではそのまま。数や名前を手で書かず、必ず式で出す
+  行は i.yen、1 枚は find(r, 'c4').name、state は $near か $ok[i.id]、今日は today
+  + - * /  == != < <= > >=  and or not  if(条件, a, b) round(x) max(a, b) min(a, b)
+  sum(i in r, 値, 条件) count(i in r, 条件) max(i in r, 値, 条件) min(…) names(i in r, i.name, 条件) best(i in r, 点数) は一番高い行の id、len(r)
+  scale(i in r, i.yen, x.id) は全体の中の 0 から 1 の位置。単位の違うものを比べる時に使う
+  num(x, 小数の桁) date(日付) は 12/24、month(日付) week(日付) days(日付, 日付)
+groups: まとまりの一覧。{title?, card?, children}。まとまりの中にまとまりは入れない
+並べる: {"t":"row","children":[…]} は 4 つまでで、ちょうど 1 つに "fill":true。{"t":"equal","children":[…]} は同じ幅で 2 つか 3 つ。{"t":"list","of","as","where","sort","desc","child"} は 1 件ずつ縦に。{"t":"scroll", list と同じ} は横に
+見せる: text{text, size: title|body|small, tone: normal|quiet|accent|warn} number{label, value, unit, huge} badge{text, tone} icon{name: ${ICONS.join("|")}} photo{of: カードの id の式, shape: wide|square|tiny} map{of, as, where, by} meter{value: 0 から 1} ratio と bars{of, as, name, value, where, sort, unit} は name ごとに足して描く。ratio は割合、bars は移り変わり
+変える: 全部に "bind":"near" か "ok[i.id]" が要る。check stepper{min, max, step, unit} slider{min, max, step, left, right} pick{options: [{id, name}] か from: 表の名前, many, look: chips|menu} field{kind: text|number, hint}
+押す: {"t":"button","text","look":"main|quiet","do":{"say":"本人の次の言葉。{…} も使える"},"when":条件,"why":"押せない時の理由"}
+check、stepper、icon は row の中だけ。huge の数字と main のボタンは 1 つまで。row の中に row は入れない。equal のボタンは 2 つなら 8 文字、3 つなら 5 文字まで`;
 
 /** Both are carried out by the iPhone, in cards.mjs. */
 export const TOOLS: Anthropic.Tool[] = [
@@ -40,7 +58,8 @@ bars: 量を比べる
 check: 印を付けられる一覧。印は残らない
 choice: 2 つから 6 つの中から選んでもらう。押すと、その言葉が返事になる
 map: カードの場所を地図に出す。by を付けると、ids の順に回る道と、かかる時間と、道案内を始めるボタンも出る。1 か所だけなら、今いる所からの道案内になる。at は ids と同じ数の、着くか始まる時刻。決まっていない所は空の文字。予定の時刻は iPhone が付ける。どこにあるか、どう行くかを聞かれた時や、回る順を決めた時に使う。時間や道は iPhone が調べるので、言葉で言わない
-memories: 覚えていること。1 つずつ忘れさせられる`,
+memories: 覚えていること。1 つずつ忘れさせられる
+${SCREEN}`,
     input_schema: {
       type: "object",
       properties: {
@@ -75,6 +94,15 @@ memories: 覚えていること。1 つずつ忘れさせられる`,
                 "ids",
               ),
               block("memories", { ids: manyWords }, "ids"),
+              block(
+                "screen",
+                {
+                  tables: { type: "object" },
+                  state: { type: "object" },
+                  groups: { type: "array", items: { type: "object" } },
+                },
+                "groups",
+              ),
             ],
           },
         },

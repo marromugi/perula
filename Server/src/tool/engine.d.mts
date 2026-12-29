@@ -4,7 +4,11 @@ export type World = {
 };
 export type Drawn = {
   t: string;
+  id?: string;
   text?: string;
+  unit?: string;
+  huge?: boolean;
+  items?: { label: string; value: number }[];
   look?: string;
   ready?: boolean;
   why?: string;

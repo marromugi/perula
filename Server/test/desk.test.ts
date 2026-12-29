@@ -40,3 +40,14 @@ it("does not wait for a script without an end", async () => {
   await expect(atDesk(GIVEN, [run("for (;;);")])).rejects.toThrow("interrupted");
   await expect(atDesk(GIVEN, [run("await new Promise(() => {})")])).rejects.toThrow();
 }, 15_000);
+
+it("draws a screen where the names of the scripts beside it are not in its way", async () => {
+  const text = { t: "text", text: "{find(all, 'c1').name}" };
+  const input = {
+    blocks: [{ type: "screen", tables: { all: {} }, groups: [{ children: [text] }] }],
+  };
+  expect(await atDesk(GIVEN, [{ name: "show", input }])).toMatchObject({
+    failed: false,
+    blocks: [{ type: "screen", design: expect.stringContaining("SOBA") }],
+  });
+});
