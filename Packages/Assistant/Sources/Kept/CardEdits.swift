@@ -103,6 +103,7 @@ extension KeptItem {
   }
   /// Takes in what a script would have of it, apart from where it goes, which has to be done before.
   public mutating func take(_ change: CardEdits.Change) {
+    let wasWaiting = state == .waiting
     for (field, worth) in change.fields {
       let words = worth.written
       switch field {
@@ -122,9 +123,13 @@ extension KeptItem {
       // Read later, it would get another name.
       if state == .waiting {
         state = .settled
-        if filed?.kind == nil { filed?.kind = Filed.other }
       }
     }
+    if wasWaiting, state != .waiting { fillKind() }
+  }
+  /// What has no kind and is not read is shown as still to be read.
+  private mutating func fillKind() {
+    if filed != nil, filed?.kind == nil { filed?.kind = Filed.other }
   }
   private mutating func rename(_ name: String) {
     if filed?.kind == Filed.memo { text = name; return }
@@ -140,6 +145,9 @@ extension KeptItem {
   public mutating func giveBack(_ change: CardEdits.Change, from old: KeptItem, wrote: KeptItem) {
     let said = { (item: KeptItem) in item.filed?.facts.filter { $0.source == .said } ?? [] }
     let isTouched = said(self) != said(wrote)
+    // Told before anything is put back, since what it is called depends on its kind too.
+    let isNamed = change.name != nil && name == wrote.name
+    let isOfKind = filed?.kind == wrote.filed?.kind
     if change.home != nil, filed?.project == wrote.filed?.project,
       old.filed?.project != wrote.filed?.project
     {
@@ -156,7 +164,7 @@ extension KeptItem {
       switch field {
       case CardEdits.note: if note == wrote.note { note = old.note }
       case CardEdits.shelf: if shelf == wrote.shelf { shelf = old.shelf }
-      case CardEdits.kind: if filed?.kind == wrote.filed?.kind { filed?.kind = old.filed?.kind }
+      case CardEdits.kind: break
       default:
         if filed?.text(field) == wrote.filed?.text(field) {
           let fact = old.filed?.facts.first { $0.name == field }
@@ -164,14 +172,14 @@ extension KeptItem {
         }
       }
     }
-    if change.name != nil, name == wrote.name { (finding, text) = (old.finding, old.text) }
+    // It may have got one only because it was not to be read any more.
+    if isOfKind, filed != nil, old.filed != nil { filed?.kind = old.filed?.kind }
+    if isNamed { (finding, text) = (old.finding, old.text) }
     if state == wrote.state, filed?.project == old.filed?.project {
       (state, tries, next) = (old.state, old.tries, old.next)
     }
     // It will not be read any more to find out.
-    if change.fields[CardEdits.kind] != nil, filed?.kind == nil, state != .waiting {
-      filed?.kind = Filed.other
-    }
+    if state != .waiting { fillKind() }
   }
 
   /// What the change comes to, for the person to see: only what is not so already. `nameOf` tells what a project is called.

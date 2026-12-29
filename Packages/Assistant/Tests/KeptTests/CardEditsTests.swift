@@ -71,6 +71,8 @@ struct CardEditsTests {
         .init(id: "B", home: .outside),
       ])
     #expect(!gathered.isEmpty && CardEdits().isEmpty)
+    let moved = edits(.init(id: "A", home: .note("N")), .init(id: "A", name: "x"))
+    #expect(moved.changes == [.init(id: "A", name: "x", home: .note("N"))])
   }
   @Test func leavesBehindWhatDoesNotGoWhereItGoes() {
     let start = CardEdits.Change(
@@ -121,6 +123,11 @@ struct CardEditsTests {
     #expect(item.state == .waiting)
     item.take(.init(id: "", fields: ["費用": .nothing]))
     #expect(item.state == .settled && item.filed?.text(Filed.cost) == nil)
+    item = soba
+    item.filed?.kind = nil
+    item.state = .waiting
+    item.take(.init(id: "", fields: ["費用": .nothing]))
+    #expect(item.filed?.kind == Filed.other)
   }
   @Test func takesAllThatIsKnownAlongToAnotherProject() {
     var item = soba
@@ -173,7 +180,19 @@ struct CardEditsTests {
     }
     #expect(now == loose)
   }
+  @Test func givesBackTheWordsOfWhatWasMadeAMemo() {
+    let text = "もとの文"
+    var found = soba
+    found.text = text
+    let change = CardEdits.Change(id: "", name: "x", fields: ["分類": .words(Filed.memo)])
+    #expect(back(found, change) == found)
+    let memo = KeptItem(text: text, state: .settled, filed: Filed(project: trip, kind: Filed.memo))
+    #expect(back(memo, .init(id: "", name: "x")) == memo)
+  }
   @Test func isReadAfterAllOnceItsNameIsGivenBack() {
+    var filed = KeptItem(link: URL(string: "https://example.com"))
+    filed.filed = Filed(project: trip)
+    #expect(back(filed, .init(id: "", name: "x")) == filed)
     let new = KeptItem(link: URL(string: "https://example.com"))
     #expect(back(new, .init(id: "", name: "x")) == new)
   }
@@ -318,11 +337,11 @@ struct CardEditsTests {
         == "[カードの変更(本人の返事を待っている。まだ変えていない): 「そば処」の費用を 900 JPY から 4 へ、やること「電話」を足す(ノート「金沢」、「そば処」について)、予定「昼」を足す(2027-01-16T12:00)]"
     )
     let ends: [(Block.Changes.State, String)] = [
-      (.done, "変えた"), (.undone, "元に戻した"), (.dropped, "変えていない"), (.failed, "変えられなかった"),
+      (.done, "変えた"), (.undone, "変えた後で、本人が元に戻した"), (.dropped, "変えていない"), (.failed, "変えられなかった"),
       (.gone, "変えられなかった"),
     ]
     for (state, words) in ends {
-      #expect(Block.changes(.init(rows: rows, state: state)).told.contains(words))
+      #expect(Block.changes(.init(rows: rows, state: state)).told.hasPrefix("[カードの変更(\(words)): "))
     }
     #expect(try JSONDecoder().decode(Block.self, from: JSONEncoder().encode(asked)) == asked)
   }

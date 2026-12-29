@@ -526,6 +526,27 @@ describe("changing cards", () => {
     expect(await run(`return perula.get("c4").fields`, desk)).toEqual({ メモ: "m", 棚: "s" });
   });
 
+  it("takes a field away, and leaves what the iPhone filled in", async () => {
+    const summed: Given = { cards: structuredClone(HOME.cards) };
+    summed.cards[3]!.fields["要約"] = "手打ち";
+    const desk = open(summed);
+    await desk.run(`perula.change("c4", {fields: {費用: null}})`);
+    expect(await run(`return perula.get("c4").fields`, desk)).toEqual({ 要約: "手打ち" });
+    await desk.run(`perula.change("c4", {in: null})`);
+    expect(await run(`return perula.get("c4").fields`, desk)).toEqual({ 要約: "手打ち" });
+  });
+
+  it.each(
+    "名前 ノート 予定 やること 作った時 日付 しまった お金 リンク 本文 要約 始まり 終わり 営業時間 行った 行った時 地域 住所 駅 位置 確か 写真 写真の文字 頼んだ言葉 明細 分担 始まる時 について 答え 答えた時".split(
+      " ",
+    ),
+  )("changes no %s", async (field) => {
+    const { changes, output } = await open(HOME).run(
+      `perula.change("c4", {fields: {${field}: 1}})`,
+    );
+    expect([changes, output]).toEqual([[], expect.stringContaining("変えられません")]);
+  });
+
   it("forgets the names a failed script gave", async () => {
     const desk = open(HOME);
     await desk.run(`perula.change("c4", {fields: {席: 1}}); throw new Error("x")`);

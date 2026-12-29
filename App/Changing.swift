@@ -106,7 +106,7 @@ struct Changing {
     for todo in todos { Task { await now.put(todo) } }
     let deeds = planned.compactMap(now.tell)
     return { [bag, now, projects] in
-      // First what the calendar may refuse, so that all of it is put back or none.
+      // First what the calendar may refuse. The rest waits until all of that is gone.
       let isOut = now.arrivals.filter { planned.map(\.id).contains($0.id) }.map {
         now.remove($0, withPlan: true)
       }.allSatisfy(\.self)
