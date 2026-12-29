@@ -41,11 +41,14 @@ import {
   AgreeInput,
   Entries,
   EntriesInput,
+  GuestInput,
   InviteInput,
   Meeting,
   MeetingId,
   Note,
   PictureId,
+  RoomId,
+  RoomRead,
   SpaceId,
   SpaceInput,
 } from "./link/contract";
@@ -726,7 +729,9 @@ app.openapi(
 
 const roomOf = (c: Context<Hono>, id: string) => c.executionCtx.exports.Room.getByName(id);
 const roomPath = { params: z.object({ roomId: RoomId }) };
-const notYours = problemResponse("Someone else has said something in it, which is not this person's to show");
+const notYours = problemResponse(
+  "Someone else has said something in it, which is not this person's to show",
+);
 
 app.openapi(
   createRoute({
@@ -751,10 +756,7 @@ app.openapi(
     description: "Invites the one this person shares the space with.",
     security,
     middleware: signedIn,
-    request: {
-      params: z.object({ roomId: RoomId, spaceId: SpaceId }),
-      ...body(GuestInput),
-    },
+    request: { params: z.object({ roomId: RoomId, spaceId: SpaceId }), ...body(GuestInput) },
     responses: {
       204: done,
       400: invalid,
@@ -768,7 +770,7 @@ app.openapi(
   async (c) => {
     const { roomId, spaceId } = c.req.valid("param");
     const people = await spaceOf(c, spaceId).people(c.var.person);
-    const guest = people?.find((person) => person !== c.var.person);
+    const guest = people?.find((person: string) => person !== c.var.person);
     if (!guest || guest.startsWith("agent:")) return c.json(problem("notFound"), 404);
     const { seesAll } = c.req.valid("json");
     const invited = await roomOf(c, roomId).invite(c.var.person, guest, seesAll);
@@ -832,10 +834,7 @@ app.openapi(
     operationId: "readRoom",
     security,
     middleware: signedIn,
-    request: {
-      ...roomPath,
-      query: z.object({ after: z.coerce.number().int().min(0).default(0) }),
-    },
+    request: { ...roomPath, query: z.object({ after: z.coerce.number().int().min(0).default(0) }) },
     responses: {
       200: {
         description: "What came after, and who is there",

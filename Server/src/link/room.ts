@@ -55,7 +55,11 @@ export class Room extends DurableObject<Env> {
   }
 
   /** What was said before is only shown by the one who said it: with words of anyone else in it, a guest sees it from when they come. */
-  invite(person: string, guest: string, seesAll: boolean): "invited" | "notFound" | "notYours" | "full" {
+  invite(
+    person: string,
+    guest: string,
+    seesAll: boolean,
+  ): "invited" | "notFound" | "notYours" | "full" {
     if (!this.isHere(person)) return "notFound";
     const known = this.member(guest);
     if (known && known.state !== "left") return "invited";
@@ -109,20 +113,19 @@ export class Room extends DurableObject<Env> {
         PAGE + 1,
       )
       .toArray();
-    const people = this.members.map(({ person: one, state }) => ({
-      state,
-      isMe: one === person,
-    }));
+    const people = this.members.map(({ person: one, state }) => ({ state, isMe: one === person }));
     const numbers = new Map(this.members.map(({ person: one }, number) => [one, number]));
     return {
       people,
-      entries: rows.slice(0, PAGE).map(({ seq, id, person: by, at, sealed }) => ({
-        seq,
-        id,
-        by: numbers.get(by) ?? -1,
-        at: new Date(at).toISOString(),
-        sealed,
-      })),
+      entries: rows
+        .slice(0, PAGE)
+        .map(({ seq, id, person: by, at, sealed }) => ({
+          seq,
+          id,
+          by: numbers.get(by) ?? -1,
+          at: new Date(at).toISOString(),
+          sealed,
+        })),
       hasMore: rows.length > PAGE,
     };
   }
