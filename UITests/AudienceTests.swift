@@ -72,7 +72,7 @@ import XCTest
     app.launchEnvironment["PERULA_AS"] = "\(run)-\(person)"
     app.launchEnvironment["PERULA_FILES"] = folder.appending(path: person).path
     app.launch()
-    XCTAssertTrue(app.textFields.firstMatch.waitForExistence(timeout: 20))
+    XCTAssertTrue(app.wordField.waitForExistence(timeout: 20))
     if !isHanding { press(language == "ja" ? "ポケット" : "Pocket") }
   }
   private func any(_ words: String) -> XCUIElement {
@@ -149,7 +149,7 @@ import XCTest
     shot("ja-seen-all")
     press("ソラが見せてくれている")
     shows("川辺のホール")
-    XCTAssertFalse(app.textFields.firstMatch.exists)
+    XCTAssertFalse(app.wordField.exists)
     shot("ja-seen")
     press("川辺のホール")
     shows("ソラのまとまりなので、ここでは見るだけ。")
@@ -666,7 +666,7 @@ import XCTest
     shareReceipts()
     be("sora", "ソラ", isHanding: true)
     read("カフェ ソラ", "2000 JPY")
-    app.textFields.firstMatch.tap()
+    app.wordField.tap()
     app.typeText("カフェ ソラで2000円\n")
     shows("これで残す？")
     shows("ゆきにも見える")
@@ -734,7 +734,7 @@ import XCTest
     if !keep.waitForNonExistence(timeout: 3) { keep.tap() }
     server.delay = 0
     app.activate()
-    XCTAssertTrue(app.textFields.firstMatch.waitForExistence(timeout: 20))
+    XCTAssertTrue(app.wordField.waitForExistence(timeout: 20))
     XCTAssertFalse(any("これで残す？").exists)
     lies(1)
 
@@ -840,8 +840,8 @@ import XCTest
       self.app.buttons["送る"].firstMatch.tap()
     }
     be("sora", "ソラ", isHanding: true)
-    app.textFields.firstMatch.tap()
-    app.textFields.firstMatch.typeText("いつすいてる？\n")
+    app.wordField.tap()
+    app.wordField.typeText("いつすいてる？\n")
     shows("朝がすいています")
     press("人を招く")
     press("ゆき")

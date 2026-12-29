@@ -31,7 +31,7 @@ import XCTest
         .path
       : ""
     app.launch()
-    XCTAssertTrue(app.textFields.firstMatch.waitForExistence(timeout: 20))
+    XCTAssertTrue(app.wordField.waitForExistence(timeout: 20))
   }
   private func any(_ words: String) -> XCUIElement {
     app.descendants(matching: .any).matching(
@@ -59,7 +59,7 @@ import XCTest
     row.coordinate(withNormalizedOffset: .init(dx: 0.5, dy: 0.5)).tap()
   }
   private func say(_ words: String) {
-    let field = app.textFields.firstMatch
+    let field = app.wordField
     field.tap()
     field.typeText(words + "\n")
   }
@@ -847,8 +847,8 @@ import XCTest
       to: folder.appending(path: "talks.json"))
     app.launchEnvironment["PERULA_FILES"] = folder.path
     app.launch()
-    XCTAssertTrue(app.textFields.firstMatch.waitForExistence(timeout: 20))
-    app.textFields.firstMatch.tap()
+    XCTAssertTrue(app.wordField.waitForExistence(timeout: 20))
+    app.wordField.tap()
     press(app.launchArguments.contains("(ja)") ? "前の続きを話す" : "Go On Talking")
     shows("そうだね。")
   }

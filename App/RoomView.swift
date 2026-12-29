@@ -204,18 +204,15 @@ struct RoomView: View {
         Button(.roomCall(Agent.shared.name.words)) { words = "@\(Agent.shared.name.words) " }
           .buttonStyle(Choice(isSmall: true))
       }
-      HStack(alignment: .bottom, spacing: 4) {
-        TextField(.roomField, text: $words, axis: .vertical).lineLimit(1...6).focused($isTyping)
-          .padding(.vertical, 14)
-        if !words.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-          Button(.actionSend, systemImage: "arrow.up.circle.fill") {
-            rooms.say(words, in: id)
-            words = ""
-          }.labelStyle(.iconOnly).font(.title).frame(width: 44, height: 48)
-        }
+      WordField(
+        title: .roomField, prompt: String(localized: .roomField), words: $words,
+        isWriting: $isTyping
+      ) {
+        rooms.say($0, in: id)
+        words = ""
+      } adding: {
       }
-      .padding(.leading, 20).padding(.trailing, 5)
-      .glassEffect(.regular.interactive(), in: .rect(cornerRadius: 26))
+      .glassEffect(.regular.interactive(), in: .rect(cornerRadius: 28, style: .continuous))
     }.padding(.horizontal, 14).padding(.bottom, 8)
   }
 }

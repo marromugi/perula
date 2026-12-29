@@ -28,7 +28,7 @@ import XCTest
       "-maySend-words", "<true/>",
     ]
     app.launch()
-    XCTAssertTrue(app.textFields.firstMatch.waitForExistence(timeout: 20))
+    XCTAssertTrue(app.wordField.waitForExistence(timeout: 20))
   }
   /// Opens where the person has been again, with what the app kept.
   private func reopen() {
@@ -88,8 +88,8 @@ import XCTest
   }
   /// Asks for it as it is understood, and allows notifications.
   private func ask(_ words: String) {
-    app.textFields.firstMatch.tap()
-    app.textFields.firstMatch.typeText(words + "\n")
+    app.wordField.tap()
+    app.wordField.typeText(words + "\n")
     press("頼む")
     let allow = springboard.buttons["許可"].firstMatch
     if allow.waitForExistence(timeout: 5) { allow.tap() }
@@ -291,8 +291,8 @@ import XCTest
     for (said, summary) in [
       ("車を降りたら駐車券", "車を降りた頃に言います"), ("車に乗ったら給油", "車に乗った頃に言います"),
     ] {
-      app.textFields.firstMatch.tap()
-      app.textFields.firstMatch.typeText(said + "\n")
+      app.wordField.tap()
+      app.wordField.typeText(said + "\n")
       shows(summary)
       XCTAssertTrue(app.buttons["頼む"].isEnabled)
       shot("ja-ask-\(summary)")
@@ -424,8 +424,8 @@ import XCTest
 
   func testChoosesTheCarAsThePlace() throws {
     begin()
-    app.textFields.firstMatch.tap()
-    app.textFields.firstMatch.typeText("帰ったら給油\n")
+    app.wordField.tap()
+    app.wordField.typeText("帰ったら給油\n")
     shows("「家」は、どこですか？")
     press("車")
     shows("車に乗った頃に言います")

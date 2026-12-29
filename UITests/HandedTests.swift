@@ -49,7 +49,7 @@ import XCTest
     }
     app.launchEnvironment["PERULA_FILES"] = try (folder ?? oneNotebook()).path
     app.launch()
-    XCTAssertTrue(app.textFields.firstMatch.waitForExistence(timeout: 20))
+    XCTAssertTrue(app.wordField.waitForExistence(timeout: 20))
   }
   /// Only the notebooks of the sample files, whose handed pictures are asked about too.
   private func oneNotebook() throws -> URL {
@@ -65,7 +65,7 @@ import XCTest
   private func reopen() {
     app.launchEnvironment["PERULA_FILES"] = nil
     app.launch()
-    XCTAssertTrue(app.textFields.firstMatch.waitForExistence(timeout: 20))
+    XCTAssertTrue(app.wordField.waitForExistence(timeout: 20))
   }
   private func any(_ words: String) -> XCUIElement {
     app.descendants(matching: .any).matching(
@@ -153,7 +153,7 @@ import XCTest
     shot("\(language)-amount")
     press(say("金額を打つ", "Enter it"))
     // The first screen's own field is still there beneath.
-    XCTAssertTrue(app.textFields.element(boundBy: 1).waitForExistence(timeout: 5))
+    XCTAssertTrue(app.textFields.firstMatch.waitForExistence(timeout: 5))
     let field = try XCTUnwrap(app.textFields.allElementsBoundByIndex.last { $0.isHittable })
     field.tap()
     field.typeText("900")

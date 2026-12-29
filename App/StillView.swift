@@ -737,24 +737,7 @@ struct StillView<Conversation: View>: View {
           }.scrollIndicators(.hidden).scrollClipDisabled().transition(
             .opacity.combined(with: .offset(y: 10)))
         }
-        HStack(alignment: .bottom, spacing: 10) {
-          Menu(.talkPicture, systemImage: "plus") {
-            if Camera.isThere {
-              Button(.askPictureTake, systemImage: "camera") {
-                retaking = nil; isCameraOpen = true
-              }
-            }
-            Button(.askPictureChoose, systemImage: "photo") {
-              retaking = nil
-              openAlbum()
-            }
-            Button(.talkPaste, systemImage: "doc.on.clipboard") {
-              if let copied = UIPasteboard.general.string { ask(copied) }
-            }
-          }.labelStyle(.iconOnly).font(.title3.weight(.medium)).frame(width: 52, height: 52)
-            .glassEffect(.regular.interactive(), in: .circle)
-          field
-        }.padding(.horizontal, 16)
+        field.padding(.horizontal, 16)
         if !chat.isOpen, pull == 1 {
           Button(action: close) {
             Capsule().fill(.ink.opacity(0.28)).frame(width: 42, height: 5).frame(
@@ -788,7 +771,7 @@ struct StillView<Conversation: View>: View {
             withAnimation(.spring(duration: 0.5)) { (chat.about, chat.from) = (nil, nil) }
           }.labelStyle(.iconOnly).frame(width: 34, height: 34)
         }.font(.footnote.weight(.semibold)).foregroundStyle(.primary.opacity(0.66)).padding(.top, 6)
-          .transition(.opacity)
+          .padding(.leading, 18).padding(.trailing, 8).transition(.opacity)
       }
       if chat.about == nil,
         let tag = chat.isOpen
@@ -804,36 +787,40 @@ struct StillView<Conversation: View>: View {
           }
         }.font(.footnote.weight(.semibold)).foregroundStyle(.primary.opacity(0.66)).frame(
           height: 34
-        ).padding(.top, 6).transition(.opacity)
+        ).padding(.top, 6).padding(.leading, 18).padding(.trailing, 8).transition(.opacity)
       }
-      HStack(spacing: 8) {
-        TextField(
-          .talkField, text: $words,
-          prompt: Text(
-            chat.isOpen
-              ? String(localized: .talkGoOn)
-              : chat.about != nil
-                ? String(localized: .talkWhatNow)
-                : still.asked
-                  ?? (still.place == .all
-                    ? String(localized: .talkField) : String(localized: .talkFieldAbout))
-          ).foregroundStyle(Color.ink.opacity(0.6))
-        )
-        .focused($isAsking).submitLabel(.send).onSubmit { ask(words) }
-        if !words.isEmpty {
-          Button(.actionSend, systemImage: "arrow.up.circle.fill") { ask(words) }.labelStyle(
-            .iconOnly
-          )
-          .font(.title).frame(width: 44, height: 44)
-        } else if still.asked != nil, !chat.isOpen {
+      WordField(
+        title: .talkField, prompt: prompt, words: $words, isWriting: $isAsking, send: ask
+      ) {
+        Menu(.talkPicture, systemImage: "plus") {
+          if Camera.isThere {
+            Button(.askPictureTake, systemImage: "camera") {
+              retaking = nil; isCameraOpen = true
+            }
+          }
+          Button(.askPictureChoose, systemImage: "photo") {
+            retaking = nil
+            openAlbum()
+          }
+          Button(.talkPaste, systemImage: "doc.on.clipboard") {
+            if let copied = UIPasteboard.general.string { ask(copied) }
+          }
+        }.frame(width: 44, height: 44).contentShape(.circle)
+        if words.isEmpty, still.asked != nil, !chat.isOpen {
           Button(.talkClear, systemImage: "xmark") {
             withAnimation(.spring(duration: 0.5)) { still.back() }
-          }.labelStyle(.iconOnly).frame(width: 44, height: 44)
+          }.frame(width: 44, height: 44)
         }
-      }.frame(height: 52)
+      }
     }
-    .padding(.leading, 20).padding(.trailing, 5)
-    .glassEffect(.regular.interactive(), in: .rect(cornerRadius: 26, style: .continuous))
+    .glassEffect(.regular.interactive(), in: .rect(cornerRadius: 28, style: .continuous))
+  }
+  private var prompt: String {
+    if chat.isOpen { return String(localized: .talkGoOn) }
+    if chat.about != nil { return String(localized: .talkWhatNow) }
+    return still.asked
+      ?? (still.place == .all
+        ? String(localized: .talkField) : String(localized: .talkFieldAbout))
   }
 
   private func ask(_ said: String) {
