@@ -257,6 +257,7 @@ import XCTest
       server.delay = 3
       field.typeText("\n")
       shows(thinking)
+      XCTAssertFalse(field.exists)
       shot("\(language)-thinking")
       shows(looking)
       shot("\(language)-looking")

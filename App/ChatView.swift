@@ -283,30 +283,34 @@ struct Prose: View {
 /// What is being done until there are words. A light runs over it, so that it is seen to go on.
 private struct Working: View {
   let doing: Chat.Doing
-  @State private var isAcross = false
+  @State private var began = Date.now
   @Environment(\.accessibilityReduceMotion) private var isStill
 
   var body: some View {
-    label.opacity(isStill ? 0.8 : 0.45)
+    label.opacity(isStill ? 0.8 : 0.62)
       .overlay {
         if !isStill {
           label.mask {
-            GeometryReader { space in
-              LinearGradient(
-                colors: [.clear, .black, .clear], startPoint: .leading, endPoint: .trailing
-              ).frame(width: space.size.width / 2)
-                .offset(x: isAcross ? space.size.width : -space.size.width / 2)
+            // Told by the clock: a repeating animation ends when the words change under it.
+            TimelineView(.animation) { clock in
+              GeometryReader { space in
+                LinearGradient(
+                  colors: [.clear, .black, .clear], startPoint: .leading, endPoint: .trailing
+                ).frame(width: space.size.width / 2)
+                  .offset(x: space.size.width * (1.5 * across(at: clock.date) - 0.5))
+                  .transaction { $0.animation = nil }
+              }
             }
           }.accessibilityHidden(true)
         }
       }
-      .onAppear {
-        withAnimation(.easeInOut(duration: 1.4).repeatForever(autoreverses: false)) {
-          isAcross = true
-        }
-      }
       .accessibilityElement(children: .combine).accessibilityAddTraits(.updatesFrequently)
       .accessibilityIdentifier("working")
+  }
+  /// How far the light has come, from 0 to 1, slow at both ends.
+  private func across(at date: Date) -> Double {
+    let part = (date.timeIntervalSince(began) / 1.4).truncatingRemainder(dividingBy: 1)
+    return part * part * (3 - 2 * part)
   }
   private var label: some View {
     Label {
