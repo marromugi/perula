@@ -527,8 +527,8 @@ describe("changing cards", () => {
   });
 
   it("takes a field away, and leaves what the iPhone filled in", async () => {
-    const cards = HOME.cards.map((card) =>
-      card.id === "c4" ? { ...card, fields: { ...card.fields, 要約: "手打ち" } } : card,
+    const cards = HOME.cards.map((card, index) =>
+      index === 3 ? { ...card, fields: { ...card.fields, 要約: "手打ち" } } : card,
     );
     const desk = open({ ...HOME, cards });
     await desk.run(`perula.change("c4", {fields: {費用: null}})`);
