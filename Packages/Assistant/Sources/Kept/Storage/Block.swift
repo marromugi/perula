@@ -25,15 +25,43 @@ public nonisolated enum Block: Codable, Equatable, Sendable {
       (self.id, self.text, self.of, self.was) = (id, text, of, was)
     }
   }
+  /// What a question changes of the cards, or would.
+  public struct Changes: Codable, Equatable, Sendable {
+    /// Two of what a row can be about are no fields of a card.
+    public static let name = "名前", home = "ノート"
+    public static let plan = "予定", todo = "やること"
+    public struct Row: Codable, Equatable, Sendable {
+      /// What the card is called, which is all there is of one that is new, apart from when a plan begins.
+      public var name: String
+      /// Nothing for one that is new.
+      public var card: Card.ID?
+      public var what: String
+      public var was: Worth?, now: Worth?
+      public init(
+        card: Card.ID? = nil, name: String, what: String, was: Worth? = nil, now: Worth? = nil
+      ) {
+        (self.card, self.name, self.what, self.was, self.now) = (card, name, what, was, now)
+      }
+    }
+    /// Nothing is changed until it is `done`, nor after it was `undone`.
+    public enum State: String, Codable, Sendable { case asked, done, undone, dropped, failed }
+    public var rows: [Row]
+    public var state: State
+    /// Who else sees it, in words.
+    public var seers: String?
+    public init(rows: [Row], state: State, seers: String? = nil) {
+      (self.rows, self.state, self.seers) = (rows, state, seers)
+    }
+  }
   case words(String), cards([Shown]), times([Time]), bars([Bar], unit: String?)
   /// Which of them the person ticked off is told by where they stand.
   case check([String], ticked: Set<Int>)
-  case choice([String]), memories([Memory])
+  case choice([String]), memories([Memory]), changes(Changes)
   /// From a newer version.
   case unknown
 
   private enum Key: String, CodingKey {
-    case type, text, cards, items, unit, ticked, options, memories
+    case type, text, cards, items, unit, ticked, options, memories, changes
   }
 
   public init(from decoder: any Decoder) throws {
@@ -53,6 +81,7 @@ public nonisolated enum Block: Codable, Equatable, Sendable {
           ticked: try box.decodeIfPresent(Set<Int>.self, forKey: .ticked) ?? [])
       case "choice": .choice(try box.decode([String].self, forKey: .options))
       case "memories": .memories(try box.decode([Memory].self, forKey: .memories))
+      case "changes": .changes(try box.decode(Changes.self, forKey: .changes))
       default: .unknown
       }
   }
@@ -74,6 +103,7 @@ public nonisolated enum Block: Codable, Equatable, Sendable {
       if !ticked.isEmpty { try box.encode(ticked.sorted(), forKey: .ticked) }
     case .choice(let options): try put("choice", .options, options)
     case .memories(let memories): try put("memories", .memories, memories)
+    case .changes(let changes): try put("changes", .changes, changes)
     case .unknown: try box.encode("unknown", forKey: .type)
     }
   }
@@ -92,7 +122,40 @@ public nonisolated enum Block: Codable, Equatable, Sendable {
     case .choice(let options): "[選んでもらうもの: \(options.joined(separator: "、"))]"
     case .memories(let memories):
       "[見せた、覚えていること: \(memories.map(\.text).joined(separator: "、"))]"
+    case .changes(let changes): changes.told
     case .unknown: ""
+    }
+  }
+}
+
+nonisolated extension Block.Changes {
+  fileprivate var told: String {
+    let what = rows.map { row in
+      let (was, now) = (row.was?.told ?? "なし", row.now?.told ?? "なし")
+      return switch row.what {
+      case Self.plan, Self.todo:
+        "\(row.what)「\(row.name)」を足す" + (row.now == nil ? "" : "(\(now))")
+      default: "「\(row.name)」の\(row.what)を \(was) から \(now) へ"
+      }
+    }
+    let how =
+      switch state {
+      case .asked: "本人の返事を待っている。まだ変えていない"
+      case .done: "変えた"
+      case .undone: "変えた後で、本人が元に戻した"
+      case .dropped: "変えていない"
+      case .failed: "変えられなかった"
+      }
+    return "[カードの変更(\(how)): \(what.joined(separator: "、"))]"
+  }
+}
+nonisolated extension Worth {
+  fileprivate var told: String {
+    switch self {
+    case .money(let amount, let currency): "\(amount) \(currency)"
+    case .number(let number): "\(number)"
+    case .words(let words): words
+    default: ""
     }
   }
 }

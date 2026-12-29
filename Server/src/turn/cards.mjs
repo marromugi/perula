@@ -19,9 +19,10 @@ const cut = (words, most = MOST_LETTERS) =>
 const copy = (value) => (value === undefined ? undefined : JSON.parse(JSON.stringify(value)));
 
 const MOST_CHANGES = 50;
+const ADDED = "added ";
 // What the iPhone made or read by itself, or keeps in a way of its own. Any other name is the person's to give.
 const FIXED = new Set(
-  "作った時 日付 しまった お金 リンク 本文 要約 始まり 終わり 営業時間 行った 行った時 地域 住所 駅 位置 確か 写真 写真の文字 頼んだ言葉 明細 分担 始まる時 について 答え 答えた時".split(
+  "名前 ノート 予定 やること 作った時 日付 しまった お金 リンク 本文 要約 始まり 終わり 営業時間 行った 行った時 地域 住所 駅 位置 確か 写真 写真の文字 頼んだ言葉 明細 分担 始まる時 について 答え 答えた時".split(
     " ",
   ),
 );
@@ -124,6 +125,8 @@ export function open(given, distanceOf) {
     known.has(field) ||
     no(`「${field}」という項目を持つカードはありません。項目は ${[...known].join("、")}`);
 
+  /** One the iPhone doesn't have yet. */
+  const isAdded = (id) => long.get(id)?.startsWith(ADDED);
   const checkWords = (what, words) =>
     (isWords(words) && words.trim().length <= 100) || no(`${what} は 100 文字までの言葉です`);
   const checkTakes = (note, kind) =>
@@ -208,6 +211,7 @@ export function open(given, distanceOf) {
         changes.push({ does: "remember", id, about: old.about, text: words });
         return { id, about: about(old), text: words };
       }
+      if (isAdded(whose)) no(`${whose} は足したばかりなので、まだ覚えられません`);
       const theirs = whose === "me" ? "me" : long.get(get(whose).id);
       const same = memories.find((memory) => memory.about === theirs && memory.text === words);
       if (same) return { id: same.id, about: whose, text: words };
@@ -266,7 +270,7 @@ export function open(given, distanceOf) {
       if (kind === "やること" && at !== undefined)
         no("やることに時刻は付けられません。決まった時刻のことは「予定」です");
       if (kind === "予定" && !isMoment(at)) no("予定には at が要ります。2026-07-15T10:00 の形です");
-      const theirs = `card${cards.length + 1}`,
+      const theirs = `${ADDED}${cards.length + 1}`,
         id = `c${cards.length + 1}`;
       write(changes, {
         does: "add",
@@ -395,6 +399,8 @@ export function open(given, distanceOf) {
     cards({ ids, fields = [] }) {
       if (!list(ids, isWords) || !Array.isArray(fields)) return false;
       const all = [...new Set(ids)].map(get);
+      const added = ids.find(isAdded);
+      if (added) no(`${added} は足したばかりです。足したものは iPhone が答えの後に見せます`);
       for (const field of fields)
         if (!all.some((card) => Object.hasOwn(card.fields, field)))
           no(`「${field}」という項目は、どのカードにもありません`);

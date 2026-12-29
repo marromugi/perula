@@ -1,0 +1,22 @@
+import Cards
+import Foundation
+
+extension CardEdits {
+  /// The projects that others see any of it in: where a thing is, for they lose sight of it, and where it goes.
+  /// `homeOf` tells where one is now. What is hidden from them stays hidden where it goes.
+  public func seenIn(
+    homeOf: (Card.ID) -> UUID?, isHidden: (Card.ID) -> Bool, isSeen: (UUID) -> Bool
+  ) -> Set<UUID> {
+    var all: Set<UUID> = []
+    for change in changes where !isHidden(change.id) {
+      if let home = homeOf(change.id) { all.insert(home) }
+      if case .note(let id)? = change.home, let home = UUID(uuidString: id) { all.insert(home) }
+    }
+    all.formUnion(additions.compactMap { $0.home.flatMap(UUID.init) })
+    return all.filter(isSeen)
+  }
+  /// Whether the person has to say so first: for their calendar, and for what others see.
+  public func needsWord(seenIn projects: Set<UUID>) -> Bool {
+    !projects.isEmpty || additions.contains { $0.starts != nil }
+  }
+}

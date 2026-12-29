@@ -394,8 +394,8 @@ describe("changing cards", () => {
       perula.add({kind: "やること", name: "電話する", about: "c4", in: "c1"});
       perula.add({kind: "予定", name: "そば", at: "2027-01-16T12:00"})`);
     expect(changes).toEqual([
-      { does: "add", id: "card7", kind: "やること", name: "電話する", in: "TRIP", about: "SOBA" },
-      { does: "add", id: "card8", kind: "予定", name: "そば", at: "2027-01-16T12:00" },
+      { does: "add", id: "added 7", kind: "やること", name: "電話する", in: "TRIP", about: "SOBA" },
+      { does: "add", id: "added 8", kind: "予定", name: "そば", at: "2027-01-16T12:00" },
     ]);
     expect(await run(`return perula.find({kind: ["やること", "予定"]})`, desk)).toEqual([
       {
@@ -415,9 +415,12 @@ describe("changing cards", () => {
         fields: { 始まる時: "2027-01-16T12:00" },
       },
     ]);
-    expect(desk.show({ blocks: [{ type: "cards", ids: ["c8"] }] })).toEqual({
-      blocks: [{ type: "cards", cards: [{ id: "card8", name: "そば", facts: [] }] }],
-    });
+    const { failed } = desk.show({ blocks: [{ type: "cards", ids: ["c1", "c8"] }] }) as {
+      failed: string;
+    };
+    expect(failed).toContain("c8 は足したばかり");
+    const kept = await desk.run(`perula.remember({about: "c7", text: "x"})`);
+    expect([kept.failed, kept.changes]).toEqual([true, []]);
   });
 
   it("leaves everything as it was when the script fails on the way", async () => {
@@ -436,7 +439,7 @@ describe("changing cards", () => {
     const next = await desk.run(`return perula.add({kind: "やること", name: "y"}).id`);
     expect([next.output, next.changes]).toEqual([
       `"c7"`,
-      [{ does: "add", id: "card7", kind: "やること", name: "y" }],
+      [{ does: "add", id: "added 7", kind: "やること", name: "y" }],
     ]);
   });
 

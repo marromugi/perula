@@ -9,9 +9,22 @@
       public var isFailed: Bool
       public var output: String
       public var changes: [Remembered.Change]
+      public var edits: [CardEdits.Edit] = []
+    }
+    /// What is remembered and the cards are kept apart here, and told as one by the scripts.
+    private enum Did: Decodable {
+      case memory(Remembered.Change), card(CardEdits.Edit)
+      private enum Key: CodingKey { case does }
+      init(from decoder: any Decoder) throws {
+        let does = try decoder.container(keyedBy: Key.self).decode(String.self, forKey: .does)
+        self =
+          Remembered.Change.Does(rawValue: does) == nil
+          ? .card(try CardEdits.Edit(from: decoder))
+          : .memory(try Remembered.Change(from: decoder))
+      }
     }
     private struct Told: Decodable {
-      var failed: Bool, output: String, changes: [Remembered.Change]
+      var failed: Bool, output: String, changes: [Did]
     }
     private struct Shown: Decodable { var blocks: [Block]?, failed: String? }
 
@@ -70,7 +83,10 @@
       guard let told, let ran = try? JSONDecoder().decode(Told.self, from: Data(told.utf8)) else {
         return Ran(isFailed: true, output: "誤り: 時間がかかりすぎたので止めました。この問いでは、もう run を使えません", changes: [])
       }
-      return Ran(isFailed: ran.failed, output: ran.output, changes: ran.changes)
+      return Ran(
+        isFailed: ran.failed, output: ran.output,
+        changes: ran.changes.compactMap { if case .memory(let one) = $0 { one } else { nil } },
+        edits: ran.changes.compactMap { if case .card(let one) = $0 { one } else { nil } })
     }
     /// The pieces, or why they can't be shown.
     public func show(_ input: String) async -> Result<[Block], Unshown> {

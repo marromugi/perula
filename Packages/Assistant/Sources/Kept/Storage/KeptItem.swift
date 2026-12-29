@@ -104,15 +104,24 @@ public struct KeptItem: Codable, Identifiable, Equatable {
   }
 
   /// Days are written in this calendar, whichever one the iPhone shows.
-  static var calendar: Calendar { Calendar(identifier: .gregorian) }
+  nonisolated static var calendar: Calendar { Calendar(identifier: .gregorian) }
 
   /// The day as it is written, for `day` to read.
   public static func written(_ day: Date) -> String {
     let parts = calendar.dateComponents([.year, .month, .day], from: day)
     return String(format: "%04d-%02d-%02d", parts.year ?? 0, parts.month ?? 0, parts.day ?? 0)
   }
+  /// The same with the time, on the clock of `zone`.
+  public static func moment(_ at: Date, in zone: TimeZone) -> String {
+    var calendar = calendar
+    calendar.timeZone = zone
+    let parts = calendar.dateComponents([.year, .month, .day, .hour, .minute], from: at)
+    return String(
+      format: "%04d-%02d-%02dT%02d:%02d", parts.year ?? 0, parts.month ?? 0, parts.day ?? 0,
+      parts.hour ?? 0, parts.minute ?? 0)
+  }
   /// Reads a day written like 2026-12-24 or 2026-12-24T18:00.
-  public static func day(_ said: String?) -> (date: Date, hasTime: Bool)? {
+  public nonisolated static func day(_ said: String?) -> (date: Date, hasTime: Bool)? {
     guard
       let match = said?.firstMatch(
         of: /^([0-9]{4})-([0-9]{2})-([0-9]{2})(?:T([0-9]{2}):([0-9]{2}))?/)

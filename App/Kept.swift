@@ -328,6 +328,7 @@ import Vision
       filed.project == project.id, filed.kind != Filed.memo
     else { return }
     if new.kind == nil { new.kind = Filed.other }
+    new = new.keeping(filed)
     change(item.id) {
       $0.filed = new
       $0.shops = shops

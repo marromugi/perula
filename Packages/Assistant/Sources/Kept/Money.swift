@@ -1,7 +1,7 @@
 import Foundation
 
 /// An amount in a currency, kept as text like 2480 JPY.
-public struct Money: Equatable {
+public nonisolated struct Money: Equatable {
   public var amount: Decimal
   public var currency: String
   public init?(_ text: String) {

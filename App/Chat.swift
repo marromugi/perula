@@ -12,6 +12,10 @@ import SwiftUI
   struct Offer {
     var undo: (() -> Void)?; var place: Still.Place?;
     var choices: [(words: String, act: () -> Void)] = []
+    /// What is done to the cards once the person says so.
+    var changing: Changing?
+    /// The person said so, and it is on its way.
+    var isTaken = false
   }
   private(set) var isOpen = false
   private(set) var isThinking = false {
@@ -187,7 +191,7 @@ import SwiftUI
     withAnimation(.smooth) {
       change()
       desk = last
-      confess()
+      confess(isElsewhere: true)
     }
     write()
   }
@@ -414,7 +418,7 @@ import SwiftUI
         }
         guard !Task.isCancelled, key == self.key else { return }
         withAnimation(.smooth) {
-          isThinking = false; confess()
+          isThinking = false; confess(isWhole: true)
         }
         write()
       } catch {
@@ -450,9 +454,9 @@ import SwiftUI
     }
   }
   /// Goes on with the answer, or begins it.
-  private func answer(_ change: (inout [Bit]) -> Void) {
+  private func answer(anew: Bool = false, _ change: (inout [Bit]) -> Void) {
     var bits: [Bit] = []
-    if case .answer(let already)? = talk.messages.last?.kind {
+    if !anew, case .answer(let already)? = talk.messages.last?.kind {
       bits = already
     } else {
       add(.answer([]))
@@ -460,15 +464,88 @@ import SwiftUI
     change(&bits)
     talk.messages[talk.messages.count - 1].kind = .answer(bits)
   }
-  /// Says what was remembered and forgotten where Claude did not, however the answer ended.
-  private func confess() {
+  /// Says what was remembered and forgotten where Claude did not, however the answer ended, and does what it would have
+  /// of the cards when it is whole. `isElsewhere` is in another talk than the one it was asked in.
+  private func confess(isWhole: Bool = false, isElsewhere: Bool = false) {
     guard let desk else { return }
     self.desk = nil
     desk.keep()
-    let untold = desk.untold(), gone = desk.forgotten
-    if !untold.isEmpty { answer { $0.append(.block(.memories(untold))) } }
+    let untold = desk.untold(), gone = desk.forgotten, changing = Changing(desk.edits)
+    if !untold.isEmpty {
+      answer(anew: isElsewhere) { $0.append(.block(.memories(untold))) }
+    }
+    if isWhole {
+      propose(changing)
+    } else if !isElsewhere, !changing.rows.isEmpty {
+      answer { $0.append(.block(.changes(.init(rows: changing.rows, state: .dropped)))) }
+    }
     if !gone.isEmpty { didForget(gone) }
   }
+
+  // MARK: Changing the cards
+
+  /// Does it at once, or asks first where the person's word is needed.
+  private func propose(_ changing: Changing) {
+    let rows = changing.rows
+    guard !rows.isEmpty else { return }
+    let isAsked = changing.needsWord
+    let offer = isAsked ? Offer(changing: changing) : Offer(undo: changing.apply(planned: []))
+    answer {
+      $0.append(
+        .block(
+          .changes(
+            .init(rows: rows, state: isAsked ? .asked : .done, seers: changing.seers))))
+    }
+    if let id = talk.messages.last?.id { offers[id] = offer }
+  }
+  func decide(_ id: Int, _ isWanted: Bool) {
+    guard let changing = offers[id]?.changing, offers[id]?.isTaken == false else { return }
+    let key = self.key
+    guard isWanted else {
+      offers[id] = nil
+      mark(id, key) { $0.state = .dropped }
+      return
+    }
+    let rows = changing.rows, seers = changing.seers
+    var isAsShown = false
+    mark(id, key) { shown in
+      isAsShown = shown.rows == rows && shown.seers == seers
+      (shown.rows, shown.seers) = (rows.isEmpty ? shown.rows : rows, seers)
+      if rows.isEmpty { shown.state = .failed }
+    }
+    if rows.isEmpty { offers[id] = nil }
+    // Something of it was changed since. What the person says yes to is what they see.
+    guard isAsShown else { return }
+    offers[id]?.isTaken = true
+    Task {
+      let planned = await changing.plan(), undo = planned.map(changing.apply)
+      let isThere = mark(id, key) { $0.state = undo == nil ? .failed : .done }
+      if isThere { offered[key, default: [:]][id] = undo.map { Offer(undo: $0) } }
+    }
+  }
+  func undoChanges(_ id: Int) {
+    guard let undo = offers[id]?.undo else { return }
+    undo()
+    offers[id] = nil
+    mark(id, key) { $0.state = .undone }
+  }
+  /// Whether it is there still.
+  @discardableResult private func mark(
+    _ id: Int, _ key: String, _ change: (inout Block.Changes) -> Void
+  ) -> Bool {
+    guard let index = talks[key]?.messages.firstIndex(where: { $0.id == id }),
+      case .answer(var bits)? = talks[key]?.messages[index].kind,
+      let at = bits.lastIndex(where: {
+        if case .block(.changes) = $0 { true } else { false }
+      }), case .block(.changes(var changes)) = bits[at]
+    else { return false }
+    change(&changes)
+    bits[at] = .block(.changes(changes))
+    withAnimation(.smooth) { talks[key]?.messages[index].kind = .answer(bits) }
+    write()
+    return true
+  }
+
   private func didForget(_ gone: [Remembered.Memory]) {
     did(String(localized: .memoryForgot), note: gone.map(\.text).joined(separator: "\n")) {
       Memories.shared.change { $0.restore(gone) }
@@ -806,19 +883,12 @@ import SwiftUI
     }
   }
   func plan(_ title: String, at date: Date, _ thing: Int?) async {
-    var arrival = Arrival(title: title, at: date.addingTimeInterval(-3600))
-    (arrival.project, arrival.kept, arrival.starts) = (project?.id, thing.flatMap(item)?.id, date)
-    guard let event = await now.plan(title, at: date, changing: nil) else {
+    guard
+      let arrival = await now.book(
+        title, at: date, in: project?.id, about: thing.flatMap(item)?.id)
+    else {
       return fail(
         String(localized: .chatCalendarFailed), String(localized: .chatCalendarFailedNote))
-    }
-    arrival.event = event
-    await now.put(arrival)
-    if let project {
-      projects.did(
-        .init(
-          project: project.id, item: arrival.kept,
-          words: String(localized: .planAddedWhat(KeptItem.say(date, true), title)), isSeen: true))
     }
     did(
       String(localized: .planAdded), note: "\(KeptItem.say(date, true)) \(title)",

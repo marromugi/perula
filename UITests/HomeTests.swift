@@ -311,6 +311,117 @@ import XCTest
     XCTAssertTrue(app.buttons["忘れて"].waitForExistence(timeout: 5))
   }
 
+  /// What the person alone sees is changed at once, shown as it was and as it is, and put back with one press.
+  func testChangesACardAndPutsItBack() throws {
+    for (language, done, was, undo, undone) in [
+      ("ja", "変えたよ", "前は: ", "元に戻す", "元に戻したよ"),
+      ("en", "Changed", "Before: ", "Undo", "Put back as it was"),
+    ] {
+      speak(language)
+      server.give(
+        "/v1/turns",
+        steps: [
+          { _ in
+            Self.step(calls: [
+              (
+                "run",
+                [
+                  "code": """
+                  const [hall] = perula.find({text: '川辺', kind: 'もの'});
+                  perula.change(hall.id, {fields: {席: 80, メモ: 'ABC'}});
+                  perula.add({kind: 'やること', name: 'DEF', about: hall.id})
+                  """
+                ]
+              )
+            ])
+          }, { _ in Self.step("OK") }, { _ in Self.step("OK!") },
+        ])
+      try begin(kept: true)
+      say("?")
+      shows(done)
+      shows("80")
+      shows(was)
+      shows("DEF")
+      XCTAssertFalse(app.buttons["change"].exists)
+      shot("\(language)-changed")
+      press(undo)
+      shows(undone)
+      XCTAssertFalse(any(done).exists)
+      say("?!")
+      shows("OK!")
+      let next = try XCTUnwrap(
+        JSONSerialization.jsonObject(with: try XCTUnwrap(server.sent(to: "/v1/turns").last))
+          as? [String: Any])
+      let before = (next["earlier"] as? [[String: Any]])?.last?["answer"] as? String ?? ""
+      XCTAssertTrue(before.contains("本人が元に戻した") && before.contains("DEF"), before)
+      XCTAssertTrue((next["overview"] as? String ?? "").contains("もの"))
+      app.terminate()
+    }
+  }
+
+  /// Nothing goes to the calendar before the person says so.
+  func testAsksBeforeAPlan() throws {
+    let plan: @Sendable (Data) -> [String] = { _ in
+      Self.step(calls: [
+        ("run", ["code": "perula.add({kind: '予定', name: 'ABC', at: '2031-01-16T12:00'})"])
+      ])
+    }
+    for (language, yes, no, dropped, done, undo, undone) in [
+      ("ja", "この内容にする", "やめる", "変えていないよ", "変えたよ", "元に戻す", "元に戻したよ"),
+      ("en", "Do this", "Cancel", "Nothing was changed", "Changed", "Undo", "Put back as it was"),
+    ] {
+      speak(language)
+      server.give(
+        "/v1/turns", steps: [plan, { _ in Self.step("OK") }, plan, { _ in Self.step("OK!") }])
+      try begin(kept: true)
+      say("?")
+      XCTAssertTrue(app.buttons[yes].waitForExistence(timeout: 10))
+      shows("ABC")
+      shot("\(language)-asked")
+      press(no)
+      shows(dropped)
+      XCTAssertFalse(app.buttons[yes].exists)
+      say("?!")
+      XCTAssertTrue(app.buttons[yes].waitForExistence(timeout: 10))
+      press(yes)
+      let alerts = XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts
+      // The calendar, and then the notice an hour before.
+      for _ in 0..<2 where alerts.firstMatch.waitForExistence(timeout: 4) {
+        let buttons = alerts.firstMatch.buttons
+        buttons.element(boundBy: buttons.count - 1).tap()
+      }
+      shows(done)
+      shot("\(language)-planned")
+      press(undo)
+      shows(undone)
+      app.terminate()
+    }
+  }
+
+  /// An answer that is left before it is whole changes no card, and says so.
+  func testChangesNothingWhenTheAnswerIsLeft() throws {
+    server.give(
+      "/v1/turns",
+      steps: [
+        { _ in
+          Self.step(calls: [("run", ["code": "perula.add({kind: 'やること', name: 'ABC'})"])])
+        }, { _ in Self.step("OK") }, { _ in Self.step("OK!") },
+      ])
+    try begin(kept: true)
+    server.delay = 3
+    say("?")
+    let asked = Date.now
+    while server.sent(to: "/v1/turns").count < 2, asked.timeIntervalSinceNow > -20 {
+      Thread.sleep(forTimeInterval: 0.1)
+    }
+    XCTAssertEqual(server.sent(to: "/v1/turns").count, 2)
+    server.delay = 0
+    say("?!")
+    shows("OK!")
+    shows("変えていないよ")
+    XCTAssertFalse(any("変えたよ").exists)
+  }
+
   /// Left for a new talk while the answer still comes, what was changed until then is shown there.
   func testTellsInTheNewTalkWhatTheLastOneChanged() throws {
     server.give(
