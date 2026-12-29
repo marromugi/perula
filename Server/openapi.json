@@ -1782,6 +1782,42 @@
             "maxItems": 5,
             "description": "Fields the person seems to like, such as cafes. Never what they kept"
           },
+          "pockets": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 60
+                },
+                "holds": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "How many things"
+                },
+                "kinds": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 40
+                  },
+                  "maxItems": 5,
+                  "description": "Of the things in it, the most common first"
+                }
+              },
+              "required": [
+                "name",
+                "holds",
+                "kinds"
+              ]
+            },
+            "maxItems": 12,
+            "default": [],
+            "description": "The one added to last comes first. Never what is in them"
+          },
           "titles": {
             "type": "array",
             "items": {

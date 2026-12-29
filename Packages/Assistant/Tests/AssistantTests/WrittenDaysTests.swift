@@ -47,7 +47,9 @@ struct WrittenDaysTests {
         #"{"title":"題","parts":[{"words":"文","sources":[{"title":"頁","url":"https://example.com/a"}]}]}"#
       ))
     let found = try await reader.find(
-      "2026-12-28", likes: (0..<6).map { "分野\($0)" }, after: (0..<15).map { "題\($0)" })
+      "2026-12-28", likes: (0..<6).map { "分野\($0)" },
+      pockets: (0..<13).map { .init(name: "ポケット\($0)", holds: 1, kinds: ["本"]) },
+      after: (0..<15).map { "題\($0)" })
     let link = try #require(URL(string: "https://example.com/a"))
     #expect(
       found
@@ -57,7 +59,8 @@ struct WrittenDaysTests {
     let request = try #require(await server.requests.last)
     let body = try #require(
       try JSONSerialization.jsonObject(with: Data(request.body.utf8)) as? [String: Any])
-    #expect(Set(body.keys) == ["timeZone", "language", "date", "likes", "titles"])
+    #expect(Set(body.keys) == ["timeZone", "language", "date", "likes", "pockets", "titles"])
+    #expect((body["pockets"] as? [[String: Any]])?.count == 12)
     #expect((body["likes"] as? [String])?.count == 5 && (body["titles"] as? [String])?.count == 14)
   }
 

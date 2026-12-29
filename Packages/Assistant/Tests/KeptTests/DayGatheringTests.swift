@@ -18,7 +18,7 @@ struct DayGatheringTests {
   private let trip = Project(name: "春の旅行")
   private func gathered(
     _ items: [KeptItem] = [], deeds: [Deed] = [], notebooks: NotebooksFile = .init(),
-    arrivals: [Arrival] = [], permits: [String: Bool] = ["maySend-days": true]
+    arrivals: [Arrival] = [], permits: [String: Bool] = ["maySend-days-with-pockets": true]
   ) throws -> DayGathering {
     var projects = ProjectsFile()
     (projects.projects, projects.deeds) = ([trip], deeds)
@@ -90,10 +90,10 @@ struct DayGatheringTests {
   }
 
   @Test(arguments: [
-    ([:], 0), (["maySend-days": false], 0),
-    (["maySend-days": true, "maySend-collected-looked-up": false], 2),
-    (["maySend-days": true, "maySend-records": false], 3),
-    (["maySend-days": true, "maySend-todos": false], 3),
+    ([:], 0), (["maySend-days-with-pockets": false], 0),
+    (["maySend-days-with-pockets": true, "maySend-collected-looked-up": false], 2),
+    (["maySend-days-with-pockets": true, "maySend-records": false], 3),
+    (["maySend-days-with-pockets": true, "maySend-todos": false], 3),
   ])
   func nothingGoesAgainstANo(_ permits: [String: Bool], _ count: Int) throws {
     let book = Notebook(name: "本", isMoney: false)
@@ -125,9 +125,18 @@ struct DayGatheringTests {
       KeptItem(text: "名前", filed: Filed(project: self.trip.id, kind: kind))
     }
     let items = ["喫茶店", "本", "庭園", "喫茶店", "本", "喫茶店", Filed.memo, Filed.memo, nil].map(kept)
-    let may = { (key: String) in key == "maySend-days" ? true : nil }
+    let may = { (key: String) in key == "maySend-days-with-pockets" ? true : nil }
     #expect(DayGathering.likes(items, permits: Permits(may)) == ["喫茶店", "本"])
     #expect(DayGathering.likes(items, permits: Permits { _ in nil }).isEmpty)
+    let pockets = DayGathering.pockets(
+      [("旅行", [KeptItem(at: .distantPast, text: "古い")]), ("行きたい所", items), ("空", [])], .init(),
+      permits: Permits(may))
+    #expect(
+      pockets == [
+        .init(name: "行きたい所", holds: 9, kinds: ["喫茶店", "本", "庭園"]),
+        .init(name: "旅行", holds: 1, kinds: []),
+      ])
+    #expect(DayGathering.pockets([("本", items)], .init(), permits: Permits { _ in nil }).isEmpty)
     let page = DayPage(
       day: "2026-12-28",
       .init(title: "題", parts: [.init(heading: nil, words: "文", sources: [])]))

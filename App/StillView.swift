@@ -102,6 +102,7 @@ struct StillView<Conversation: View>: View {
       .task(id: scenePhase) {
         while scenePhase == .active, !Task.isCancelled {
           if still.sharing.isMeeting { await still.sharing.meet() }
+          Diary.shared.writeAhead(.now)
           await still.sharing.sync()
           try? await Task.sleep(for: .seconds(still.sharing.isMeeting ? 1.5 : 4))
         }
@@ -467,7 +468,9 @@ struct StillView<Conversation: View>: View {
       Button(handed) { tell(.handed) }.accessibilityIdentifier("handed line")
     } else if still.isEmpty {
       Text(.emptyTitle)
-    } else if Diary.shared.page(DiaryWeek.yesterday(date))?.isRead != true {
+    } else if let page = Diary.shared.page(DiaryWeek.yesterday(date)) {
+      if !page.isRead { Button(.diaryWritten) { tool = .diary } }
+    } else if Sending.shared.may(.days) == nil {
       Button(.diaryYesterday) { tool = .diary }
     }
   }
