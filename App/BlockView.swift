@@ -52,11 +52,15 @@ struct BlockView<Changed: View>: View {
         }
       }.sensoryFeedback(.selection, trigger: ticked)
     case .choice(let options):
-      Flow(gap: 8) {
-        ForEach(options.indices, id: \.self) { index in
-          Button(options[index]) { say(options[index]) }.buttonStyle(Small())
-            .accessibilityIdentifier("option")
+      VStack(alignment: .leading, spacing: 8) {
+        Flow(gap: 8) {
+          ForEach(options.indices, id: \.self) { index in
+            Button(options[index]) { say(options[index]) }.buttonStyle(Small())
+              .accessibilityIdentifier("option")
+          }
         }
+        // Gone once it is answered, so that what stays is what there was to choose from.
+        if isLast, !isBusy { OwnAnswer(say: say) }
       }.disabled(!isLast || isBusy).opacity(isLast && !isBusy ? 1 : 0.6)
     case .memories(let memories):
       sheet {
@@ -81,6 +85,26 @@ struct BlockView<Changed: View>: View {
     VStack(alignment: .leading, spacing: 0, content: rows).padding(.vertical, 6).frame(
       maxWidth: .infinity, alignment: .leading
     ).background(.primary.opacity(0.055), in: .rect(cornerRadius: 26, style: .continuous))
+  }
+}
+
+/// The choice that none of the others is: what the person writes.
+private struct OwnAnswer: View {
+  let say: (String) -> Void
+  @State private var words = ""
+
+  var body: some View {
+    TextField(
+      .chatOwnAnswer, text: $words,
+      prompt: Text(.chatOwnAnswer).foregroundStyle(Color.ink.opacity(0.6))
+    ).font(.subheadline.weight(.semibold))
+      .submitLabel(.send).onSubmit {
+        let own = words.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !own.isEmpty { say(own) }
+      }
+      .padding(.horizontal, 16).padding(.vertical, 8).frame(minHeight: 44)
+      .overlay { Capsule().strokeBorder(.primary.opacity(0.22)) }
+      .accessibilityIdentifier("own")
   }
 }
 
@@ -290,6 +314,8 @@ struct ChangesView: View {
   let decide: (Bool) -> Void
   let undo: () -> Void
 
+  private var isRemoval: Bool { changes.rows.allSatisfy { $0.what == Block.Changes.removed } }
+
   var body: some View {
     VStack(alignment: .leading, spacing: 12) {
       ForEach(changes.rows) { row in
@@ -306,8 +332,10 @@ struct ChangesView: View {
       if let said { Text(said).font(.footnote).foregroundStyle(.primary.opacity(0.66)) }
       if changes.state == .asked, let offer {
         Flow(gap: 8) {
-          Button(.changeDo) { decide(true) }.buttonStyle(Choice(isFilled: true))
-            .accessibilityIdentifier("change")
+          Button(isRemoval ? .changeRemove : .changeDo) { decide(true) }.buttonStyle(
+            Choice(isFilled: true)
+          )
+          .accessibilityIdentifier("change")
           Button(.actionCancel) { decide(false) }.buttonStyle(Choice())
         }.disabled(offer.isTaken).opacity(offer.isTaken ? 0.6 : 1)
       } else if changes.state == .done, offer?.giveBack != nil {
@@ -321,6 +349,14 @@ struct ChangesView: View {
     case Block.Changes.name: was(row)
     case Block.Changes.todo:
       added(String(localized: changes.state == .done ? .changeTodoDone : .changeTodo), row)
+    case Block.Changes.removed:
+      let isDone = changes.state == .done
+      if let was = row.was {
+        let when = said(was, row)
+        Text(isDone ? .changeRemovePlanDone(when) : .changeRemovePlan(when)).font(.subheadline)
+      } else {
+        Text(isDone ? .changeRemoveTodoDone : .changeRemoveTodo).font(.subheadline)
+      }
     case Block.Changes.plan:
       added(
         String(localized: changes.state == .done ? .changePlanDone(now) : .changePlan(now)), row)
@@ -340,6 +376,9 @@ struct ChangesView: View {
     if let home = row.home { Text(.changeInProject(home)).font(.subheadline) }
     if let about = row.about {
       Text(.talkAbout(about)).font(.footnote).foregroundStyle(.primary.opacity(0.6))
+    }
+    if let link = row.link {
+      Text(link).font(.footnote).foregroundStyle(.primary.opacity(0.6)).lineLimit(2)
     }
   }
   private func title(_ what: String) -> String {
@@ -364,7 +403,7 @@ struct ChangesView: View {
   private var said: String? {
     switch changes.state {
     case .asked: changes.seers.map { String(localized: .changeSeen($0)) }
-    case .done: String(localized: .changeDone)
+    case .done: String(localized: isRemoval ? .changeRemoved : .changeDone)
     case .undone: String(localized: .undoDone)
     case .dropped: String(localized: .changeDropped)
     case .failed: String(localized: .chatCalendarFailedNote)

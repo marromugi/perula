@@ -5,7 +5,9 @@ import Foundation
 /// What the scripts of one question would have of the cards, gathered so that the person sees it as one.
 public nonisolated struct CardEdits: Equatable, Sendable {
   /// One thing a script did, as `cards.mjs` tells it.
-  public enum Edit: Equatable, Sendable { case change(Change), add(Addition) }
+  public enum Edit: Equatable, Sendable {
+    case change(Change), add(Addition), arrange(Arrangement)
+  }
   public struct Change: Equatable, Sendable {
     public enum Home: Equatable, Sendable { case note(Card.ID), outside }
     public var id: Card.ID
@@ -26,10 +28,13 @@ public nonisolated struct CardEdits: Equatable, Sendable {
     public var about: Card.ID?
     /// Something to do has none.
     public var starts: Date?
+    public var link: URL?
     public init(
-      id: Card.ID, name: String, home: Card.ID? = nil, about: Card.ID? = nil, starts: Date? = nil
+      id: Card.ID, name: String, home: Card.ID? = nil, about: Card.ID? = nil, starts: Date? = nil,
+      link: URL? = nil
     ) {
-      (self.id, self.name, self.home, self.about, self.starts) = (id, name, home, about, starts)
+      (self.id, self.name, self.home, self.about) = (id, name, home, about)
+      (self.starts, self.link) = (starts, link)
     }
   }
 
@@ -37,15 +42,22 @@ public nonisolated struct CardEdits: Equatable, Sendable {
 
   public private(set) var changes: [Change] = []
   public private(set) var additions: [Addition] = []
+  public private(set) var arrangements: [Arrangement] = []
   public init() {}
 
-  public var isEmpty: Bool { changes.isEmpty && additions.isEmpty }
+  public var isEmpty: Bool { changes.isEmpty && additions.isEmpty && arrangements.isEmpty }
 
   /// What comes later is written over what came before it.
   public mutating func take(_ edits: [Edit]) {
     for edit in edits {
       switch edit {
       case .add(let addition): additions.append(addition)
+      case .arrange(let new):
+        if let index = arrangements.firstIndex(where: { $0.id == new.id }) {
+          arrangements[index].take(new)
+        } else {
+          arrangements.append(new)
+        }
       case .change(let new):
         guard let index = changes.firstIndex(where: { $0.id == new.id }) else {
           changes.append(new)
@@ -66,7 +78,7 @@ public nonisolated struct CardEdits: Equatable, Sendable {
 }
 
 nonisolated extension CardEdits.Edit: Decodable {
-  private enum Key: String, CodingKey { case does, id, kind, name, `in`, about, at, fields }
+  private enum Key: String, CodingKey { case does, id, kind, name, `in`, about, at, fields, link }
 
   public init(from decoder: any Decoder) throws {
     let box = try decoder.container(keyedBy: Key.self)
@@ -75,21 +87,37 @@ nonisolated extension CardEdits.Edit: Decodable {
     let refuse = { (key: Key) in
       DecodingError.dataCorruptedError(forKey: key, in: box, debugDescription: "Not known here")
     }
+    let id = try box.decode(String.self, forKey: .id)
+    let kind = try box.decodeIfPresent(String.self, forKey: .kind)
+    let starts = KeptItem.day(try box.decodeIfPresent(String.self, forKey: .at))
+    let link = try box.decodeIfPresent(String.self, forKey: .link).map { words in
+      guard let link = Arrival.page(words) else { throw refuse(.link) }
+      return link
+    }
     switch try box.decode(String.self, forKey: .does) {
+    case "change" where kind != nil:
+      guard starts?.hasTime ?? !box.contains(.at) else { throw refuse(.at) }
+      self = .arrange(
+        .init(
+          id: id, name: name, starts: starts?.date,
+          about: box.contains(.about)
+            ? .some(try box.decodeIfPresent(String.self, forKey: .about)) : nil,
+          link: box.contains(.link) ? .some(link) : nil))
+    case "remove": self = .arrange(.init(id: id, isRemoved: true))
     case "change":
       self = .change(
         .init(
-          id: try box.decode(String.self, forKey: .id), name: name,
+          id: id, name: name,
           home: home.map { .note($0) } ?? (box.contains(.in) ? .outside : nil),
           fields: try box.decodeIfPresent([String: Worth].self, forKey: .fields) ?? [:]))
     case "add":
-      let isPlan = try box.decode(String.self, forKey: .kind) == "予定"
-      let starts = KeptItem.day(try box.decodeIfPresent(String.self, forKey: .at))
-      guard isPlan == (starts?.hasTime == true) else { throw refuse(.at) }
+      guard let kind else { throw refuse(.kind) }
+      guard (kind == Block.Changes.plan) == (starts?.hasTime == true) else { throw refuse(.at) }
       self = .add(
         .init(
-          id: try box.decode(String.self, forKey: .id), name: name ?? "", home: home,
-          about: try box.decodeIfPresent(String.self, forKey: .about), starts: starts?.date))
+          id: id, name: name ?? "", home: home,
+          about: try box.decodeIfPresent(String.self, forKey: .about), starts: starts?.date,
+          link: link))
     default: throw refuse(.does)
     }
   }

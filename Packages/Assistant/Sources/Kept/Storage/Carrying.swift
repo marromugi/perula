@@ -178,6 +178,7 @@ public struct Carried: Equatable {
         .home: arrival.project.map { .card($0.uuidString) },
         Slot("始まる時"): arrival.starts.map { .instant($0) },
         Slot("について"): arrival.kept.map { .card($0.uuidString) },
+        Slot("リンク"): arrival.link.map { .link($0) },
         Slot("答え"): arrival.answer.map { .text($0.rawValue) },
         Slot("答えた時"): arrival.answered.map { .instant($0) },
       ])

@@ -229,6 +229,49 @@ import XCTest
     }
   }
 
+  /// None of the choices may fit, so an answer can be written where they are. Until it comes, what is done is told.
+  func testAnswersAChoiceInOwnWords() throws {
+    for (language, own, thinking, looking) in [
+      ("ja", "自分で書く", "考えているよ", "カードを調べているよ"),
+      ("en", "Write your own answer", "Thinking", "Looking through your cards"),
+    ] {
+      speak(language)
+      server.give(
+        "/v1/turns",
+        steps: [
+          { _ in
+            Self.step(calls: [
+              ("show", ["blocks": [["type": "choice", "options": ["11:00", "12:00"]]]])
+            ])
+          }, { _ in Self.step(calls: [("run", ["code": "return 1"])]) }, { _ in Self.step("OK") },
+        ])
+      try begin(kept: true)
+      say("?")
+      let field = app.textFields["own"]
+      XCTAssertTrue(field.waitForExistence(timeout: 10))
+      XCTAssertEqual(field.placeholderValue, own)
+      shot("\(language)-own")
+      field.tap()
+      field.typeText("18:30")
+      shot("\(language)-own-typed")
+      server.delay = 3
+      field.typeText("\n")
+      shows(thinking)
+      XCTAssertFalse(field.exists)
+      shot("\(language)-thinking")
+      shows(looking)
+      shot("\(language)-looking")
+      shows("OK")
+      XCTAssertFalse(field.exists)
+      let next = try XCTUnwrap(
+        JSONSerialization.jsonObject(with: try XCTUnwrap(server.sent(to: "/v1/turns").last))
+          as? [String: Any])
+      XCTAssertEqual(next["said"] as? String, "18:30")
+      server.delay = 0
+      app.terminate()
+    }
+  }
+
   /// What the agent wrote down or over is shown even where it says nothing of it, and the person can take it back.
   func testShowsWhatIsRememberedAndTakesItBack() throws {
     for (language, words, memory, forget, gone, undo, other, was) in [
@@ -389,6 +432,58 @@ import XCTest
     shows("元に戻したよ")
   }
 
+  /// Lets it at the calendar, and then at the notice an hour before. Each asks once on a simulator.
+  private func allowCalendar(until done: String) {
+    let board = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+    let calendar = board.buttons["kTCCServiceCalendar-allow-button"].firstMatch
+    // A new simulator can take a good ten seconds to ask, and one that was asked goes on at once.
+    let end = Date.now.addingTimeInterval(60)
+    while !calendar.waitForExistence(timeout: 1), !any(done).exists, .now < end {}
+    if calendar.exists {
+      calendar.tap()
+      XCTAssertTrue(calendar.waitForNonExistence(timeout: 5))
+    }
+    let notices = board.alerts.buttons.element(boundBy: 1)
+    if notices.waitForExistence(timeout: 4) { notices.tap() }
+  }
+
+  /// A plan is changed where it is and taken away, each only once the person says so, and comes back.
+  func testChangesAPlanAndTakesItAway() throws {
+    let find = "perula.find({kind: '予定', 始まる時: {from: '2031-01-16', to: '2031-01-16'}})"
+    let steps = [
+      "perula.add({kind: '予定', name: 'ABC', at: '2031-01-16T12:00'})",
+      "perula.change(\(find)[0].id, {name: 'DEF', at: '2031-01-16T18:30', link: 'https://example.com/a'})",
+      "perula.remove(\(find)[0].id)", "return \(find).map(({name}) => name)",
+    ].flatMap { code -> [@Sendable (Data) -> [String]] in
+      [{ _ in Self.step(calls: [("run", ["code": code])]) }, { _ in Self.step("OK") }]
+    }
+    server.give("/v1/turns", steps: steps)
+    try begin(kept: true)
+    say("1")
+    app.buttons["change"].firstMatch.tap()
+    allowCalendar(until: "変えたよ")
+    shows("予定に入れた")
+    say("2")
+    XCTAssertTrue(app.buttons["change"].waitForExistence(timeout: 10))
+    shows("https://example.com/a")
+    shot("ja-plan-asked")
+    app.buttons["change"].tap()
+    XCTAssertTrue(app.buttons["change"].waitForNonExistence(timeout: 10))
+    say("3")
+    XCTAssertTrue(app.buttons["change"].waitForExistence(timeout: 10))
+    shows("予定から消す")
+    shot("ja-plan-remove-asked")
+    app.buttons["change"].tap()
+    shows("予定から消した")
+    shot("ja-plan-removed")
+    app.buttons.matching(NSPredicate(format: "label CONTAINS '元に戻す'")).allElementsBoundByIndex
+      .last?.tap()
+    shows("元に戻したよ")
+    say("4")
+    shows("OK")
+    XCTAssertTrue(try Self.output(XCTUnwrap(server.sent(to: "/v1/turns").last)).contains("DEF"))
+  }
+
   /// Nothing goes to the calendar before the person says so.
   func testAsksBeforeAPlan() throws {
     let plan: @Sendable (Data) -> [String] = { _ in
@@ -415,18 +510,7 @@ import XCTest
       say("?!")
       XCTAssertTrue(app.buttons[yes].waitForExistence(timeout: 10))
       press(yes)
-      let board = XCUIApplication(bundleIdentifier: "com.apple.springboard")
-      // The calendar, and then the notice an hour before. Each asks once on a simulator.
-      let calendar = board.buttons["kTCCServiceCalendar-allow-button"].firstMatch
-      // A new simulator can take a good ten seconds to ask, and one that was asked goes on at once.
-      let end = Date.now.addingTimeInterval(60)
-      while !calendar.waitForExistence(timeout: 1), !any(done).exists, .now < end {}
-      if calendar.exists {
-        calendar.tap()
-        XCTAssertTrue(calendar.waitForNonExistence(timeout: 5))
-      }
-      let notices = board.alerts.buttons.element(boundBy: 1)
-      if notices.waitForExistence(timeout: 4) { notices.tap() }
+      allowCalendar(until: done)
       shows(done)
       shot("\(language)-planned")
       press(undo)
@@ -452,6 +536,8 @@ import XCTest
       Thread.sleep(forTimeInterval: 0.1)
     }
     XCTAssertEqual(server.sent(to: "/v1/turns").count, 2)
+    shows("変える内容をまとめているよ")
+    shot("ja-changing")
     server.delay = 0
     say("?!")
     shows("OK!")
