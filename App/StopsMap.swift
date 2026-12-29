@@ -82,7 +82,7 @@ struct StopsMap: View {
                 if way != nil, spots.count > 1 {
                   Text(index + 1, format: .number).font(.caption.weight(.bold))
                     .foregroundStyle(.white).frame(minWidth: 22, minHeight: 22)
-                    .background(.red, in: .circle).offset(x: -8, y: -8)
+                    .background(.red, in: .circle).padding(6)
                 }
               }
           }
@@ -93,6 +93,8 @@ struct StopsMap: View {
         }
       }
     }.mapStyle(.standard(emphasis: .muted))
+      // A picture stands above its place, which the map does not leave room for by itself.
+      .safeAreaPadding(.top, spots.contains { $0.picture != nil } ? 56 : 0)
       .frame(height: spots.count == 1 ? 150 : 200)
       .clipShape(.rect(cornerRadius: 20, style: .continuous)).accessibilityIdentifier("map")
   }
