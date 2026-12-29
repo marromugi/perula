@@ -39,6 +39,7 @@ extension Components {
                 case ended = "ended"
                 case full = "full"
                 case viewOnly = "viewOnly"
+                case notYours = "notYours"
                 case noPicture = "noPicture"
                 case tooMany = "tooMany"
                 case broken = "broken"
@@ -3745,6 +3746,132 @@ extension Components {
                 case entries
                 case hasMore
                 case isEnded
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/GuestInput`.
+        package struct GuestInput: Codable, Hashable, Sendable {
+            /// What was said before too, which only who said it all may show
+            ///
+            /// - Remark: Generated from `#/components/schemas/GuestInput/seesAll`.
+            package var seesAll: Swift.Bool?
+            /// Creates a new `GuestInput`.
+            ///
+            /// - Parameters:
+            ///   - seesAll: What was said before too, which only who said it all may show
+            package init(seesAll: Swift.Bool? = nil) {
+                self.seesAll = seesAll
+            }
+            package enum CodingKeys: String, CodingKey {
+                case seesAll
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/RoomRead`.
+        package struct RoomRead: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/RoomRead/PeoplePayload`.
+            package struct PeoplePayloadPayload: Codable, Hashable, Sendable {
+                /// - Remark: Generated from `#/components/schemas/RoomRead/PeoplePayload/state`.
+                @frozen package enum StatePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                    case invited = "invited"
+                    case here = "here"
+                    case left = "left"
+                }
+                /// - Remark: Generated from `#/components/schemas/RoomRead/PeoplePayload/state`.
+                package var state: Components.Schemas.RoomRead.PeoplePayloadPayload.StatePayload
+                /// - Remark: Generated from `#/components/schemas/RoomRead/PeoplePayload/isMe`.
+                package var isMe: Swift.Bool
+                /// Creates a new `PeoplePayloadPayload`.
+                ///
+                /// - Parameters:
+                ///   - state:
+                ///   - isMe:
+                package init(
+                    state: Components.Schemas.RoomRead.PeoplePayloadPayload.StatePayload,
+                    isMe: Swift.Bool
+                ) {
+                    self.state = state
+                    self.isMe = isMe
+                }
+                package enum CodingKeys: String, CodingKey {
+                    case state
+                    case isMe
+                }
+            }
+            /// In an order that never changes
+            ///
+            /// - Remark: Generated from `#/components/schemas/RoomRead/people`.
+            package typealias PeoplePayload = [Components.Schemas.RoomRead.PeoplePayloadPayload]
+            /// In an order that never changes
+            ///
+            /// - Remark: Generated from `#/components/schemas/RoomRead/people`.
+            package var people: Components.Schemas.RoomRead.PeoplePayload
+            /// - Remark: Generated from `#/components/schemas/RoomRead/EntriesPayload`.
+            package struct EntriesPayloadPayload: Codable, Hashable, Sendable {
+                /// - Remark: Generated from `#/components/schemas/RoomRead/EntriesPayload/seq`.
+                package var seq: Swift.Int
+                /// - Remark: Generated from `#/components/schemas/RoomRead/EntriesPayload/id`.
+                package var id: Swift.String
+                /// Which of the people, counted from 0
+                ///
+                /// - Remark: Generated from `#/components/schemas/RoomRead/EntriesPayload/by`.
+                package var by: Swift.Int
+                /// - Remark: Generated from `#/components/schemas/RoomRead/EntriesPayload/at`.
+                package var at: Foundation.Date
+                /// - Remark: Generated from `#/components/schemas/RoomRead/EntriesPayload/sealed`.
+                package var sealed: Swift.String
+                /// Creates a new `EntriesPayloadPayload`.
+                ///
+                /// - Parameters:
+                ///   - seq:
+                ///   - id:
+                ///   - by: Which of the people, counted from 0
+                ///   - at:
+                ///   - sealed:
+                package init(
+                    seq: Swift.Int,
+                    id: Swift.String,
+                    by: Swift.Int,
+                    at: Foundation.Date,
+                    sealed: Swift.String
+                ) {
+                    self.seq = seq
+                    self.id = id
+                    self.by = by
+                    self.at = at
+                    self.sealed = sealed
+                }
+                package enum CodingKeys: String, CodingKey {
+                    case seq
+                    case id
+                    case by
+                    case at
+                    case sealed
+                }
+            }
+            /// - Remark: Generated from `#/components/schemas/RoomRead/entries`.
+            package typealias EntriesPayload = [Components.Schemas.RoomRead.EntriesPayloadPayload]
+            /// - Remark: Generated from `#/components/schemas/RoomRead/entries`.
+            package var entries: Components.Schemas.RoomRead.EntriesPayload
+            /// - Remark: Generated from `#/components/schemas/RoomRead/hasMore`.
+            package var hasMore: Swift.Bool
+            /// Creates a new `RoomRead`.
+            ///
+            /// - Parameters:
+            ///   - people: In an order that never changes
+            ///   - entries:
+            ///   - hasMore:
+            package init(
+                people: Components.Schemas.RoomRead.PeoplePayload,
+                entries: Components.Schemas.RoomRead.EntriesPayload,
+                hasMore: Swift.Bool
+            ) {
+                self.people = people
+                self.entries = entries
+                self.hasMore = hasMore
+            }
+            package enum CodingKeys: String, CodingKey {
+                case people
+                case entries
+                case hasMore
             }
         }
         /// - Remark: Generated from `#/components/schemas/Caller`.

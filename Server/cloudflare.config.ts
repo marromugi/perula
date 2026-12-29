@@ -22,6 +22,7 @@ export default defineConfig(({ mode = "development" }) => {
         Assistant: exports.durableObject({ storage: "sqlite" }),
         MeetingPlace: exports.durableObject({ storage: "sqlite" }),
         SharedSpace: exports.durableObject({ storage: "sqlite" }),
+        Room: exports.durableObject({ storage: "sqlite" }),
         PictureShelf: exports.durableObject({ storage: "sqlite" }),
         AgentDoor: exports.durableObject({ storage: "sqlite" }),
         AgentSafe: exports.durableObject({ storage: "sqlite" }),

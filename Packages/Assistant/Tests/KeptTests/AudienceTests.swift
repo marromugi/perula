@@ -440,4 +440,28 @@ struct SeenTests {
     plan.become(["title": "電話"], in: project, isNew: false)
     #expect(plan.answer == nil && plan.answered == nil && plan.project == project)
   }
+
+  @Test func isShownToNobodyOnceNobodyMaySeeIt() {
+    var wish = Wish()
+    wish.allow("ao", .view)
+    wish.allow("yuki", .edit)
+    #expect(wish == Wish(.some, people: ["ao": .view, "yuki": .edit]))
+    // Only one uses it together with the person.
+    wish.allow("ao", .edit)
+    #expect(wish.people == ["ao": .edit, "yuki": .view])
+    wish.allow("ao", nil)
+    wish.allow("yuki", nil)
+    #expect(wish == Wish())
+  }
+
+  @Test func whatWasForEveryoneStaysSoUntilThePersonSaysOtherwise() {
+    var wish = Wish(.everyone, people: ["yuki": .edit])
+    wish.allow("ken", nil)
+    #expect(wish.range == .everyone && wish.leftOut == ["ken"])
+    wish.isForLater(false, knowing: ["yuki", "ao", "ken"])
+    #expect(wish == Wish(.some, people: ["yuki": .edit, "ao": .view]))
+    wish.isForLater(true, knowing: ["yuki", "ao", "ken"])
+    #expect(wish.range == .everyone && wish.leftOut == ["ken"])
+    #expect(wish.access("someone new") == .view && wish.access("yuki") == .edit)
+  }
 }

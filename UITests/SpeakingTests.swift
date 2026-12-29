@@ -50,7 +50,7 @@ import XCTest
       app.launchEnvironment["PERULA_FILES"] = nil
     }
     app.launch()
-    XCTAssertTrue(app.textFields.firstMatch.waitForExistence(timeout: 20))
+    XCTAssertTrue(app.wordField.waitForExistence(timeout: 20))
   }
   private func open(_ words: Words) {
     let pocket = app.buttons[words.language == "ja" ? "ポケット" : "Pocket"].firstMatch
@@ -96,7 +96,7 @@ import XCTest
     XCTAssertTrue(field.firstMatch.exists, text)
   }
   private func say(_ text: String) {
-    let field = app.textFields.firstMatch
+    let field = app.wordField
     field.tap()
     field.typeText(text + "\n")
   }

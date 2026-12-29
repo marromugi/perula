@@ -79,6 +79,8 @@ import SwiftUI
     set { talks[key] = newValue }
   }
   var messages: [Message] { talk.messages }
+  /// What was said and answered here, in words alone.
+  var told: [(said: String, answer: String)] { talk.answered(fill) }
   func hasTalk(at place: Still.Place) -> Bool {
     talks[Self.key(place, projects)].map { !$0.messages.isEmpty } ?? false
   }

@@ -747,14 +747,7 @@
       "extractionState" : "manual",
       "localizations" : {
         "en" : { "stringUnit" : { "state" : "translated", "value" : "What's here too" } },
-        "ja" : { "stringUnit" : { "state" : "translated", "value" : "今までの分も" } }
-      }
-    },
-    "audience.change" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "Save changes" } },
-        "ja" : { "stringUnit" : { "state" : "translated", "value" : "変える" } }
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "いまある分も" } }
       }
     },
     "audience.connect" : {
@@ -764,11 +757,11 @@
         "ja" : { "stringUnit" : { "state" : "translated", "value" : "知り合いとつながる" } }
       }
     },
-    "audience.do" : {
+    "audience.decide" : {
       "extractionState" : "manual",
       "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "Share" } },
-        "ja" : { "stringUnit" : { "state" : "translated", "value" : "公開する" } }
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Done" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "これで決める" } }
       }
     },
     "audience.done" : {
@@ -788,8 +781,8 @@
     "audience.edit" : {
       "extractionState" : "manual",
       "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "Can edit" } },
-        "ja" : { "stringUnit" : { "state" : "translated", "value" : "一緒に使う" } }
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Together" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "一緒に" } }
       }
     },
     "audience.empty" : {
@@ -806,32 +799,25 @@
         "ja" : { "stringUnit" : { "state" : "translated", "value" : "知り合いに公開" } }
       }
     },
-    "audience.everyone.note" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : { "state" : "translated", "value" : "%#@n@, and anyone you connect with later" },
-          "substitutions" : {
-            "n" : {
-              "argNum" : 1,
-              "formatSpecifier" : "lld",
-              "variations" : {
-                "plural" : {
-                  "one" : { "stringUnit" : { "state" : "translated", "value" : "The %arg person you're connected with" } },
-                  "other" : { "stringUnit" : { "state" : "translated", "value" : "The %arg people you're connected with" } }
-                }
-              }
-            }
-          }
-        },
-        "ja" : { "stringUnit" : { "state" : "translated", "value" : "いまの %lld 人と、これからつながる人" } }
-      }
-    },
     "audience.fromNow" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : { "stringUnit" : { "state" : "translated", "value" : "From now on" } },
         "ja" : { "stringUnit" : { "state" : "translated", "value" : "これからの分だけ" } }
+      }
+    },
+    "audience.later" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Also show anyone I connect with later" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "これからつながる人にも見せる" } }
+      }
+    },
+    "audience.not" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Hidden" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "見せない" } }
       }
     },
     "audience.notReached" : {
@@ -851,14 +837,14 @@
     "audience.note" : {
       "extractionState" : "manual",
       "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "Only one person can edit. You can keep single items to yourself. Photos are shared too. Entries from your spending notebook aren't." } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "You can use it together with one person. You can keep single items to yourself. Photos are shared too. Entries from your spending notebook aren't." } },
         "ja" : { "stringUnit" : { "state" : "translated", "value" : "一緒に使えるのは 1 人まで。1 件ずつ「自分だけ」にもできる。写真も届く。会計ノートの記録は見えない。" } }
       }
     },
     "audience.note.book" : {
       "extractionState" : "manual",
       "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "Only one person can edit. You can keep single entries to yourself. Photos of receipts go only to the person you use it with." } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "You can use it together with one person. You can keep single entries to yourself. Photos of receipts go only to that person." } },
         "ja" : { "stringUnit" : { "state" : "translated", "value" : "一緒に使えるのは 1 人まで。1 件ずつ「自分だけ」にもできる。レシートの写真は、一緒に使う人にだけ届く。" } }
       }
     },
@@ -876,25 +862,11 @@
         "ja" : { "stringUnit" : { "state" : "translated", "value" : "未公開" } }
       }
     },
-    "audience.private.note" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "Only you" } },
-        "ja" : { "stringUnit" : { "state" : "translated", "value" : "自分だけ" } }
-      }
-    },
     "audience.some" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : { "stringUnit" : { "state" : "translated", "value" : "Some people" } },
         "ja" : { "stringUnit" : { "state" : "translated", "value" : "一部に公開" } }
-      }
-    },
-    "audience.some.note" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "Only those you choose" } },
-        "ja" : { "stringUnit" : { "state" : "translated", "value" : "選んだ人だけ" } }
       }
     },
     "audience.stillSeen" : {
@@ -909,13 +881,6 @@
       "localizations" : {
         "en" : { "stringUnit" : { "state" : "translated", "value" : "You're still using this with %@. That will end once you're back online" } },
         "ja" : { "stringUnit" : { "state" : "translated", "value" : "%@とは、まだ一緒に使っている。通信が戻ったら終わるよ" } }
-      }
-    },
-    "audience.stop" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "Make private" } },
-        "ja" : { "stringUnit" : { "state" : "translated", "value" : "未公開にする" } }
       }
     },
     "audience.sum.all" : {
@@ -971,7 +936,7 @@
       "extractionState" : "manual",
       "localizations" : {
         "en" : { "stringUnit" : { "state" : "translated", "value" : "%1$@ will only be able to view. What's here now stays on their iPhone too." } },
-        "ja" : { "stringUnit" : { "state" : "translated", "value" : "%1$@は「見るだけ」に変わるよ。いまあるものは、%1$@の iPhone にも残る。" } }
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "%1$@は「見る」に変わるよ。いまあるものは、%1$@の iPhone にも残る。" } }
       }
     },
     "audience.sum.pick" : {
@@ -1048,7 +1013,7 @@
       "extractionState" : "manual",
       "localizations" : {
         "en" : { "stringUnit" : { "state" : "translated", "value" : "Can view" } },
-        "ja" : { "stringUnit" : { "state" : "translated", "value" : "見るだけ" } }
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "見る" } }
       }
     },
     "audience.who.all" : {
@@ -1075,8 +1040,8 @@
     "bag.needsSignIn" : {
       "extractionState" : "manual",
       "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "Looking things up needs you to sign in. Sign in under “…” → “Conversation” in Pocket." } },
-        "ja" : { "stringUnit" : { "state" : "translated", "value" : "調べるにはサインインが要ります。ポケットの右上の「…」→「会話」でサインインしてください。" } }
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Looking things up needs you to sign in. Sign in under “…” → “Conversation” on the list of pockets." } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "調べるにはサインインが要ります。ポケットの一覧の右上の「…」→「会話」でサインインしてください。" } }
       }
     },
     "bag.notLoaded" : {
@@ -1096,8 +1061,8 @@
     "bag.off" : {
       "extractionState" : "manual",
       "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "Looking things up is off. You can change that in “…” in Pocket." } },
-        "ja" : { "stringUnit" : { "state" : "translated", "value" : "調べるのは切ってあります。ポケットの右上の「…」で変えられます。" } }
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Looking things up is off. You can change that in “…” on the list of pockets." } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "調べるのは切ってあります。ポケットの一覧の右上の「…」で変えられます。" } }
       }
     },
     "bag.pictureNotSaved" : {
@@ -4720,11 +4685,39 @@
         "ja" : { "stringUnit" : { "state" : "translated", "value" : "YouTube の動画" } }
       }
     },
+    "part.album" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Photos" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "写真" } }
+      }
+    },
+    "part.date" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Dates" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "日付" } }
+      }
+    },
     "part.done" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : { "stringUnit" : { "state" : "translated", "value" : "Done" } },
         "ja" : { "stringUnit" : { "state" : "translated", "value" : "済み" } }
+      }
+    },
+    "part.map" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Map" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "地図" } }
+      }
+    },
+    "part.total" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Expenses" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "合計と一覧" } }
       }
     },
     "people.agents" : {
@@ -5070,11 +5063,39 @@
         "ja" : { "stringUnit" : { "state" : "translated", "value" : "%1$@、%2$@。予定に入れたよ" } }
       }
     },
+    "pocket.byKind" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "By kind" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "分類で見る" } }
+      }
+    },
     "pocket.done" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : { "stringUnit" : { "state" : "translated", "value" : "Looks Good" } },
         "ja" : { "stringUnit" : { "state" : "translated", "value" : "これでよい" } }
+      }
+    },
+    "pocket.empty" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Nothing in here yet. What you hand over in the field below goes here." } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "まだ何も入っていません。下の欄から渡すと、ここに入ります。" } }
+      }
+    },
+    "pocket.laid" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Done" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "これでよい" } }
+      }
+    },
+    "pocket.lay" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Rearrange what's inside" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "中の並びを変える" } }
       }
     },
     "pocket.look" : {
@@ -5089,6 +5110,20 @@
       "localizations" : {
         "en" : { "stringUnit" : { "state" : "translated", "value" : "Make a Pocket" } },
         "ja" : { "stringUnit" : { "state" : "translated", "value" : "ポケットを作る" } }
+      }
+    },
+    "pocket.partOff" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Take %@ off" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "%@を外す" } }
+      }
+    },
+    "pocket.partUp" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Move %@ up" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "%@を上へ動かす" } }
       }
     },
     "pocket.title" : {
@@ -5224,6 +5259,202 @@
         "ja" : { "stringUnit" : { "state" : "translated", "value" : "「%@」は、もう使っている名前です。" } }
       }
     },
+    "room.agentOf" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "%1$@'s %2$@" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "%1$@の%2$@" } }
+      }
+    },
+    "room.asked" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Invited %@" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "%@を招きました" } }
+      }
+    },
+    "room.call" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Call @%@" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "@%@ を呼ぶ" } }
+      }
+    },
+    "room.came" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "%@ joined" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "%@が入りました" } }
+      }
+    },
+    "room.come" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Join" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "入る" } }
+      }
+    },
+    "room.earlier" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "What was said before" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "これまでの会話" } }
+      }
+    },
+    "room.earlierHide" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Don't show" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "見せない" } }
+      }
+    },
+    "room.earlierNote" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "The answers go along too, with what they say about your pockets." } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "答えも、その中に出てくるポケットの内容ごと見せます。" } }
+      }
+    },
+    "room.earlierShow" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Show from the start" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "最初から見せる" } }
+      }
+    },
+    "room.field" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Talk with everyone" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "みんなに話す" } }
+      }
+    },
+    "room.fresh" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "%@ wrote to you" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "%@から、新しい言葉が届いています" } }
+      }
+    },
+    "room.full" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "This conversation is full. Nothing more can be sent." } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "この会話はいっぱいで、これ以上送れません" } }
+      }
+    },
+    "room.invite" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Invite people" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "人を招く" } }
+      }
+    },
+    "room.inviteDo" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Invite" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "招く" } }
+      }
+    },
+    "room.invited" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "%@ is asking you into a conversation" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "%@から、会話に招かれています" } }
+      }
+    },
+    "room.invitedNote" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "You read what is said from when you join. When someone calls their agent there, the latest words are sent to Claude." } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "入ると、そこからの会話が読めます。だれかがその中で自分のエージェントを呼ぶと、最近の会話が Claude に送られます。" } }
+      }
+    },
+    "room.leave" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Leave" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "会話から抜ける" } }
+      }
+    },
+    "room.leaveAsk" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Leave this conversation?" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "この会話から抜けますか" } }
+      }
+    },
+    "room.leaveNote" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "It disappears from this iPhone. What you said stays with the others." } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "この iPhone からは消えます。あなたが話したことは、ほかの人の所に残ります。" } }
+      }
+    },
+    "room.meet" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Send a link to someone else" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "ほかの人にリンクを送る" } }
+      }
+    },
+    "room.more" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "About this conversation" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "この会話について" } }
+      }
+    },
+    "room.name" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Name (optional)" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "会話の名前(なくてもよい)" } }
+      }
+    },
+    "room.notInvited" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Couldn't invite %@" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "%@を招けませんでした" } }
+      }
+    },
+    "room.notNow" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Not now" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "今はやめておく" } }
+      }
+    },
+    "room.note" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "They can't see your pockets. With others there, %@ only answers when called." } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "ポケットの中は見えません。人が入ると、%@は呼ばれた時だけ答えます。" } }
+      }
+    },
+    "room.over" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "This conversation is over" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "この会話は終わっています" } }
+      }
+    },
+    "room.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Conversation" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "会話" } }
+      }
+    },
+    "room.whom" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Who do you want to invite?" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "だれを招きますか" } }
+      }
+    },
     "screen.all" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -5264,13 +5495,6 @@
       "localizations" : {
         "en" : { "stringUnit" : { "state" : "translated", "value" : "Move Up" } },
         "ja" : { "stringUnit" : { "state" : "translated", "value" : "上へ動かす" } }
-      }
-    },
-    "seen.add" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "+ Add something" } },
-        "ja" : { "stringUnit" : { "state" : "translated", "value" : "＋ 何かを入れる" } }
       }
     },
     "seen.by" : {
@@ -6200,8 +6424,8 @@
     "talk.paste" : {
       "extractionState" : "manual",
       "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "Hand Over What You Copied" } },
-        "ja" : { "stringUnit" : { "state" : "translated", "value" : "コピーしたものを渡す" } }
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Paste" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "ペースト" } }
       }
     },
     "talk.picture" : {
@@ -6328,13 +6552,6 @@
       "localizations" : {
         "en" : { "stringUnit" : { "state" : "translated", "value" : "Choose perula from the browser's share button, and it appears here" } },
         "ja" : { "stringUnit" : { "state" : "translated", "value" : "ブラウザの共有ボタンから perula を選ぶと、ここに並ぶ" } }
-      }
-    },
-    "tile.inCalendar" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "On your calendar" } },
-        "ja" : { "stringUnit" : { "state" : "translated", "value" : "予定に入っている" } }
       }
     },
     "tile.kept" : {
@@ -6524,13 +6741,6 @@
       "localizations" : {
         "en" : { "stringUnit" : { "state" : "translated", "value" : "A picture of the screen can sometimes be read" } },
         "ja" : { "stringUnit" : { "state" : "translated", "value" : "画面の写真を渡すと、読めることがある" } }
-      }
-    },
-    "tile.until" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "Until %@" } },
-        "ja" : { "stringUnit" : { "state" : "translated", "value" : "%@まで" } }
       }
     },
     "tile.willRead" : {

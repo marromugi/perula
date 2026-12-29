@@ -17,6 +17,7 @@ struct StillView<Conversation: View>: View {
   @State private var pull = 0.0
   @State private var words = ""
   @State private var tool: Tool?
+  @State private var isInviting = false
   @State private var isCameraOpen = false
   @State private var isAlbumOpen = false
   @State private var picked: PhotosPickerItem?
@@ -103,8 +104,10 @@ struct StillView<Conversation: View>: View {
         while scenePhase == .active, !Task.isCancelled {
           if still.sharing.isMeeting { await still.sharing.meet() }
           Diary.shared.writeAhead(.now)
+          await Rooms.shared.sync()
           await still.sharing.sync()
-          try? await Task.sleep(for: .seconds(still.sharing.isMeeting ? 1.5 : 4))
+          let isQuick = still.sharing.isMeeting || Rooms.shared.opened != nil
+          try? await Task.sleep(for: .seconds(isQuick ? 1.5 : 4))
         }
       }
       .onChange(of: still.projects.all) { still.settle() }
@@ -263,6 +266,7 @@ struct StillView<Conversation: View>: View {
           }
         }
       }
+      .modifier(RoomScreens(chat: chat, isInviting: $isInviting) { still.sheet = .meet })
       .fullScreenCover(isPresented: $isNaming) { NamingView { isNaming = false } }
       .sheet(item: $looking) { pocket in PocketLookView(pocket: pocket) { looking = nil } }
       .alert(
@@ -353,6 +357,11 @@ struct StillView<Conversation: View>: View {
               Text(chat.title).font(.headline).lineLimit(1).contentTransition(.opacity).padding(
                 .leading, 4)
               Spacer()
+              if chat.receipt == nil {
+                Button(.roomInvite, systemImage: "person.badge.plus") { isInviting = true }
+                  .labelStyle(.iconOnly).font(.body.weight(.medium)).frame(width: 44, height: 44)
+                  .glassEffect(.regular.interactive(), in: .circle)
+              }
               if chat.messages.count > 1 {
                 Button(.chatNew, systemImage: "square.and.pencil") { chat.startAnew() }.labelStyle(
                   .iconOnly
@@ -468,6 +477,8 @@ struct StillView<Conversation: View>: View {
   @ViewBuilder private func line(_ date: Date) -> some View {
     if let passing = still.passing {
       Text(passing)
+    } else if let (words, room) = Rooms.shared.line {
+      Button(words) { Rooms.shared.opened = .init(id: room) }
     } else if let handed = still.handedLine {
       Button(handed) { tell(.handed) }.accessibilityIdentifier("handed line")
     } else if still.isEmpty {
@@ -708,7 +719,7 @@ struct StillView<Conversation: View>: View {
             .horizontal, 16
           ).transition(.opacity.combined(with: .offset(y: 10)))
         }
-        if !chat.isOpen, chat.about == nil, isAsking || pull == 1, words.isEmpty,
+        if !chat.isOpen, chat.about == nil, isAsking, words.isEmpty,
           pull == 1 && !still.suggestions.isEmpty || chat.hasTalk(at: still.place)
         {
           ScrollView(.horizontal) {
@@ -726,24 +737,7 @@ struct StillView<Conversation: View>: View {
           }.scrollIndicators(.hidden).scrollClipDisabled().transition(
             .opacity.combined(with: .offset(y: 10)))
         }
-        HStack(alignment: .bottom, spacing: 10) {
-          Menu(.talkPicture, systemImage: "plus") {
-            if Camera.isThere {
-              Button(.askPictureTake, systemImage: "camera") {
-                retaking = nil; isCameraOpen = true
-              }
-            }
-            Button(.askPictureChoose, systemImage: "photo") {
-              retaking = nil
-              openAlbum()
-            }
-            Button(.talkPaste, systemImage: "doc.on.clipboard") {
-              if let copied = UIPasteboard.general.string { ask(copied) }
-            }
-          }.labelStyle(.iconOnly).font(.title3.weight(.medium)).frame(width: 52, height: 52)
-            .glassEffect(.regular.interactive(), in: .circle)
-          field
-        }.padding(.horizontal, 16)
+        field.padding(.horizontal, 16)
         if !chat.isOpen, pull == 1 {
           Button(action: close) {
             Capsule().fill(.ink.opacity(0.28)).frame(width: 42, height: 5).frame(
@@ -767,6 +761,7 @@ struct StillView<Conversation: View>: View {
     ).ignoresSafeArea().allowsHitTesting(false)
   }
 
+  /// Its glass does not follow the finger, or it would take the presses meant for the menu that opens over it.
   private var field: some View {
     VStack(alignment: .leading, spacing: 0) {
       if let about = chat.about {
@@ -777,7 +772,7 @@ struct StillView<Conversation: View>: View {
             withAnimation(.spring(duration: 0.5)) { (chat.about, chat.from) = (nil, nil) }
           }.labelStyle(.iconOnly).frame(width: 34, height: 34)
         }.font(.footnote.weight(.semibold)).foregroundStyle(.primary.opacity(0.66)).padding(.top, 6)
-          .transition(.opacity)
+          .padding(.leading, 18).padding(.trailing, 8).transition(.opacity)
       }
       if chat.about == nil,
         let tag = chat.isOpen
@@ -793,36 +788,40 @@ struct StillView<Conversation: View>: View {
           }
         }.font(.footnote.weight(.semibold)).foregroundStyle(.primary.opacity(0.66)).frame(
           height: 34
-        ).padding(.top, 6).transition(.opacity)
+        ).padding(.top, 6).padding(.leading, 18).padding(.trailing, 8).transition(.opacity)
       }
-      HStack(spacing: 8) {
-        TextField(
-          .talkField, text: $words,
-          prompt: Text(
-            chat.isOpen
-              ? String(localized: .talkGoOn)
-              : chat.about != nil
-                ? String(localized: .talkWhatNow)
-                : still.asked
-                  ?? (still.place == .all
-                    ? String(localized: .talkField) : String(localized: .talkFieldAbout))
-          ).foregroundStyle(Color.ink.opacity(0.6))
-        )
-        .focused($isAsking).submitLabel(.send).onSubmit { ask(words) }
-        if !words.isEmpty {
-          Button(.actionSend, systemImage: "arrow.up.circle.fill") { ask(words) }.labelStyle(
-            .iconOnly
-          )
-          .font(.title).frame(width: 44, height: 44)
-        } else if still.asked != nil, !chat.isOpen {
+      WordField(
+        title: .talkField, prompt: prompt, words: $words, isWriting: $isAsking, send: ask
+      ) {
+        Menu(.talkPicture, systemImage: "plus") {
+          if Camera.isThere {
+            Button(.askPictureTake, systemImage: "camera") {
+              retaking = nil; isCameraOpen = true
+            }
+          }
+          Button(.askPictureChoose, systemImage: "photo") {
+            retaking = nil
+            openAlbum()
+          }
+          Button(.talkPaste, systemImage: "doc.on.clipboard") {
+            if let copied = UIPasteboard.general.string { ask(copied) }
+          }
+        }.frame(width: 44, height: 44).contentShape(.circle)
+        if words.isEmpty, still.asked != nil, !chat.isOpen {
           Button(.talkClear, systemImage: "xmark") {
             withAnimation(.spring(duration: 0.5)) { still.back() }
-          }.labelStyle(.iconOnly).frame(width: 44, height: 44)
+          }.frame(width: 44, height: 44)
         }
-      }.frame(height: 52)
+      }
     }
-    .padding(.leading, 20).padding(.trailing, 5)
-    .glassEffect(.regular.interactive(), in: .rect(cornerRadius: 26, style: .continuous))
+    .glassEffect(.regular, in: .rect(cornerRadius: 28, style: .continuous))
+  }
+  private var prompt: String {
+    if chat.isOpen { return String(localized: .talkGoOn) }
+    if chat.about != nil { return String(localized: .talkWhatNow) }
+    return still.asked
+      ?? (still.place == .all
+        ? String(localized: .talkField) : String(localized: .talkFieldAbout))
   }
 
   private func ask(_ said: String) {
@@ -1049,9 +1048,10 @@ private struct Bento<More: View>: View {
   let close: () -> Void
   @ViewBuilder let more: More
   @State private var over = 0.0
+  @State private var isLaying = false
 
   var body: some View {
-    let all = still.tiles(date)
+    let inside = still.inside(date), all = inside == nil ? still.tiles(date) : []
     return ScrollView {
       VStack(alignment: .leading, spacing: 12) {
         HStack(spacing: 4) {
@@ -1066,6 +1066,10 @@ private struct Bento<More: View>: View {
               if let pocket = still.pocket {
                 Button(.pocketLook, systemImage: "paintpalette") { paint(pocket) }
               }
+              if let inside, !inside.having.isEmpty {
+                Button(.pocketLay, systemImage: "square.stack.3d.up") { isLaying = true }
+              }
+              if still.shown == nil, case .project(let id) = still.place { within(id) }
             } label: {
               HStack(spacing: 8) {
                 if let pocket = still.pocket {
@@ -1081,6 +1085,7 @@ private struct Bento<More: View>: View {
             Text(still.title).font(.headline).contentTransition(.opacity)
           }
           Spacer()
+          if still.place == .all { RoomsButton() }
           if still.place == .all, all.contains(where: { $0.pocket != nil }) {
             Button(.pocketMake, systemImage: "plus") { act(.open(.project(Project(name: "")))) }
               .labelStyle(.iconOnly).font(.body.weight(.semibold)).frame(width: 44, height: 44)
@@ -1109,6 +1114,11 @@ private struct Bento<More: View>: View {
         {
           PocketScreens(pocket: pocket, turn: still.sheet == nil ? 0 : 1, say: say)
             .padding(.horizontal, 10).padding(.top, 12)
+        }
+        if let inside, let pocket = still.pocket {
+          PocketInside(
+            inside: inside, pocket: pocket, still: still, isLaying: $isLaying, act: act
+          ).id(pocket.id)
         }
         PocketGrid(gap: 8) {
           ForEach(all.filter { $0.pocket != nil }) { tile in
@@ -1145,6 +1155,7 @@ private struct Bento<More: View>: View {
       .padding(.horizontal, 14)
       .padding(.bottom, 24)
     }
+    .onChange(of: still.place) { isLaying = false }
     .scrollIndicators(.hidden)
     .scrollDismissesKeyboard(.immediately)
     .scrollBounceBehavior(.always)
@@ -1159,6 +1170,28 @@ private struct Bento<More: View>: View {
       } else if over > 70 {
         over = 0; close()
       }
+    }
+  }
+
+  /// The rest there is to a project, when it is wanted.
+  @ViewBuilder private func within(_ id: UUID) -> some View {
+    if let project = still.projects.project(id) {
+      Button(.projectDay, systemImage: "calendar") { act(.open(.project(project))) }
+    }
+    let kinds = still.projects.kinds(id).filter { $0.items.count > 1 && $0.name != Filed.memo }
+    if !kinds.isEmpty {
+      Section {
+        ForEach(kinds, id: \.name) { kind in
+          Button([Filed.title(kind.name), kind.items.count.formatted()].dotted) {
+            act(.go(.kind(id, kind.name)))
+          }
+        }
+      } header: {
+        Text(.pocketByKind)
+      }
+    }
+    if !still.projects.deeds(id).isEmpty {
+      Button(.tileDeeds, systemImage: "clock.arrow.circlepath") { act(.go(.deeds(id))) }
     }
   }
 }

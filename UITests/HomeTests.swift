@@ -31,7 +31,7 @@ import XCTest
         .path
       : ""
     app.launch()
-    XCTAssertTrue(app.textFields.firstMatch.waitForExistence(timeout: 20))
+    XCTAssertTrue(app.wordField.waitForExistence(timeout: 20))
   }
   private func any(_ words: String) -> XCUIElement {
     app.descendants(matching: .any).matching(
@@ -59,7 +59,7 @@ import XCTest
     row.coordinate(withNormalizedOffset: .init(dx: 0.5, dy: 0.5)).tap()
   }
   private func say(_ words: String) {
-    let field = app.textFields.firstMatch
+    let field = app.wordField
     field.tap()
     field.typeText(words + "\n")
   }
@@ -89,7 +89,7 @@ import XCTest
     shows("川辺のホール")
     shot("ja-pocket")
     app.buttons["name"].firstMatch.tap()
-    press("色とアイコンを変える")
+    choose("色とアイコンを変える")
     press("そら")
     press("音楽")
     XCTAssertTrue(app.buttons["音楽"].firstMatch.isSelected)
@@ -97,7 +97,7 @@ import XCTest
     press("これでよい")
     shot("ja-pocket-blue")
     app.buttons["name"].firstMatch.tap()
-    press("色とアイコンを変える")
+    choose("色とアイコンを変える")
     XCTAssertTrue(app.buttons["音楽"].firstMatch.waitForExistence(timeout: 10))
     XCTAssertTrue(app.buttons["音楽"].firstMatch.isSelected)
     XCTAssertTrue(app.buttons["そら"].firstMatch.isSelected)
@@ -197,7 +197,8 @@ import XCTest
     shot("ja-top")
     XCTAssertFalse(app.buttons["わかった"].exists)
     XCTAssertFalse(app.buttons["メニュー"].exists)
-    XCTAssertLessThanOrEqual(app.buttons.allElementsBoundByIndex.filter(\.isHittable).count, 5)
+    XCTAssertLessThanOrEqual(
+      app.buttons.allElementsBoundByIndex.filter { $0.isHittable && $0.isEnabled }.count, 5)
     press("ポケット")
     press("メニュー")
     choose("お知らせ")
@@ -268,7 +269,7 @@ import XCTest
     ).firstMatch.tap()
     app.typeText("Our wedding")
     press("Start Gathering")
-    shows("Pages you share gather here")
+    shows("Nothing in here yet")
     shot("en-project")
     speaksNoJapanese()
   }
@@ -367,7 +368,7 @@ import XCTest
     shows("3人で決まり")
     app.buttons["会話を閉じる"].firstMatch.tap()
     press("この画面を変える")
-    press("外す")
+    choose("外す")
     XCTAssertTrue(any("合わせて").waitForNonExistence(timeout: 10))
   }
 
@@ -847,8 +848,8 @@ import XCTest
       to: folder.appending(path: "talks.json"))
     app.launchEnvironment["PERULA_FILES"] = folder.path
     app.launch()
-    XCTAssertTrue(app.textFields.firstMatch.waitForExistence(timeout: 20))
-    app.textFields.firstMatch.tap()
+    XCTAssertTrue(app.wordField.waitForExistence(timeout: 20))
+    app.wordField.tap()
     press(app.launchArguments.contains("(ja)") ? "前の続きを話す" : "Go On Talking")
     shows("そうだね。")
   }

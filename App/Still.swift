@@ -572,9 +572,8 @@ extension Still {
   func tiles(_ date: Date) -> [Tile] {
     switch place {
     case .all: return everything(date)
-    case .project(let id):
-      if let shown { return shown.compactMap(item).map { face($0, wide: true) } }
-      return inside(id, date)
+    // Without a question, what is in it has a form of its own.
+    case .project: return shown?.compactMap(item).map { face($0, wide: true) } ?? []
     case .kind(let id, let kind):
       return (shown?.compactMap(item) ?? projects.items(id).filter { $0.filed?.kind == kind }).map {
         face($0, wide: true)
@@ -587,7 +586,7 @@ extension Still {
           note: Self.day(deed.at), act: deed.item.flatMap(item).map { .go(.item($0.id)) })
       }
     case .shops: return kept(shown?.compactMap(item) ?? bag.loose)
-    case .shelf(let name): return kept(bag.loose.filter { $0.group == name })
+    case .shelf: return kept(shown?.compactMap(item) ?? [])
     case .plans: return plans(date)
     case .todos: return now.ahead(date).filter { $0.event == nil }.map(todo)
     case .away:
@@ -707,123 +706,82 @@ extension Still {
         act: .open(.item(item.id)))
     }
   }
-  private func inside(_ id: UUID, _ date: Date) -> [Tile] {
-    guard let project = projects.project(id) else { return [] }
-    var all: [Tile] = []
-    let coming = coming(id, date), kinds = projects.kinds(id), items = projects.items(id)
-    for deed in projects.deeds(id) where !deed.isSeen {
-      all.append(
-        Tile(
-          id: deed.id.uuidString, wide: true, rows: 1, look: .tint(.amber),
-          title: deed.words.replacing("\n", with: ""),
-          note: deed.by != nil
-            ? Self.day(deed.at)
-            : deed.missing.isEmpty
-              ? String(localized: .tileDeedTap)
-              : String(
-                localized: .deedMissing(deed.missing.map(Filed.title).formatted(.list(type: .and)))),
-          act: .read(deed)))
+  /// What lies in the pocket that is open, by what it is.
+  struct Inside {
+    var day: (date: Date, left: String?)?
+    var plans: [Tile] = []
+    var todos: [Tile] = []
+    var things: [KeptItem] = []
+    var notes: [KeptItem] = []
+    var entries: [(entry: Entry, book: Notebook)] = []
+    var stops: [Block.Stop] = []
+    /// Who sees it.
+    var who: Tile?
+    var having: Set<PocketPart> {
+      let parts: [(PocketPart, Bool)] = [
+        (.date, day != nil || !plans.isEmpty), (.check, !todos.isEmpty),
+        (.total, !entries.isEmpty), (.album, !things.isEmpty), (.notes, !notes.isEmpty),
+        (.map, !stops.isEmpty),
+      ]
+      return Set(parts.filter { $0.1 }.map { $0.0 })
     }
-    for (index, next) in coming.enumerated() {
-      guard let starts = next.starts else { continue }
-      let isFirst = index == 0
-      all.append(
-        Tile(
-          id: next.id.uuidString, wide: true, rows: isFirst ? 2 : 1, look: .tint(.navy),
-          big: isFirst ? Self.day(starts) : nil, title: next.title,
-          note: [
-            isFirst ? nil : Self.day(starts),
-            next.event == nil
-              ? sharing.giver(of: next.id, in: id).map { String(localized: .tileDecided($0)) }
-              : nil,
-            next.event == nil
-              ? String(localized: .tileNotInCalendar) : String(localized: .tileInCalendar),
-          ].dotted,
-          act: next.kept.flatMap(item).map { .go(.item($0.id)) } ?? .open(.ask(next, ""))))
+  }
+  /// Nothing where something else than the whole of a pocket is shown.
+  func inside(_ date: Date) -> Inside? {
+    guard shown == nil else { return nil }
+    switch place {
+    case .shelf(let name):
+      let items = bag.loose.filter { $0.group == name }
+      return Inside(things: items, stops: Self.stops(items))
+    case .project(let id):
+      guard let project = projects.project(id) else { return nil }
+      let items = projects.items(id), notes = items.filter { $0.filed?.kind == Filed.memo }
+      let things = items.filter { $0.filed?.kind != Filed.memo }
+      return Inside(
+        day: project.day.map { ($0, left($0, date)) },
+        plans: coming(id, date).map { plan in
+          Tile(
+            id: plan.id.uuidString, title: plan.title,
+            note: [
+              plan.starts.map(Self.day),
+              plan.event == nil
+                ? sharing.giver(of: plan.id, in: id).map { String(localized: .tileDecided($0)) }
+                : nil,
+              plan.event == nil ? String(localized: .tileNotInCalendar) : nil,
+            ].dotted,
+            act: plan.kept.flatMap(item).map { .go(.item($0.id)) } ?? .open(.ask(plan, "")))
+        },
+        todos: now.arrivals.filter { $0.project == id && $0.event == nil && $0.starts == nil }
+          .sorted { ($0.answer == nil ? 0 : 1, $0.title) < ($1.answer == nil ? 0 : 1, $1.title) }
+          .map(todo),
+        things: things, notes: notes, entries: books.entries(of: id),
+        stops: Self.stops(things), who: audience(.init(project)))
+    default: return nil
     }
-    for item in items where item.filed?.kind == nil {
-      all.append(
-        Tile(
-          id: item.id.uuidString, wide: true, rows: 1, title: item.title,
-          note: bag.looking == item.id
-            ? String(localized: .tileReading) : String(localized: .tileWillRead),
-          act: .open(.sorting(item.id))))
+  }
+  private static func stops(_ items: [KeptItem]) -> [Block.Stop] {
+    items.compactMap { item in
+      let shops = item.shops.filter { $0.center != nil }
+      return shops.count == 1
+        ? .init(id: shops[0].id.uuidString, name: item.title) : nil
     }
-    for kind in kinds where kind.name != Filed.memo {
-      if kind.items.count == 1 { all.append(face(kind.items[0], wide: kinds.count == 1)); continue }
-      let costs = kind.items.compactMap { Measure.yen($0.filed?.text(Filed.cost)) }
-      let range =
-        costs.count > 1
-        ? costs.min().flatMap { low in
-          costs.max().map { String(localized: .range(Self.yen(low), Self.yen($0))) }
-        }
-        : nil
-      all.append(
-        Tile(
-          id: "\(id)\(kind.name)", wide: true,
-          look: kind.items.first { !$0.pictures.isEmpty }.map(look) ?? .tint(.sage),
-          title: Filed.title(kind.name),
-          note: [
-            [String(localized: .countItems(kind.items.count)), range].dotted,
-            kind.items.prefix(3).map(\.title).formatted(.list(type: .and, width: .narrow)),
-          ].joined(separator: "\n"),
-          act: .go(.kind(id, kind.name))))
-    }
-    all.append(audience(.init(project)))
-    all.append(
-      project.day.map {
-        Tile(
-          id: "day", look: .tint(.amber), big: left($0, date) ?? "",
-          title: String(localized: .tileUntil(project.name)),
-          note: KeptItem.say($0, false), act: .open(.project(project)))
-      }
-        ?? Tile(
-          id: "day", rows: 1, look: .tint(.amber), title: String(localized: .projectDay),
-          note: String(localized: .tileDayNone),
-          act: .open(.project(project))))
-    for memo in kinds.first(where: { $0.name == Filed.memo })?.items ?? [] {
-      all.append(
-        Tile(
-          id: memo.id.uuidString, rows: memo.title.count > 24 ? 2 : 1, look: .tint(.clay),
-          title: memo.title, note: String(localized: .kindMemo), act: .open(.sorting(memo.id))))
-    }
-    all += now.arrivals.filter { $0.project == id && $0.event == nil && $0.starts == nil }.sorted {
-      ($0.answer == nil ? 0 : 1, $0.title) < ($1.answer == nil ? 0 : 1, $1.title)
-    }.map(todo)
-    for (entry, book) in books.entries(of: id) {
-      all.append(
-        Tile(
-          id: entry.id.uuidString, look: .tint(book.isMoney ? .amber : .clay),
-          big: entry.money(book)?.said, title: entry.title(book),
-          note: [
-            [book.name, KeptItem.say(entry.day(book), false)].dotted,
-            // Who sees an entry is up to its notebook, whatever project it is for.
-            sharing.partner(of: id) != nil || sharing.partner(of: book.id) != nil
-              ? sharing.seers(of: entry.id, in: book.id).map {
-                String(localized: .tileSeenToo($0))
-              } ?? String(localized: .entryOnlyYou) : nil,
-          ].compactMap(\.self).joined(separator: "\n"), act: .open(.entry(entry))))
-    }
-    if sharing.isTheirs(id), let who = sharing.partner(of: id) {
-      all.append(
-        Tile(
-          id: "add", wide: true, rows: 1, title: String(localized: .seenAdd),
-          note: String(localized: .tileSeenToo(who)), act: .write))
-    }
-    if items.isEmpty {
-      all.append(
-        Tile(
-          id: "hint", wide: true, title: String(localized: .tileProjectHint),
-          note: String(localized: .tileProjectHintNote(project.name))))
-    }
-    let deeds = projects.deeds(id)
-    if !deeds.isEmpty {
-      all.append(
-        Tile(
-          id: "deeds", rows: 1, title: String(localized: .tileDeeds),
-          note: String(localized: .countItems(deeds.count)), act: .go(.deeds(id))))
-    }
-    return all
+  }
+  /// How far it has come, for what has no kind yet.
+  func reading(_ item: KeptItem) -> String? {
+    guard let filed = item.filed, filed.kind == nil else { return nil }
+    return bag.looking == item.id
+      ? String(localized: .tileReading) : String(localized: .tileWillRead)
+  }
+  func opening(_ item: KeptItem) -> Tile.Act {
+    guard let filed = item.filed else { return .open(.item(item.id)) }
+    return filed.kind == nil ? .open(.sorting(item.id)) : .go(.item(item.id))
+  }
+  func seers(of entry: Entry, _ book: Notebook) -> String? {
+    guard let project, sharing.partner(of: project.id) != nil || sharing.partner(of: book.id) != nil
+    else { return nil }
+    // Who sees an entry is up to its notebook, whatever project it is for.
+    return sharing.seers(of: entry.id, in: book.id).map { String(localized: .tileSeenToo($0)) }
+      ?? String(localized: .entryOnlyYou)
   }
 
   private func details(_ item: KeptItem) -> [Tile] {
@@ -958,7 +916,7 @@ extension Still {
       : sharing.isComing(item.id, in: item.filed?.project) ? .coming : .tint(.paper)
   }
   /// Here or on its way, so that nothing moves once it comes.
-  private func hasPicture(_ item: KeptItem) -> Bool {
+  func hasPicture(_ item: KeptItem) -> Bool {
     !item.pictures.isEmpty || sharing.isComing(item.id, in: item.filed?.project)
   }
   private func next(_ project: UUID, _ date: Date) -> Arrival? { coming(project, date).first }

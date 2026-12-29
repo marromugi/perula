@@ -942,6 +942,7 @@ export const Problem = z
       "ended",
       "full",
       "viewOnly",
+      "notYours",
       "noPicture",
       "tooMany",
       "broken",

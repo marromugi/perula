@@ -69,4 +69,28 @@ struct PocketTests {
   @Test func hasNoRowsForNoCells() {
     #expect(PocketRows.widths([], in: 300, gap: 10).isEmpty)
   }
+
+  @Test func thePartsStandAsThePersonLaidThem() {
+    var lay = PocketLay()
+    let some: Set<PocketPart> = [.date, .album, .map]
+    #expect(lay.parts(having: some) == [.date, .album])
+    lay.raise(.album, having: some)
+    #expect(lay.parts(having: some) == [.album, .date])
+    // What came to be since is seen, and what was taken off is not.
+    lay.takeOff(.date)
+    #expect(lay.parts(having: some.union([.notes])) == [.album, .notes])
+    lay.add(.map, having: some)
+    lay.add(.date, having: some)
+    #expect(lay.parts(having: some) == [.album, .map, .date])
+  }
+
+  @Test func aPartOfANewerVersionStays() {
+    var lay = PocketLay(order: ["wall", "album"])
+    lay.raise(.album, having: [.album, .date])
+    #expect(lay.order.contains("wall") && lay.parts(having: [.album]) == [.album])
+  }
+
+  @Test func theAlbumFillsTheShorterColumn() {
+    #expect(Album.columns([3, 1, 1, 2]) == [[0], [1, 2, 3]] && Album.columns([]) == [[], []])
+  }
 }

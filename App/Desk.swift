@@ -49,7 +49,8 @@ final class Desk: CardWork {
   }
 
   /// What the person lets be told of what is on this iPhone now.
-  static func telling(_ permits: Permits) -> Telling {
+  /// In a conversation with others, `company` is all of them, and only what each of them sees already is told of.
+  static func telling(_ permits: Permits, among company: Set<Companion.ID>? = nil) -> Telling {
     let now = Now.shared
     now.follow()
     let arrivals = now.arrivals.filter { !now.gone.contains($0.id) }
@@ -61,8 +62,13 @@ final class Desk: CardWork {
       Bag.shared.items, Projects.shared.stored, Notebooks.shared.all, arrivals, [],
       me: "me")
     Memories.shared.load()
+    let seen = company.map {
+      Sharing.shared.stored.cards(
+        seenBy: $0, items: Bag.shared.items, entries: Notebooks.shared.all.entries,
+        arrivals: arrivals)
+    }
     return Telling(
-      carried, Memories.shared.kept.memories, calendar: calendar, permits: permits)
+      carried, Memories.shared.kept.memories, calendar: calendar, permits: permits, among: seen)
   }
 
   func overview() async -> String? { await cards.overview() }
@@ -100,7 +106,7 @@ final class Desk: CardWork {
   }
   var forgotten: [Remembered.Memory] { doings.forgotten }
 
-  /// The same as the server's checks run.
+  /// The scripts, the same as the server's checks run.
   static let script: DeskScript = {
     func read(_ name: String) -> String {
       guard let file = Bundle.main.url(forResource: name, withExtension: "mjs"),
@@ -111,4 +117,23 @@ final class Desk: CardWork {
     return DeskScript(
       cards: read("cards"), engine: read("engine"), screens: read("screens"))
   }()
+}
+
+/// What the agent reaches when it is called in a conversation with others. It looks, and changes nothing.
+final class RoomDesk: CardWork {
+  private let cards: CardDesk
+
+  init(_ permits: Permits, among company: Set<Companion.ID>) {
+    let telling = Desk.telling(permits, among: company), spots = telling.spots
+    cards = CardDesk(script: Desk.script, given: telling.given) { spots.distance($0, $1) }
+  }
+  func overview() async -> String? { await cards.overview() }
+  func run(_ code: String) async -> (output: String, isFailed: Bool) {
+    let ran = await cards.run(code)
+    guard ran.changes.isEmpty, ran.edits.isEmpty else {
+      return ("ほかの人もいる会話では、何も変えられない。覚えることもできない。見て答えるだけにする。", true)
+    }
+    return (ran.output, ran.isFailed)
+  }
+  func show(_ pieces: String) async -> String? { "ほかの人もいる会話では、画面を出せない。言葉だけで答える。" }
 }

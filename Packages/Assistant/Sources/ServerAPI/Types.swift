@@ -100,6 +100,28 @@ package protocol APIProtocol: Sendable {
     /// - Remark: HTTP `DELETE /v1/spaces/{spaceId}`.
     /// - Remark: Generated from `#/paths//v1/spaces/{spaceId}/delete(leaveSpace)`.
     func leaveSpace(_ input: Operations.LeaveSpace.Input) async throws -> Operations.LeaveSpace.Output
+    /// - Remark: HTTP `PUT /v1/rooms/{roomId}`.
+    /// - Remark: Generated from `#/paths//v1/rooms/{roomId}/put(makeRoom)`.
+    func makeRoom(_ input: Operations.MakeRoom.Input) async throws -> Operations.MakeRoom.Output
+    /// Invites the one this person shares the space with.
+    ///
+    /// - Remark: HTTP `PUT /v1/rooms/{roomId}/guests/{spaceId}`.
+    /// - Remark: Generated from `#/paths//v1/rooms/{roomId}/guests/{spaceId}/put(inviteToRoom)`.
+    func inviteToRoom(_ input: Operations.InviteToRoom.Input) async throws -> Operations.InviteToRoom.Output
+    /// - Remark: HTTP `PUT /v1/rooms/{roomId}/me`.
+    /// - Remark: Generated from `#/paths//v1/rooms/{roomId}/me/put(comeToRoom)`.
+    func comeToRoom(_ input: Operations.ComeToRoom.Input) async throws -> Operations.ComeToRoom.Output
+    /// Leaves the talk, or turns the invitation down.
+    ///
+    /// - Remark: HTTP `DELETE /v1/rooms/{roomId}/me`.
+    /// - Remark: Generated from `#/paths//v1/rooms/{roomId}/me/delete(leaveRoom)`.
+    func leaveRoom(_ input: Operations.LeaveRoom.Input) async throws -> Operations.LeaveRoom.Output
+    /// - Remark: HTTP `GET /v1/rooms/{roomId}/entries`.
+    /// - Remark: Generated from `#/paths//v1/rooms/{roomId}/entries/get(readRoom)`.
+    func readRoom(_ input: Operations.ReadRoom.Input) async throws -> Operations.ReadRoom.Output
+    /// - Remark: HTTP `POST /v1/rooms/{roomId}/entries`.
+    /// - Remark: Generated from `#/paths//v1/rooms/{roomId}/entries/post(putInRoom)`.
+    func putInRoom(_ input: Operations.PutInRoom.Input) async throws -> Operations.PutInRoom.Output
     /// Kept for a day, and from then on for as long as it is lent to a space. Sealed on the iPhone with a key the server never has.
     ///
     /// - Remark: HTTP `PUT /v1/pictures/{pictureId}`.
@@ -408,6 +430,82 @@ extension APIProtocol {
         try await leaveSpace(Operations.LeaveSpace.Input(
             path: path,
             headers: headers
+        ))
+    }
+    /// - Remark: HTTP `PUT /v1/rooms/{roomId}`.
+    /// - Remark: Generated from `#/paths//v1/rooms/{roomId}/put(makeRoom)`.
+    package func makeRoom(
+        path: Operations.MakeRoom.Input.Path,
+        headers: Operations.MakeRoom.Input.Headers = .init()
+    ) async throws -> Operations.MakeRoom.Output {
+        try await makeRoom(Operations.MakeRoom.Input(
+            path: path,
+            headers: headers
+        ))
+    }
+    /// Invites the one this person shares the space with.
+    ///
+    /// - Remark: HTTP `PUT /v1/rooms/{roomId}/guests/{spaceId}`.
+    /// - Remark: Generated from `#/paths//v1/rooms/{roomId}/guests/{spaceId}/put(inviteToRoom)`.
+    package func inviteToRoom(
+        path: Operations.InviteToRoom.Input.Path,
+        headers: Operations.InviteToRoom.Input.Headers = .init(),
+        body: Operations.InviteToRoom.Input.Body
+    ) async throws -> Operations.InviteToRoom.Output {
+        try await inviteToRoom(Operations.InviteToRoom.Input(
+            path: path,
+            headers: headers,
+            body: body
+        ))
+    }
+    /// - Remark: HTTP `PUT /v1/rooms/{roomId}/me`.
+    /// - Remark: Generated from `#/paths//v1/rooms/{roomId}/me/put(comeToRoom)`.
+    package func comeToRoom(
+        path: Operations.ComeToRoom.Input.Path,
+        headers: Operations.ComeToRoom.Input.Headers = .init()
+    ) async throws -> Operations.ComeToRoom.Output {
+        try await comeToRoom(Operations.ComeToRoom.Input(
+            path: path,
+            headers: headers
+        ))
+    }
+    /// Leaves the talk, or turns the invitation down.
+    ///
+    /// - Remark: HTTP `DELETE /v1/rooms/{roomId}/me`.
+    /// - Remark: Generated from `#/paths//v1/rooms/{roomId}/me/delete(leaveRoom)`.
+    package func leaveRoom(
+        path: Operations.LeaveRoom.Input.Path,
+        headers: Operations.LeaveRoom.Input.Headers = .init()
+    ) async throws -> Operations.LeaveRoom.Output {
+        try await leaveRoom(Operations.LeaveRoom.Input(
+            path: path,
+            headers: headers
+        ))
+    }
+    /// - Remark: HTTP `GET /v1/rooms/{roomId}/entries`.
+    /// - Remark: Generated from `#/paths//v1/rooms/{roomId}/entries/get(readRoom)`.
+    package func readRoom(
+        path: Operations.ReadRoom.Input.Path,
+        query: Operations.ReadRoom.Input.Query = .init(),
+        headers: Operations.ReadRoom.Input.Headers = .init()
+    ) async throws -> Operations.ReadRoom.Output {
+        try await readRoom(Operations.ReadRoom.Input(
+            path: path,
+            query: query,
+            headers: headers
+        ))
+    }
+    /// - Remark: HTTP `POST /v1/rooms/{roomId}/entries`.
+    /// - Remark: Generated from `#/paths//v1/rooms/{roomId}/entries/post(putInRoom)`.
+    package func putInRoom(
+        path: Operations.PutInRoom.Input.Path,
+        headers: Operations.PutInRoom.Input.Headers = .init(),
+        body: Operations.PutInRoom.Input.Body
+    ) async throws -> Operations.PutInRoom.Output {
+        try await putInRoom(Operations.PutInRoom.Input(
+            path: path,
+            headers: headers,
+            body: body
         ))
     }
     /// Kept for a day, and from then on for as long as it is lent to a space. Sealed on the iPhone with a key the server never has.

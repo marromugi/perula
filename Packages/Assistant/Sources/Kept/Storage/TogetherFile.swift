@@ -41,6 +41,8 @@ public struct Companion: Codable, Identifiable, Equatable {
   public var outbox: [Offer]
   public var isGone: Bool
   public var agent: Agent?
+  /// Conversations they are asked into, and were not told of yet.
+  public var invites: [RoomInvite]?
 
   public init(id: String, name: String, at: Date = .now, agent: Agent? = nil) {
     (self.id, self.name, self.at, self.agent) = (id, name, at, agent)
