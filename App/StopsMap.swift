@@ -94,8 +94,8 @@ struct StopsMap: View {
       }
     }.mapStyle(.standard(emphasis: .muted))
       // A picture stands above its place, which the map does not leave room for by itself.
-      .safeAreaPadding(.top, spots.contains { $0.picture != nil } ? 56 : 0)
-      .frame(height: spots.count == 1 ? 150 : 200)
+      .safeAreaPadding(.top, spots.count > 1 && spots.contains { $0.picture != nil } ? 20 : 0)
+      .frame(height: spots.count == 1 ? 150 : 240)
       .clipShape(.rect(cornerRadius: 20, style: .continuous)).accessibilityIdentifier("map")
   }
 
