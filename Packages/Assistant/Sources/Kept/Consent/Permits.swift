@@ -1,7 +1,7 @@
 /// What the person has let go to Claude. Each kind is asked about once, the first time something of it would be sent.
 public struct Permits {
   public enum Kind: String, CaseIterable, Identifiable, Sendable {
-    case words, collected, records, todos, pictures, plans, receipts
+    case words, collected, records, todos, pictures, plans, receipts, days
     public var id: Self { self }
     /// Where the answer is kept. The builds before wrote under the same names.
     public var key: String {

@@ -28,6 +28,7 @@ struct PermitsTests {
     (Permits.Kind.words, "maySend-words"), (.collected, "maySend-collected-looked-up"),
     (.records, "maySend-records"), (.todos, "maySend-todos"), (.pictures, "maySend-pictures"),
     (.plans, "maySend-plans"), (.receipts, "maySend-receipts"),
+    (.days, "maySend-days"),
   ])
   func readsWhatBuildsBeforeWrote(_ kind: Permits.Kind, _ key: String) {
     #expect(kind.key == key)
@@ -129,7 +130,9 @@ struct PermitsTests {
 
   @Test func theKindsAreListedInTheOrderTheyAreShown() {
     #expect(
-      Permits.Kind.allCases == [.words, .collected, .records, .todos, .pictures, .plans, .receipts])
+      Permits.Kind.allCases == [
+        .words, .collected, .records, .todos, .pictures, .plans, .receipts, .days,
+      ])
     #expect(Permits.Kind.allCases.map(\.id) == Permits.Kind.allCases)
   }
 
