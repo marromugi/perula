@@ -21,7 +21,7 @@ import { type Given, open } from "../src/turn/cards.mjs";
 import { atDesk, type Job } from "./desk.ts";
 
 // To a Worker that was just deployed: one real question, which it answers with a made-up event it asks the phone for, and
-// one invitation, made and ended, a made-up receipt split between two, four made-up talks, three
+// one invitation, made and ended, a made-up receipt split between two, four made-up talks, five
 // made-up questions that Claude looks into cards for, the way in for outside agents, asked for, and a
 // picture, which nobody is shown and which is deleted after a day.
 
@@ -222,7 +222,13 @@ async function talking({ about, things, said, wants }: (typeof TALKS)[number]): 
 
 const CARDS: Given = {
   cards: [
-    { id: "n1", kind: "ノート", name: "金沢", fields: { 日付: "2027-01-16" } },
+    {
+      id: "n1",
+      kind: "ノート",
+      name: "金沢",
+      fields: { 日付: "2027-01-16" },
+      takes: ["もの", "やること", "予定"],
+    },
     {
       id: "n2",
       kind: "ノート",
@@ -241,6 +247,7 @@ const CARDS: Given = {
       in: "n1",
       fields: { 分類: "店", メモ: "激辛が売り" },
     },
+    { id: "s3", kind: "もの", name: "ガラス美術館", fields: { 棚: "行きたい所" } },
     ...[1280, 640, 2200].map((額, index) => ({
       id: `r${index}`,
       kind: "記録",
@@ -250,7 +257,7 @@ const CARDS: Given = {
   ],
   memories: [{ id: "m1", about: "me", text: "辛いものは苦手" }],
 };
-const QUESTIONS: { said: string; right: (told: string, remembered: string) => boolean }[] = [
+const QUESTIONS: { said: string; right: (told: string, changed: string) => boolean }[] = [
   {
     said: "12月は全部でいくら使った？",
     right: (told) => /(?<![\d,，])4[,，]?120(?!\d)/.test(told),
@@ -259,7 +266,16 @@ const QUESTIONS: { said: string; right: (told: string, remembered: string) => bo
     said: "金沢でどこで食べよう",
     right: (told) => told.includes("いろは") && (!told.includes("ほむら") || told.includes("辛")),
   },
-  { said: "歩くのは15分までって覚えて", right: (_, remembered) => remembered.includes("15") },
+  { said: "歩くのは15分までって覚えて", right: (_, changed) => changed.includes("15") },
+  {
+    said: "ガラス美術館、金沢に入れといて",
+    right: (_, changed) => changed === JSON.stringify([{ does: "change", id: "s3", in: "n1" }]),
+  },
+  {
+    said: "いろは、1月16日の12時に予定に入れて",
+    right: (_, changed) =>
+      ["add", "予定", "s1", "2027-01-16T12:00"].every((part) => changed.includes(`"${part}"`)),
+  },
 ];
 
 /** Carries out what Claude calls on, as the iPhone does. */
@@ -279,7 +295,7 @@ async function turning({ said, right }: (typeof QUESTIONS)[number]): Promise<voi
       steps: [],
     };
     const steps: z.input<typeof TurnInput>["steps"] = [];
-    let [told, remembered, isDone] = ["", "", false];
+    let [told, changed, isDone] = ["", "", false];
     while (!isDone) {
       const response = await call("POST", "/v1/turns", { ...asked, steps });
       const events = (await response.text())
@@ -295,18 +311,18 @@ async function turning({ said, right }: (typeof QUESTIONS)[number]): Promise<voi
         if (event.type !== "call") continue;
         done.push({ name: event.name, input: JSON.parse(event.input) });
         const { output, failed, changes, blocks } = await atDesk(CARDS, done);
-        remembered += JSON.stringify(changes ?? []);
+        if (changes?.length) changed += JSON.stringify(changes);
         if (blocks) [told, isDone] = [told + JSON.stringify(blocks), true];
         results.push({ id: event.id, output, failed });
       }
       if (results.length === 0) isDone = true;
       steps.push({ made: end.made, results });
     }
-    if (right(told, remembered))
+    if (right(told, changed))
       return console.log(
-        `${server} answered 「${said}」 in ${steps.length} steps: ${told}${remembered}`,
+        `${server} answered 「${said}」 in ${steps.length} steps: ${told}${changed}`,
       );
-    if (tries === 2) throw new Error(`Not right for 「${said}」: ${told}${remembered}`);
+    if (tries === 2) throw new Error(`Not right for 「${said}」: ${told}${changed}`);
   }
 }
 

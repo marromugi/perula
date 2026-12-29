@@ -18,6 +18,14 @@ const cut = (words, most = MOST_LETTERS) =>
   words.length > most ? `${words.slice(0, most)}\n(長いので切りました)` : words;
 const copy = (value) => (value === undefined ? undefined : JSON.parse(JSON.stringify(value)));
 
+const MOST_CHANGES = 50;
+// What the iPhone made or read by itself, or keeps in a way of its own. Any other name is the person's to give.
+const FIXED = new Set(
+  "作った時 日付 しまった お金 リンク 本文 要約 始まり 終わり 営業時間 行った 行った時 地域 住所 駅 位置 確か 写真 写真の文字 頼んだ言葉 明細 分担 始まる時 について 答え 答えた時".split(
+    " ",
+  ),
+);
+const isWords = (value) => typeof value === "string" && value.trim() !== "";
 const LATE = "run が終わった後です。終わるのを await で待ってください";
 const DAY = /^\d{4}(-\d{2}(-\d{2})?)?$/,
   MOMENT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/;
@@ -36,7 +44,9 @@ function typeOf(value) {
  */
 export function open(given, distanceOf) {
   let memories = copy(given.memories ?? []),
-    made = 0;
+    made = 0,
+    // The cards as they were before the script that runs, once it changes any.
+    unwritten;
   const long = new Map(given.cards.map(({ id }, index) => [`c${index + 1}`, id]));
   const short = new Map([...long].map(([mine, theirs]) => [theirs, mine]));
   const points = (value) => {
@@ -44,6 +54,7 @@ export function open(given, distanceOf) {
     if (typeof value?.カード !== "string") return value;
     return { カード: short.get(value.カード) ?? null };
   };
+  const takes = new Map(given.cards.map((card) => [short.get(card.id), card.takes ?? []]));
   const cards = given.cards.map(({ id, kind, name, in: home, shown = [], fields }) => ({
     id: short.get(id),
     kind,
@@ -112,6 +123,31 @@ export function open(given, distanceOf) {
   const checkField = (field) =>
     known.has(field) ||
     no(`「${field}」という項目を持つカードはありません。項目は ${[...known].join("、")}`);
+
+  const checkWords = (what, words) =>
+    (isWords(words) && words.trim().length <= 100) || no(`${what} は 100 文字までの言葉です`);
+  const checkTakes = (note, kind) =>
+    get(note).kind !== "ノート"
+      ? no(`${note} はノートではありません`)
+      : takes.get(note).includes(kind) || no(`${note} に「${kind}」は入れられません`);
+  const checkValue = (field, value) => {
+    if (!isWords(field) || field.length > 30) no("項目の名前は 30 文字までです");
+    if (value === null || Number.isFinite(value)) return;
+    if (isWords(value) && value.length <= 1000) return;
+    if (Number.isFinite(value?.額) && /^[A-Z]{3}$/.test(value.通貨)) return;
+    no(`「${field}」に入れられるのは、言葉、数、{額, 通貨}、消す時の null だけです`);
+  };
+  const isMoment = (at) => {
+    if (typeof at !== "string" || !MOMENT.test(at)) return false;
+    const day = new Date(`${at}:00Z`);
+    return !Number.isNaN(day.valueOf()) && day.toISOString().startsWith(at);
+  };
+  const write = (changes, change) => {
+    if (changes.filter(({ does }) => does === "change" || does === "add").length >= MOST_CHANGES)
+      no(`一度に変えられるのは ${MOST_CHANGES} 枚までです`);
+    unwritten ??= copy(cards);
+    changes.push(change);
+  };
 
   /** What one script can use. It puts what it changes in `changes`, until it is done. */
   const perulaFor = (changes, isDone) => ({
@@ -182,6 +218,82 @@ export function open(given, distanceOf) {
       changes.push({ does: "remember", ...memory });
       return { id: memory.id, about: whose, text: words };
     },
+    change(id, { name, in: note, fields = {}, ...rest } = {}) {
+      if (isDone()) no(LATE);
+      const card = get(id);
+      if (card.kind !== "もの") no(`いま直せるのは「もの」だけです。${id} は「${card.kind}」です`);
+      if (Object.keys(rest).length > 0 || typeof fields !== "object" || fields === null)
+        no("change には (id, {name?, in?, fields?}) を渡してください");
+      if (name === undefined && note === undefined && Object.keys(fields).length === 0)
+        no("変えることが 1 つもありません");
+      if (name !== undefined) checkWords("name", name);
+      if (note !== undefined && note !== null) checkTakes(note, card.kind);
+      const home = note === undefined ? card.in : note;
+      for (const [field, value] of Object.entries(fields)) {
+        if (FIXED.has(field)) no(`「${field}」は変えられません`);
+        if (field !== "メモ" && (field === "棚") !== (home === null))
+          no(
+            home === null
+              ? `ノートに入っていないものに付けられるのは「メモ」と「棚」だけです`
+              : `「棚」は、ノートに入っていないものだけに付けられます`,
+          );
+        checkValue(field, value);
+      }
+      write(changes, {
+        does: "change",
+        id: long.get(id),
+        ...(name !== undefined && { name: name.trim() }),
+        ...(note !== undefined && { in: note === null ? null : long.get(note) }),
+        ...(Object.keys(fields).length > 0 && { fields: copy(fields) }),
+      });
+      if (name !== undefined) card.name = name.trim();
+      card.in = home;
+      for (const [field, value] of Object.entries(fields)) {
+        if (value === null) delete card.fields[field];
+        else [card.fields[field]] = [copy(value), known.add(field)];
+      }
+      return copy(card);
+    },
+    add({ kind, name, in: note, about: whose, at, ...rest } = {}) {
+      if (isDone()) no(LATE);
+      if (kind !== "やること" && kind !== "予定")
+        no("いま足せるのは「やること」と「予定」だけです");
+      if (Object.keys(rest).length > 0)
+        no("add には {kind, name, in?, about?, at?} を渡してください");
+      checkWords("name", name);
+      if (note !== undefined) checkTakes(note, kind);
+      if (whose !== undefined && get(whose).kind !== "もの") no("about は「もの」の id です");
+      if (kind === "やること" && at !== undefined)
+        no("やることに時刻は付けられません。決まった時刻のことは「予定」です");
+      if (kind === "予定" && !isMoment(at)) no("予定には at が要ります。2026-07-15T10:00 の形です");
+      const theirs = `card${cards.length + 1}`,
+        id = `c${cards.length + 1}`;
+      write(changes, {
+        does: "add",
+        id: theirs,
+        kind,
+        name: name.trim(),
+        ...(note !== undefined && { in: long.get(note) }),
+        ...(whose !== undefined && { about: long.get(whose) }),
+        ...(at !== undefined && { at }),
+      });
+      long.set(id, theirs);
+      short.set(theirs, id);
+      const card = {
+        id,
+        kind,
+        name: name.trim(),
+        in: note ?? null,
+        also: [],
+        fields: {
+          ...(at !== undefined && { 始まる時: at }),
+          ...(whose !== undefined && { について: { カード: whose } }),
+        },
+      };
+      cards.push(card);
+      byId.set(id, card);
+      return copy(card);
+    },
     forget(id) {
       if (isDone()) no(LATE);
       if (!memories.some((memory) => memory.id === id)) no(`${id} という覚えはありません`);
@@ -191,6 +303,11 @@ export function open(given, distanceOf) {
     },
   });
 
+  const putBack = (old) => {
+    for (const { id } of cards.splice(0, cards.length, ...old)) byId.delete(id);
+    for (const card of cards) byId.set(card.id, card);
+  };
+
   let last = Promise.resolve();
   /** Runs what Claude wrote, one script after another. All of its changes are given back, or none. */
   const run = (code) => (last = last.then(() => runOne(code)));
@@ -198,6 +315,7 @@ export function open(given, distanceOf) {
     const before = [copy(memories), made],
       changes = [],
       logs = [];
+    unwritten = undefined;
     let isDone = false;
     const say = (value) =>
       typeof value === "string" ? value : (JSON.stringify(value) ?? "undefined");
@@ -212,6 +330,7 @@ export function open(given, distanceOf) {
       return { failed: false, output: cut(`${JSON.stringify(value) ?? "null"}${told()}`), changes };
     } catch (error) {
       [memories, made] = before;
+      if (unwritten) putBack(unwritten);
       return { failed: true, output: cut(`誤り: ${wordsOf(error)}${told()}`), changes: [] };
     } finally {
       isDone = true;
@@ -269,7 +388,6 @@ export function open(given, distanceOf) {
     ].join("\n");
   }
 
-  const isWords = (value) => typeof value === "string" && value.trim() !== "";
   const list = (value, each) => Array.isArray(value) && value.length > 0 && value.every(each);
   const whenOf = ({ fields }) => fields.始まる時 ?? fields.始まり ?? fields.日付 ?? "";
   const PARTS = {
