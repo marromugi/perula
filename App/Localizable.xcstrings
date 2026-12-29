@@ -1485,6 +1485,13 @@
         "ja" : { "stringUnit" : { "state" : "translated", "value" : "ここに見せたいものがあったけど、うまく出せなかった" } }
       }
     },
+    "chat.changing" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Putting the changes together" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "変える内容をまとめているよ" } }
+      }
+    },
     "chat.close" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1532,6 +1539,13 @@
       "localizations" : {
         "en" : { "stringUnit" : { "state" : "translated", "value" : "Laying it out" } },
         "ja" : { "stringUnit" : { "state" : "translated", "value" : "並べているよ" } }
+      }
+    },
+    "chat.looking" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Looking through your cards" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "カードを調べているよ" } }
       }
     },
     "chat.makeNew" : {
@@ -1590,6 +1604,13 @@
         "ja" : { "stringUnit" : { "state" : "translated", "value" : "最初の画面の「…」→「Claude に送るもの」で、%@を入れると話せる" } }
       }
     },
+    "chat.ownAnswer" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Write your own answer" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "自分で書く" } }
+      }
+    },
     "chat.putIn.ask" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1644,6 +1665,13 @@
       "localizations" : {
         "en" : { "stringUnit" : { "state" : "translated", "value" : "A deleted receipt" } },
         "ja" : { "stringUnit" : { "state" : "translated", "value" : "消したレシート" } }
+      }
+    },
+    "chat.remembering" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Taking note of it" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "覚えることをまとめているよ" } }
       }
     },
     "chat.renamed" : {

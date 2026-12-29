@@ -27,7 +27,7 @@ struct ChatView: View {
           ForEach(turns.before) { row($0) }
           VStack(alignment: .leading, spacing: 22) {
             ForEach(turns.last) { row($0).id($0.id) }
-            if chat.isWaiting || chat.isLooking { Thinking() }
+            if let doing = chat.doing { Working(doing: doing) }
           }
           .padding(.top, 14)
           .frame(maxWidth: .infinity, minHeight: max(0, height + 14), alignment: .topLeading)
@@ -280,18 +280,57 @@ struct Prose: View {
   }
 }
 
-private struct Thinking: View {
-  @State private var isUp = false
+/// What is being done until there are words. A light runs over it, so that it is seen to go on.
+private struct Working: View {
+  let doing: Chat.Doing
+  @State private var isAcross = false
   @Environment(\.accessibilityReduceMotion) private var isStill
+
   var body: some View {
-    Text(.chatThinking).font(.body.weight(.medium)).opacity(isUp ? 0.85 : 0.4)
-      .onAppear {
+    label.opacity(isStill ? 0.8 : 0.45)
+      .overlay {
         if !isStill {
-          withAnimation(.easeInOut(duration: 0.8).repeatForever()) { isUp = true }
-        } else {
-          isUp = true
+          label.mask {
+            GeometryReader { space in
+              LinearGradient(
+                colors: [.clear, .black, .clear], startPoint: .leading, endPoint: .trailing
+              ).frame(width: space.size.width / 2)
+                .offset(x: isAcross ? space.size.width : -space.size.width / 2)
+            }
+          }.accessibilityHidden(true)
         }
       }
+      .onAppear {
+        withAnimation(.easeInOut(duration: 1.4).repeatForever(autoreverses: false)) {
+          isAcross = true
+        }
+      }
+      .accessibilityElement(children: .combine).accessibilityAddTraits(.updatesFrequently)
+      .accessibilityIdentifier("working")
+  }
+  private var label: some View {
+    Label {
+      Text(words).contentTransition(.opacity)
+    } icon: {
+      Image(systemName: symbol).contentTransition(.symbolEffect(.replace))
+        .symbolEffect(.breathe, isActive: !isStill)
+    }.font(.body.weight(.medium))
+  }
+  private var words: LocalizedStringResource {
+    switch doing {
+    case .thinking: .chatThinking
+    case .looking: .chatLooking
+    case .changing: .chatChanging
+    case .remembering: .chatRemembering
+    }
+  }
+  private var symbol: String {
+    switch doing {
+    case .thinking: "sparkles"
+    case .looking: "magnifyingglass"
+    case .changing: "pencil"
+    case .remembering: "bookmark"
+    }
   }
 }
 /// Holds the place of a piece that is still being made.

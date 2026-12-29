@@ -88,6 +88,7 @@ struct TellingTests {
     #expect(told(.records).contains("頼みごと") && !told(.records).contains("ノートの記録"))
     #expect(!told(.records, .todos).contains("見せていない"))
     #expect(told(.records, .todos).contains("カレンダーと、行った所は、この会話からは見えない。設定を変えても"))
+    #expect(told(.records, .todos).hasSuffix("聞かれていない時は、見えないことに触れない。"))
   }
 
   /// A card that is not told of leaves no trace on the others.

@@ -52,11 +52,15 @@ struct BlockView<Changed: View>: View {
         }
       }.sensoryFeedback(.selection, trigger: ticked)
     case .choice(let options):
-      Flow(gap: 8) {
-        ForEach(options.indices, id: \.self) { index in
-          Button(options[index]) { say(options[index]) }.buttonStyle(Small())
-            .accessibilityIdentifier("option")
+      VStack(alignment: .leading, spacing: 8) {
+        Flow(gap: 8) {
+          ForEach(options.indices, id: \.self) { index in
+            Button(options[index]) { say(options[index]) }.buttonStyle(Small())
+              .accessibilityIdentifier("option")
+          }
         }
+        // Gone once it is answered, so that what stays is what there was to choose from.
+        if isLast { OwnAnswer(say: say) }
       }.disabled(!isLast || isBusy).opacity(isLast && !isBusy ? 1 : 0.6)
     case .memories(let memories):
       sheet {
@@ -81,6 +85,23 @@ struct BlockView<Changed: View>: View {
     VStack(alignment: .leading, spacing: 0, content: rows).padding(.vertical, 6).frame(
       maxWidth: .infinity, alignment: .leading
     ).background(.primary.opacity(0.055), in: .rect(cornerRadius: 26, style: .continuous))
+  }
+}
+
+/// The choice that none of the others is: what the person writes.
+private struct OwnAnswer: View {
+  let say: (String) -> Void
+  @State private var words = ""
+
+  var body: some View {
+    TextField(.chatOwnAnswer, text: $words).font(.subheadline.weight(.semibold))
+      .submitLabel(.send).onSubmit {
+        let own = words.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !own.isEmpty { say(own) }
+      }
+      .padding(.horizontal, 16).padding(.vertical, 8).frame(minHeight: 44)
+      .overlay { Capsule().strokeBorder(.primary.opacity(0.22)) }
+      .accessibilityIdentifier("own")
   }
 }
 

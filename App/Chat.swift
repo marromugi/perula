@@ -21,10 +21,11 @@ import SwiftUI
   }
   private(set) var isOpen = false
   private(set) var isThinking = false {
-    didSet { if !isThinking { isLooking = false } }
+    didSet { doing = isThinking ? .thinking : nil }
   }
-  /// Looks something up after it has begun to answer.
-  private(set) var isLooking = false
+  /// What goes on while no words come, as the person is told of it.
+  enum Doing { case thinking, looking, changing, remembering }
+  private(set) var doing: Doing?
   private(set) var place = Still.Place.all
   /// The person took the place away, and talks about everything.
   private(set) var isWide = false
@@ -78,14 +79,6 @@ import SwiftUI
     set { talks[key] = newValue }
   }
   var messages: [Message] { talk.messages }
-  /// Asked, and nothing of the answer is there yet.
-  var isWaiting: Bool {
-    guard isThinking else { return false };
-    switch messages.last?.kind {
-    case .said, .found: return true;
-    default: return false
-    }
-  }
   func hasTalk(at place: Still.Place) -> Bool {
     talks[Self.key(place, projects)].map { !$0.messages.isEmpty } ?? false
   }
@@ -400,8 +393,8 @@ import SwiftUI
       return fail(String(localized: .chatNeedsSignIn), String(localized: .chatNeedsSignInNote))
     }
     if receipt != nil { return makeTool(words, key, reader) }
-    let desk = Desk(Sending.shared.permits) { [weak self] in
-      self?.isLooking = true
+    let desk = Desk(Sending.shared.permits) { [weak self] doing in
+      withAnimation(.smooth) { self?.doing = doing }
     } show: { [weak self] in
       self?.show($0, key)
     }
@@ -439,7 +432,7 @@ import SwiftUI
   }
   private func hear(_ more: String) {
     withAnimation(.spring(duration: 0.55, bounce: 0.12)) {
-      isLooking = false
+      doing = nil
       answer { bits in
         if case .words(let words)? = bits.last {
           bits[bits.count - 1] = .words(words + more)

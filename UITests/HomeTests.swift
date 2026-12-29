@@ -229,6 +229,48 @@ import XCTest
     }
   }
 
+  /// None of the choices may fit, so an answer can be written where they are. Until it comes, what is done is told.
+  func testAnswersAChoiceInOwnWords() throws {
+    for (language, own, thinking, looking) in [
+      ("ja", "自分で書く", "考えているよ", "カードを調べているよ"),
+      ("en", "Write your own answer", "Thinking", "Looking through your cards"),
+    ] {
+      speak(language)
+      server.give(
+        "/v1/turns",
+        steps: [
+          { _ in
+            Self.step(calls: [
+              ("show", ["blocks": [["type": "choice", "options": ["11:00", "12:00"]]]])
+            ])
+          }, { _ in Self.step(calls: [("run", ["code": "return 1"])]) }, { _ in Self.step("OK") },
+        ])
+      try begin(kept: true)
+      say("?")
+      let field = app.textFields["own"]
+      XCTAssertTrue(field.waitForExistence(timeout: 10))
+      XCTAssertEqual(field.placeholderValue, own)
+      shot("\(language)-own")
+      field.tap()
+      field.typeText("18:30")
+      shot("\(language)-own-typed")
+      server.delay = 3
+      field.typeText("\n")
+      shows(thinking)
+      shot("\(language)-thinking")
+      shows(looking)
+      shot("\(language)-looking")
+      shows("OK")
+      XCTAssertFalse(field.exists)
+      let next = try XCTUnwrap(
+        JSONSerialization.jsonObject(with: try XCTUnwrap(server.sent(to: "/v1/turns").last))
+          as? [String: Any])
+      XCTAssertEqual(next["said"] as? String, "18:30")
+      server.delay = 0
+      app.terminate()
+    }
+  }
+
   /// What the agent wrote down or over is shown even where it says nothing of it, and the person can take it back.
   func testShowsWhatIsRememberedAndTakesItBack() throws {
     for (language, words, memory, forget, gone, undo, other, was) in [
@@ -452,6 +494,8 @@ import XCTest
       Thread.sleep(forTimeInterval: 0.1)
     }
     XCTAssertEqual(server.sent(to: "/v1/turns").count, 2)
+    shows("変える内容をまとめているよ")
+    shot("ja-changing")
     server.delay = 0
     say("?!")
     shows("OK!")
