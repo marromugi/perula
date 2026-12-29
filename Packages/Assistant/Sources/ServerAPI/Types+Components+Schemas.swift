@@ -3155,6 +3155,12 @@ extension Components {
             package var said: Swift.String
             /// - Remark: Generated from `#/components/schemas/TurnInput/voice`.
             package var voice: Components.Schemas.Voice?
+            /// What the person calls the agent. perula when left out
+            ///
+            /// - Remark: Generated from `#/components/schemas/TurnInput/name`.
+            package var name: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/TurnInput/company`.
+            package var company: Components.Schemas.Company?
             /// - Remark: Generated from `#/components/schemas/TurnInput/StepsPayload`.
             package struct StepsPayloadPayload: Codable, Hashable, Sendable {
                 /// What the step before ended with, as it came
@@ -3231,6 +3237,8 @@ extension Components {
             ///   - earlier: What was said and answered before, oldest first
             ///   - said:
             ///   - voice:
+            ///   - name: What the person calls the agent. perula when left out
+            ///   - company:
             ///   - steps: What was made and done for this question so far, oldest first
             package init(
                 id: Components.Schemas.TurnInput.IdPayload,
@@ -3242,6 +3250,8 @@ extension Components {
                 earlier: Components.Schemas.TurnInput.EarlierPayload,
                 said: Swift.String,
                 voice: Components.Schemas.Voice? = nil,
+                name: Swift.String? = nil,
+                company: Components.Schemas.Company? = nil,
                 steps: Components.Schemas.TurnInput.StepsPayload
             ) {
                 self.id = id
@@ -3253,6 +3263,8 @@ extension Components {
                 self.earlier = earlier
                 self.said = said
                 self.voice = voice
+                self.name = name
+                self.company = company
                 self.steps = steps
             }
             package enum CodingKeys: String, CodingKey {
@@ -3265,7 +3277,73 @@ extension Components {
                 case earlier
                 case said
                 case voice
+                case name
+                case company
                 case steps
+            }
+        }
+        /// In a conversation with others, where the agent is asked only when it is called
+        ///
+        /// - Remark: Generated from `#/components/schemas/Company`.
+        package struct Company: Codable, Hashable, Sendable {
+            /// Whoever called the agent, from whose iPhone this is
+            ///
+            /// - Remark: Generated from `#/components/schemas/Company/me`.
+            package var me: Swift.String
+            /// - Remark: Generated from `#/components/schemas/Company/others`.
+            package var others: [Swift.String]
+            /// - Remark: Generated from `#/components/schemas/Company/HeardPayload`.
+            package struct HeardPayloadPayload: Codable, Hashable, Sendable {
+                /// Nothing for the agent itself
+                ///
+                /// - Remark: Generated from `#/components/schemas/Company/HeardPayload/who`.
+                package var who: Swift.String?
+                /// - Remark: Generated from `#/components/schemas/Company/HeardPayload/words`.
+                package var words: Swift.String
+                /// Creates a new `HeardPayloadPayload`.
+                ///
+                /// - Parameters:
+                ///   - who: Nothing for the agent itself
+                ///   - words:
+                package init(
+                    who: Swift.String? = nil,
+                    words: Swift.String
+                ) {
+                    self.who = who
+                    self.words = words
+                }
+                package enum CodingKeys: String, CodingKey {
+                    case who
+                    case words
+                }
+            }
+            /// What was said before, oldest first
+            ///
+            /// - Remark: Generated from `#/components/schemas/Company/heard`.
+            package typealias HeardPayload = [Components.Schemas.Company.HeardPayloadPayload]
+            /// What was said before, oldest first
+            ///
+            /// - Remark: Generated from `#/components/schemas/Company/heard`.
+            package var heard: Components.Schemas.Company.HeardPayload
+            /// Creates a new `Company`.
+            ///
+            /// - Parameters:
+            ///   - me: Whoever called the agent, from whose iPhone this is
+            ///   - others:
+            ///   - heard: What was said before, oldest first
+            package init(
+                me: Swift.String,
+                others: [Swift.String],
+                heard: Components.Schemas.Company.HeardPayload
+            ) {
+                self.me = me
+                self.others = others
+                self.heard = heard
+            }
+            package enum CodingKeys: String, CodingKey {
+                case me
+                case others
+                case heard
             }
         }
         /// - Remark: Generated from `#/components/schemas/Tool`.

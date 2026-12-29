@@ -67,6 +67,26 @@ struct TellingTests {
       in: Self.tokyo)
   }
 
+  /// Among others only what all of them see is told, and of it only what they are given.
+  @Test func tellsAmongOthersOnlyWhatTheyAllSee() throws {
+    let yes = Permits { _ in true }
+    let memories = [Remembered.Memory(id: "m", about: Remembered.me, text: "静かな店")]
+    let plan = Telling.CalendarPlan(
+      id: "a", title: "歯医者", start: Self.at, end: Self.at + 60, isAllDay: false, place: nil,
+      calendar: "自分")
+    let told = Telling(
+      book, memories, calendar: [plan], permits: yes, among: [Self.id(3).uuidString],
+      in: Self.tokyo)
+    #expect(told.cards.map(\.id) == [Self.id(3).uuidString] && told.memories.isEmpty)
+    let fields = try #require(told.cards.first).fields
+    #expect(fields[Filed.cost] != nil && fields["メモ"] == .words("気になる"))
+    #expect(fields["席"] == nil && fields["作った時"] == nil && fields["写真の文字"] == nil)
+    #expect(Telling(book, memories, calendar: [plan], permits: yes, among: []).cards.isEmpty)
+    #expect(
+      Telling(book, [], permits: Permits { _ in nil }, among: [Self.id(3).uuidString]).cards.isEmpty
+    )
+  }
+
   @Test func tellsNothingWithoutAYes() {
     #expect(telling().cards.isEmpty && telling(.words, .pictures, .plans, .receipts).cards.isEmpty)
   }

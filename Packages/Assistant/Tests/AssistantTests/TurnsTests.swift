@@ -80,6 +80,22 @@ struct TurnsTests {
     #expect(results.map { $0["failed"] as? Bool } == [false, true])
   }
 
+  @Test func amongOthersTellsWhoIsThereInPlaceOfWhatWasSaidAlone() async throws {
+    await server.line("takeTurn", .events([Self.words("海"), Self.end("1")]))
+    let heard = (0..<41).map { Question.Company.Heard(who: $0 == 40 ? nil : "ゆき", words: "\($0)") }
+    let question = Question(
+      said: "@テルラ どこ？", about: "全部", overview: "c1", earlier: [(said: "秘密", answer: "後")],
+      name: "テルラ", company: .init(me: "あお", others: ["ゆき"], heard: heard))
+    #expect(try await answer(question) == "海")
+    let sent = try #require(try await bodies().first)
+    #expect(sent["name"] as? String == "テルラ" && (sent["earlier"] as? [Any])?.isEmpty == true)
+    let company = try #require(sent["company"] as? [String: Any])
+    #expect(company["me"] as? String == "あお" && company["others"] as? [String] == ["ゆき"])
+    let told = try #require(company["heard"] as? [[String: String]])
+    #expect(told.count == 40 && told.first == ["who": "ゆき", "words": "1"])
+    #expect(told.last == ["words": "40"])
+  }
+
   @Test func beginsAParagraphForWhatIsSaidAfterALook() async throws {
     await server.line(
       "takeTurn", .events([Self.words("見る"), Self.words("ね"), Self.run("a"), Self.end("1")]),
