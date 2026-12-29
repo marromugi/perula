@@ -17,7 +17,9 @@ import type { InviteInput } from "../src/link/contract";
 import { begin, parts, work } from "../src/tool/engine.mjs";
 import { Composed, faultsIn, joined } from "../src/tool/faults";
 import { CHECKER, sessionFor } from "../src/signin";
+import * as engine from "../src/tool/engine.mjs";
 import { type Given, open } from "../src/turn/cards.mjs";
+import { screensWith } from "../src/turn/screens.mjs";
 import { atDesk, type Job } from "./desk.ts";
 
 // To a Worker that was just deployed: one real question, which it answers with a made-up event it asks the phone for, and
@@ -301,7 +303,7 @@ async function turning({ said, right }: (typeof QUESTIONS)[number]): Promise<voi
       language: "ja",
       askedAt: "2026-12-28T18:00:00+09:00",
       about: "全部",
-      overview: open(CARDS, () => undefined).overview(),
+      overview: open(CARDS, () => undefined, screensWith(engine)).overview(),
       earlier: [],
       said,
       steps: [],

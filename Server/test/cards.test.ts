@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
+import * as engine from "../src/tool/engine.mjs";
 import { type Given, open as openWith } from "../src/turn/cards.mjs";
+import { screensWith } from "../src/turn/screens.mjs";
 
 const yen = (額: number) => ({ 額, 通貨: "JPY" });
 const WORLD: Given = {
@@ -48,7 +50,11 @@ const WORLD: Given = {
   ],
 };
 const open = (given: Given) =>
-  openWith(given, (one, other) => (one === "SOBA" && other === "SHOW" ? 187 : undefined));
+  openWith(
+    given,
+    (one, other) => (one === "SOBA" && other === "SHOW" ? 187 : undefined),
+    screensWith(engine),
+  );
 const run = async (code: string, desk = open(WORLD)) => {
   const { failed, output } = await desk.run(code);
   return failed ? output : (JSON.parse(output) as unknown);
@@ -195,7 +201,7 @@ describe("looking through the cards", () => {
   });
 
   it("tells no distance as well as a long one", async () => {
-    const desk = openWith(WORLD, () => 0);
+    const desk = openWith(WORLD, () => 0, screensWith(engine));
     expect(await run(`return perula.distance("c4", "c5")`, desk)).toBe(0);
   });
 
@@ -774,6 +780,7 @@ describe("showing", () => {
           ],
         },
         (one, other) => (one === other && ["SOBA", "SHOW"].includes(one) ? 0 : undefined),
+        screensWith(engine),
       ).show({ blocks });
     it("puts the cards in the order given, and a plan where what it is about is", () => {
       expect(

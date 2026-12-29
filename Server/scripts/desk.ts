@@ -15,10 +15,23 @@ const Done = z.object({
 });
 export type Job = { name: "run" | "show"; input: unknown };
 
-const CARDS = readFileSync(`${import.meta.dirname}/../src/turn/cards.mjs`, "utf8");
+const scriptAt = (path: string) =>
+  readFileSync(`${import.meta.dirname}/../src/${path}`, "utf8").replaceAll(/^export /gm, "");
+const CARDS = scriptAt("turn/cards.mjs");
+// Each has names of its own at its top, which the others may have too. Neither this engine nor the iPhone's has structuredClone.
+const SCREENS = `const screens = (() => {
+const structuredClone = (x) => JSON.parse(JSON.stringify(x));
+const engine = (() => {
+${scriptAt("tool/engine.mjs")}
+return { begin, work, set, inputs, parts, pressed, stepsFor, Unreadable };
+})();
+${scriptAt("turn/screens.mjs")}
+return screensWith(engine);
+})();
+`;
 const DOES = `
 const { given, jobs } = JSON.parse(told);
-const desk = open(given, () => undefined);
+const desk = open(given, () => undefined, screens);
 let done;
 (async () => {
   let last;
@@ -45,7 +58,7 @@ export async function atDesk(given: Given, jobs: Job[]): Promise<z.infer<typeof 
   using context = runtime.newContext();
   using told = context.newString(JSON.stringify({ given, jobs }));
   context.setProp(context.global, "told", told);
-  context.unwrapResult(context.evalCode(CARDS.replaceAll(/^export /gm, "") + DOES)).dispose();
+  context.unwrapResult(context.evalCode(CARDS + SCREENS + DOES)).dispose();
   context.unwrapResult(runtime.executePendingJobs());
   using done = context.unwrapResult(context.evalCode("done"));
   return Done.parse(JSON.parse(context.getString(done)));

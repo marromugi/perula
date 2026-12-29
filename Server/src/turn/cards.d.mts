@@ -1,3 +1,6 @@
+import type { World } from "../tool/engine.mjs";
+import type { Screens } from "./screens.mjs";
+
 type Value =
   | string
   | number
@@ -7,6 +10,8 @@ type Value =
   | Value[]
   | { [key: string]: Value };
 export type Given = {
+  /** The day it is, such as 2026-12-24. */
+  today?: string;
   cards: {
     id: string;
     kind: string;
@@ -58,6 +63,7 @@ export class Unusable extends Error {}
 export function open(
   given: Given,
   distanceOf: (one: string, other: string) => number | undefined,
+  screens: Screens,
 ): {
   run(
     code: string,
@@ -65,5 +71,10 @@ export function open(
   show(
     input: unknown,
   ): { blocks: ({ type: string } & Record<string, unknown>)[] } | { failed: string };
+  draw(
+    design: string,
+    state?: World["state"] | null,
+    press?: { bind: { name: string; key: string }; now: unknown },
+  ): ReturnType<Screens["drawn"]>;
   overview(): string;
 };
