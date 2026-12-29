@@ -527,9 +527,10 @@ describe("changing cards", () => {
   });
 
   it("takes a field away, and leaves what the iPhone filled in", async () => {
-    const summed: Given = { cards: structuredClone(HOME.cards) };
-    summed.cards[3]!.fields["要約"] = "手打ち";
-    const desk = open(summed);
+    const cards = HOME.cards.map((card) =>
+      card.id === "c4" ? { ...card, fields: { ...card.fields, 要約: "手打ち" } } : card,
+    );
+    const desk = open({ ...HOME, cards });
     await desk.run(`perula.change("c4", {fields: {費用: null}})`);
     expect(await run(`return perula.get("c4").fields`, desk)).toEqual({ 要約: "手打ち" });
     await desk.run(`perula.change("c4", {in: null})`);
