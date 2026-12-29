@@ -279,17 +279,17 @@ struct NamingView: View {
 
   var body: some View {
     ScrollView {
-      VStack(spacing: 32) {
-        AgentFace(size: 112).padding(.top, 24)
+      VStack(spacing: isTyping ? 16 : 32) {
+        AgentFace(size: isTyping ? 72 : 112).padding(.top, isTyping ? 0 : 24)
         Text(.nameTitle).font(.title.bold()).multilineTextAlignment(.center)
         TextField(.fieldName, text: $written, prompt: Text(verbatim: AgentName.usual.words))
-          .font(.title.bold()).multilineTextAlignment(.center).focused($isTyping)
+          .font(.title.bold()).multilineTextAlignment(.center).focused($isTyping).accessibilityLabel(.fieldName)
           .submitLabel(.done).onSubmit { done() }
           .padding(.horizontal, 16).frame(minHeight: 64)
           .background(Color.sunk, in: .rect(cornerRadius: 28, style: .continuous))
         Text(note)
           .font(.callout).lineSpacing(6).multilineTextAlignment(.center)
-      }.padding(.horizontal, 32)
+      }.padding(.horizontal, 32).padding(.bottom, 16)
     }
     .scrollBounceBehavior(.basedOnSize)
     .safeAreaInset(edge: .top, spacing: 0) {
@@ -303,7 +303,8 @@ struct NamingView: View {
     .safeAreaInset(edge: .bottom, spacing: 0) {
       Button(isBlank ? .nameUsual(AgentName.usual.words) : .nameDo) { done() }
         .buttonStyle(Choice(isFilled: true, isWide: true)).disabled(name == nil)
-        .opacity(name == nil ? 0.4 : 1).padding(.horizontal, 32).padding(.vertical, 16)
+        .opacity(name == nil ? 0.4 : 1).padding(.horizontal, 32).padding(.vertical, 12)
+        .background(.ground)
     }
     .foregroundStyle(.ink).tint(.ink).background(.ground)
     .onAppear {
