@@ -96,6 +96,10 @@ import Together
     for agent in agents(of: project) where !names.contains(agent.name) { names.append(agent.name) }
     return names.isEmpty ? nil : names.formatted(.list(type: .and))
   }
+  /// Those who see it, or whose it is.
+  func faces(of id: UUID) -> [String] {
+    stored.shown(id).compactMap { companion($0.companion)?.name }
+  }
   /// Whether others see what goes in. So it is taken while the list of them can't be read.
   func isSeen(_ id: UUID) -> Bool {
     // It could not be read before the first unlock after a restart.

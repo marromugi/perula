@@ -1068,7 +1068,7 @@ private struct Bento: View {
           ForEach(all.filter { $0.pocket != nil }) { tile in
             if let pocket = tile.pocket, let does = tile.act {
               PocketCell(
-                pocket: pocket, note: [tile.big, tile.note, tile.badge].dotted
+                pocket: pocket, people: tile.people, note: [tile.big, tile.note, tile.badge].dotted
               ) { act(does) }
               .layoutValue(key: PocketGrid.Grow.self, value: Double(max(3, pocket.name.count)))
               .contextMenu {

@@ -134,6 +134,8 @@ struct PocketGrid: Layout {
 
 struct PocketCell: View {
   let pocket: Pocket
+  /// Those it is shared with.
+  let people: [String]
   /// What is in it, for those who listen.
   let note: String
   let press: () -> Void
@@ -142,8 +144,14 @@ struct PocketCell: View {
     let look = pockets.look(pocket)
     Button(action: press) {
       VStack(alignment: .leading, spacing: 0) {
-        Image(systemName: look.icon.symbol).font(.title2).foregroundStyle(look.ink)
-          .frame(minHeight: 26)
+        HStack(spacing: 3) {
+          Image(systemName: look.icon.symbol).font(.title2).foregroundStyle(look.ink)
+          Spacer(minLength: 8)
+          ForEach(people.prefix(2), id: \.self) { Initial(name: $0) }
+          if people.count > 2 {
+            Text(verbatim: "+\(people.count - 2)").font(.caption2.weight(.semibold))
+          }
+        }.frame(minHeight: 26)
         Spacer(minLength: 16)
         Text(pocket.name).font(.footnote.weight(.semibold)).lineLimit(1)
       }
@@ -153,6 +161,17 @@ struct PocketCell: View {
     }
     .buttonStyle(Sinks()).accessibilityElement(children: .ignore)
     .accessibilityLabel(pocket.name).accessibilityValue(note).accessibilityAddTraits(.isButton)
+  }
+}
+
+/// A person, by the first letter of their name.
+private struct Initial: View {
+  let name: String
+  var body: some View {
+    let sum = name.unicodeScalars.reduce(0) { ($0 + Int($1.value)) % Person.hues.count }
+    Text(name.prefix(1)).font(.caption2.weight(.bold)).foregroundStyle(.white)
+      .frame(minWidth: 24, minHeight: 24)
+      .background(Person.hues[sum][1], in: .circle)
   }
 }
 

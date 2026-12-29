@@ -28,6 +28,7 @@ public struct PocketLook: Codable, Equatable, Sendable {
     let words: [(String, Icon, Int)] = [
       ("旅|旅行|温泉|trip|travel", .travel, 6),
       ("プレゼント|誕生日|贈|gift|birthday", .gift, 7),
+      ("結婚|wedding", .gift, 1),
       ("レシート|会計|家計|費|支払|明細|receipt|expense|budget", .paper, 4),
       ("レストラン|ごはん|食|ランチ|カフェ|喫茶|料理|restaurant|food|lunch|cafe", .meal, 2),
       ("本|読|書籍|book|read", .book, 5), ("メモ|日記|memo|note", .pencil, 3),

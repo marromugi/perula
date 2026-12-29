@@ -497,6 +497,8 @@ extension Still {
     var act: Act?
     /// What it stands for on the first screen, where it shows its own colour and sign.
     var pocket: Pocket?
+    /// Those it is shared with.
+    var people: [String] = []
   }
 
   /// The pocket that is open, whichever part of it.
@@ -596,13 +598,14 @@ extension Still {
           note,
         ].compactMap(\.self).joined(separator: "\n"), badge: project.day.flatMap { left($0, date) },
         act: .go(.project(project.id)),
-        pocket: Pocket(id: project.id.uuidString, name: project.name))
+        pocket: Pocket(id: project.id.uuidString, name: project.name),
+        people: sharing.faces(of: project.id))
     }
     all += sharing.fromOthers.map { one in
       Tile(
         id: one.id, look: .tint(.sage), title: one.project.name,
         note: String(localized: .seenBy(owner(one))), act: .go(.seen(one.id)),
-        pocket: Pocket(id: one.id, name: one.project.name))
+        pocket: Pocket(id: one.id, name: one.project.name), people: [owner(one)])
     }
     for group in bag.groups {
       all.append(
@@ -628,7 +631,8 @@ extension Still {
               ? sharing.person(of: book.id).map { String(localized: .tileWith($0.name)) }
               : sharing.isFree(book.id) ? nil : sharing.said(book.id).title,
           ].compactMap(\.self).joined(separator: "\n"),
-          act: .open(.notebook(book)), pocket: Pocket(id: book.id.uuidString, name: book.name)))
+          act: .open(.notebook(book)), pocket: Pocket(id: book.id.uuidString, name: book.name),
+          people: sharing.faces(of: book.id)))
     }
     let hasPockets = !all.isEmpty
     let coming = now.coming(date)

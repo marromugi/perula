@@ -6,7 +6,7 @@ import Testing
 struct PocketTests {
   @Test(arguments: [
     ("冬の旅行", PocketLook.Icon.travel), ("レシート", .paper), ("行きたい所", .place), ("本", .book),
-    ("Birthday ideas", .gift),
+    ("Birthday ideas", .gift), ("春の結婚式", .gift),
   ]) func looksLikeWhatItsNameSays(name: String, icon: PocketLook.Icon) {
     #expect(PocketLook.usual(name).icon == icon)
   }
