@@ -512,6 +512,27 @@
         "ja" : { "stringUnit" : { "state" : "translated", "value" : "100m ほど離れてから気づくので、忘れ物なら出る前の時刻も頼んでおくと確実です。" } }
       }
     },
+    "ask.link" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Link (optional)" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "リンク(なくてもよい)" } }
+      }
+    },
+    "ask.linkOpen" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Open the link" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "リンクを開く" } }
+      }
+    },
+    "ask.linkWrong" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "This isn't a link that can be opened" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "開けるリンクになっていないよ" } }
+      }
+    },
     "ask.notAdded" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1527,6 +1548,48 @@
         "ja" : { "stringUnit" : { "state" : "translated", "value" : "プロジェクト" } }
       }
     },
+    "change.remove" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Remove" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "消す" } }
+      }
+    },
+    "change.removePlan" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Remove from plans: %@" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "予定から消す: %@" } }
+      }
+    },
+    "change.removePlanDone" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Removed from plans: %@" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "予定から消した: %@" } }
+      }
+    },
+    "change.removeTodo" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Remove from to-dos" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "やることから消す" } }
+      }
+    },
+    "change.removeTodoDone" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Removed from to-dos" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "やることから消した" } }
+      }
+    },
+    "change.removed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Removed" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "消したよ" } }
+      }
+    },
     "change.seen" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1576,6 +1639,13 @@
         "ja" : { "stringUnit" : { "state" : "translated", "value" : "ここに見せたいものがあったけど、うまく出せなかった" } }
       }
     },
+    "chat.changing" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Putting the changes together" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "変える内容をまとめているよ" } }
+      }
+    },
     "chat.close" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1623,6 +1693,13 @@
       "localizations" : {
         "en" : { "stringUnit" : { "state" : "translated", "value" : "Laying it out" } },
         "ja" : { "stringUnit" : { "state" : "translated", "value" : "並べているよ" } }
+      }
+    },
+    "chat.looking" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Looking through your cards" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "カードを調べているよ" } }
       }
     },
     "chat.makeNew" : {
@@ -1681,6 +1758,13 @@
         "ja" : { "stringUnit" : { "state" : "translated", "value" : "最初の画面の「…」→「Claude に送るもの」で、%@を入れると話せる" } }
       }
     },
+    "chat.ownAnswer" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Write your own answer" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "自分で書く" } }
+      }
+    },
     "chat.putIn.ask" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1735,6 +1819,13 @@
       "localizations" : {
         "en" : { "stringUnit" : { "state" : "translated", "value" : "A deleted receipt" } },
         "ja" : { "stringUnit" : { "state" : "translated", "value" : "消したレシート" } }
+      }
+    },
+    "chat.remembering" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Taking note of it" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "覚えることをまとめているよ" } }
       }
     },
     "chat.renamed" : {

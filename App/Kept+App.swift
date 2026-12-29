@@ -94,6 +94,11 @@ extension KeptItem.Shop {
 extension KeptItem {
   static var nameless: String { String(localized: .itemNameless) }
   var title: String { name ?? Self.nameless }
+  /// Where to go for it, as a calendar has it. Nothing when it has several places.
+  var whereabouts: String? {
+    guard shops.count == 1, let shop = shops.first else { return nil }
+    return [shop.name, shop.address].compactMap(\.self).joined(separator: " ")
+  }
   var symbol: String {
     switch finding?.kind {
     case .place: "fork.knife"

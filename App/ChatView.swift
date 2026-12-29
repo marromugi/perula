@@ -27,7 +27,7 @@ struct ChatView: View {
           ForEach(turns.before) { row($0) }
           VStack(alignment: .leading, spacing: 22) {
             ForEach(turns.last) { row($0).id($0.id) }
-            if chat.isWaiting || chat.isLooking { Thinking() }
+            if let doing = chat.doing { Working(doing: doing) }
           }
           .padding(.top, 14)
           .frame(maxWidth: .infinity, minHeight: max(0, height + 14), alignment: .topLeading)
@@ -280,18 +280,61 @@ struct Prose: View {
   }
 }
 
-private struct Thinking: View {
-  @State private var isUp = false
+/// What is being done until there are words. A light runs over it, so that it is seen to go on.
+private struct Working: View {
+  let doing: Chat.Doing
+  @State private var began = Date.now
   @Environment(\.accessibilityReduceMotion) private var isStill
+
   var body: some View {
-    Text(.chatThinking).font(.body.weight(.medium)).opacity(isUp ? 0.85 : 0.4)
-      .onAppear {
+    label.opacity(isStill ? 0.9 : 0.75)
+      .overlay {
         if !isStill {
-          withAnimation(.easeInOut(duration: 0.8).repeatForever()) { isUp = true }
-        } else {
-          isUp = true
+          label.mask {
+            // Told by the clock: a repeating animation ends when the words change under it.
+            TimelineView(.animation) { clock in
+              GeometryReader { space in
+                LinearGradient(
+                  colors: [.clear, .black, .clear], startPoint: .leading, endPoint: .trailing
+                ).frame(width: space.size.width / 2)
+                  .offset(x: space.size.width * (1.5 * across(at: clock.date) - 0.5))
+                  .transaction { $0.animation = nil }
+              }
+            }
+          }.accessibilityHidden(true)
         }
       }
+      .accessibilityElement(children: .combine).accessibilityAddTraits(.updatesFrequently)
+      .accessibilityIdentifier("working")
+  }
+  /// How far the light has come, from 0 to 1, slow at both ends.
+  private func across(at date: Date) -> Double {
+    let part = (date.timeIntervalSince(began) / 1.4).truncatingRemainder(dividingBy: 1)
+    return part * part * (3 - 2 * part)
+  }
+  private var label: some View {
+    Label {
+      Text(words).contentTransition(.opacity)
+    } icon: {
+      Image(systemName: symbol).contentTransition(.symbolEffect(.replace))
+        .symbolEffect(.breathe, isActive: !isStill)
+    }.font(.body.weight(.medium))
+  }
+  private var words: LocalizedStringResource {
+    switch doing {
+    case .thinking: .chatThinking
+    case .looking: .chatLooking
+    case .changing: .chatChanging
+    case .remembering: .chatRemembering
+    }
+  }
+  private var symbol: String {
+    switch doing {
+    case .thinking: "sparkles"
+    case .looking: "magnifyingglass"
+    case .changing: "pencil"
+    case .remembering: "bookmark"
+    }
   }
 }
 /// Holds the place of a piece that is still being made.

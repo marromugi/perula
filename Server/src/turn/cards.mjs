@@ -27,6 +27,9 @@ const FIXED = new Set(
   ),
 );
 const isWords = (value) => typeof value === "string" && value.trim() !== "";
+const PLANNED = ["やること", "予定"];
+/** Plans that begin less than this apart may be the same one, or can't both be gone to. */
+const NEAR = 60 * 60 * 1000;
 const LATE = "run が終わった後です。終わるのを await で待ってください";
 const DAY = /^\d{4}(-\d{2}(-\d{2})?)?$/,
   MOMENT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/;
@@ -56,6 +59,8 @@ export function open(given, distanceOf) {
     return { カード: short.get(value.カード) ?? null };
   };
   const takes = new Map(given.cards.map((card) => [short.get(card.id), card.takes ?? []]));
+  // How many there ever were, so that a new one never takes the name of one that is gone.
+  let count = given.cards.length;
   const cards = given.cards.map(({ id, kind, name, in: home, shown = [], fields }) => ({
     id: short.get(id),
     kind,
@@ -155,10 +160,68 @@ export function open(given, distanceOf) {
     return !Number.isNaN(day.valueOf()) && day.toISOString().startsWith(at);
   };
   const write = (changes, change) => {
-    if (changes.filter(({ does }) => does === "change" || does === "add").length >= MOST_CHANGES)
+    if (changes.filter(({ does }) => !["remember", "forget"].includes(does)).length >= MOST_CHANGES)
       no(`一度に変えられるのは ${MOST_CHANGES} 枚までです`);
-    unwritten ??= { cards: copy(cards), known: [...known] };
+    unwritten ??= { cards: copy(cards), known: [...known], count };
     changes.push(change);
+  };
+
+  const checkLink = (link) =>
+    (typeof link === "string" && link.length <= 2000 && /^https?:\/\/[^\s/?#]+\S*$/i.test(link)) ||
+    no("link は https:// から始まる、空白の無いアドレスです");
+  const checkAt = (at) => isMoment(at) || no("at は 2026-07-15T10:00 の形です");
+  const checkAbout = (id) => get(id).kind === "もの" || no("about は「もの」の id です");
+  const timeOf = (at) => (isMoment(at) ? Date.parse(`${at}:00Z`) : NaN);
+  /** A plan is not put next to another one unseen. */
+  const checkFree = (at, overlap, own) => {
+    if (overlap === true) return;
+    const near = cards.filter(
+      ({ id, fields }) =>
+        id !== own &&
+        fields.答え === undefined &&
+        Math.abs(timeOf(fields.始まる時) - timeOf(at)) < NEAR,
+    );
+    if (near.length > 0)
+      no(
+        `近い時刻に、もう予定があります: ${near.map(({ id, name, fields }) => `${id}「${name}」${fields.始まる時}`).join("、")}。同じことなら、足さずに perula.change でその予定を直してください。別のことなら、重なることを答えで本人に伝え、overlap: true を付けてください`,
+      );
+  };
+  /** One of the person's plans or things to do, which is still ahead. */
+  const checkPlanned = (card) => {
+    if (isAdded(card.id))
+      no(`${card.id} は足したばかりです。直すことは、足す時にまとめて渡してください`);
+    if (card.fields.答え !== undefined) no(`${card.id} はもう済んでいるので、変えられません`);
+  };
+  const arrange = (changes, card, { name, at, about: whose, link, overlap, ...rest }) => {
+    checkPlanned(card);
+    if (Object.keys(rest).length > 0)
+      no("予定とやることの change には {name?, at?, about?, link?, overlap?} を渡してください");
+    if ([name, at, whose, link].every((one) => one === undefined))
+      no("変えることが 1 つもありません");
+    if (name !== undefined) checkWords("name", name);
+    if (at !== undefined) {
+      if (card.kind !== "予定")
+        no("やることに時刻は付けられません。決まった時刻のことは「予定」です");
+      checkAt(at);
+      checkFree(at, overlap, card.id);
+    }
+    if (whose !== undefined && whose !== null) checkAbout(whose);
+    if (link !== undefined && link !== null) checkLink(link);
+    write(changes, {
+      does: "change",
+      kind: card.kind,
+      id: long.get(card.id),
+      ...(name !== undefined && { name: name.trim() }),
+      ...(at !== undefined && { at }),
+      ...(whose !== undefined && { about: whose === null ? null : long.get(whose) }),
+      ...(link !== undefined && { link }),
+    });
+    if (name !== undefined) card.name = name.trim();
+    const now = { 始まる時: at, について: whose && { カード: whose }, リンク: link };
+    for (const [field, value] of Object.entries(now))
+      if (value === null) delete card.fields[field];
+      else if (value !== undefined) [card.fields[field]] = [value, known.add(field)];
+    return copy(card);
   };
 
   /** What one script can use. It puts what it changes in `changes`, until it is done. */
@@ -231,10 +294,13 @@ export function open(given, distanceOf) {
       changes.push({ does: "remember", ...memory });
       return { id: memory.id, about: whose, text: words };
     },
-    change(id, { name, in: note, fields = {}, ...rest } = {}) {
+    change(id, what = {}) {
       if (isDone()) no(LATE);
       const card = get(id);
-      if (card.kind !== "もの") no(`いま直せるのは「もの」だけです。${id} は「${card.kind}」です`);
+      if (PLANNED.includes(card.kind)) return arrange(changes, card, what);
+      if (card.kind !== "もの")
+        no(`直せるのは「もの」「予定」「やること」です。${id} は「${card.kind}」です`);
+      const { name, in: note, fields = {}, ...rest } = what;
       if (Object.keys(rest).length > 0 || fields?.constructor !== Object)
         no("change には (id, {name?, in?, fields?}) を渡してください");
       if (name === undefined && note === undefined && Object.keys(fields).length === 0)
@@ -271,20 +337,33 @@ export function open(given, distanceOf) {
       }
       return copy(card);
     },
-    add({ kind, name, in: note, about: whose, at, ...rest } = {}) {
+    remove(id) {
+      if (isDone()) no(LATE);
+      const card = get(id);
+      if (!PLANNED.includes(card.kind))
+        no(`消せるのは「予定」と「やること」だけです。${id} は「${card.kind}」です`);
+      checkPlanned(card);
+      write(changes, { does: "remove", kind: card.kind, id: long.get(id) });
+      cards.splice(cards.indexOf(card), 1);
+      byId.delete(id);
+      return { removed: id };
+    },
+    add({ kind, name, in: note, about: whose, at, link, overlap, ...rest } = {}) {
       if (isDone()) no(LATE);
       if (kind !== "やること" && kind !== "予定")
         no("いま足せるのは「やること」と「予定」だけです");
       if (Object.keys(rest).length > 0)
-        no("add には {kind, name, in?, about?, at?} を渡してください");
+        no("add には {kind, name, in?, about?, at?, link?, overlap?} を渡してください");
       checkWords("name", name);
       if (note !== undefined) checkTakes(note, kind);
-      if (whose !== undefined && get(whose).kind !== "もの") no("about は「もの」の id です");
+      if (whose !== undefined) checkAbout(whose);
+      if (link !== undefined) checkLink(link);
       if (kind === "やること" && at !== undefined)
         no("やることに時刻は付けられません。決まった時刻のことは「予定」です");
       if (kind === "予定" && !isMoment(at)) no("予定には at が要ります。2026-07-15T10:00 の形です");
-      const theirs = `${ADDED}${cards.length + 1}`,
-        id = `c${cards.length + 1}`;
+      if (kind === "予定") checkFree(at, overlap);
+      const theirs = `${ADDED}${count + 1}`,
+        id = `c${count + 1}`;
       write(changes, {
         does: "add",
         id: theirs,
@@ -293,7 +372,9 @@ export function open(given, distanceOf) {
         ...(note !== undefined && { in: long.get(note) }),
         ...(whose !== undefined && { about: long.get(whose) }),
         ...(at !== undefined && { at }),
+        ...(link !== undefined && { link }),
       });
+      count += 1;
       long.set(id, theirs);
       const card = {
         id,
@@ -304,6 +385,7 @@ export function open(given, distanceOf) {
         fields: {
           ...(at !== undefined && { 始まる時: at }),
           ...(whose !== undefined && { について: { カード: whose } }),
+          ...(link !== undefined && { リンク: link }),
         },
       };
       cards.push(card);
@@ -322,6 +404,7 @@ export function open(given, distanceOf) {
   const putBack = (old) => {
     for (const { id } of cards.splice(0, cards.length, ...old.cards)) byId.delete(id);
     for (const card of cards) byId.set(card.id, card);
+    count = old.count;
     known.clear();
     for (const field of old.known) known.add(field);
   };

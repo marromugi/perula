@@ -267,6 +267,7 @@ struct SharedFieldsTests {
     #expect(
       plan.shared == [
         "title": "下見", "starts": "2026-12-22T03:00:00Z", "item": wedding.uuidString, "done": nil,
+        "link": nil,
       ])
     plan.starts = nil
     #expect(plan.shared["done"] == "1" && plan.shared["starts"] == .some(nil))

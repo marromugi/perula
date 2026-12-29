@@ -20,6 +20,8 @@ public struct Arrival: Codable, Identifiable, Equatable {
   public var answered: Date?
   /// The kept thing it is about.
   public var kept: UUID?
+  /// The page of what is planned.
+  public var link: URL?
   /// What to begin the asking with, for one not asked for yet.
   public var wish: String?
   public var wishAt: Date?
@@ -30,12 +32,12 @@ public struct Arrival: Codable, Identifiable, Equatable {
     id: UUID = UUID(), title: String = "", cue: Cue = .time, place: String? = nil,
     at: Date? = nil, event: String? = nil, starts: Date? = nil, answer: Answer? = nil,
     answered: Date? = nil, kept: UUID? = nil, wish: String? = nil, wishAt: Date? = nil,
-    project: UUID? = nil
+    project: UUID? = nil, link: URL? = nil
   ) {
     (self.id, self.title, self.cue, self.place) = (id, title, cue, place)
     (self.at, self.event, self.starts) = (at, event, starts)
     (self.answer, self.answered, self.kept) = (answer, answered, kept)
-    (self.wish, self.wishAt, self.project) = (wish, wishAt, project)
+    (self.wish, self.wishAt, self.project, self.link) = (wish, wishAt, project, link)
   }
 }
 

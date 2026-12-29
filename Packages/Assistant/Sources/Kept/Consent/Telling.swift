@@ -75,7 +75,7 @@ public struct Telling {
     let closed = kinds.filter { permits.may($0.0) != true }.map(\.1)
     return "カレンダーと、行った所は、この会話からは見えない。設定を変えても、まだ見えない。"
       + (closed.isEmpty ? "" : "本人が見せていないもの: \(closed.joined(separator: "、"))。")
-      + "見えないものは、ないとは言わずに、見えないと言う。"
+      + "見えないもののことを聞かれたら、ないとは言わずに、見えないと言う。聞かれていない時は、見えないことに触れない。"
   }
 
   /// As the scripts take it.

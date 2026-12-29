@@ -12,11 +12,13 @@ extension CardEdits {
       if let home = homeOf(change.id) { all.insert(home) }
       if case .note(let id)? = change.home, let home = UUID(uuidString: id) { all.insert(home) }
     }
+    all.formUnion(arrangements.filter { !isHidden($0.id) }.compactMap { homeOf($0.id) })
     all.formUnion(additions.compactMap { $0.home.flatMap(UUID.init) })
     return all.filter(isSeen)
   }
-  /// Whether the person has to say so first: for their calendar, and for what others see.
-  public func needsWord(seenIn projects: Set<UUID>) -> Bool {
+  /// Whether the person has to say so first: for their calendar, for what others see, and for anything taken away.
+  public func needsWord(seenIn projects: Set<UUID>, isPlan: (Card.ID) -> Bool) -> Bool {
     !projects.isEmpty || additions.contains { $0.starts != nil }
+      || arrangements.contains { $0.isRemoved || $0.starts != nil || isPlan($0.id) }
   }
 }

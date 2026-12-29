@@ -41,7 +41,7 @@ extension KeptItem {
     // What the others were told, also where that was only that it has no name.
     let own = names.isEmpty ? nil : shownName ?? nameless
     self.filed = filed
-    (link, note) = (fields["link"].flatMap { URL(string: $0) }, fields["note"])
+    (link, note) = (fields["link"].flatMap(Arrival.page), fields["note"])
     shops = fields["shops"].flatMap([Shop].init) ?? []
     // Without one, it goes on being called what the others were told.
     let told = fields["name"].flatMap(Self.unlessBlank)
@@ -101,7 +101,7 @@ extension Arrival {
   public var shared: [String: String?] {
     [
       "title": title, "starts": starts.map { $0.formatted(.iso8601) }, "item": kept?.uuidString,
-      "done": starts == nil && answer == .yes ? "1" : nil,
+      "done": starts == nil && answer == .yes ? "1" : nil, "link": link?.absoluteString,
     ]
   }
 }
