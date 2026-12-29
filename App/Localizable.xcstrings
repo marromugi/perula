@@ -2108,6 +2108,132 @@
         "ja" : { "stringUnit" : { "state" : "translated", "value" : "元には戻せません。" } }
       }
     },
+    "diary.by" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "%1$@ · %2$@ · %3$lld min read" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "%1$@・%2$@・%3$lld分で読めます" } }
+      }
+    },
+    "diary.failed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "The page couldn't be written" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "日記を書けませんでした" } }
+      }
+    },
+    "diary.failed.note" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Check your connection and try again." } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "通信を確かめて、もう一度試してください。" } }
+      }
+    },
+    "diary.length" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "%1$@ · %2$lld min read" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "%1$@・%2$lld分で読めます" } }
+      }
+    },
+    "diary.needsSignIn" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Sign in to have the diary written" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "日記を書くには、サインインが要ります" } }
+      }
+    },
+    "diary.none" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "There's no page for this day" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "この日の日記はありません" } }
+      }
+    },
+    "diary.off" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "The diary is off" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "日記は、いま書かないようになっています" } }
+      }
+    },
+    "diary.off.note" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Turn on what came about in the day, and it is written when you open it." } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "「その日にあったこと」を入れると、開いた時に書きます。" } }
+      }
+    },
+    "diary.quiet" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "A day of %@" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "%@の1日" } }
+      }
+    },
+    "diary.review" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Looking back on the day" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "1日の振り返り" } }
+      }
+    },
+    "diary.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Diary" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "日記" } }
+      }
+    },
+    "diary.today" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "%@, today. Its page can be read tomorrow." } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "%@、今日。日記は明日から読めます" } }
+      }
+    },
+    "diary.unwritten" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "This page isn't written yet" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "この日の日記は、まだ書いていません" } }
+      }
+    },
+    "diary.usedUp" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "That's all Claude can be asked today" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "今日 Claude に聞ける回数を使い切りました" } }
+      }
+    },
+    "diary.usedUp.note" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "It can be written tomorrow." } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "明日になれば書けます。" } }
+      }
+    },
+    "diary.write" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Write It" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "書いてもらう" } }
+      }
+    },
+    "diary.writing" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Writing the page" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "日記を書いています" } }
+      }
+    },
+    "diary.yesterday" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Read yesterday's page" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "昨日の日記を読む" } }
+      }
+    },
     "doubt.notInWords" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -4060,6 +4186,48 @@
       "localizations" : {
         "en" : { "stringUnit" : { "state" : "translated", "value" : "Previous month" } },
         "ja" : { "stringUnit" : { "state" : "translated", "value" : "前の月" } }
+      }
+    },
+    "name.change" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Change %@'s name" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "%@の名前を変える" } }
+      }
+    },
+    "name.do" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Use This Name" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "この名前にする" } }
+      }
+    },
+    "name.note" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "The diary becomes “A day of %@”, and you can call it so when you talk." } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "日記は「%@の1日」になります。話す時も、この名前で呼べます。" } }
+      }
+    },
+    "name.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Give it a name" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "名前を付けてください" } }
+      }
+    },
+    "name.usual" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Keep “%@”" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "「%@」のままにする" } }
+      }
+    },
+    "name.wrong" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Up to %lld letters, without “@”." } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "%lld文字まで。「@」は使えません。" } }
       }
     },
     "news.corrected" : {
