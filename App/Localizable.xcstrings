@@ -2154,7 +2154,7 @@
       "extractionState" : "manual",
       "localizations" : {
         "en" : { "stringUnit" : { "state" : "translated", "value" : "The diary is off" } },
-        "ja" : { "stringUnit" : { "state" : "translated", "value" : "日記は、いま書かないようになっています" } }
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "いまは日記を書いていません" } }
       }
     },
     "diary.off.note" : {

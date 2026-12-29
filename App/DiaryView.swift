@@ -119,6 +119,7 @@ struct DiaryView: View {
   private func day(_ day: DiaryWeek.Day) -> some View {
     let isChosen = day.id == chosen
     return Button {
+      guard day.isOver else { return }
       withAnimation(.smooth(duration: 0.3)) { chosen = day.id }
     } label: {
       VStack(spacing: 8) {
@@ -134,7 +135,8 @@ struct DiaryView: View {
       .frame(maxWidth: .infinity, minHeight: 86).contentShape(.rect)
       .opacity(day.isOver || day.isToday ? 1 : 0.35)
     }
-    .buttonStyle(.plain).disabled(!day.isOver)
+    .buttonStyle(.plain).allowsHitTesting(day.isOver)
+    .accessibilityRemoveTraits(day.isOver ? [] : .isButton)
     .accessibilityLabel(
       day.isToday
         ? String(localized: .diaryToday(Self.said(day.date))) : Self.said(day.date)

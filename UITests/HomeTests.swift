@@ -45,7 +45,7 @@ import XCTest
     let button = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", words)).firstMatch
     XCTAssertTrue(button.waitForExistence(timeout: 10), words)
     // A menu still opening closes when swiped.
-    _ = button.wait(for: \.isHittable, toEqual: true, timeout: 2)
+    _ = button.wait(for: \.isHittable, toEqual: true, timeout: 5)
     for _ in 0..<5 where !button.isHittable { app.swipeUp(velocity: .slow) }
     button.tap()
   }
@@ -139,7 +139,7 @@ import XCTest
     shows("perulaの1日")
     shows("園芸の雑誌")
     shot("ja-diary-quiet")
-    press("perulaの名前を変える")
+    press("分で読めます")
     shows("名前を付けてください")
     app.textFields["名前"].firstMatch.typeText("つゆ")
     shows("つゆの1日")
@@ -168,12 +168,22 @@ import XCTest
       ],
     ]
     try Data(Self.json(["pages": [page]]).utf8).write(to: folder.appending(path: "days.json"))
+    let project: [String: Any] = [
+      "id": UUID().uuidString, "name": "春の旅行", "at": 788_000_000, "isPutAway": false,
+    ]
+    try Data(Self.json(["projects": [project], "deeds": []]).utf8).write(
+      to: folder.appending(path: "projects.json"))
     app.launchEnvironment["PERULA_FILES"] = folder.path
     app.launch()
-    app.buttons["日記"].firstMatch.tap()
+    shows("昨日の日記を読む")
+    shot("ja-face")
+    press("昨日の日記を読む")
     shows("お昼は、あおば食堂でした")
     shows("1日の振り返り")
     shot("ja-diary-day")
+    press("もどる")
+    XCTAssertTrue(app.buttons["perulaの名前を変える"].waitForExistence(timeout: 10))
+    XCTAssertFalse(any("昨日の日記を読む").exists)
     XCTAssertFalse(server.requests.contains { $0.contains("/v1/days") })
   }
 
@@ -184,7 +194,7 @@ import XCTest
     shows("送っていい？")
     XCTAssertFalse(server.requests.contains { $0.contains("/v1/days") })
     press("送らない")
-    shows("いま書かないようになっています")
+    shows("いまは日記を書いていません")
     shot("ja-diary-off")
     XCTAssertFalse(server.requests.contains { $0.contains("/v1/days") })
   }
