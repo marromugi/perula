@@ -39,26 +39,31 @@ public struct Telling {
   }
   public init(
     _ carried: Carried, _ memories: [Remembered.Memory], calendar: [CalendarPlan] = [],
-    permits: Permits
+    permits: Permits, among seen: Set<Card.ID>? = nil
   ) {
-    self.init(carried.book.reading(), memories, calendar: calendar, permits: permits)
+    self.init(carried.book.reading(), memories, calendar: calendar, permits: permits, among: seen)
   }
+  /// `seen` is there in a conversation with others, and is what all of them can see. Nothing else is told then: what is
+  /// remembered, the calendar, and what others aren't given of a card stay out.
   init(
     _ book: Book.Reading, _ memories: [Remembered.Memory], calendar: [CalendarPlan] = [],
-    permits: Permits, in zone: TimeZone = .current
+    permits: Permits, among seen: Set<Card.ID>? = nil, in zone: TimeZone = .current
   ) {
     let told = book.cards.values.filter { card in
-      Self.permit(for: card).map { permits.may($0) == true } ?? false
+      seen?.contains(card.id) != false
+        && Self.permit(for: card).map { permits.may($0) == true } ?? false
     }
     let ids = Set(told.map(\.id))
     today = String(KeptItem.moment(.now, in: zone).prefix(10))
     // The newest first, since what is too long is cut at its end.
-    let plans = permits.may(.plans) == true ? calendar : []
+    let plans = permits.may(.plans) == true && seen == nil ? calendar : []
     cards =
       told.sorted { (Self.made($0), $1.id) > (Self.made($1), $0.id) }.map { card in
-        Self.tell(card, book, ids, mayWordsInPictures: permits.may(.pictures) == true, zone)
+        Self.tell(
+          card, book, ids, mayWordsInPictures: permits.may(.pictures) == true, isAmong: seen != nil,
+          zone)
       } + plans.map { Self.tell($0, zone) }
-    self.memories = memories.compactMap { memory in
+    self.memories = (seen == nil ? memories : []).compactMap { memory in
       let about = memory.about == Remembered.me ? memory.about : book.card(memory.about)?.id
       guard let about, about == Remembered.me || ids.contains(about) else { return nil }
       return Memory(id: memory.id, about: about, text: memory.text)
@@ -110,6 +115,10 @@ public struct Telling {
       + "見えないもののことを聞かれたら、ないとは言わずに、見えないと言う。聞かれていない時は、見えないことに触れない。"
   }
 
+  /// The same in a conversation with others.
+  public static let unseenAmongOthers =
+    "見えるのは、この会話にいる全員に、もう見えているカードだけ。覚えていること、カレンダー、行った所、ほかのカードは見えない。それらを聞かれたら、ないとは言わずに、ここでは見えないと言う。聞かれていない時は、見えないことに触れない。"
+
   /// As the scripts take it.
   public var given: String {
     struct Given: Encodable { var today: String, cards: [Told], memories: [Memory] }
@@ -140,6 +149,10 @@ public struct Telling {
       "確か", "頼んだ言葉", "始まる時", "について", "答え", "答えた時",
     ] + Filed.names
 
+  /// Of them, those that others are given as well, as `SharedFields` has it.
+  static let given =
+    ["分類", "リンク", "メモ", "要約", "地域", "駅", "確か", "始まる時", "について"] + Filed.names
+
   private static func made(_ card: Card) -> Date {
     if case .instant(let at) = card["作った時"] { at } else { .distantPast }
   }
@@ -164,11 +177,12 @@ public struct Telling {
 
   private static func tell(
     _ card: Card, _ book: Book.Reading, _ ids: Set<Card.ID>, mayWordsInPictures: Bool,
-    _ zone: TimeZone
+    isAmong: Bool, _ zone: TimeZone
   ) -> Told {
     let worth = { (value: Cards.Value) in Self.worth(value, book, ids, zone) }
     var fields: [String: Worth] = [:]
-    for name in Self.fields + (mayWordsInPictures ? ["写真の文字"] : []) {
+    let open = isAmong ? Self.given : Self.fields + (mayWordsInPictures ? ["写真の文字"] : [])
+    for name in open {
       fields[name] = card[name].flatMap(worth)
     }
     // Of a name that two have, the one that comes first is told.
@@ -176,7 +190,9 @@ public struct Telling {
     for column in (home.map(book.columns) ?? []).reversed() where !column.isHidden {
       if let value = card[column.id].flatMap(worth) { fields[column.name] = value }
     }
-    for (name, value) in card.all("こと") where fields[name] == nil { fields[name] = worth(value) }
+    if !isAmong {
+      for (name, value) in card.all("こと") where fields[name] == nil { fields[name] = worth(value) }
+    }
     for (name, parts) in [
       ("明細", [("名前", "明細の名前"), ("額", "明細の額")]), ("分担", [("人", "分担の人"), ("額", "分担の額")]),
     ] {

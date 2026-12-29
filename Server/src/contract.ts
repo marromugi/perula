@@ -797,6 +797,23 @@ const Step = z
     { error: "a result for each call, in the same order" },
   );
 
+const PersonName = z.string().trim().min(1).max(60);
+export const Company = z
+  .object({
+    me: PersonName.openapi({ description: "Whoever called the agent, from whose iPhone this is" }),
+    others: z.array(PersonName).min(1).max(20),
+    heard: z
+      .array(
+        z.object({
+          who: PersonName.optional().openapi({ description: "Nothing for the agent itself" }),
+          words: z.string().trim().min(1).max(2000),
+        }),
+      )
+      .max(40)
+      .openapi({ description: "What was said before, oldest first" }),
+  })
+  .openapi("Company", { description: "Those in the conversation, who all read the answer" });
+
 export const TurnInput = z
   .object({
     id: MessageInput.shape.id.openapi({
@@ -817,6 +834,12 @@ export const TurnInput = z
     earlier: TalkInput.shape.earlier,
     said: TalkInput.shape.said,
     voice: Voice.optional().openapi({ description: "The usual one when left out" }),
+    name: PersonName.optional().openapi({
+      description: "What the person calls the agent. perula when left out",
+    }),
+    company: Company.optional().openapi({
+      description: "In a conversation with others, where the agent is asked only when it is called",
+    }),
     steps: z
       .array(Step)
       .max(MOST_STEPS)

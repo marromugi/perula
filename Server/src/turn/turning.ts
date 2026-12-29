@@ -22,7 +22,7 @@ export async function* turn(
     {
       model,
       max_tokens: 8000,
-      system: instructionsFor(input.language, input.voice),
+      system: instructionsFor(input.language, input.voice, input.company !== undefined),
       thinking: { type: "adaptive" },
       output_config: { effort: "medium" },
       cache_control: { type: "ephemeral" },
@@ -86,11 +86,21 @@ function messagesOf(input: TurnInput): Anthropic.MessageParam[] {
   const earlier = input.earlier
     .map(({ said, answer }) => JSON.stringify({ 本人: said, あなた: answer }))
     .join("\n");
+  // Names and words are the people's own, so they are told as records as well.
+  const { name, company } = input;
+  const heard = company?.heard
+    .map(({ who, words }) => JSON.stringify({ だれ: who ?? "あなた", 言葉: words }))
+    .join("\n");
   const place = [
     `いまは ${now}。`,
+    ...(name ? [`本人が付けた、あなたの名前: ${JSON.stringify(name)}`] : []),
+    ...(company
+      ? [`この会話にいる人: ${JSON.stringify({ 本人: company.me, ほかの人: company.others })}`]
+      : []),
     `本人が話し始めた所: ${input.about}`,
     input.overview,
     ...(earlier ? [`これまでの会話:\n${earlier}`] : []),
+    ...(heard ? [`これまでの会話:\n${heard}`] : []),
     "次が、本人のいまの言葉。",
   ].join("\n\n");
   return [

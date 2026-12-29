@@ -2276,6 +2276,15 @@
           "voice": {
             "$ref": "#/components/schemas/Voice"
           },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60,
+            "description": "What the person calls the agent. perula when left out"
+          },
+          "company": {
+            "$ref": "#/components/schemas/Company"
+          },
           "steps": {
             "type": "array",
             "items": {
@@ -2334,6 +2343,57 @@
           "said",
           "steps"
         ]
+      },
+      "Company": {
+        "type": "object",
+        "properties": {
+          "me": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60,
+            "description": "Whoever called the agent, from whose iPhone this is"
+          },
+          "others": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 60
+            },
+            "minItems": 1,
+            "maxItems": 20
+          },
+          "heard": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "who": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 60,
+                  "description": "Nothing for the agent itself"
+                },
+                "words": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 2000
+                }
+              },
+              "required": [
+                "words"
+              ]
+            },
+            "maxItems": 40,
+            "description": "What was said before, oldest first"
+          }
+        },
+        "required": [
+          "me",
+          "others",
+          "heard"
+        ],
+        "description": "In a conversation with others, where the agent is asked only when it is called"
       },
       "Tool": {
         "type": "object",

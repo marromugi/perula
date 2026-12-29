@@ -19,12 +19,33 @@ public struct Question: Sendable {
   public var overview: String
   public var earlier: [(said: String, answer: String)]
   public var voice: TalkVoice
+  /// What the person calls the agent.
+  public var name: String?
+  public var company: Company?
+
+  /// Those the person talks with, who all read the answer.
+  public struct Company: Equatable, Sendable {
+    public struct Heard: Equatable, Sendable {
+      /// Nothing for the agent itself.
+      public var who: String?
+      public var words: String
+      public init(who: String?, words: String) { (self.who, self.words) = (who, words) }
+    }
+    public var me: String
+    public var others: [String]
+    /// What was said since the person came to talk with them, oldest first.
+    public var heard: [Heard]
+    public init(me: String, others: [String], heard: [Heard]) {
+      (self.me, self.others, self.heard) = (me, others, heard)
+    }
+  }
   public init(
     id: UUID = UUID(), said: String, about: String, overview: String,
-    earlier: [(said: String, answer: String)] = [], voice: TalkVoice = .usual
+    earlier: [(said: String, answer: String)] = [], voice: TalkVoice = .usual,
+    name: String? = nil, company: Company? = nil
   ) {
     (self.id, self.said, self.about, self.overview) = (id, said, about, overview)
-    (self.earlier, self.voice) = (earlier, voice)
+    (self.earlier, self.voice, self.name, self.company) = (earlier, voice, name, company)
   }
 }
 
@@ -40,10 +61,11 @@ extension SharedReader {
       language: Locale.current.language.languageCode == .japanese ? .ja : .en,
       askedAt: .now, about: question.about.cut(toUTF16: 600),
       overview: question.overview.cut(toUTF16: 20_000),
-      earlier: question.earlier.suffix(12).map {
+      earlier: (question.company == nil ? question.earlier : []).suffix(12).map {
         .init(said: $0.said.cut(toUTF16: 2000), answer: $0.answer.cut(toUTF16: 20_000))
       },
-      said: question.said.cut(toUTF16: 2000), voice: question.voice.sent, steps: [])
+      said: question.said.cut(toUTF16: 2000), voice: question.voice.sent,
+      name: question.name?.sent(toUTF16: 60), company: question.company?.sent, steps: [])
     var hasBrokenOff = false, hasSpoken = false
     while true {
       // What is said after a look is a paragraph of its own.
@@ -115,6 +137,17 @@ extension SharedReader {
       // The connection broke. A step that had come to its end is still whole.
       return step
     }
+  }
+}
+
+extension Question.Company {
+  fileprivate var sent: Components.Schemas.Company {
+    let name = { (words: String) in words.sent(toUTF16: 60) ?? "?" }
+    return .init(
+      me: name(me), others: others.prefix(20).map(name),
+      heard: heard.suffix(40).compactMap { one in
+        one.words.sent(toUTF16: 2000).map { .init(who: one.who.map(name), words: $0) }
+      })
   }
 }
 
