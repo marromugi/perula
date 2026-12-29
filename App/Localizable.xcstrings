@@ -6817,7 +6817,7 @@
       "extractionState" : "manual",
       "localizations" : {
         "en" : { "stringUnit" : { "state" : "translated", "value" : "Waiting for your answer: %lld" } },
-        "ja" : { "stringUnit" : { "state" : "translated", "value" : "確かめてほしいものが、%lldつあります" } }
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "確かめてほしいものが、%lld つあります" } }
       }
     },
     "undo.done" : {
