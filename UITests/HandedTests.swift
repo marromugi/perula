@@ -426,6 +426,8 @@ import XCTest
     press("取り消す")
     sleep(1)
     XCTAssertEqual(try notebookPictures(), kept - 1, "the picture stays behind")
+    // The way to the settings is longer than an answer usually takes.
+    server.delay = 40
     hand()
     press("取り消す")
     hand()
@@ -442,7 +444,7 @@ import XCTest
     press("しまう")
     openLine()
     shows("送っていないので、まだ読めていません")
-    sleep(20)
+    sleep(40)
     XCTAssertFalse(any("会計ノートに残したよ").exists)
     XCTAssertFalse(any("同じレシート").exists)
     shows("送っていないので、まだ読めていません")
