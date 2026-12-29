@@ -147,6 +147,14 @@ export function read(source, { data }) {
   return tree;
 }
 
+const DAY = 86_400_000;
+/** The days since 1970 of a day or a time in words, such as 2026-12-24T18:00, or nothing where there is none. */
+const dayOf = (x) => {
+  if (x === null || x === undefined || x === "") return null;
+  const day = Date.parse(`${String(x).slice(0, 10)}T00:00:00Z`);
+  return Number.isNaN(day) ? BAD(`${JSON.stringify(x)} is no day`) : day / DAY;
+};
+const dated = (day) => new Date(day * DAY).toISOString().slice(0, 10);
 const list = (x) => (Array.isArray(x) ? x : x === null || x === undefined || x === "" ? [] : [x]);
 const number = (x) =>
   typeof x === "number" && Number.isFinite(x)
@@ -327,6 +335,19 @@ function call(name, args, world, names) {
     yen: () => `${shown(Math.round(number(v[0])), 0)}円`,
     num: () => shown(number(v[0]), Math.min(20, Math.max(0, Math.round(number(v[1] ?? 1))))),
     time: () => clock(v[0]),
+    month: () => String(v[0] ?? "").slice(0, 7),
+    week: () => {
+      const day = dayOf(v[0]);
+      return day === null ? "" : dated(day - ((new Date(day * DAY).getUTCDay() + 6) % 7));
+    },
+    days: () => {
+      const [from, to] = [dayOf(v[0]), dayOf(v[1])];
+      return from === null || to === null ? 0 : to - from;
+    },
+    date: () => {
+      const day = dayOf(v[0]);
+      return day === null ? "" : dated(day).slice(5).split("-").map(Number).join("/");
+    },
   };
   return Object.hasOwn(own, name) ? own[name]() : BAD(`no function called ${name}`);
 }
@@ -382,9 +403,11 @@ export const fill = (text, world, names) =>
     }),
   );
 
-const HOLDS = ["column", "row", "card"],
+const HOLDS = ["column", "row", "card", "group", "equal", "scroll"],
   INPUTS = ["pick", "check", "stepper", "slider", "field", "mover"],
-  SHOWS = ["text", "badge", "meter", "line", "icon"];
+  SHOWS = ["text", "badge", "meter", "line", "icon", "number", "photo"],
+  /** Rows put together by a word they share. */
+  SUMS = ["ratio", "bars"];
 /** The parts to draw right now, with every word and value worked out. */
 export function work(node, world, names = {}, deep = 0) {
   if (!node || typeof node !== "object" || Array.isArray(node))
@@ -405,10 +428,13 @@ export function work(node, world, names = {}, deep = 0) {
     "unit",
     "left",
     "right",
+    "shape",
+    "by",
   ])
     if (node[word] !== undefined && typeof node[word] !== "string") BAD(`${word} is a word`);
   if (node.grow !== undefined && typeof node.grow !== "number") BAD("grow is a number");
   if (["text", "badge"].includes(node.t) && node.text === undefined) BAD(`${node.t} without text`);
+  if (node.t === "number" && node.value === undefined) BAD("number without value");
   if (node.t === "icon" && typeof node.name !== "string") BAD("icon without name");
   const ask = (source) => value(read(source, world), world, names),
     words = (text) => fill(text, world, names);
@@ -422,10 +448,13 @@ export function work(node, world, names = {}, deep = 0) {
       align: node.align,
       grow: node.grow,
       look: node.look,
+      ...(node.fill === true && { fill: true }),
     };
-  if (HOLDS.includes(t))
+  if (HOLDS.includes(t) && node.of === undefined)
     return {
       ...base,
+      ...(node.title !== undefined && { title: words(node.title) }),
+      ...(node.card === true && { card: true }),
       picked: node.picked !== undefined && Boolean(ask(node.picked)),
       children: (Array.isArray(node.children)
         ? node.children
@@ -434,8 +463,8 @@ export function work(node, world, names = {}, deep = 0) {
         .map((x) => work(x, world, names, deep + 1))
         .filter(Boolean),
     };
-  if (t === "each") {
-    const as = node.as ?? BAD("each without as");
+  if (["each", "list", "scroll"].includes(t)) {
+    const as = node.as ?? BAD(`${t} without as`);
     let rows = rowsOf(["in", as, node.of], world, names);
     if (node.where !== undefined)
       rows = rows.filter(([, inside]) => value(read(node.where, world), world, inside));
@@ -448,7 +477,7 @@ export function work(node, world, names = {}, deep = 0) {
     }
     return {
       ...base,
-      t: "each",
+      t,
       layout: node.layout ?? "column",
       children: rows
         .map(([row, inside]) => {
@@ -468,6 +497,49 @@ export function work(node, world, names = {}, deep = 0) {
         Object.entries(node.do ?? BAD("button without do")).map(([k, v]) => [k, words(v)]),
       ),
     };
+  if (SUMS.includes(t)) {
+    const as = node.as ?? BAD(`${t} without as`);
+    const inside = rowsOf(["in", as, node.of], world, names)
+      .map(([, row]) => row)
+      .filter((row) => node.where === undefined || value(read(node.where, world), world, row));
+    const by = (source, row) =>
+      value(read(source ?? BAD(`${t} without by or value`), world), world, row);
+    if (node.sort !== undefined) {
+      const at = new Map(inside.map((row) => [row, by(node.sort, row)]));
+      inside.sort((x, y) => (at.get(x) > at.get(y)) - (at.get(x) < at.get(y)));
+    }
+    const sums = new Map();
+    for (const row of inside) {
+      const name = String(by(node.name, row) ?? "");
+      sums.set(name, (sums.get(name) ?? 0) + number(by(node.value, row)));
+    }
+    const items = [...sums].map(([label, sum]) => ({ label, value: sum }));
+    if (items.some((one) => one.value < 0)) BAD(`${t}: less than nothing can't be drawn`);
+    return {
+      ...base,
+      unit: node.unit ?? "",
+      items:
+        t === "ratio"
+          ? items.filter((one) => one.value > 0).sort((x, y) => y.value - x.value)
+          : items,
+    };
+  }
+  if (t === "map") {
+    const as = node.as ?? BAD("map without as");
+    const of = rowsOf(["in", as, node.of], world, names)
+      .filter(([, row]) => node.where === undefined || value(read(node.where, world), world, row))
+      .map(([{ id }]) => id);
+    return { ...base, ids: of, by: node.by };
+  }
+  if (t === "number")
+    return {
+      ...base,
+      label: words(node.label),
+      text: words(node.value),
+      unit: node.unit ?? "",
+      ...(node.huge === true && { huge: true }),
+    };
+  if (t === "photo") return { ...base, id: ask(node.of), shape: node.shape ?? "square" };
   if (SHOWS.includes(t))
     return {
       ...base,

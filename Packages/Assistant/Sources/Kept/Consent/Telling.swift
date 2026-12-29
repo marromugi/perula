@@ -7,6 +7,7 @@ public struct Telling {
   public let cards: [Told]
   public let memories: [Memory]
   public let spots: Spots
+  private let today: String
 
   /// One card. What it points to is always told as well.
   public struct Told: Encodable, Equatable {
@@ -50,6 +51,7 @@ public struct Telling {
       Self.permit(for: card).map { permits.may($0) == true } ?? false
     }
     let ids = Set(told.map(\.id))
+    today = String(KeptItem.moment(.now, in: zone).prefix(10))
     // The newest first, since what is too long is cut at its end.
     let plans = permits.may(.plans) == true ? calendar : []
     cards =
@@ -110,10 +112,10 @@ public struct Telling {
 
   /// As the scripts take it.
   public var given: String {
-    struct Given: Encodable { var cards: [Told], memories: [Memory] }
+    struct Given: Encodable { var today: String, cards: [Told], memories: [Memory] }
     let encoder = JSONEncoder()
     encoder.outputFormatting = .sortedKeys
-    let written = try? encoder.encode(Given(cards: cards, memories: memories))
+    let written = try? encoder.encode(Given(today: today, cards: cards, memories: memories))
     guard let written else { preconditionFailure("Words and numbers can always be written") }
     return String(decoding: written, as: UTF8.self)
   }

@@ -35,9 +35,9 @@
     private var isStuck = false
     private let longest: Duration
 
-    /// `script` is `cards.mjs`. `distance` is asked with the ids the cards were given with.
+    /// `distance` is asked with the ids the cards were given with.
     public init(
-      script: String, given: String, longest: Duration = .seconds(5),
+      script: DeskScript, given: String, longest: Duration = .seconds(5),
       distance: @escaping @Sendable (String, String) -> Int?
     ) {
       self.longest = longest
@@ -46,14 +46,14 @@
         let far: @convention(block) (String, String) -> Int = { distance($0, $1) ?? -1 }
         context?.setObject(far, forKeyedSubscript: "far" as NSString)
         context?.setObject(given, forKeyedSubscript: "given" as NSString)
-        context?.evaluateScript(script.replacing(#/(?m)^export[ ]/#, with: ""))
+        context?.evaluateScript(script.source)
         context?.evaluateScript(
           """
           const theirs = (() => {
             const ask = far, words = given;
             delete globalThis.far;
             delete globalThis.given;
-            const desk = open(JSON.parse(words), (one, other) => {
+            const desk = openDesk(JSON.parse(words), (one, other) => {
               const metres = ask(one, other);
               return metres < 0 ? undefined : metres;
             });

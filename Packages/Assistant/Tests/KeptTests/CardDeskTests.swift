@@ -1,5 +1,6 @@
 #if canImport(JavaScriptCore)
   import Foundation
+  import JavaScriptCore
   import Testing
 
   @testable import Kept
@@ -8,13 +9,18 @@
   struct CardDeskTests {
     private static let given =
       #"{"cards":[{"id":"SOBA","kind":"もの","name":"そば処","fields":{"分類":"店"}},{"id":"SHOW","kind":"もの","name":"展","fields":{}}],"memories":[{"id":"m1","about":"me","text":"辛いものは苦手"}]}"#
+    private static func script() throws -> DeskScript {
+      let read = { (name: String) in
+        let file = URL(filePath: #filePath).appending(path: "../../../../../Server/src/\(name).mjs")
+        return try String(contentsOf: file.standardized, encoding: .utf8)
+      }
+      return DeskScript(
+        cards: try read("turn/cards"), engine: try read("tool/engine"),
+        screens: try read("turn/screens"))
+    }
     private func desk(_ longest: Duration = .seconds(5)) throws -> CardDesk {
-      let file = URL(filePath: #filePath).appending(
-        path: "../../../../../Server/src/turn/cards.mjs"
-      )
-      .standardized
       return CardDesk(
-        script: try String(contentsOf: file, encoding: .utf8), given: Self.given, longest: longest
+        script: try Self.script(), given: Self.given, longest: longest
       ) { $0 == "SOBA" && $1 == "SHOW" ? 187 : nil }
     }
 
@@ -26,6 +32,25 @@
       #expect(ran == .init(isFailed: false, output: #"["そば処",187]"#, changes: []))
       let far = await desk.run(#"return perula.distance("c2", "c1")"#)
       #expect(far.isFailed && far.output.contains("場所の分からない"))
+    }
+    @Test func drawsAScreenAndKeepsWhatIsSetInIt() async throws {
+      let shown = try await desk().show(
+        #"{"blocks":[{"type":"screen","tables":{"r":{}},"state":{"n":{"start":2}},"groups":[{"title":"店","children":[{"t":"number","value":"{len(r) * $n}"},{"t":"slider","bind":"n","min":0,"max":9}]}]}]}"#
+      ).get()
+      guard case .screen(let design, nil)? = shown.first else {
+        Issue.record("\(shown)")
+        return
+      }
+      let context = try #require(JSContext())
+      context.evaluateScript(try Self.script().drawing)
+      let call = { (name: String, given: [Any]) in
+        context.objectForKeyedSubscript(name)?.call(withArguments: given)?.toString() ?? ""
+      }
+      #expect(call("open", [Self.given, design]).contains(#""text":"4""#))
+      #expect(call("press", ["n", "", 5]).contains(#""text":"10""#))
+      let left = call("left", [])
+      #expect(call("open", [Self.given, design, left]).contains(#""text":"10""#))
+      #expect(Block.screen(design: design, state: left).told == "[見せた画面: 店。本人が決めた値: n=5]")
     }
     @Test func goesOnFromTheScriptBefore() async throws {
       let desk = try desk()

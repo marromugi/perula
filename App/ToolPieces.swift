@@ -49,11 +49,13 @@ enum Held: Decodable, Hashable {
 struct Node: Decodable {
   struct Bind: Decodable { let name, key: String }
   struct Option: Decodable, Identifiable { let id, name: String }
+  struct Item: Decodable { let label: String, value: Double }
   let t: String
   let tone, size, gap, align, look, layout, text, hint, kind, unit, left, right, id, why,
-    key: String?
+    key, title, label, name, shape, by: String?
   let grow, value, min, max, step: Double?
-  let picked, many, ready: Bool?
+  let picked, many, ready, fill, card, huge: Bool?
+  let items: [Item]?, ids: [String]?
   let children: [Node]?, options: [Option]?, bind: Bind?, now: Held?, does: [String: String]?
   var isShown: Bool { bind == nil && t != "button" && (children ?? []).allSatisfy(\.isShown) }
   var isMain: Bool { t == "button" && look != "quiet" }
