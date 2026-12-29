@@ -718,12 +718,12 @@ extension Still {
     /// Who sees it.
     var who: Tile?
     var having: Set<PocketPart> {
-      Set(
-        [
-          (.date, day != nil || !plans.isEmpty), (.check, !todos.isEmpty),
-          (.total, !entries.isEmpty), (.album, !things.isEmpty), (.notes, !notes.isEmpty),
-          (.map, !stops.isEmpty),
-        ].filter(\.1).map(\.0))
+      let parts: [(PocketPart, Bool)] = [
+        (.date, day != nil || !plans.isEmpty), (.check, !todos.isEmpty),
+        (.total, !entries.isEmpty), (.album, !things.isEmpty), (.notes, !notes.isEmpty),
+        (.map, !stops.isEmpty),
+      ]
+      return Set(parts.filter { $0.1 }.map { $0.0 })
     }
   }
   /// Nothing where something else than the whole of a pocket is shown.
