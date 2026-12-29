@@ -1156,6 +1156,20 @@
         "ja" : { "stringUnit" : { "state" : "translated", "value" : "Google などのカレンダーは、iPhone の設定でアカウントを足すと、ここに出ます。" } }
       }
     },
+    "calendars.inTalk" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Look at the calendar in talks" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "会話でカレンダーを見る" } }
+      }
+    },
+    "calendars.inTalkNote" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "It can tell you what else is on that day. Only the plans an answer needs are sent to Claude, an AI service." } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "ほかの予定と重なっていないかを、答えられるようになります。答えに要る予定だけを、AI の Claude に送ります。" } }
+      }
+    },
     "calendars.notLoaded" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -4989,8 +5003,8 @@
     "sending.plans.note" : {
       "extractionState" : "manual",
       "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "When you ask about your plans in Conversation, from the menu, only the ones the answer needs." } },
-        "ja" : { "stringUnit" : { "state" : "translated", "value" : "メニューの「会話」で予定を聞いた時に、答えに要る予定だけ。" } }
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "When you talk about your plans, only the ones on your calendar that the answer needs: their title, time, place and the calendar's name." } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "予定のことを話した時に、カレンダーの中から、答えに要る予定の名前、日時、場所、カレンダーの名前だけ。" } }
       }
     },
     "sending.receipts" : {

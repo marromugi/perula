@@ -48,9 +48,11 @@ import SwiftUI
       if now != choice { choice = now; keep() }
     }
   }
-  func ask() async {
-    said = (try? await store.requestFullAccessToEvents()) ?? false
+  /// A store made before the yes may see nothing until it has asked by itself.
+  @discardableResult func ask(with asking: EKEventStore? = nil) async -> Bool {
+    said = (try? await (asking ?? store).requestFullAccessToEvents()) ?? false
     look()
+    return isAllowed
   }
   /// What the person last told iOS here. Its own word can stay at "never asked" until the app is opened anew.
   @ObservationIgnored private var said: Bool?
@@ -95,6 +97,26 @@ import SwiftUI
     return store.events(
       matching: store.predicateForEvents(withStart: from, end: to, calendars: shown))
   }
+  /// What the agent may look through. A plan that something of the app stands for is told as that already.
+  func plansToTell(_ now: Date, without known: Set<String>) -> [Telling.CalendarPlan] {
+    let day: TimeInterval = 24 * 3600
+    guard isOpen else { return [] }
+    return events(
+      in: store, from: now - Double(Telling.daysBack) * day,
+      to: now + Double(Telling.daysAhead) * day
+    ).filter { !known.contains($0.eventIdentifier ?? "") }.map {
+      .init(
+        // One that repeats has the same identifier each time.
+        id: "\($0.eventIdentifier ?? "") \($0.startDate.timeIntervalSince1970)",
+        title: $0.title ?? "", start: $0.startDate, end: $0.endDate, isAllDay: $0.isAllDay,
+        place: $0.location, calendar: $0.calendar?.title ?? "")
+    }
+  }
+  var isOpen: Bool { access == true }
+  /// Has iOS ask, if it never did.
+  func askOnce() async {
+    if access == nil { await ask() }
+  }
   /// The one that takes a new plan, as `store` has it.
   func taking(in store: EKEventStore) -> EKCalendar? {
     load()
@@ -118,6 +140,7 @@ extension EKCalendar {
 
 struct CalendarsView: View {
   @State private var calendars = Calendars.shared
+  @State private var sending = Sending.shared
   @Environment(\.openURL) private var openURL
   @Environment(\.scenePhase) private var scenePhase
 
@@ -148,6 +171,17 @@ struct CalendarsView: View {
   }
 
   @ViewBuilder private var choices: some View {
+    VStack(alignment: .leading, spacing: 6) {
+      Toggle(
+        .calendarsInTalk,
+        isOn: Binding {
+          sending.may(.plans) == true
+        } set: {
+          sending.set(.plans, $0)
+        }
+      ).font(.headline).tint(.green)
+      Text(.calendarsInTalkNote).font(.subheadline).foregroundStyle(.secondary)
+    }
     VStack(alignment: .leading, spacing: 6) {
       Text(.calendarsTarget).font(.headline)
       Picker(

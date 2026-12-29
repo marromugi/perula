@@ -114,7 +114,7 @@ private struct CardRow: View {
   let open: (String) -> Void
 
   var body: some View {
-    let behind = Behind(card.id)
+    let behind = Behind(card.id), isThere = behind != nil || isOfCalendar
     Button {
       open(card.id)
     } label: {
@@ -140,10 +140,12 @@ private struct CardRow: View {
         }.multilineTextAlignment(.leading)
         Spacer(minLength: 0)
       }.padding(.horizontal, 14).padding(.vertical, 9).frame(minHeight: 62).contentShape(.rect)
-        .opacity(behind == nil ? 0.55 : 1)
+        .opacity(isThere ? 1 : 0.55)
     }.buttonStyle(Sinking()).disabled(behind == nil).accessibilityElement(children: .combine)
       .accessibilityIdentifier("card")
   }
+  /// It can be seen here, and opened only in the calendar app.
+  private var isOfCalendar: Bool { card.id.hasPrefix(Telling.CalendarPlan.mark) }
   @ViewBuilder private func face(_ behind: Behind?) -> some View {
     if case .kept(let item)? = behind, let picture = Bag.shared.picture(item) {
       Color.clear.overlay { Image(uiImage: picture).resizable().scaledToFill() }.clipped()
@@ -151,8 +153,10 @@ private struct CardRow: View {
     } else {
       ZStack {
         Color.primary.opacity(0.07)
-        Image(systemName: behind?.symbol ?? "questionmark").font(.body.weight(.medium))
-          .foregroundStyle(.primary.opacity(0.65))
+        Image(systemName: behind?.symbol ?? (isOfCalendar ? "calendar" : "questionmark")).font(
+          .body.weight(.medium)
+        )
+        .foregroundStyle(.primary.opacity(0.65))
       }.accessibilityHidden(true)
     }
   }
@@ -455,6 +459,8 @@ extension Worth {
     case "確か": String(localized: .cardSure)
     case "頼んだ言葉": String(localized: .cardRequest)
     case "始まる時": String(localized: .cardBegins)
+    case "終わる時", "最後の日": String(localized: .cardEnds)
+    case "カレンダー": String(localized: .calendarsTitle)
     case "について": String(localized: .cardAbout)
     case "答え": String(localized: .cardAnswer)
     case "答えた時": String(localized: .cardAnswered)

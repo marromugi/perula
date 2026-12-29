@@ -82,13 +82,46 @@ struct TellingTests {
 
   @Test func saysWhatIsNotAmongTheCards() {
     let told = { (yes: Permits.Kind...) in
-      Telling.unseen(Permits { key in yes.contains { $0.key == key } })
+      Telling.unseen(Permits { key in yes.contains { $0.key == key } }, isCalendarOpen: true)
     }
     #expect(told().contains("ノートの記録") && told().contains("頼みごと"))
     #expect(told(.records).contains("頼みごと") && !told(.records).contains("ノートの記録"))
-    #expect(!told(.records, .todos).contains("見せていない"))
-    #expect(told(.records, .todos).contains("カレンダーと、行った所は、この会話からは見えない。設定を変えても"))
+    #expect(told(.records, .todos).contains("見せていないもの: カレンダー"))
+    #expect(!told(.records, .todos, .plans).contains("見せていない"))
+    #expect(told(.plans).contains("365 日先まで"))
+    let closed = Telling.unseen(Permits { _ in true }, isCalendarOpen: false)
+    #expect(closed.contains("許可されていない") && !closed.contains("日先まで"))
+    #expect(told(.records, .todos).contains("行った所は、この会話からは見えない。設定を変えても"))
     #expect(told(.records, .todos).hasSuffix("聞かれていない時は、見えないことに触れない。"))
+  }
+
+  @Test func tellsTheCalendarOnlyWithAYesAndAfterTheCards() {
+    let calendar = [
+      Telling.CalendarPlan(
+        id: "a", title: "歯医者", start: Self.at, end: Self.at + 1800, isAllDay: false, place: "架空町",
+        calendar: "自分"),
+      .init(
+        id: "b", title: "連休", start: Self.at - 15 * 3600, end: Self.at + 33 * 3600, isAllDay: true,
+        place: "", calendar: "祝日"),
+    ]
+    let told = { (yes: [Permits.Kind]) in
+      Telling(
+        book, [], calendar: calendar,
+        permits: Permits { key in yes.contains { $0.key == key } ? true : nil }, in: Self.tokyo)
+    }
+    #expect(!told([.todos]).cards.contains { $0.kind == "カレンダーの予定" })
+    let cards = told([.todos, .plans]).cards
+    #expect(cards.map(\.kind) == ["予定", "カレンダーの予定", "カレンダーの予定"])
+    #expect(cards[1].name == "歯医者" && cards[1].id == "calendar a")
+    #expect(
+      cards[1].fields == [
+        "始まる時": .words("2026-12-22T15:00"), "終わる時": .words("2026-12-22T15:30"),
+        "場所": .words("架空町"), "カレンダー": .words("自分"),
+      ])
+    #expect(
+      cards[2].fields == [
+        "日付": .words("2026-12-22"), "最後の日": .words("2026-12-23"), "カレンダー": .words("祝日"),
+      ])
   }
 
   /// A card that is not told of leaves no trace on the others.

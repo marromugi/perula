@@ -64,6 +64,7 @@ import XCTest
       "-AppleLanguages", "(\(language))", "-AppleLocale", language == "ja" ? "ja_JP" : "en_US",
       "-maySend-words", "<true/>", "-maySend-collected-looked-up", "<true/>",
       "-maySend-records", "<true/>", "-maySend-todos", "<true/>",
+      "-maySend-plans-in-talk", "<false/>",
       "-maySend-receipts", "<true/>", "-maySend-pictures", isHanding ? "<true/>" : "<false/>",
       "-myName", name,
     ]
