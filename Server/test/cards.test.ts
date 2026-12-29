@@ -391,7 +391,7 @@ describe("changing cards", () => {
   it("adds what is to be done and plans, which can be found and shown", async () => {
     const desk = open(HOME);
     const { changes } = await desk.run(`
-      perula.add({kind: "やること", name: "電話する", about: "c4", in: "c1"});
+      perula.add({kind: "やること", name: " 電話する ", about: "c4", in: "c1"});
       perula.add({kind: "予定", name: "そば", at: "2027-01-16T12:00"})`);
     expect(changes).toEqual([
       { does: "add", id: "added 7", kind: "やること", name: "電話する", in: "TRIP", about: "SOBA" },
@@ -479,6 +479,11 @@ describe("changing cards", () => {
     ["a number past counting", `change("c4", {fields: {席: 1e15}})`, "入れられるのは"],
     ["nothing at all for a value", `change("c4", {fields: {席: undefined}})`, "入れられるのは"],
     ["fields in a list", `change("c4", {fields: ["x"]})`, "渡してください"],
+    [
+      "a plan at a list",
+      `add({kind: "予定", name: "x", at: ["2027-01-16T12:00"]})`,
+      "at が要ります",
+    ],
     ["a plan at no words", `add({kind: "予定", name: "x", at: 20270116})`, "at が要ります"],
     ["words that say nothing", `change("c4", {fields: {席: ""}})`, "入れられるのは"],
     ["words that are too long", `change("c4", {fields: {席: "x".repeat(1001)}})`, "入れられるのは"],
@@ -513,14 +518,19 @@ describe("changing cards", () => {
 
   it("leaves behind what was known in the project it goes out of", async () => {
     const desk = open(HOME);
-    await desk.run(`perula.change("c4", {fields: {メモ: "m"}}); perula.change("c4", {in: null})`);
-    expect(await run(`return perula.get("c4").fields`, desk)).toEqual({ メモ: "m" });
+    await desk.run(`perula.change("c4", {fields: {メモ: "m"}})`);
+    const fields = { 費用: yen(900), メモ: "m" };
+    expect(await run(`return perula.get("c4").fields`, desk)).toEqual(fields);
+    await desk.run(`perula.change("c4", {in: null, fields: {棚: "s"}})`);
+    await desk.run(`perula.change("c4", {in: null})`);
+    expect(await run(`return perula.get("c4").fields`, desk)).toEqual({ メモ: "m", 棚: "s" });
   });
 
   it("forgets the names a failed script gave", async () => {
     const desk = open(HOME);
     await desk.run(`perula.change("c4", {fields: {席: 1}}); throw new Error("x")`);
     expect(await run(`return perula.find({席: 1})`, desk)).toContain("持つカードはありません");
+    expect(await run(`return perula.find({棚: "欲しいもの"}).length`, desk)).toBe(1);
   });
 
   it("changes as many as it says at a time, whatever is remembered beside", async () => {

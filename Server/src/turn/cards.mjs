@@ -295,7 +295,6 @@ export function open(given, distanceOf) {
         ...(at !== undefined && { at }),
       });
       long.set(id, theirs);
-      short.set(theirs, id);
       const card = {
         id,
         kind,
