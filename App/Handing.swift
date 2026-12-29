@@ -324,10 +324,13 @@ import UserNotifications
       do {
         let reading = try await SharedReader.reading(
           status: reply.status, type: reply.type, body: reply.body)
-        let taken: Void? = change {
-          $0.take(reading, for: id, round: label.round, into: &$1, seen: seen)
+        // An answer that was on its way when the person no longer let it go is not kept.
+        if picture(id).flatMap(Sending.shared.permits.mayRead) == true {
+          let taken: Void? = change {
+            $0.take(reading, for: id, round: label.round, into: &$1, seen: seen)
+          }
+          if taken == nil { stop = .failed }
         }
-        if taken == nil { stop = .failed }
       } catch {
         if error == .signedOut { reader?.refused(request) }
         stop = .init(error, sent: label.sent)
