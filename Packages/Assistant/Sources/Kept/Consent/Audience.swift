@@ -41,6 +41,19 @@ public struct Wish: Equatable, Sendable {
       people[id] = access
     }
   }
+  /// Says what one of them may do, and with that whether it is shown to anyone at all. What was for everyone stays so.
+  public mutating func allow(_ id: Companion.ID, _ access: Access?) {
+    if range == .nobody { (range, people, leftOut) = (.some, [:], []) }
+    set(id, access)
+    if range == .some, people.isEmpty { range = .nobody }
+  }
+  /// Whether those the person connects with later see it too. Those of today see what they did.
+  public mutating func isForLater(_ isOn: Bool, knowing: [Companion.ID]) {
+    let now = knowing.reduce(into: [Companion.ID: Access]()) { $0[$1] = access($1) }
+    people = now
+    leftOut = isOn ? Set(knowing).subtracting(now.keys) : []
+    range = isOn ? .everyone : now.isEmpty ? .nobody : .some
+  }
 }
 
 extension SharedProject {

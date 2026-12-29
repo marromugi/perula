@@ -56,7 +56,8 @@ struct ShareView: View {
             Button(.shareStop, role: .destructive) { isStopping = true }.frame(minHeight: 44)
           } else {
             head(String(localized: .audienceTitle(thing.name)), nil)
-            ranges
+            people
+            if sharing.wish(thing.id).range == .everyone { later }
             if sharing.people.isEmpty {
               Text(.audienceEmpty).foregroundStyle(.secondary).lineSpacing(3)
             } else if wish.range != .nobody {
@@ -90,84 +91,52 @@ struct ShareView: View {
 
   // MARK: People
 
-  private var ranges: some View {
-    VStack(spacing: 9) {
-      range(.nobody, .audiencePrivate, .audiencePrivateNote)
-      range(.some, .audienceSome, .audienceSomeNote)
-      range(.everyone, .audienceEveryone, .audienceEveryoneNote(n: sharing.people.count))
+  private var people: some View {
+    VStack(spacing: 8) {
+      ForEach(sharing.people) { person($0) }
     }
-  }
-  private func range(
-    _ range: Wish.Range, _ name: LocalizedStringResource, _ note: LocalizedStringResource
-  ) -> some View {
-    let isOn = wish.range == range
-    return VStack(spacing: 0) {
-      Button {
-        withAnimation(.smooth) { wish.range = range }
-      } label: {
-        HStack(spacing: 12) {
-          VStack(alignment: .leading, spacing: 2) {
-            Text(name).font(.headline)
-            Text(note).font(.footnote).foregroundStyle(.secondary)
-          }
-          Spacer(minLength: 0)
-          mark(isOn)
-        }.padding(.horizontal, 18).padding(.vertical, 12).frame(minHeight: 64).contentShape(.rect)
-      }.buttonStyle(.plain).accessibilityAddTraits(isOn ? .isSelected : [])
-      if isOn, range != .nobody {
-        ForEach(sharing.people) { person($0) }.padding(.leading, 18).padding(.trailing, 10)
-      }
-    }
-    .padding(.bottom, isOn && range != .nobody ? 8 : 0)
-    .background(Color.surface, in: .rect(cornerRadius: 22)).overlay {
-      RoundedRectangle(cornerRadius: 22).stroke(.ink.opacity(isOn ? 1 : 0), lineWidth: 1.5)
-    }
-    .disabled(range != .nobody && sharing.people.isEmpty)
-    .opacity(range != .nobody && sharing.people.isEmpty ? 0.4 : 1)
-  }
-  private func mark(_ isOn: Bool) -> some View {
-    Image(systemName: isOn ? "checkmark.circle.fill" : "circle").font(.title2)
-      .accessibilityHidden(true)
   }
   private func person(_ one: Companion) -> some View {
-    let may = wish.access(one.id)
-    return VStack(spacing: 0) {
-      Divider()
-      // Large letters leave no room beside the name.
-      ViewThatFits(in: .horizontal) {
-        HStack(spacing: 8) {
-          chosen(one, may); Spacer(minLength: 0); choice(one, may)
-        }
-        VStack(alignment: .leading, spacing: 0) {
-          chosen(one, may); choice(one, may)
-        }
-      }.frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
-    }
-  }
-  private func chosen(_ one: Companion, _ may: Access?) -> some View {
-    Button {
-      withAnimation(.smooth) { wish.set(one.id, may == nil ? .view : nil) }
-    } label: {
+    // Large letters leave no room beside the name.
+    ViewThatFits(in: .horizontal) {
       HStack(spacing: 12) {
-        mark(may != nil)
-        Text(one.name).font(.body.weight(.semibold))
-      }.frame(minHeight: 48).contentShape(.rect)
-    }.buttonStyle(.plain).accessibilityAddTraits(may == nil ? [] : .isSelected)
+        called(one); Spacer(minLength: 0); choice(one)
+      }
+      VStack(alignment: .leading, spacing: 8) {
+        called(one); choice(one)
+      }
+    }.frame(maxWidth: .infinity, minHeight: 56, alignment: .leading)
   }
-  @ViewBuilder private func choice(_ one: Companion, _ may: Access?) -> some View {
-    if let may {
-      Picker(
-        one.name,
-        selection: Binding {
-          may
-        } set: { new in
-          withAnimation(.smooth) { wish.set(one.id, new) }
-        }
-      ) {
-        Text(.audienceView).tag(Access.view)
-        Text(.audienceEdit).tag(Access.edit)
-      }.pickerStyle(.segmented).fixedSize().accessibilityIdentifier("access \(one.name)")
+  private func called(_ one: Companion) -> some View {
+    HStack(spacing: 12) {
+      Initial(name: one.name, size: 28)
+      Text(one.name).font(.body.weight(.semibold))
     }
+  }
+  private func choice(_ one: Companion) -> some View {
+    Picker(
+      one.name,
+      selection: Binding<Access?> {
+        wish.access(one.id)
+      } set: { new in
+        withAnimation(.smooth) { wish.allow(one.id, new) }
+      }
+    ) {
+      Text(.audienceNot).tag(Access?.none)
+      Text(.audienceView).tag(Access?.some(.view))
+      Text(.audienceEdit).tag(Access?.some(.edit))
+    }.pickerStyle(.segmented).fixedSize().accessibilityIdentifier("access \(one.name)")
+  }
+  /// Only for what was made so before: nothing is shown anew to those who are not known yet.
+  private var later: some View {
+    Toggle(
+      .audienceLater,
+      isOn: Binding {
+        wish.range == .everyone
+      } set: { isOn in
+        withAnimation(.smooth) { wish.isForLater(isOn, knowing: sharing.people.map(\.id)) }
+      }
+    ).tint(.green).frame(minHeight: 48)
   }
 
   // MARK: What it comes to
@@ -182,26 +151,19 @@ struct ShareView: View {
       } else {
         if wish.range != .nobody {
           Picker(String(localized: .audienceAll), selection: $wish.isAll) {
-            Text(.audienceFromNow).tag(false)
             Text(.audienceAll).tag(true)
+            Text(.audienceFromNow).tag(false)
           }.pickerStyle(.segmented).labelsHidden()
         }
         VStack(alignment: .leading, spacing: 3) {
           ForEach(summary(saved), id: \.self) { Text($0) }
         }.font(.subheadline).fixedSize(horizontal: false, vertical: true)
-        Button(
-          wish.range == .nobody
-            ? .audienceStop : saved.range == .nobody ? .audienceDo : .audienceChange
-        ) {
-          publish()
-        }.buttonStyle(Pill(isFilled: true)).disabled(isNobodyChosen).opacity(
-          isNobodyChosen ? 0.3 : 1)
+        Button(.audienceDecide) { publish() }.buttonStyle(Pill(isFilled: true))
+          .disabled(wish == saved).opacity(wish == saved ? 0.3 : 1)
       }
     }.padding(.horizontal, 26).padding(.vertical, 10).background(.ground)
   }
   private var seeing: [Companion] { sharing.people.filter { wish.access($0.id) != nil } }
-  /// Everyone may come to nobody yet, and still be for those who come later.
-  private var isNobodyChosen: Bool { wish.range == .some && seeing.isEmpty }
   private func summary(_ saved: Wish) -> [String] {
     guard wish.range != .nobody else {
       return [String(localized: .audienceSumPrivate)] + lost(saved)

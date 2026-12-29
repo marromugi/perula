@@ -113,11 +113,9 @@ import XCTest
   private func share(_ project: String, _ name: String, _ what: String) {
     press(project)
     press("未公開")
-    press("一部に公開")
-    press(name)
     may(name, what)
-    press("今までの分も")
-    press("公開する")
+    press("いまある分も")
+    press("これで決める")
     shows("見せる人を決めたよ")
   }
   private func alter(_ person: String, _ file: String, _ old: String, _ new: String) throws {
@@ -132,13 +130,11 @@ import XCTest
     press("春の結婚式")
     press("未公開")
     shows("自分だけに見える。")
-    press("一部に公開")
-    shows("見せる人を選んでね。")
-    press("あお")
-    press("今までの分も")
-    shows("いまある")
+    may("あお", "見る")
+    press("いまある分も")
+    shows("これから入れるものが見える。")
     shot("ja-choose")
-    press("公開する")
+    press("これで決める")
     shows("見せる人を決めたよ")
     shows("一部に公開・あお")
     shot("ja-chosen")
@@ -160,16 +156,15 @@ import XCTest
     sleep(5)
     XCTAssertFalse(any("春の結婚式").exists)
 
-    // To everyone, and together with Yuki.
+    // Together with Yuki, too.
     be("sora", "ソラ")
     press("春の結婚式")
     press("一部に公開・あお")
-    press("知り合いに公開")
-    may("ゆき", "一緒に使う")
+    may("ゆき", "一緒に")
     shows("一緒に使うのは、ゆき。")
-    shot("ja-everyone")
-    app.buttons["変える"].tap()
-    shows("ゆきと一緒に使う。ほかは見るだけ")
+    shot("ja-both")
+    press("これで決める")
+    shows("ゆきとは一緒に使っている")
     waits(for: "yuki", 3)
     for (language, seen) in [("ja", "にも見える"), ("en", "can see it, too")] {
       be("sora", "ソラ", language)
@@ -189,11 +184,12 @@ import XCTest
 
     be("sora", "ソラ")
     press("春の結婚式")
-    press("知り合いに公開")
-    press("未公開")
+    press("一部に公開")
+    may("あお", "見せない")
+    may("ゆき", "見せない")
     shows("には見えなくなるよ。もう見たかもしれない。")
     shot("ja-stop")
-    press("未公開にする")
+    press("これで決める")
     shows("未公開にしたよ")
     sleep(5)
 
@@ -209,7 +205,7 @@ import XCTest
   func testAFileThatCannotBeReadTakesNothingFromTheOther() throws {
     try alter("sora", "arrivals", "788003600", "988003600")
     be("sora", "ソラ")
-    share("春の結婚式", "ゆき", "一緒に使う")
+    share("春の結婚式", "ゆき", "一緒に")
     waits(for: "yuki", 4)
 
     be("yuki", "ゆき")
@@ -239,7 +235,7 @@ import XCTest
   /// Each changes the same thing while the other has not seen it yet. Both changes stay, on both iPhones.
   func testBothChangeWhatTheyUseTogether() throws {
     be("sora", "ソラ")
-    share("春の結婚式", "ゆき", "一緒に使う")
+    share("春の結婚式", "ゆき", "一緒に")
     waits(for: "yuki", 3)
 
     be("yuki", "ゆき")
@@ -466,7 +462,7 @@ import XCTest
     try put(UIColor(red: 0.9, green: 0.08, blue: 0.08, alpha: 1), "kept/a.jpg")
     server.isFull = true
     be("sora", "ソラ")
-    share("春の結婚式", "ゆき", "一緒に使う")
+    share("春の結婚式", "ゆき", "一緒に")
     shows("写真の置き場がいっぱい。新しい写真は、まだ届いていない")
     shot("ja-picture-full")
     be("sora", "ソラ", "en")
@@ -492,8 +488,8 @@ import XCTest
     lies(1)
     press("春の結婚式")
     press("一部に公開")
-    press("未公開")
-    press("未公開にする")
+    may("ゆき", "見せない")
+    press("これで決める")
     sleep(5)
     // Over before Yuki came back, the picture is there for her still, also when the server can't give it at first.
     server.isFailing = true
@@ -516,20 +512,18 @@ import XCTest
     be("sora", "ソラ")
     press("2,480")
     app.buttons["audience"].tap()
-    press("一部に公開")
-    press("あお")
-    press("今までの分も")
-    press("公開する")
+    may("あお", "見る")
+    press("いまある分も")
+    press("これで決める")
     shows("一部に公開・あお")
     waits(for: "ao", 2)
     sleep(5)
     XCTAssertTrue(server.pictures.isEmpty)
     app.buttons["audience"].tap()
-    press("ゆき")
-    may("ゆき", "一緒に使う")
+    may("ゆき", "一緒に")
     shows("レシートの写真は、一緒に使う人にだけ届く。")
     shot("ja-picture-note-book")
-    app.buttons["変える"].firstMatch.tap()
+    press("これで決める")
     lies(1)
 
     be("ao", "あお")
@@ -550,11 +544,9 @@ import XCTest
     be("sora", "ソラ")
     press("2,480")
     app.buttons["audience"].tap()
-    press("一部に公開")
-    press("ゆき")
-    may("ゆき", "一緒に使う")
-    press("今までの分も")
-    press("公開する")
+    may("ゆき", "一緒に")
+    press("いまある分も")
+    press("これで決める")
     shows("一部に公開・ゆき")
     waits(for: "yuki", 2)
 
@@ -565,8 +557,8 @@ import XCTest
     be("sora", "ソラ")
     press("2,480")
     app.buttons["audience"].tap()
-    press("あお")
-    app.buttons["変える"].firstMatch.tap()
+    may("あお", "見る")
+    press("これで決める")
     shows("一部に公開・")
     shot("ja-notebook")
     waits(for: "ao", 2)
@@ -609,25 +601,15 @@ import XCTest
     sleep(5)
     shows("マルヤマ")
 
-    // To everyone, and then to nobody.
+    // Then to nobody.
     be("sora", "ソラ")
     press("2,480")
     app.buttons["audience"].tap()
-    press("知り合いに公開")
-    sleep(1)
-    shot("ja-notebook-everyone")
-    app.buttons["変える"].firstMatch.tap()
-    shows("ゆきと一緒に使う。ほかは見るだけ")
-    sleep(5)
-    be("ao", "あお")
-    shows("ソラが見せてくれている")
-    be("sora", "ソラ")
-    press("2,480")
-    app.buttons["audience"].tap()
-    press("未公開")
+    may("あお", "見せない")
+    may("ゆき", "見せない")
     sleep(1)
     shot("ja-notebook-stop")
-    press("未公開にする")
+    press("これで決める")
     shows("未公開にしたよ")
     sleep(5)
     be("ao", "あお")
@@ -656,10 +638,8 @@ import XCTest
     be("sora", "ソラ")
     press("2,480")
     app.buttons["audience"].tap()
-    press("一部に公開")
-    press("ゆき")
-    may("ゆき", "一緒に使う")
-    press("公開する")
+    may("ゆき", "一緒に")
+    press("これで決める")
     shows("一部に公開・ゆき")
   }
   func testWordsAreShownBeforeOthersSeeThem() throws {
@@ -750,14 +730,14 @@ import XCTest
     self.shot("ja-handed-picture-seen")
   }
   func testSaysWhatHasNotReachedTheOthers() throws {
-    for (language, project, some, ao, all, share, change, none, stop, yet, still) in [
+    for (language, project, view, all, decide, change, none, yet, still) in [
       (
-        "ja", "未公開", "一部に公開", "あお", "今までの分も", "公開する", "一部に公開・", "未公開", "未公開にする",
+        "ja", "未公開", "見る", "いまある分も", "これで決める", "一部に公開・", "見せない",
         "には、まだ届いていない", "には、まだ見えている"
       ),
       (
-        "en", "Private", "Some people", "あお", "What's here too", "Share", "Some people ·",
-        "Private", "Make private", "This hasn't reached", "can still see this"
+        "en", "Private", "Can view", "What's here too", "Done", "Some people ·", "Hidden",
+        "This hasn't reached", "can still see this"
       ),
     ] {
       let person = "sora-\(language)"
@@ -769,11 +749,10 @@ import XCTest
       press("春の結婚式")
       server.mood = .silent
       press(project)
-      press(some)
-      press(ao)
+      may("あお", view)
       press(all)
       shot("\(language)-choose-offline")
-      app.buttons[share].tap()
+      app.buttons[decide].tap()
       shows(yet)
       shot("\(language)-not-reached")
       server.mood = .answering
@@ -781,8 +760,8 @@ import XCTest
       sleep(5)
       server.mood = .silent
       press(change)
-      press(none)
-      press(stop)
+      may("あお", none)
+      app.buttons[decide].tap()
       shows(still)
       shot("\(language)-still-seen")
       server.mood = .answering
@@ -795,18 +774,16 @@ import XCTest
     be("sora", "ソラ")
     press("春の結婚式")
     press("未公開")
-    press("一部に公開")
-    press("ゆき")
-    may("ゆき", "一緒に使う")
-    press("今までの分も")
-    press("公開する")
+    may("ゆき", "一緒に")
+    press("いまある分も")
+    press("これで決める")
     shows("見せる人を決めたよ")
     waits(for: "yuki", 3)
     press("一部に公開")
-    press("未公開")
+    may("ゆき", "見せない")
     shows("ゆきには、もう届かなくなるよ。いまあるものは、ゆきの iPhone にも残る。")
     shot("ja-stop-editor")
-    press("未公開にする")
+    press("これで決める")
     shows("未公開にしたよ")
     sleep(5)
 
