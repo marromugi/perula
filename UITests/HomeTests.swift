@@ -191,10 +191,11 @@ import XCTest
         ],
       ],
     ]
+    let drawn = Self.step(calls: [("show", ["blocks": [screen]])])
     server.give(
       "/v1/turns",
       steps: [
-        { _ in Self.step(calls: [("show", ["blocks": [screen]])]) },
+        { _ in drawn },
         { _ in Self.step("わかった") },
       ])
     try begin(kept: true)

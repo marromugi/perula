@@ -50,7 +50,7 @@
       #expect(call("press", ["n", "", 5]).contains(#""text":"10""#))
       let left = call("left", [])
       #expect(call("open", [Self.given, design, left]).contains(#""text":"10""#))
-      #expect(Block.screen(design: design, state: left).told == "[見せた画面: 店。本人が決めた値: n=5.0]")
+      #expect(Block.screen(design: design, state: left).told == "[見せた画面: 店。本人が決めた値: n=5]")
     }
     @Test func goesOnFromTheScriptBefore() async throws {
       let desk = try desk()
