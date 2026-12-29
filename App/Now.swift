@@ -317,7 +317,8 @@ struct Picture: Equatable {
     if plan.kept != was?.kept {
       let place = { (id: UUID?) in Bag.shared.items.first { $0.id == id }?.whereabouts }
       // One the person wrote there themselves stays.
-      if event.location?.isEmpty != false || event.location == place(was?.kept) {
+      let isEmpty = event.location?.isEmpty != false, old = place(was?.kept)
+      if event.location == old || isEmpty && (!isBack || old == nil) {
         event.location = place(plan.kept)
       }
     }
