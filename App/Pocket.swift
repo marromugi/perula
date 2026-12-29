@@ -24,6 +24,8 @@ import SwiftUI
   func follow(_ old: String, to new: String) { kept.follow(old, to: new); store() }
   func forget(_ id: String) { kept.forget(id); store() }
 
+  func lay(_ pocket: Pocket) -> PocketLay { kept.lays[pocket.id] ?? PocketLay() }
+  func set(_ lay: PocketLay, for pocket: Pocket) { kept.lays[pocket.id] = lay; store() }
   func screens(_ pocket: Pocket) -> [PocketScreen] { kept.screens[pocket.id] ?? [] }
   func lay(_ design: String, _ state: String?, in pocket: Pocket) {
     kept.lay(design, state, in: pocket.id); store()

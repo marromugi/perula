@@ -4720,11 +4720,39 @@
         "ja" : { "stringUnit" : { "state" : "translated", "value" : "YouTube の動画" } }
       }
     },
+    "part.album" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Photos" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "写真" } }
+      }
+    },
+    "part.date" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Dates" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "日付" } }
+      }
+    },
     "part.done" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : { "stringUnit" : { "state" : "translated", "value" : "Done" } },
         "ja" : { "stringUnit" : { "state" : "translated", "value" : "済み" } }
+      }
+    },
+    "part.map" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Map" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "地図" } }
+      }
+    },
+    "part.total" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Expenses" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "合計と一覧" } }
       }
     },
     "people.agents" : {
@@ -5070,11 +5098,39 @@
         "ja" : { "stringUnit" : { "state" : "translated", "value" : "%1$@、%2$@。予定に入れたよ" } }
       }
     },
+    "pocket.byKind" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "By kind" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "分類で見る" } }
+      }
+    },
     "pocket.done" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : { "stringUnit" : { "state" : "translated", "value" : "Looks Good" } },
         "ja" : { "stringUnit" : { "state" : "translated", "value" : "これでよい" } }
+      }
+    },
+    "pocket.empty" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Nothing in here yet. What you hand over in the field below goes here." } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "まだ何も入っていません。下の欄から渡すと、ここに入ります。" } }
+      }
+    },
+    "pocket.laid" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Done" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "これでよい" } }
+      }
+    },
+    "pocket.lay" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Rearrange what's inside" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "中の並びを変える" } }
       }
     },
     "pocket.look" : {
@@ -5089,6 +5145,20 @@
       "localizations" : {
         "en" : { "stringUnit" : { "state" : "translated", "value" : "Make a Pocket" } },
         "ja" : { "stringUnit" : { "state" : "translated", "value" : "ポケットを作る" } }
+      }
+    },
+    "pocket.partOff" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Take %@ off" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "%@を外す" } }
+      }
+    },
+    "pocket.partUp" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Move %@ up" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "%@を上へ動かす" } }
       }
     },
     "pocket.title" : {
@@ -5460,13 +5530,6 @@
       "localizations" : {
         "en" : { "stringUnit" : { "state" : "translated", "value" : "Move Up" } },
         "ja" : { "stringUnit" : { "state" : "translated", "value" : "上へ動かす" } }
-      }
-    },
-    "seen.add" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "+ Add something" } },
-        "ja" : { "stringUnit" : { "state" : "translated", "value" : "＋ 何かを入れる" } }
       }
     },
     "seen.by" : {
@@ -6526,13 +6589,6 @@
         "ja" : { "stringUnit" : { "state" : "translated", "value" : "ブラウザの共有ボタンから perula を選ぶと、ここに並ぶ" } }
       }
     },
-    "tile.inCalendar" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "On your calendar" } },
-        "ja" : { "stringUnit" : { "state" : "translated", "value" : "予定に入っている" } }
-      }
-    },
     "tile.kept" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -6720,13 +6776,6 @@
       "localizations" : {
         "en" : { "stringUnit" : { "state" : "translated", "value" : "A picture of the screen can sometimes be read" } },
         "ja" : { "stringUnit" : { "state" : "translated", "value" : "画面の写真を渡すと、読めることがある" } }
-      }
-    },
-    "tile.until" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "Until %@" } },
-        "ja" : { "stringUnit" : { "state" : "translated", "value" : "%@まで" } }
       }
     },
     "tile.willRead" : {

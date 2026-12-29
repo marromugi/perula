@@ -1060,9 +1060,10 @@ private struct Bento<More: View>: View {
   let close: () -> Void
   @ViewBuilder let more: More
   @State private var over = 0.0
+  @State private var isLaying = false
 
   var body: some View {
-    let all = still.tiles(date)
+    let inside = still.inside(date), all = inside == nil ? still.tiles(date) : []
     return ScrollView {
       VStack(alignment: .leading, spacing: 12) {
         HStack(spacing: 4) {
@@ -1077,6 +1078,10 @@ private struct Bento<More: View>: View {
               if let pocket = still.pocket {
                 Button(.pocketLook, systemImage: "paintpalette") { paint(pocket) }
               }
+              if let inside, !inside.having.isEmpty {
+                Button(.pocketLay, systemImage: "square.stack.3d.up") { isLaying = true }
+              }
+              if still.shown == nil, case .project(let id) = still.place { within(id) }
             } label: {
               HStack(spacing: 8) {
                 if let pocket = still.pocket {
@@ -1122,6 +1127,11 @@ private struct Bento<More: View>: View {
           PocketScreens(pocket: pocket, turn: still.sheet == nil ? 0 : 1, say: say)
             .padding(.horizontal, 10).padding(.top, 12)
         }
+        if let inside, let pocket = still.pocket {
+          PocketInside(
+            inside: inside, pocket: pocket, still: still, isLaying: $isLaying, act: act
+          ).id(pocket.id)
+        }
         PocketGrid(gap: 8) {
           ForEach(all.filter { $0.pocket != nil }) { tile in
             if let pocket = tile.pocket, let does = tile.act {
@@ -1157,6 +1167,7 @@ private struct Bento<More: View>: View {
       .padding(.horizontal, 14)
       .padding(.bottom, 24)
     }
+    .onChange(of: still.place) { isLaying = false }
     .scrollIndicators(.hidden)
     .scrollDismissesKeyboard(.immediately)
     .scrollBounceBehavior(.always)
@@ -1171,6 +1182,28 @@ private struct Bento<More: View>: View {
       } else if over > 70 {
         over = 0; close()
       }
+    }
+  }
+
+  /// The rest there is to a project, when it is wanted.
+  @ViewBuilder private func within(_ id: UUID) -> some View {
+    if let project = still.projects.project(id) {
+      Button(.projectDay, systemImage: "calendar") { act(.open(.project(project))) }
+    }
+    let kinds = still.projects.kinds(id).filter { $0.items.count > 1 && $0.name != Filed.memo }
+    if !kinds.isEmpty {
+      Section {
+        ForEach(kinds, id: \.name) { kind in
+          Button([Filed.title(kind.name), kind.items.count.formatted()].dotted) {
+            act(.go(.kind(id, kind.name)))
+          }
+        }
+      } header: {
+        Text(.pocketByKind)
+      }
+    }
+    if !still.projects.deeds(id).isEmpty {
+      Button(.tileDeeds, systemImage: "clock.arrow.circlepath") { act(.go(.deeds(id))) }
     }
   }
 }
