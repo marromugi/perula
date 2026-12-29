@@ -283,7 +283,8 @@ struct NamingView: View {
         AgentFace(size: isTyping ? 72 : 112).padding(.top, isTyping ? 0 : 24)
         Text(.nameTitle).font(.title.bold()).multilineTextAlignment(.center)
         TextField(.fieldName, text: $written, prompt: Text(verbatim: AgentName.usual.words))
-          .font(.title.bold()).multilineTextAlignment(.center).focused($isTyping).accessibilityLabel(.fieldName)
+          .font(.title.bold()).multilineTextAlignment(.center).focused($isTyping)
+          .accessibilityLabel(.fieldName)
           .submitLabel(.done).onSubmit { done() }
           .padding(.horizontal, 16).frame(minHeight: 64)
           .background(Color.sunk, in: .rect(cornerRadius: 28, style: .continuous))
