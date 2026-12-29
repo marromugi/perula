@@ -118,7 +118,11 @@ struct StillView<Conversation: View>: View {
       .onChange(of: still.handing.asking.map(\.id)) { old, new in
         // Handed over just now, it is asked about at once. What waited from before has its line.
         let isFree = pull == 0 && !chat.isOpen && !isAsking && tool == nil && still.sheet == nil
-        if isFree, scenePhase == .active, !Set(new).isSubset(of: old) { tell(.handed) }
+        if isFree, scenePhase == .active,
+          !still.handing.fresh.intersection(new).isSubset(of: old)
+        {
+          tell(.handed)
+        }
       }
       .onChange(of: still.handing.word) { _, word in
         guard let word else { return withAnimation(.smooth) { still.untell() } }
