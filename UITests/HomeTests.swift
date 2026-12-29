@@ -245,7 +245,8 @@ import XCTest
       let show = { @Sendable (body: Data, more: [String: String]) in
         let ids = Self.output(body).trimmingCharacters(in: ["\""]).split(separator: " ").map(
           String.init)
-        let map = (["type": "map", "ids": ids] as [String: Any]).merging(more) { $1 }
+        let at = ids.indices.map { $0 == 0 ? "10:00" : "" }
+        let map = (["type": "map", "ids": ids, "at": at] as [String: Any]).merging(more) { $1 }
         return Self.step(calls: [("show", ["blocks": [map]])])
       }
       server.give(

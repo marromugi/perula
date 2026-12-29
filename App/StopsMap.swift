@@ -18,6 +18,9 @@ struct StopsMap: View {
     var name: String, time: String?, picture: UIImage?, at: CLLocationCoordinate2D
   }
 
+  /// Apple's maps go through more than two only by car. Else each way from one to the next is opened by itself.
+  private func isByParts(_ spots: [Spot]) -> Bool { spots.count > 2 && way != nil && way != .car }
+
   /// One that was removed since is left out.
   private var spots: [Spot] {
     let bag = Bag.shared
@@ -44,7 +47,7 @@ struct StopsMap: View {
           go(spots)
         } label: {
           HStack(spacing: 8) {
-            Text(way == nil ? .mapOpen : .mapNavigate)
+            Text(way == nil || isByParts(spots) ? .mapOpen : .mapNavigate)
             Image(systemName: "arrow.up.right").font(.footnote.weight(.bold))
               .accessibilityHidden(true)
           }.font(.subheadline.weight(.semibold)).frame(maxWidth: .infinity, minHeight: 44)
@@ -64,16 +67,24 @@ struct StopsMap: View {
       interactionModes: []
     ) {
       ForEach(road.lines.indices, id: \.self) {
-        MapPolyline(road.lines[$0]).stroke(.deepOrange, lineWidth: 6)
+        MapPolyline(road.lines[$0]).stroke(
+          .deepOrange, style: StrokeStyle(lineWidth: 6, lineCap: .round, lineJoin: .round))
       }
       ForEach(spots.indices, id: \.self) { index in
         let spot = spots[index]
         if let picture = spot.picture {
-          Annotation(spot.name, coordinate: spot.at) {
+          Annotation(spot.name, coordinate: spot.at, anchor: .bottom) {
             Image(uiImage: picture).resizable().scaledToFill().frame(width: 44, height: 52)
               .clipShape(.rect(cornerRadius: 13, style: .continuous)).padding(3)
               .background(.white, in: .rect(cornerRadius: 16, style: .continuous))
               .shadow(color: .black.opacity(0.25), radius: 6, y: 3)
+              .overlay(alignment: .topLeading) {
+                if way != nil, spots.count > 1 {
+                  Text(index + 1, format: .number).font(.caption.weight(.bold))
+                    .foregroundStyle(.white).frame(minWidth: 22, minHeight: 22)
+                    .background(.red, in: .circle).offset(x: -8, y: -8)
+                }
+              }
           }
         } else if way != nil, spots.count > 1 {
           Marker(spot.name, monogram: Text(index + 1, format: .number), coordinate: spot.at)
@@ -99,8 +110,22 @@ struct StopsMap: View {
         if let way, road.times.indices.contains(index) {
           GridRow {
             if spots.contains(where: { $0.time != nil }) { Text(verbatim: "") }
-            Text(way.said(road.times[index])).foregroundStyle(.primary.opacity(0.66))
-          }.accessibilityElement(children: .combine)
+            if isByParts(spots) {
+              Button {
+                open([spots[index], spots[index + 1]])
+              } label: {
+                HStack(spacing: 6) {
+                  Text(way.said(road.times[index]))
+                  Image(systemName: "arrow.up.right").font(.caption.weight(.bold))
+                    .accessibilityHidden(true)
+                }.padding(.horizontal, 14).frame(minHeight: 44)
+                  .background(.primary.opacity(0.07), in: .capsule).contentShape(.capsule)
+              }.buttonStyle(Sinking()).accessibilityHint(Text(.mapNavigate))
+                .accessibilityIdentifier("leg")
+            } else {
+              Text(way.said(road.times[index])).foregroundStyle(.primary.opacity(0.66))
+            }
+          }.accessibilityElement(children: isByParts(spots) ? .contain : .combine)
         }
       }
     }.font(.subheadline).padding(.horizontal, 4)
@@ -137,12 +162,19 @@ struct StopsMap: View {
   }
   /// From where the person is when there is only one.
   private func go(_ spots: [Spot]) {
+    if isByParts(spots) {
+      MKMapItem.openMaps(with: spots.map(item))
+      return
+    }
     if let way, spots.count > 2,
       let page = way.page(
         through: spots.map { Position(latitude: $0.at.latitude, longitude: $0.at.longitude) })
     {
       return openURL(page)
     }
+    open(spots)
+  }
+  private func open(_ spots: [Spot]) {
     MKMapItem.openMaps(
       with: spots.map(item),
       launchOptions: way.map { [MKLaunchOptionsDirectionsModeKey: $0.mode] })
