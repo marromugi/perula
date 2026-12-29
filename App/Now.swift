@@ -143,7 +143,7 @@ struct Picture: Equatable {
 
   /// A plan moved in the calendar app takes its notice along, and one deleted there takes it away.
   func follow() {
-    guard EKEventStore.authorizationStatus(for: .event) == .fullAccess else { gone = []; return }
+    guard Calendars.shared.isOpen else { gone = []; return }
     gone = arrivals.deletedPlans {
       events.event(withIdentifier: $0) != nil
     } between: { from, to in
@@ -280,7 +280,7 @@ struct Picture: Equatable {
   }
   /// The days ahead on the phone's calendar, the next first.
   func coming(_ now: Date, days: Int = 7) -> [(title: String, at: Date, place: String?)] {
-    guard EKEventStore.authorizationStatus(for: .event) == .fullAccess,
+    guard Calendars.shared.isOpen,
       let end = Calendar.current.date(byAdding: .day, value: days, to: now)
     else { return [] }
     return Calendars.shared.events(in: events, from: now, to: end)
@@ -312,7 +312,7 @@ struct Picture: Equatable {
     guard await mayPlan() else { return nil }
     return write(plan, was: old)
   }
-  func mayPlan() async -> Bool { (try? await events.requestFullAccessToEvents()) == true }
+  func mayPlan() async -> Bool { await Calendars.shared.ask(with: events) }
   /// Writes only what is not as it was, so that what the person changed in the calendar app stays.
   /// On the way back it also leaves what is no longer as it was written, and one that is gone stays gone.
   func write(_ plan: Arrival, was old: Arrival?, isBack: Bool = false) -> String? {
@@ -383,7 +383,7 @@ struct Picture: Equatable {
 
   /// The rest of today on the phone's calendar, apart from what is already listed.
   func today(_ now: Date) -> [(title: String, at: Date, place: String?)] {
-    guard EKEventStore.authorizationStatus(for: .event) == .fullAccess,
+    guard Calendars.shared.isOpen,
       let end = Calendar.current.date(
         byAdding: .day, value: 1, to: Calendar.current.startOfDay(for: now))
     else { return [] }
@@ -395,7 +395,7 @@ struct Picture: Equatable {
 
   /// What the calendar had at a moment.
   func plan(at date: Date) -> String? {
-    guard EKEventStore.authorizationStatus(for: .event) == .fullAccess else { return nil }
+    guard Calendars.shared.isOpen else { return nil }
     return Calendars.shared.events(
       in: events, from: date.addingTimeInterval(-1800), to: date.addingTimeInterval(1800)
     ).first { !$0.isAllDay }?.title

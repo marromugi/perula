@@ -5,7 +5,11 @@ public struct Permits {
     public var id: Self { self }
     /// Where the answer is kept. The builds before wrote under the same names.
     public var key: String {
-      self == .collected ? "maySend-collected-looked-up" : "maySend-\(rawValue)"
+      switch self {
+      case .collected: "maySend-collected-looked-up"
+      case .plans: "maySend-plans-in-talk"
+      default: "maySend-\(rawValue)"
+      }
     }
   }
   private var said: [Kind: Bool] = [:]
@@ -21,6 +25,8 @@ public struct Permits {
     // for the answer. A no still holds.
     let before = ["maySend-collected-everywhere", "maySend-collected"].lazy.compactMap(stored).first
     if said[.collected] == nil, before == false { said[.collected] = false }
+    // Plans once went only from the conversation in the menu.
+    if said[.plans] == nil, stored("maySend-plans") == false { said[.plans] = false }
   }
 
   public func may(_ kind: Kind) -> Bool? { said[kind] }
@@ -38,7 +44,7 @@ public struct Permits {
     [.words, isReceipt ? .receipts : .collected]
   }
   /// What the agent is told of as well where the person lets it. Without a yes it answers from the rest.
-  public static let ofTalkIfAllowed: [Kind] = [.records, .todos]
+  public static let ofTalkIfAllowed: [Kind] = [.records, .todos, .plans]
   /// What the person is to be asked before a talk goes on. What it can do without is asked by itself, so that a no to
   /// that leaves the talk.
   public func unasked(ofTalk isReceipt: Bool) -> [Kind] {

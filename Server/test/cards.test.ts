@@ -972,3 +972,33 @@ describe("arranging plans and things to do", () => {
     expect(output).toContain(why);
   });
 });
+
+describe("a plan of the calendar outside the app", () => {
+  const CALENDAR: Given = {
+    cards: [
+      {
+        id: "calendar a",
+        kind: "カレンダーの予定",
+        name: "歯医者",
+        fields: { 始まる時: "2027-01-16T15:00", 終わる時: "2027-01-16T15:30" },
+      },
+    ],
+  };
+  it("is found, and is in the way of a new plan", async () => {
+    const desk = open(CALENDAR);
+    expect(
+      await run(`return perula.find({始まる時: "2027-01-16"}).map((c) => c.name)`, desk),
+    ).toEqual(["歯医者"]);
+    const add = `perula.add({kind: "予定", name: "ご飯", at: "2027-01-16T15:30"})`;
+    expect(await desk.run(add)).toMatchObject({
+      failed: true,
+      output: expect.stringContaining("歯医者"),
+    });
+  });
+  it.each([`perula.change("c1", {name: "x"})`, `perula.remove("c1")`])(
+    "can't be touched by %s",
+    async (code) => {
+      expect(await open(CALENDAR).run(code)).toMatchObject({ failed: true, changes: [] });
+    },
+  );
+});

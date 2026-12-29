@@ -156,7 +156,8 @@ import SwiftUI
           .joined(separator: " ")
       default: "最初の画面"
       }
-    return "\(Telling.unseen(Sending.shared.permits))\n\(words)"
+    return
+      "\(Telling.unseen(Sending.shared.permits, isCalendarOpen: Calendars.shared.isOpen))\n\(words)"
   }
 
   // MARK: Talking
@@ -378,7 +379,11 @@ import SwiftUI
   private var needed: [Sending.Kind] { Permits.ofTalk(isReceipt: receipt != nil) }
   func allowed() {
     guard unasked.isEmpty else { return }
-    isAsking = false; send()
+    isAsking = false
+    guard Sending.shared.may(.plans) == true, receipt == nil else { return send() }
+    Task {
+      await Calendars.shared.askOnce(); send()
+    }
   }
 
   private func send() {
