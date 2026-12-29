@@ -17,6 +17,7 @@ struct StillView<Conversation: View>: View {
   @State private var pull = 0.0
   @State private var words = ""
   @State private var tool: Tool?
+  @State private var isInviting = false
   @State private var isCameraOpen = false
   @State private var isAlbumOpen = false
   @State private var picked: PhotosPickerItem?
@@ -103,8 +104,10 @@ struct StillView<Conversation: View>: View {
         while scenePhase == .active, !Task.isCancelled {
           if still.sharing.isMeeting { await still.sharing.meet() }
           Diary.shared.writeAhead(.now)
+          await Rooms.shared.sync()
           await still.sharing.sync()
-          try? await Task.sleep(for: .seconds(still.sharing.isMeeting ? 1.5 : 4))
+          let isQuick = still.sharing.isMeeting || Rooms.shared.opened != nil
+          try? await Task.sleep(for: .seconds(isQuick ? 1.5 : 4))
         }
       }
       .onChange(of: still.projects.all) { still.settle() }
@@ -263,6 +266,7 @@ struct StillView<Conversation: View>: View {
           }
         }
       }
+      .modifier(RoomScreens(chat: chat, isInviting: $isInviting) { still.sheet = .meet })
       .fullScreenCover(isPresented: $isNaming) { NamingView { isNaming = false } }
       .sheet(item: $looking) { pocket in PocketLookView(pocket: pocket) { looking = nil } }
       .alert(
@@ -353,6 +357,11 @@ struct StillView<Conversation: View>: View {
               Text(chat.title).font(.headline).lineLimit(1).contentTransition(.opacity).padding(
                 .leading, 4)
               Spacer()
+              if chat.receipt == nil {
+                Button(.roomInvite, systemImage: "person.badge.plus") { isInviting = true }
+                  .labelStyle(.iconOnly).font(.body.weight(.medium)).frame(width: 44, height: 44)
+                  .glassEffect(.regular.interactive(), in: .circle)
+              }
               if chat.messages.count > 1 {
                 Button(.chatNew, systemImage: "square.and.pencil") { chat.startAnew() }.labelStyle(
                   .iconOnly
@@ -470,6 +479,8 @@ struct StillView<Conversation: View>: View {
       Text(passing)
     } else if let handed = still.handedLine {
       Button(handed) { tell(.handed) }.accessibilityIdentifier("handed line")
+    } else if let (words, room) = Rooms.shared.line {
+      Button(words) { Rooms.shared.opened = .init(id: room) }
     } else if still.isEmpty {
       Text(.emptyTitle)
     } else if let page = Diary.shared.page(DiaryWeek.yesterday(date)) {
@@ -1081,6 +1092,7 @@ private struct Bento<More: View>: View {
             Text(still.title).font(.headline).contentTransition(.opacity)
           }
           Spacer()
+          if still.place == .all { RoomsButton() }
           if still.place == .all, all.contains(where: { $0.pocket != nil }) {
             Button(.pocketMake, systemImage: "plus") { act(.open(.project(Project(name: "")))) }
               .labelStyle(.iconOnly).font(.body.weight(.semibold)).frame(width: 44, height: 44)

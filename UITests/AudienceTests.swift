@@ -816,6 +816,78 @@ import XCTest
     XCTAssertFalse(any("川辺のホール").exists)
   }
 
+  /// A talk with the agent alone becomes one with Yuki. The agent answers only when it is called.
+  func testTalksWithSomeoneAskedIn() throws {
+    let answer = { (words: String) in
+      { @Sendable (_: Data) in
+        [
+          #"{"type":"words","words":"\#(words)"}"#,
+          #"{"type":"end","made":"[]"}"#,
+        ]
+      }
+    }
+    server.give(
+      "/v1/turns", steps: [answer("梅の庭は、朝がすいています。"), answer("土曜は、九時に開きます。")])
+    let write = { (words: String) in
+      let field = self.app.descendants(matching: .any).matching(
+        NSPredicate(
+          format: "elementType IN %@ AND placeholderValue CONTAINS 'みんなに話す'",
+          [XCUIElement.ElementType.textField.rawValue, XCUIElement.ElementType.textView.rawValue])
+      ).firstMatch
+      XCTAssertTrue(field.waitForExistence(timeout: 10))
+      field.tap()
+      field.typeText(words)
+      self.app.buttons["送る"].firstMatch.tap()
+    }
+    be("sora", "ソラ", isHanding: true)
+    app.textFields.firstMatch.tap()
+    app.textFields.firstMatch.typeText("いつすいてる？\n")
+    shows("朝がすいています")
+    press("人を招く")
+    press("ゆき")
+    press("最初から見せる")
+    shot("ja-room-invite")
+    app.buttons["招く"].firstMatch.tap()
+    shows("ゆきを招きました")
+    write("土曜はどう？")
+    shows("土曜はどう？")
+    shot("ja-room-alone")
+
+    be("yuki", "ゆき", isHanding: true)
+    shows("ソラから、会話に招かれています")
+    shot("ja-room-line")
+    press("ソラから、会話に招かれています")
+    shot("ja-room-invited")
+    app.buttons["入る"].firstMatch.tap()
+    shows("朝がすいています")
+    shows("土曜はどう？")
+    write("行けるよ")
+    shows("行けるよ")
+    XCTAssertEqual(server.sent(to: "/v1/turns").count, 1)
+    shot("ja-room-guest")
+    sleep(3)
+
+    be("sora", "ソラ", isHanding: true)
+    shows("ゆきから、新しい言葉が届いています")
+    press("ゆきから、新しい言葉が届いています")
+    shows("行けるよ")
+    write("@perula 土曜は何時から？")
+    shows("九時に開きます")
+    shot("ja-room-called")
+    let sent = try XCTUnwrap(
+      JSONSerialization.jsonObject(with: try XCTUnwrap(server.sent(to: "/v1/turns").last))
+        as? [String: Any])
+    let company = try XCTUnwrap(sent["company"] as? [String: Any])
+    XCTAssertEqual(company["others"] as? [String], ["ゆき"])
+    XCTAssertFalse((sent["overview"] as? String ?? "").contains("春の結婚式"))
+    sleep(3)
+
+    be("yuki", "ゆき", isHanding: true)
+    press("ソラから、新しい言葉が届いています")
+    shows("九時に開きます")
+    XCTAssertFalse(server.kept.joined().contains("土曜"))
+  }
+
   func testOffersToConnectWhenThereIsNobody() throws {
     try FileManager.default.removeItem(at: folder.appending(path: "alone"))
     try FileManager.default.copyItem(

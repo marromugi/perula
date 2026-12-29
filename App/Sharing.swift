@@ -271,6 +271,18 @@ import Together
     }
     return true
   }
+  /// The keys of conversations lie with those of what is shared.
+  func key(ofRoom id: String) -> SealingKey? { secrets.keys[id] }
+  func keep(_ key: SealingKey, ofRoom id: String) -> Bool { isLoaded && keep([id: key]) }
+  func forget(keyOfRoom id: String) { secrets.keys[id] = nil; storeTogetherKeys() }
+  /// Leaves word for someone that they are asked into a conversation.
+  func leave(_ invite: RoomInvite, for id: Companion.ID) {
+    guard let index = stored.companions.firstIndex(where: { $0.id == id && !$0.isGone }) else {
+      return
+    }
+    stored.companions[index].invites = (stored.companions[index].invites ?? []) + [invite]
+    store()
+  }
   /// What the others don't have yet, or still have, while the iPhone is offline.
   func late(_ id: UUID) -> [String] {
     guard isOffline else { return [] }
@@ -623,12 +635,29 @@ import Together
           }; store()
         }
       }
+      let invites = companion.invites ?? []
+      if !invites.isEmpty {
+        try await send(
+          invites.compactMap { invite in
+            (try? key.seal(invite, at: "space \(id)")).map { (invite.id, $0) }
+          }, to: id, link)
+        if let index = stored.companions.firstIndex(where: { $0.id == id }) {
+          stored.companions[index].invites?.removeAll { sent in
+            invites.contains { $0.id == sent.id }
+          }
+          store()
+        }
+      }
       let came = try await link.read(
         "spaces/\(id)/entries?after=\(companion.seen)", as: Link.Entries.self)
       for entry in came.entries {
         if !entry.isMine {
           if let offer = try? key.open(entry.sealed, at: "space \(id)", as: Companion.Offer.self) {
             take(offer, from: id)
+          } else if companion.agent == nil,
+            let invite = try? key.open(entry.sealed, at: "space \(id)", as: RoomInvite.self)
+          {
+            Rooms.shared.take(invite, from: companion)
           } else {
             unread += 1
           }

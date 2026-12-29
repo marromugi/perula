@@ -1,4 +1,5 @@
 import Foundation
+import Kept
 
 /// Carries sealed words to the server and back.
 struct Link {
@@ -9,6 +10,10 @@ struct Link {
   struct Entries: Decodable {
     struct Entry: Decodable { var seq: Int, id: String, isMine: Bool, sealed: String }
     var entries: [Entry], hasMore: Bool, isEnded: Bool
+  }
+  struct Room: Decodable {
+    struct Entry: Decodable { var seq: Int, id: String, by: Int, at: String, sealed: String }
+    var people: [KeptRoom.Member], entries: [Entry], hasMore: Bool
   }
   let server: URL
   let token: String

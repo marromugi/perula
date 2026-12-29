@@ -5224,6 +5224,202 @@
         "ja" : { "stringUnit" : { "state" : "translated", "value" : "「%@」は、もう使っている名前です。" } }
       }
     },
+    "room.agentOf" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "%1$@'s %2$@" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "%1$@の%2$@" } }
+      }
+    },
+    "room.asked" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Invited %@" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "%@を招きました" } }
+      }
+    },
+    "room.call" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Call @%@" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "@%@ を呼ぶ" } }
+      }
+    },
+    "room.came" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "%@ joined" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "%@が入りました" } }
+      }
+    },
+    "room.come" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Join" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "入る" } }
+      }
+    },
+    "room.earlier" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "What was said before" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "これまでの会話" } }
+      }
+    },
+    "room.earlierHide" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Don't show" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "見せない" } }
+      }
+    },
+    "room.earlierNote" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "The answers go along too, with what they say about your pockets." } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "答えも、その中に出てくるポケットの内容ごと見せます。" } }
+      }
+    },
+    "room.earlierShow" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Show from the start" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "最初から見せる" } }
+      }
+    },
+    "room.field" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Talk with everyone" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "みんなに話す" } }
+      }
+    },
+    "room.fresh" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "%@ wrote to you" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "%@から、新しい言葉が届いています" } }
+      }
+    },
+    "room.full" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "This conversation is full. Nothing more can be sent." } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "この会話はいっぱいで、これ以上送れません" } }
+      }
+    },
+    "room.invite" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Invite people" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "人を招く" } }
+      }
+    },
+    "room.inviteDo" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Invite" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "招く" } }
+      }
+    },
+    "room.invited" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "%@ is asking you into a conversation" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "%@から、会話に招かれています" } }
+      }
+    },
+    "room.invitedNote" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "You read what is said from when you join. When someone calls their agent there, the latest words are sent to Claude." } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "入ると、そこからの会話が読めます。だれかがその中で自分のエージェントを呼ぶと、最近の会話が Claude に送られます。" } }
+      }
+    },
+    "room.leave" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Leave" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "会話から抜ける" } }
+      }
+    },
+    "room.leaveAsk" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Leave this conversation?" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "この会話から抜けますか" } }
+      }
+    },
+    "room.leaveNote" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "It disappears from this iPhone. What you said stays with the others." } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "この iPhone からは消えます。あなたが話したことは、ほかの人の所に残ります。" } }
+      }
+    },
+    "room.meet" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Send a link to someone else" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "ほかの人にリンクを送る" } }
+      }
+    },
+    "room.more" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "About this conversation" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "この会話について" } }
+      }
+    },
+    "room.name" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Name (optional)" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "会話の名前(なくてもよい)" } }
+      }
+    },
+    "room.notInvited" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Couldn't invite %@" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "%@を招けませんでした" } }
+      }
+    },
+    "room.notNow" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Not now" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "今はやめておく" } }
+      }
+    },
+    "room.note" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "They can't see your pockets. With others there, %@ only answers when called." } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "ポケットの中は見えません。人が入ると、%@は呼ばれた時だけ答えます。" } }
+      }
+    },
+    "room.over" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "This conversation is over" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "この会話は終わっています" } }
+      }
+    },
+    "room.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Conversation" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "会話" } }
+      }
+    },
+    "room.whom" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Who do you want to invite?" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "だれを招きますか" } }
+      }
+    },
     "screen.all" : {
       "extractionState" : "manual",
       "localizations" : {

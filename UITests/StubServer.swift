@@ -26,9 +26,15 @@ final class StubServer: Sendable {
     /// What each person left there, by "person/id".
     var shelves: [String: Data] = [:]
     var isFull = false, isFailing = false
+    var rooms: [String: Room] = [:]
+  }
+  /// A conversation: those who may come in, and from which word on each reads.
+  private struct Room {
+    var people: [(name: String, state: String, after: Int?)]
+    var words: [Space.Word] = []
   }
   /// What people leave for each other, as the server keeps it: sealed, and in the order it came.
-  private struct Space {
+  fileprivate struct Space {
     struct Word { let id: String, sealed: String, by: String }
     var people: Set<String>
     /// The only one who may write, where the others only see.
@@ -177,6 +183,10 @@ final class StubServer: Sendable {
     if request.path.hasPrefix("/v1/spaces"), let (status, body) = share(request) {
       return send(status, body == nil ? nil : "application/json", body ?? "", on: connection)
     }
+    if request.path.hasPrefix("/v1/rooms/") {
+      let (status, body) = talk(request)
+      return send(status, body == nil ? nil : "application/json", body ?? "", on: connection)
+    }
     switch (request.method, request.path) {
     case ("GET", "/v1/conversation"):
       send("200 OK", "application/json", #"{"exchanges":[]}"#, on: connection)
@@ -248,6 +258,58 @@ final class StubServer: Sendable {
   private static func clear(_ state: inout State) {
     let lent = Set(state.spaces.values.flatMap { $0.pictures.map { "\($0.value)/\($0.key)" } })
     state.shelves = state.shelves.filter { lent.contains($0.key) }
+  }
+
+  private func talk(_ request: Request) -> (String, String?) {
+    struct Guest: Decodable { let seesAll: Bool }
+    struct Words: Decodable {
+      struct Word: Decodable { let id: String, sealed: String }
+      let entries: [Word]
+    }
+    let parts = request.path.prefix { $0 != "?" }.split(separator: "/").map(String.init)
+    let after = Int(request.path.split(separator: "=").last ?? "") ?? 0, me = request.person
+    let none = ("404 Not Found", #"{"code":"notFound"}"#), done = ("204 No Content", nil as String?)
+    return state.withLock { state in
+      if request.method == "PUT", parts.count == 3 {
+        if state.rooms[parts[2]] == nil { state.rooms[parts[2]] = Room(people: [(me, "here", 0)]) }
+        return done
+      }
+      guard var room = state.rooms[parts[2]],
+        let index = room.people.firstIndex(where: { $0.name == me && $0.state != "left" })
+      else { return none }
+      switch (request.method, parts[3]) {
+      case ("PUT", "guests"):
+        guard let guest = state.spaces[parts[4]]?.people.first(where: { $0 != me }) else {
+          return none
+        }
+        let sees = (try? JSONDecoder().decode(Guest.self, from: request.body))?.seesAll == true
+        room.people.append((guest, "invited", sees ? 0 : nil))
+      case ("PUT", _):
+        room.people[index].state = "here"
+        room.people[index].after = room.people[index].after ?? room.words.count
+      case ("DELETE", _): room.people[index].state = "left"
+      case ("POST", _):
+        for word in (try? JSONDecoder().decode(Words.self, from: request.body))?.entries ?? []
+        where !room.words.contains(where: { $0.id == word.id }) {
+          room.words.append(.init(id: word.id, sealed: word.sealed, by: me))
+        }
+      default:
+        guard room.people[index].state == "here" else { return none }
+        let from = max(after, room.people[index].after ?? 0), at = Date.now.ISO8601Format()
+        let words = room.words.enumerated().dropFirst(from).map { place, word in
+          let by = room.people.firstIndex { $0.name == word.by } ?? -1
+          return
+            #"{"seq":\#(place + 1),"id":"\#(word.id)","by":\#(by),"at":"\#(at)","sealed":"\#(word.sealed)"}"#
+        }
+        let people = room.people.map { #"{"state":"\#($0.state)","isMe":\#($0.name == me)}"# }
+        return (
+          "200 OK",
+          #"{"people":[\#(people.joined(separator: ","))],"entries":[\#(words.joined(separator: ","))],"hasMore":false}"#
+        )
+      }
+      state.rooms[parts[2]] = room
+      return done
+    }
   }
 
   /// Nothing for a space the tests did not speak of.
