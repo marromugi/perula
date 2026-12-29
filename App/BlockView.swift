@@ -96,7 +96,7 @@ private struct OwnAnswer: View {
   var body: some View {
     TextField(
       .chatOwnAnswer, text: $words,
-      prompt: Text(.chatOwnAnswer).foregroundStyle(.primary.opacity(0.6))
+      prompt: Text(.chatOwnAnswer).foregroundStyle(Color.ink.opacity(0.6))
     ).font(.subheadline.weight(.semibold))
       .submitLabel(.send).onSubmit {
         let own = words.trimmingCharacters(in: .whitespacesAndNewlines)
