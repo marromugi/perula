@@ -1536,6 +1536,176 @@
         ],
         "description": "Something the person has collected"
       },
+      "DayArticle": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "lead": {
+            "type": "string"
+          },
+          "parts": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "heading": {
+                  "type": "string"
+                },
+                "words": {
+                  "type": "string"
+                },
+                "strong": {
+                  "type": "string",
+                  "description": "Stands in the words as it is, and is what matters most there"
+                },
+                "of": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ThingId"
+                  },
+                  "description": "What it tells of"
+                }
+              },
+              "required": [
+                "heading",
+                "words",
+                "of"
+              ]
+            }
+          },
+          "rest": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ThingId"
+            },
+            "description": "What no part tells of. The app lists it, so nothing is missed."
+          }
+        },
+        "required": [
+          "title",
+          "parts",
+          "rest"
+        ],
+        "description": "One day, to be read like a short article"
+      },
+      "DayInput": {
+        "type": "object",
+        "properties": {
+          "timeZone": {
+            "type": "string",
+            "maxLength": 100,
+            "example": "Asia/Tokyo"
+          },
+          "language": {
+            "type": "string",
+            "enum": [
+              "en",
+              "ja"
+            ],
+            "description": "What the summary is written in"
+          },
+          "date": {
+            "type": "string",
+            "format": "date",
+            "description": "The day to write about"
+          },
+          "happened": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Happening"
+            },
+            "minItems": 1,
+            "maxItems": 60,
+            "description": "In the order it came"
+          }
+        },
+        "required": [
+          "timeZone",
+          "language",
+          "date",
+          "happened"
+        ]
+      },
+      "Happening": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/ThingId"
+          },
+          "at": {
+            "type": "string",
+            "format": "time",
+            "description": "When, on the person's clock"
+          },
+          "who": {
+            "type": "string",
+            "enum": [
+              "person",
+              "perula",
+              "other"
+            ],
+            "description": "Who did it"
+          },
+          "did": {
+            "type": "string",
+            "enum": [
+              "kept",
+              "recorded",
+              "changed",
+              "finished"
+            ]
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "place": {
+            "type": "string",
+            "maxLength": 60,
+            "description": "What it was put in"
+          },
+          "words": {
+            "type": "string",
+            "maxLength": 500,
+            "description": "What the app or the person said of it"
+          },
+          "facts": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 60
+                },
+                "text": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 500
+                }
+              },
+              "required": [
+                "name",
+                "text"
+              ]
+            },
+            "maxItems": 12
+          }
+        },
+        "required": [
+          "id",
+          "at",
+          "who",
+          "did",
+          "name",
+          "facts"
+        ],
+        "description": "One thing that came about in perula that day"
+      },
       "Told": {
         "oneOf": [
           {
@@ -3002,6 +3172,89 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Screen"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request does not match this document",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sign in again",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The request is over 1 MiB",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Today's messages are used up",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The server failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/days": {
+      "post": {
+        "operationId": "writeDay",
+        "description": "Writes what came about in perula on one day as a short article. It counts as one of the day's messages, and nothing of it is kept.",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DayInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The article",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DayArticle"
                 }
               }
             }

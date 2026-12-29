@@ -23,6 +23,8 @@ const FAKE_APPLE_KEY = "test-key";
 const { publicKey, privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
 const stranger = generateKeyPairSync("rsa", { modulusLength: 2048 }).privateKey;
 const claudeRequests: string[] = [];
+/** What Claude writes of a day, first and once it is asked to mend it, by a word that stands in the day. */
+const articles: { mark: string; answers: unknown[] }[] = [];
 
 export async function outside(request: Request): Promise<Response> {
   const url = new URL(request.url);
@@ -61,6 +63,11 @@ export async function outside(request: Request): Promise<Response> {
       });
     case "test.invalid/apple-token":
       return new Response(await appleToken(url.searchParams));
+    case "test.invalid/articles":
+      articles.push(
+        z.object({ mark: z.string(), answers: z.array(z.unknown()) }).parse(await request.json()),
+      );
+      return new Response();
     case "test.invalid/claude-requests":
       return Response.json(claudeRequests);
     default:
@@ -114,6 +121,17 @@ async function claude(body: string, key: string | null): Promise<Response> {
       { type: "error", error: { type: "overloaded_error", message: "busy" } },
       { status: 529 },
     );
+  }
+  const day = wordsOf(messages[0]?.content ?? "");
+  if (day.startsWith("The day: ")) {
+    const { answers = [] } = articles.find(({ mark }) => day.includes(mark)) ?? {};
+    const answer = answers[messages.length > 1 ? 1 : 0] ?? answers[0];
+    if (answer === "refused")
+      return Response.json(
+        { type: "error", error: { type: "invalid_request_error", message: "no" } },
+        { status: 400 },
+      );
+    return finished(model, answer === "cut" ? "途切れる" : "", answer);
   }
   if (wordsOf(messages[0]?.content ?? "").includes("本人が話し始めた所: "))
     return turned(model, messages);

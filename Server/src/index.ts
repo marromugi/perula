@@ -10,6 +10,8 @@ import { agentAt, withWayIn } from "./agent/way-in";
 import {
   Answer,
   Conversation,
+  DayArticle,
+  DayInput,
   MessageId,
   MessageInput,
   NotebookInput,
@@ -30,6 +32,7 @@ import {
   Turned,
   TurnInput,
 } from "./contract";
+import { writeDay } from "./day/writing";
 import { ERASED } from "./erased";
 import {
   AgreeInput,
@@ -344,6 +347,31 @@ app.openapi(
     const asked = c.req.valid("json");
     if (!(await assistantOf(c).spend(asked.timeZone))) return c.json(problem("dailyLimit"), 429);
     return c.json(await composeScreen(asked, c.env.MODEL, c.env.ANTHROPIC_API_KEY), 200);
+  },
+);
+
+app.openapi(
+  createRoute({
+    method: "post",
+    path: "/v1/days",
+    operationId: "writeDay",
+    description:
+      "Writes what came about in perula on one day as a short article. It counts as one of the day's messages, and nothing of it is kept.",
+    security,
+    middleware: signedIn,
+    request: body(DayInput),
+    responses: {
+      200: { description: "The article", content: { "application/json": { schema: DayArticle } } },
+      400: invalid,
+      401: signedOut,
+      429: problemResponse("Today's messages are used up"),
+      ...anywhere,
+    },
+  }),
+  async (c) => {
+    const day = c.req.valid("json");
+    if (!(await assistantOf(c).spend(day.timeZone))) return c.json(problem("dailyLimit"), 429);
+    return c.json(await writeDay(day, c.env.MODEL, c.env.ANTHROPIC_API_KEY), 200);
   },
 );
 

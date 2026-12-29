@@ -1,0 +1,129 @@
+import Anthropic from "@anthropic-ai/sdk";
+import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
+import { z } from "zod";
+import type { DayArticle, DayInput } from "../contract";
+import { ask, Unfinished } from "../reader";
+import { numbersIn } from "../talk/numbers";
+import { instructionsFor } from "./instructions";
+
+/** Twice, Claude wrote nothing that tells of the day. */
+class NotWritten extends Error {
+  override name = "NotWritten";
+}
+
+const Draft = z.object({
+  title: z.string(),
+  lead: z.string().nullable(),
+  parts: z.array(
+    z.object({
+      heading: z.string(),
+      words: z.string(),
+      strong: z.string().nullable(),
+      of: z.array(z.string()),
+    }),
+  ),
+});
+type Draft = z.infer<typeof Draft>;
+
+/** An article about the day. Claude gets one chance to mend it, and what is still wrong then is left out. */
+export async function writeDay(
+  input: DayInput,
+  model: string,
+  apiKey: string,
+): Promise<DayArticle> {
+  const messages: Anthropic.MessageParam[] = [{ role: "user", content: told(input) }];
+  const write = async () =>
+    ask({
+      event: "day_written",
+      model,
+      apiKey,
+      instructions: instructionsFor(input.language),
+      messages,
+      maxTokens: 6000,
+      output: { effort: "low", format: zodOutputFormat(Draft) },
+    });
+  const first = await write();
+  const draft = Draft.parse(JSON.parse(first));
+  const faults = faultsIn(draft, input);
+  if (faults.length === 0) return settled(draft, input);
+  messages.push(
+    { role: "assistant", content: first },
+    {
+      role: "user",
+      content: `Mend only these, and send the whole article again:\n${faults.join("\n")}`,
+    },
+  );
+  try {
+    return settled(Draft.parse(JSON.parse(await write())), input);
+  } catch (error) {
+    const isClaudes =
+      error instanceof Unfinished ||
+      error instanceof Anthropic.APIError ||
+      error instanceof NotWritten;
+    if (!isClaudes) throw error;
+    console.error(JSON.stringify({ event: "day_not_mended", error: error.constructor.name }));
+    return settled(draft, input);
+  }
+}
+
+const told = ({ date, happened }: DayInput) => {
+  const weekday = new Intl.DateTimeFormat("en-US", { weekday: "long", timeZone: "UTC" });
+  return `The day: ${date}, ${weekday.format(new Date(date))}\nWhat came about:\n${happened.map((one) => JSON.stringify(one)).join("\n")}`;
+};
+
+/** Numbers of two digits or more that nothing given holds. */
+function madeUp(input: DayInput): (words: string) => string[] {
+  const given = [
+    input.date,
+    ...input.happened.map((one) => JSON.stringify({ ...one, id: undefined })),
+  ];
+  const isGiven = numbersIn(given.join("\n"));
+  return (words) =>
+    (words.normalize("NFKC").match(/\d[\d,]*(?:\.\d+)?/g) ?? []).filter((number) => {
+      const plain = number.replaceAll(",", "");
+      return plain.length > 1 && !isGiven(Number(plain));
+    });
+}
+
+function faultsIn({ title, lead, parts }: Draft, input: DayInput): string[] {
+  const ids = new Set(input.happened.map(({ id }) => id));
+  const used = parts.flatMap(({ of }) => of);
+  const made = madeUp(input);
+  const all = [title, lead ?? "", ...parts.flatMap(({ heading, words }) => [heading, words])];
+  return [
+    ...used.filter((id) => !ids.has(id)).map((id) => `There is no ${id}`),
+    ...[...ids].filter((id) => !used.includes(id)).map((id) => `No part tells of ${id}`),
+    ...used
+      .filter((id, index) => used.indexOf(id) < index)
+      .map((id) => `More than one part tells of ${id}`),
+    ...all.flatMap((words) =>
+      made(words).map((number) => `${number} is in nothing you were given: ${words}`),
+    ),
+    ...(title.trim() === "" ? ["The title is empty"] : []),
+    ...parts
+      .filter(({ heading, words }) => heading.trim() === "" || words.trim() === "")
+      .map(({ of }) => `The part about ${of.join(", ")} has no heading or no words`),
+  ];
+}
+
+/** Only what holds. What no part is left to tell of is named, so that the person misses nothing. */
+function settled({ title, lead, parts }: Draft, input: DayInput): DayArticle {
+  const left = new Set(input.happened.map(({ id }) => id));
+  const made = madeUp(input);
+  const holds = (words: string) => words.trim() !== "" && made(words).length === 0;
+  const kept = parts.flatMap(({ heading, words, strong, of }) => {
+    if (!holds(heading) || !holds(words)) return [];
+    const own = of.filter((id) => left.delete(id));
+    if (own.length === 0) return [];
+    const isThere = strong !== null && strong.trim() !== "" && words.includes(strong);
+    return [{ heading, words, ...(isThere && { strong }), of: own }];
+  });
+  const [first] = kept;
+  if (!first) throw new NotWritten("Nothing told of the day");
+  return {
+    title: holds(title) ? title : first.heading,
+    ...(lead !== null && holds(lead) && { lead }),
+    parts: kept,
+    rest: [...left],
+  };
+}

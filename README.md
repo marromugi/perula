@@ -101,6 +101,8 @@ iPhone の通信コード(`Packages/Assistant/Sources/ServerAPI`)は `openapi.js
 
 画面を組み立てるために Claude に聞くたびに、`"event":"screen_composed"` の 1 行を書く。1 回の頼みで、直させた時は 2 行になる。入れるものは `shared_read` と同じで、集めたもの、言葉、画面は入れない。
 
+1 日を短い記事に書く(`/v1/days`)ために Claude に聞くたびに、`"event":"day_written"` の 1 行を書く。数え方と入れるものは `screen_composed` と同じで、その日のことと記事は入れない。直させた時に Claude が失敗したら、`"event":"day_not_mended"` にエラーの種類だけを書く。
+
 レシートを分けるような、押せる画面を作るために Claude に聞くたびに、`"event":"tool_made"` の 1 行を書く。数え方と入れるものは `screen_composed` と同じで、レシートの中身、名前、言葉、画面は入れない。
 
 会話への返事が終わるたびに(長すぎて止まった時と、Claude が断った時も)、`"event":"talked"` の 1 行を書く。項目は `shared_read` と同じものと、出せなかった UI の数(`lost`)。会話の中の押せる画面に誤りがあって、直すように頼み直した時は、`"event":"tool_mended"` の 1 行を `shared_read` と同じ項目で書く。Claude が途中で失敗した時は、`"event":"talk_broke"` に種類だけを書く。どちらにも、言葉と集めたものは入れない。

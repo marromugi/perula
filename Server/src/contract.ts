@@ -566,6 +566,59 @@ export const ScreenInput = z
   .openapi("ScreenInput");
 export type ScreenInput = z.infer<typeof ScreenInput>;
 
+export const Happening = z
+  .object({
+    id: ThingId,
+    at: z.iso.time({ precision: -1 }).openapi({ description: "When, on the person's clock" }),
+    who: z.enum(["person", "perula", "other"]).openapi({ description: "Who did it" }),
+    did: z.enum(["kept", "recorded", "changed", "finished"]),
+    name: z.string().trim().min(1).max(200),
+    place: z.string().max(60).optional().openapi({ description: "What it was put in" }),
+    words: z
+      .string()
+      .max(500)
+      .optional()
+      .openapi({ description: "What the app or the person said of it" }),
+    facts: z.array(z.object({ name: Name, text: z.string().trim().min(1).max(500) })).max(12),
+  })
+  .openapi("Happening", { description: "One thing that came about in perula that day" });
+export type Happening = z.infer<typeof Happening>;
+
+export const DayInput = z
+  .object({
+    timeZone: MessageInput.shape.timeZone,
+    language: SharedInput.shape.language,
+    date: z.iso.date().openapi({ description: "The day to write about" }),
+    happened: z.array(Happening).min(1).max(60).openapi({ description: "In the order it came" }),
+  })
+  .refine(({ happened }) => new Set(happened.map(({ id }) => id)).size === happened.length, {
+    error: "two things with one id",
+  })
+  .openapi("DayInput");
+export type DayInput = z.infer<typeof DayInput>;
+
+export const DayArticle = z
+  .object({
+    title: z.string(),
+    lead: z.string().optional(),
+    parts: z.array(
+      z.object({
+        heading: z.string(),
+        words: z.string(),
+        strong: z
+          .string()
+          .optional()
+          .openapi({ description: "Stands in the words as it is, and is what matters most there" }),
+        of: z.array(ThingId).openapi({ description: "What it tells of" }),
+      }),
+    ),
+    rest: z
+      .array(ThingId)
+      .openapi({ description: "What no part tells of. The app lists it, so nothing is missed." }),
+  })
+  .openapi("DayArticle", { description: "One day, to be read like a short article" });
+export type DayArticle = z.infer<typeof DayArticle>;
+
 const told = <T extends string, S extends z.ZodRawShape>(type: T, shape: S) =>
   z.object({ type: z.literal(type), ...shape });
 export const Told = z
