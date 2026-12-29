@@ -299,19 +299,21 @@ struct Picture: Equatable {
   }
   func mayPlan() async -> Bool { (try? await events.requestFullAccessToEvents()) == true }
   /// Writes only what is not as it was, so that what the person changed in the calendar app stays.
-  func write(_ plan: Arrival, was old: Arrival?) -> String? {
+  /// On the way back it also leaves what is no longer as it was written, and one that is gone stays gone.
+  func write(_ plan: Arrival, was old: Arrival?, isBack: Bool = false) -> String? {
     guard let start = plan.starts else { return nil }
     let there = plan.event.flatMap { events.event(withIdentifier: $0) }
+    if isBack, there == nil { return plan.event }
     let event = there ?? EKEvent(eventStore: events), was = there == nil ? nil : old
-    if plan.title != was?.title { event.title = plan.title }
-    if start != was?.starts {
+    if plan.title != was?.title, !isBack || event.title == was?.title { event.title = plan.title }
+    if start != was?.starts, !isBack || event.startDate == was?.starts {
       let length = there.flatMap { event in
         event.startDate.map { event.endDate.timeIntervalSince($0) }
       }
       event.startDate = start
       event.endDate = start.addingTimeInterval(length ?? 3600)
     }
-    if plan.link != was?.link { event.url = plan.link }
+    if plan.link != was?.link, !isBack || event.url == was?.link { event.url = plan.link }
     if plan.kept != was?.kept {
       let place = { (id: UUID?) in Bag.shared.items.first { $0.id == id }?.whereabouts }
       // One the person wrote there themselves stays.
@@ -321,16 +323,20 @@ struct Picture: Equatable {
     }
     if event.calendar == nil { event.calendar = events.defaultCalendarForNewEvents }
     do { try events.save(event, span: .thisEvent); return event.eventIdentifier } catch {
+      // Else it would be read again as if it had been saved.
+      event.reset()
       return nil
     }
   }
   /// Takes it away, from the calendar too, and gives the way back. Nothing when the calendar refuses.
-  func takeOff(_ arrival: Arrival) -> (() -> Bool)? {
+  /// `isThere` tells whether a project still is, for the way back.
+  func takeOff(_ arrival: Arrival, isThere: @escaping (Project.ID) -> Bool) -> (() -> Bool)? {
     let copy = arrival.event.flatMap { events.event(withIdentifier: $0) }.map(copied)
     guard remove(arrival, withPlan: true) else { return nil }
     forget()
     return { [self] in
       var arrival = arrival
+      if let project = arrival.project, !isThere(project) { arrival.project = nil }
       if let copy {
         do { try events.save(copy, span: .thisEvent) } catch { return false }
         arrival.event = copy.eventIdentifier

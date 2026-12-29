@@ -12,7 +12,7 @@ extension CardEdits {
       if let home = homeOf(change.id) { all.insert(home) }
       if case .note(let id)? = change.home, let home = UUID(uuidString: id) { all.insert(home) }
     }
-    all.formUnion(arrangements.compactMap { homeOf($0.id) })
+    all.formUnion(arrangements.filter { !isHidden($0.id) }.compactMap { homeOf($0.id) })
     all.formUnion(additions.compactMap { $0.home.flatMap(UUID.init) })
     return all.filter(isSeen)
   }

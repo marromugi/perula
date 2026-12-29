@@ -164,6 +164,8 @@ struct ArrangementTests {
     #expect(
       named.seenIn(homeOf: { _ in trip }, isHidden: { _ in false }, isSeen: { _ in true }) == [trip]
     )
+    #expect(
+      named.seenIn(homeOf: { _ in trip }, isHidden: { _ in true }, isSeen: { _ in true }).isEmpty)
   }
 
   @Test func theOthersGetItsLinkOnlyWhenItIsAPage() {
@@ -175,5 +177,12 @@ struct ArrangementTests {
     #expect(theirs.link == page)
     theirs.become(["title": "x", "link": "tel:110"], in: shop, isNew: false)
     #expect(theirs.link == nil)
+  }
+  @Test func aThingFromTheOthersHasNoLinkThatIsNotAPage() {
+    for (words, isKept) in [("https://example.com/a", true), ("tel:110", false)] {
+      var theirs = KeptItem(text: "")
+      theirs.become(["name": "x", "link": words], in: shop, nameless: "写真") { _ in true }
+      #expect((theirs.link != nil) == isKept)
+    }
   }
 }

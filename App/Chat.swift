@@ -904,7 +904,7 @@ import SwiftUI
   func plan(_ title: String, at date: Date, _ thing: Int?) async {
     guard
       let arrival = await now.book(
-        title, at: date, in: project?.id, about: thing.flatMap(item)?.id)
+        title, at: date, in: project?.id, about: thing.flatMap(item)?.id, link: nil)
     else {
       return fail(
         String(localized: .chatCalendarFailed), String(localized: .chatCalendarFailedNote))

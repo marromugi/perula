@@ -104,13 +104,16 @@ struct Changing {
     var backs: [() -> Bool] = [], later: [Arrival] = []
     for (old, change) in arranged {
       if change.isRemoved {
-        guard let back = now.takeOff(old) else { backs.reversed().forEach { _ = $0() }; return nil }
+        let isThere = { [projects] (id: Project.ID) in projects.project(id) != nil }
+        guard let back = now.takeOff(old, isThere: isThere) else {
+          backs.reversed().forEach { _ = $0() }; return nil
+        }
         backs.append(back)
         continue
       }
       var wrote = old
       wrote.take(change)
-      if old.event != nil {
+      if old.event != nil, wrote.starts != nil {
         guard let event = now.write(wrote, was: old) else {
           backs.reversed().forEach { _ = $0() }
           return nil
@@ -123,8 +126,8 @@ struct Changing {
         guard let left = now.arrivals.first(where: { $0.id == old.id }) else { return true }
         var back = left
         back.giveBack(change, from: old, wrote: wrote)
-        if left.event != nil {
-          guard let event = now.write(back, was: left) else { return false }
+        if left.event != nil, back.starts != nil {
+          guard let event = now.write(back, was: left, isBack: true) else { return false }
           back.event = event
         }
         now.hold(back)

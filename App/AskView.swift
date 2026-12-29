@@ -84,16 +84,19 @@ struct AskView: View {
   private var page: URL?? {
     let words = link.trimmingCharacters(in: .whitespacesAndNewlines)
     if words.isEmpty { return .some(nil) }
+    if words == draft.link?.absoluteString { return .some(draft.link) }
     guard let page = Arrival.page(words) ?? Arrival.page("https://\(words)"),
       page.host()?.contains(".") == true
     else { return nil }
     return page
   }
+  private var showsLink: Bool { isPlan || draft.link != nil }
   private var needsPlace: Bool { cue == .leaving || cue == .home }
   private var place: Place? { unknown == nil ? watch.places.first { $0.id == placeID } : nil }
   private var isCar: Bool { unknown == nil && placeID == Place.car }
   private var isReady: Bool {
-    !title.isEmpty && !isWorking && page != nil && (!needsPlace || isCar || place != nil)
+    !title.isEmpty && !isWorking && (page != nil || !showsLink)
+      && (!needsPlace || isCar || place != nil)
   }
   private var placeName: String { unknown ?? place?.name ?? String(localized: .placeHome) }
 
@@ -350,7 +353,7 @@ struct AskView: View {
         }
       }
       if needsPlace { placeRows }
-      if isPlan || draft.link != nil { linkRow }
+      if showsLink { linkRow }
       // The others are told of what has a time or none, and not of what waits for a place.
       if !needsPlace { seen }
     }
@@ -500,7 +503,7 @@ struct AskView: View {
     kept.at = cue == .time ? brought : nil
     kept.place = needsPlace && placeID != "home" ? placeID : nil
     kept.starts = nil
-    kept.link = page ?? nil
+    kept.link = page ?? draft.link
     if cue == .time, isPlan {
       kept.starts = date
       guard let id = await now.plan(kept, was: draft.event == nil ? nil : draft) else {
