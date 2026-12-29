@@ -106,20 +106,28 @@ struct Changing {
     for todo in todos { Task { await now.put(todo) } }
     let deeds = planned.compactMap(now.tell)
     return { [bag, now, projects] in
+      // First what the calendar may refuse, so that all of it is put back or none.
+      let isOut = now.arrivals.filter { planned.map(\.id).contains($0.id) }.map {
+        now.remove($0, withPlan: true)
+      }.allSatisfy(\.self)
+      guard isOut else { return false }
+      projects.takeBack(Set(deeds))
+      // One that has a time by now is the person's.
+      for todo in now.arrivals where todos.map(\.id).contains(todo.id) && todo.event == nil {
+        now.remove(todo, withPlan: false)
+      }
       let home = { (id: UUID) in bag.items.first { $0.id == id }?.filed?.project }
       for (item, change) in changed {
         guard let wrote = wrote.first(where: { $0.id == item.id }) else { continue }
+        var change = change
+        // Where it was may be gone.
+        if let old = item.filed?.project, projects.project(old) == nil { change.home = nil }
         let left = home(item.id)
         bag.alter(item.id) { $0.giveBack(change, from: item, wrote: wrote) }
         if let left, home(item.id) != left { projects.forget(item.id, in: left) }
       }
       Task { await bag.lookUp() }
-      projects.takeBack(Set(deeds))
-      // By now they may say something else.
-      let ids = Set((planned + todos).map(\.id))
-      return now.arrivals.filter { ids.contains($0.id) }.map {
-        now.remove($0, withPlan: $0.event != nil)
-      }.allSatisfy(\.self)
+      return true
     }
   }
 }

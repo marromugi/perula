@@ -177,6 +177,38 @@ struct CardEditsTests {
     let new = KeptItem(link: URL(string: "https://example.com"))
     #expect(back(new, .init(id: "", name: "x")) == new)
   }
+  @Test func keepsWhatThePersonMadeOfItInTheProjectItCameTo() {
+    var loose = soba
+    loose.filed = nil
+    let change = CardEdits.Change(id: "", home: .note(trip.uuidString))
+    let now = back(loose, change, .goes(trip)) { item in
+      item.finding?.name = "自分の名"
+      item.filed?.set(Filed.cost, "1 JPY", .said)
+    }
+    #expect(now.filed == nil && now.name == "自分の名")
+  }
+  @Test func isStillReadWhereThePersonTookItSince() {
+    var loose = soba
+    loose.filed = nil
+    // As `Bag.move` leaves it.
+    var wrote = loose
+    wrote.go(to: trip)
+    wrote.state = .waiting
+    var now = wrote
+    now.filed?.project = wedding
+    now.giveBack(.init(id: "", home: .note(trip.uuidString)), from: loose, wrote: wrote)
+    #expect(now.filed?.project == wedding && now.state == .waiting)
+  }
+  @Test func hasAKindWhenItWillNotBeRead() {
+    var item = soba
+    item.filed?.kind = nil
+    item.state = .waiting
+    let kind = CardEdits.Change(id: "", fields: ["分類": .words("昼")])
+    #expect(back(item, kind) { $0.state = .found }.filed?.kind == Filed.other)
+    #expect(back(item, kind) == item)
+    item.take(.init(id: "", name: "x"))
+    #expect(item.state == .settled && item.filed?.kind == Filed.other)
+  }
   @Test func leavesWhatThePersonDidSince() {
     let fields: [String: Worth] = [
       "メモ": .words("m"), "費用": .money(1200, "JPY"), "席": .number(9), "分類": .words("昼"),

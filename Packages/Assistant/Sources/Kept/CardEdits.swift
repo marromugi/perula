@@ -120,7 +120,10 @@ extension KeptItem {
     if let name = change.name {
       rename(name)
       // Read later, it would get another name.
-      if state == .waiting { state = .settled }
+      if state == .waiting {
+        state = .settled
+        if filed?.kind == nil { filed?.kind = Filed.other }
+      }
     }
   }
   private mutating func rename(_ name: String) {
@@ -135,13 +138,15 @@ extension KeptItem {
 
   /// Puts back what a change wrote over, and nothing the person changed since. `wrote` is how the change left it.
   public mutating func giveBack(_ change: CardEdits.Change, from old: KeptItem, wrote: KeptItem) {
+    let said = { (item: KeptItem) in item.filed?.facts.filter { $0.source == .said } ?? [] }
+    let isTouched = said(self) != said(wrote)
     if change.home != nil, filed?.project == wrote.filed?.project,
       old.filed?.project != wrote.filed?.project
     {
       if filed == nil || old.filed == nil {
         filed = old.filed
-        // As it was read before it was read for the project.
-        if old.filed == nil { (finding, shops) = (old.finding, old.shops) }
+        // As it was read before it was read for the project, unless the person went on with it there.
+        if old.filed == nil, !isTouched { (finding, shops) = (old.finding, old.shops) }
         (state, tries, next) = (old.state, old.tries, old.next)
       } else if let project = old.filed?.project {
         filed?.project = project
@@ -160,7 +165,13 @@ extension KeptItem {
       }
     }
     if change.name != nil, name == wrote.name { (finding, text) = (old.finding, old.text) }
-    if state == wrote.state { (state, tries, next) = (old.state, old.tries, old.next) }
+    if state == wrote.state, filed?.project == old.filed?.project {
+      (state, tries, next) = (old.state, old.tries, old.next)
+    }
+    // It will not be read any more to find out.
+    if change.fields[CardEdits.kind] != nil, filed?.kind == nil, state != .waiting {
+      filed?.kind = Filed.other
+    }
   }
 
   /// What the change comes to, for the person to see: only what is not so already. `nameOf` tells what a project is called.
