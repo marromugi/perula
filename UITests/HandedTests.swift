@@ -229,6 +229,7 @@ import XCTest
     func isKept(in book: String, _ name: String) {
       shows(say("\(book)ノートに残したよ", "Added to \(book)"))
       shot("\(language)-\(name)")
+      openLine()
       press(say("わかった", "Got It"))
     }
     func isDropped(_ name: String) {
