@@ -410,7 +410,8 @@ import SwiftUI
         guard let overview = await desk.overview() else { throw .failed }
         let question = Question(
           said: words, about: about, overview: overview, earlier: earlier,
-          voice: Speaking.shared.choice.voice)
+          voice: Speaking.shared.choice.voice,
+          name: Agent.shared.name == .usual ? nil : Agent.shared.name.words)
         try await reader.answer(question, with: desk) { more in
           // A talk left while it was being answered hears no more of it.
           guard !Task.isCancelled, key == self.key else { return }

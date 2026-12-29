@@ -45,7 +45,7 @@ import XCTest
     let button = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", words)).firstMatch
     XCTAssertTrue(button.waitForExistence(timeout: 10), words)
     // A menu still opening closes when swiped.
-    _ = button.wait(for: \.isHittable, toEqual: true, timeout: 2)
+    _ = button.wait(for: \.isHittable, toEqual: true, timeout: 5)
     for _ in 0..<5 where !button.isHittable { app.swipeUp(velocity: .slow) }
     button.tap()
   }
@@ -106,6 +106,97 @@ import XCTest
       }
       app.terminate()
     }
+  }
+
+  /// The day before, written like the app does.
+  private var yesterday: String {
+    let day = Calendar.current.date(byAdding: .day, value: -1, to: .now) ?? .now
+    let parts = Calendar(identifier: .gregorian).dateComponents([.year, .month, .day], from: day)
+    return String(format: "%04d-%02d-%02d", parts.year ?? 0, parts.month ?? 0, parts.day ?? 0)
+  }
+
+  /// A quiet day is written when the diary is opened, and stays. The agent takes the name it is given.
+  func testReadsWhatWasFoundOnAQuietDay() throws {
+    app.launchArguments += ["-maySend-days", "<true/>"]
+    server.give(
+      "/v1/days/quiet",
+      Self.json([
+        "title": "梅は、白いほうから先に咲くそうです",
+        "parts": [
+          [
+            "words": "早いのは白い梅で、紅い梅はその一週間ほど後だそうです。",
+            "sources": [["title": "園芸の雑誌", "url": "https://example.com/plum"]],
+          ],
+          [
+            "heading": "朝がいちばん香る", "words": "気温が上がる前のほうが、よく香ると書いてありました。",
+            "sources": [["title": "庭の本", "url": "https://example.com/garden"]],
+          ],
+        ],
+      ]))
+    try begin(kept: true)
+    app.buttons["日記"].firstMatch.tap()
+    shows("梅は、白いほうから")
+    shows("perulaの1日")
+    shows("園芸の雑誌")
+    shot("ja-diary-quiet")
+    press("分で読めます")
+    shows("名前を付けてください")
+    app.textFields["名前"].firstMatch.typeText("つゆ")
+    shows("つゆの1日")
+    shot("ja-diary-name")
+    press("この名前にする")
+    shows("つゆの1日")
+    let sent = try XCTUnwrap(
+      JSONSerialization.jsonObject(with: try XCTUnwrap(server.sent(to: "/v1/days/quiet").last))
+        as? [String: Any])
+    XCTAssertEqual(sent["date"] as? String, yesterday)
+    press("もどる")
+    app.buttons["日記"].firstMatch.tap()
+    shows("梅は、白いほうから")
+    XCTAssertEqual(server.sent(to: "/v1/days/quiet").count, 1)
+  }
+
+  /// A page that is there is read without asking for anything.
+  func testReadsBackTheDay() throws {
+    let folder = URL.temporaryDirectory.appending(path: "diary-\(UUID())")
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    let page: [String: Any] = [
+      "day": yesterday, "title": "お昼は、あおば食堂でした", "isRead": false, "rest": [],
+      "parts": [
+        ["words": "昼過ぎに、レシートを渡してくれました。1,280円です。", "of": []],
+        ["heading": "岬の灯台も、しまいました", "words": "夕方に渡してくれたページです。", "of": []],
+      ],
+    ]
+    try Data(Self.json(["pages": [page]]).utf8).write(to: folder.appending(path: "days.json"))
+    let project: [String: Any] = [
+      "id": UUID().uuidString, "name": "春の旅行", "at": 788_000_000, "isPutAway": false,
+    ]
+    try Data(Self.json(["projects": [project], "deeds": []]).utf8).write(
+      to: folder.appending(path: "projects.json"))
+    app.launchEnvironment["PERULA_FILES"] = folder.path
+    app.launch()
+    shows("昨日の日記を読む")
+    shot("ja-face")
+    press("昨日の日記を読む")
+    shows("お昼は、あおば食堂でした")
+    shows("1日の振り返り")
+    shot("ja-diary-day")
+    press("もどる")
+    XCTAssertTrue(app.buttons["perulaの名前を変える"].waitForExistence(timeout: 10))
+    XCTAssertFalse(any("昨日の日記を読む").exists)
+    XCTAssertFalse(server.requests.contains { $0.contains("/v1/days") })
+  }
+
+  /// Nothing goes before it is agreed to.
+  func testAsksBeforeTheFirstPage() throws {
+    try begin(kept: true)
+    app.buttons["日記"].firstMatch.tap()
+    shows("送っていい？")
+    XCTAssertFalse(server.requests.contains { $0.contains("/v1/days") })
+    press("送らない")
+    shows("いまは日記を書いていません")
+    shot("ja-diary-off")
+    XCTAssertFalse(server.requests.contains { $0.contains("/v1/days") })
   }
 
   private func speaksNoJapanese() {

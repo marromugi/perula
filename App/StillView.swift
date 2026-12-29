@@ -8,7 +8,8 @@ import Together
 /// Almost nothing, until there is one thing worth saying. What has been put away comes up from below.
 struct StillView<Conversation: View>: View {
   private enum Tool: String, Identifiable {
-    case sending, calendars, places, stays, conversation, people, speaking; var id: Self { self }
+    case sending, calendars, places, stays, conversation, people, speaking, diary;
+    var id: Self { self }
   }
   @ViewBuilder let conversation: () -> Conversation
   @State private var still = Still()
@@ -28,6 +29,7 @@ struct StillView<Conversation: View>: View {
   @State private var naming: Still.Place?
   @State private var newName = ""
   @State private var joining: Still.Place?
+  @State private var isNaming = false
   @Namespace private var glass
   @FocusState private var isAsking: Bool
   @Environment(\.openURL) private var openURL
@@ -228,11 +230,20 @@ struct StillView<Conversation: View>: View {
           case .conversation: conversation()
           case .people: PeopleView()
           case .speaking: SpeakingView()
+          case .diary:
+            DiaryView {
+              self.tool = nil
+            } go: { way in
+              self.tool = way == .sending ? .sending : .conversation
+            }
           }
         }.endsTypingOnTap().safeAreaInset(edge: .top) {
-          Button(.actionBack) { self.tool = nil }.buttonStyle(.glass).padding(.top, 4)
+          if tool != .diary {
+            Button(.actionBack) { self.tool = nil }.buttonStyle(.glass).padding(.top, 4)
+          }
         }
       }
+      .fullScreenCover(isPresented: $isNaming) { NamingView { isNaming = false } }
       .alert(
         String(localized: .stillFailed),
         isPresented: Binding {
@@ -372,7 +383,10 @@ struct StillView<Conversation: View>: View {
   private func quiet(_ date: Date) -> some View {
     let moments = still.moments(date)
     return VStack(alignment: .leading, spacing: 0) {
-      HStack {
+      HStack(spacing: 12) {
+        Button(.diaryTitle, systemImage: "book.fill") { tool = .diary }.labelStyle(.iconOnly)
+          .font(.body.weight(.medium)).frame(width: 44, height: 44)
+          .glassEffect(.regular.interactive(), in: .circle)
         Text(date, format: .dateTime.month(.defaultDigits).day().weekday()).font(.subheadline)
           .foregroundStyle(.secondary)
         Spacer()
@@ -404,6 +418,8 @@ struct StillView<Conversation: View>: View {
           Saying(title: String(localized: .emptyTitle), note: String(localized: .emptyNote)) {
             EmptyView()
           }
+        } else {
+          resting(date)
         }
       }.frame(maxWidth: .infinity, alignment: .leading)
       Spacer()
@@ -416,6 +432,21 @@ struct StillView<Conversation: View>: View {
     .animation(.spring(duration: 0.5), value: moments.first?.id)
     .padding(.horizontal, 26)
     .padding(.bottom, 18)
+  }
+
+  /// Nothing to say: only its face, and the page of the day before until that is read.
+  private func resting(_ date: Date) -> some View {
+    VStack(spacing: 12) {
+      Button {
+        isNaming = true
+      } label: {
+        AgentFace(size: 112)
+      }.buttonStyle(Sinks()).accessibilityLabel(.nameChange(Agent.shared.name.words))
+      if Diary.shared.page(DiaryWeek.yesterday(date))?.isRead != true {
+        Button(.diaryYesterday) { tool = .diary }.font(.callout.weight(.semibold))
+          .frame(minHeight: 44)
+      }
+    }.frame(maxWidth: .infinity).transition(.opacity)
   }
 
   @ViewBuilder private func saying(_ moment: Still.Moment, _ date: Date) -> some View {

@@ -20,7 +20,7 @@ struct PerulaApp: App {
       // A UI test says what is kept on the iPhone before the app starts: the files of a folder, or none.
       guard let folder = ProcessInfo.processInfo.environment["PERULA_FILES"] else { return }
       let files = FileManager.default, kept = URL.applicationSupportDirectory
-      for key in Permits.Kind.allCases.map(\.key) + Speaking.keys {
+      for key in Permits.Kind.allCases.map(\.key) + Speaking.keys + [Agent.key] {
         UserDefaults.standard.removeObject(forKey: key)
       }
       do {
@@ -78,6 +78,7 @@ struct PerulaApp: App {
             Watch.shared.opened()
             Notebooks.shared.load()
             Projects.shared.load()
+            Diary.shared.load()
             await Now.shared.check()
             await Handing.shared.opened()
             await Bag.shared.check()
