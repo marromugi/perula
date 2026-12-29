@@ -58,10 +58,12 @@ struct PocketInside: View {
           HStack(spacing: -6) {
             ForEach(faces.prefix(3), id: \.self) { Initial(name: $0, size: 26) }
           }
-          Text(who.title).font(.subheadline.weight(.semibold)).multilineTextAlignment(.leading)
-        }.padding(.horizontal, 14).frame(minHeight: 44)
+          VStack(alignment: .leading, spacing: 1) {
+            Text(who.title).font(.subheadline.weight(.semibold))
+            if !faces.isEmpty { Text(who.note).font(.caption).foregroundStyle(.secondary) }
+          }.multilineTextAlignment(.leading)
+        }.padding(.horizontal, 14).padding(.vertical, 6).frame(minHeight: 44)
       }.buttonStyle(.plain).glassEffect(.regular.interactive(), in: .capsule)
-        .accessibilityHint(who.note)
       ForEach(who.late, id: \.self) {
         Label($0, systemImage: "clock").font(.footnote.weight(.semibold))
           .foregroundStyle(.deepOrange).padding(.horizontal, 10)

@@ -297,9 +297,9 @@ import XCTest
       #"{"id":5,"kind":{"answer":{"_0":[{"piece":{"_0":{"type":"piece","view":{"part":"card","id":"a","children":[{"part":"text","text":"メモ"}]},"buttons":[{"text":"旅行に移す","deed":{"does":"move","groups":[{"to":"夏の旅行","things":["4","5"]}]}}]}}}]}}}"#
     )
     be("sora", "ソラ")
-    share("夏の旅行", "あお", "見るだけ")
+    share("夏の旅行", "あお", "見る")
     be("sora", "ソラ")
-    share("春の結婚式", "ゆき", "見るだけ")
+    share("春の結婚式", "ゆき", "見る")
     press("席順を考える")
     let only = app.switches["自分だけ"].firstMatch
     XCTAssertTrue(only.waitForExistence(timeout: 10))
@@ -308,6 +308,7 @@ import XCTest
     app.buttons["直す"].firstMatch.tap()
     be("sora", "ソラ")
     press("春の結婚式")
+    app.wordField.tap()
     press("前の続きを話す")
     press("旅行に移す")
     // The other one is for them to see.
@@ -421,7 +422,7 @@ import XCTest
     let color = UIColor(red: 0.9, green: 0.08, blue: 0.08, alpha: 1)
     try put(color, "kept/a.jpg")
     be("sora", "ソラ")
-    share("春の結婚式", "あお", "見るだけ")
+    share("春の結婚式", "あお", "見る")
     lies(1)
     let left = try XCTUnwrap(server.pictures.first?.sealed)
     XCTAssertEqual(says(left), "", "it can be read on the server")

@@ -96,9 +96,6 @@ struct RoomView: View {
       ScrollView {
         LazyVStack(alignment: .leading, spacing: 14) {
           ForEach(room.messages) { said($0) }
-          if !asked(room).isEmpty {
-            aside(Text(.roomAsked(asked(room))))
-          }
           if let answering = rooms.answering[id] {
             agent(Agent.shared.name.words, answering).id("answering")
           }
@@ -107,7 +104,7 @@ struct RoomView: View {
           }
           if room.state == .over { aside(Text(.roomOver)) }
           Color.clear.frame(height: 1).id("end")
-        }.padding(.horizontal, 20).padding(.vertical, 12)
+        }.padding(.horizontal, 20).padding(.top, 24).padding(.bottom, 12)
       }
       .defaultScrollAnchor(.bottom)
       .scrollDismissesKeyboard(.interactively)
@@ -185,6 +182,9 @@ struct RoomView: View {
           Text(
             (room.others + [Agent.shared.name.words]).formatted(.list(type: .and))
           ).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+        }
+        if !asked(room).isEmpty {
+          Text(.roomAsked(asked(room))).font(.caption).foregroundStyle(.secondary).lineLimit(1)
         }
       }
       Spacer(minLength: 8)

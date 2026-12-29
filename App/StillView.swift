@@ -477,10 +477,10 @@ struct StillView<Conversation: View>: View {
   @ViewBuilder private func line(_ date: Date) -> some View {
     if let passing = still.passing {
       Text(passing)
-    } else if let handed = still.handedLine {
-      Button(handed) { tell(.handed) }.accessibilityIdentifier("handed line")
     } else if let (words, room) = Rooms.shared.line {
       Button(words) { Rooms.shared.opened = .init(id: room) }
+    } else if let handed = still.handedLine {
+      Button(handed) { tell(.handed) }.accessibilityIdentifier("handed line")
     } else if still.isEmpty {
       Text(.emptyTitle)
     } else if let page = Diary.shared.page(DiaryWeek.yesterday(date)) {
@@ -719,7 +719,7 @@ struct StillView<Conversation: View>: View {
             .horizontal, 16
           ).transition(.opacity.combined(with: .offset(y: 10)))
         }
-        if !chat.isOpen, chat.about == nil, isAsking || pull == 1, words.isEmpty,
+        if !chat.isOpen, chat.about == nil, isAsking, words.isEmpty,
           pull == 1 && !still.suggestions.isEmpty || chat.hasTalk(at: still.place)
         {
           ScrollView(.horizontal) {

@@ -1040,8 +1040,8 @@
     "bag.needsSignIn" : {
       "extractionState" : "manual",
       "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "Looking things up needs you to sign in. Sign in under “…” → “Conversation” in Pocket." } },
-        "ja" : { "stringUnit" : { "state" : "translated", "value" : "調べるにはサインインが要ります。ポケットの右上の「…」→「会話」でサインインしてください。" } }
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Looking things up needs you to sign in. Sign in under “…” → “Conversation” on the list of pockets." } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "調べるにはサインインが要ります。ポケットの一覧の右上の「…」→「会話」でサインインしてください。" } }
       }
     },
     "bag.notLoaded" : {
@@ -1061,8 +1061,8 @@
     "bag.off" : {
       "extractionState" : "manual",
       "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "Looking things up is off. You can change that in “…” in Pocket." } },
-        "ja" : { "stringUnit" : { "state" : "translated", "value" : "調べるのは切ってあります。ポケットの右上の「…」で変えられます。" } }
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Looking things up is off. You can change that in “…” on the list of pockets." } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "調べるのは切ってあります。ポケットの一覧の右上の「…」で変えられます。" } }
       }
     },
     "bag.pictureNotSaved" : {
@@ -6424,8 +6424,8 @@
     "talk.paste" : {
       "extractionState" : "manual",
       "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "Hand Over What You Copied" } },
-        "ja" : { "stringUnit" : { "state" : "translated", "value" : "コピーしたものを渡す" } }
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Paste" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "ペースト" } }
       }
     },
     "talk.picture" : {
