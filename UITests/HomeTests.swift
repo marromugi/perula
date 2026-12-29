@@ -231,6 +231,43 @@ import XCTest
     }
   }
 
+  /// Places come up on a map in the talk, and with a way to go, the way there can be opened.
+  func testShowsPlacesOnAMap() throws {
+    for (language, navigate, maps) in [
+      ("ja", "道案内を始める", "地図で開く"), ("en", "Start directions", "Open in Maps"),
+    ] {
+      speak(language)
+      let look: @Sendable (Data) -> [String] = { _ in
+        Self.step(calls: [
+          ("run", ["code": "return perula.find({kind: '店'}).map((c) => c.id).join(' ')"])
+        ])
+      }
+      let show = { @Sendable (body: Data, more: [String: String]) in
+        let ids = Self.output(body).trimmingCharacters(in: ["\""]).split(separator: " ").map(
+          String.init)
+        let at = ids.indices.map { $0 == 0 ? "10:00" : "" }
+        let map = (["type": "map", "ids": ids, "at": at] as [String: Any]).merging(more) { $1 }
+        return Self.step(calls: [("show", ["blocks": [map]])])
+      }
+      server.give(
+        "/v1/turns",
+        steps: [look, { show($0, ["by": "walk"]) }, look, { show($0, [:]) }])
+      try begin(kept: true)
+      for (said, button) in [("1", navigate), ("2", maps)] {
+        say(said)
+        let open = app.buttons.matching(identifier: "maps").matching(
+          NSPredicate(format: "label == %@", button)
+        ).firstMatch
+        XCTAssertTrue(open.waitForExistence(timeout: 20), button)
+        // Its tiles and the road come from the network, which a test does not wait on.
+        sleep(5)
+        shot("\(language)-map-\(said)")
+      }
+      XCTAssertTrue(any("川辺のホール").exists)
+      app.terminate()
+    }
+  }
+
   /// None of the choices may fit, so an answer can be written where they are. Until it comes, what is done is told.
   func testAnswersAChoiceInOwnWords() throws {
     for (language, own, thinking, looking) in [
