@@ -270,10 +270,11 @@ struct Picture: Equatable {
     }
   }
 
-  func remove(_ arrival: Arrival, withPlan: Bool) {
+  /// Whether it is gone.
+  @discardableResult func remove(_ arrival: Arrival, withPlan: Bool) -> Bool {
     if withPlan, let id = arrival.event, let event = events.event(withIdentifier: id) {
       do { try events.remove(event, span: .thisEvent) } catch {
-        trouble = String(localized: .nowCalendarNotDeleted); return
+        trouble = String(localized: .nowCalendarNotDeleted); return false
       }
     }
     last = withPlan ? nil : Change(before: arrival, words: String(localized: .nowDeleted))
@@ -281,6 +282,7 @@ struct Picture: Equatable {
     center.removePendingNotificationRequests(withIdentifiers: [arrival.id.uuidString])
     center.removeDeliveredNotifications(withIdentifiers: [arrival.id.uuidString])
     store()
+    return true
   }
 
   /// Writes the plan on the phone's calendar, or changes the one already there. Gives nothing when it could not.

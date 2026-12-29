@@ -465,6 +465,21 @@ describe("changing cards", () => {
       `change("c4", {fields: {席: {額: 1, 通貨: "円"}}})`,
       "入れられるのは",
     ],
+    [
+      "an amount of more parts",
+      `change("c4", {fields: {席: {額: 1, 通貨: "JPY", 税: 1}}})`,
+      "入れられるのは",
+    ],
+    ["a longer currency", `change("c4", {fields: {席: {額: 1, 通貨: "JPYX"}}})`, "入れられるのは"],
+    [
+      "a currency after more",
+      `change("c4", {fields: {席: {額: 1, 通貨: "xJPY"}}})`,
+      "入れられるのは",
+    ],
+    ["a number past counting", `change("c4", {fields: {席: 1e15}})`, "入れられるのは"],
+    ["nothing at all for a value", `change("c4", {fields: {席: undefined}})`, "入れられるのは"],
+    ["fields in a list", `change("c4", {fields: ["x"]})`, "渡してください"],
+    ["a plan at no words", `add({kind: "予定", name: "x", at: 20270116})`, "at が要ります"],
     ["words that say nothing", `change("c4", {fields: {席: ""}})`, "入れられるのは"],
     ["words that are too long", `change("c4", {fields: {席: "x".repeat(1001)}})`, "入れられるのは"],
     ["a kind that can't be added", `add({kind: "記録", name: "x"})`, "だけです"],
@@ -490,12 +505,34 @@ describe("changing cards", () => {
     expect(output).toContain(why);
   });
 
+  it("takes what is just as long or as large as it may be", async () => {
+    const { failed, changes } = await open(HOME).run(`
+      perula.change("c4", {name: " " + "x".repeat(100) + " ", fields: {["y".repeat(30)]: "z".repeat(1000), 席: 999999999999999}})`);
+    expect([failed, changes.length]).toEqual([false, 1]);
+  });
+
+  it("leaves behind what was known in the project it goes out of", async () => {
+    const desk = open(HOME);
+    await desk.run(`perula.change("c4", {fields: {メモ: "m"}}); perula.change("c4", {in: null})`);
+    expect(await run(`return perula.get("c4").fields`, desk)).toEqual({ メモ: "m" });
+  });
+
+  it("forgets the names a failed script gave", async () => {
+    const desk = open(HOME);
+    await desk.run(`perula.change("c4", {fields: {席: 1}}); throw new Error("x")`);
+    expect(await run(`return perula.find({席: 1})`, desk)).toContain("持つカードはありません");
+  });
+
   it("changes as many as it says at a time, whatever is remembered beside", async () => {
     const many = (count: number) =>
       open(HOME).run(`perula.remember({about: "me", text: "x"});
         for (let i = 0; i < ${count}; i++) perula.change("c4", {name: "x" + i})`);
     expect((await many(50)).changes).toHaveLength(51);
     expect((await many(51)).output).toContain("50 枚");
+    const added = await open(HOME).run(
+      `for (let i = 0; i < 51; i++) perula.add({kind: "やること", name: "x"})`,
+    );
+    expect(added.output).toContain("50 枚");
   });
 
   it("changes nothing once the script is over", async () => {

@@ -80,7 +80,11 @@
         let heard: @convention(block) (String) -> Void = { done($0) }
         theirs.invokeMethod("run", withArguments: [code, unsafeBitCast(heard, to: AnyObject.self)])
       }
-      guard let told, let ran = try? JSONDecoder().decode(Told.self, from: Data(told.utf8)) else {
+      let ran = told.flatMap { try? JSONDecoder().decode(Told.self, from: Data($0.utf8)) }
+      if told != nil, ran == nil {
+        return Ran(isFailed: true, output: "誤り: 変えたことを iPhone が読めず、この回の変更は 1 つも残りません", changes: [])
+      }
+      guard let ran else {
         return Ran(isFailed: true, output: "誤り: 時間がかかりすぎたので止めました。この問いでは、もう run を使えません", changes: [])
       }
       return Ran(

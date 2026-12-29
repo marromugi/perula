@@ -12,6 +12,8 @@ import SwiftUI
   struct Offer {
     var undo: (() -> Void)?; var place: Still.Place?;
     var choices: [(words: String, act: () -> Void)] = []
+    /// Puts the cards back, and tells whether all of it was.
+    var giveBack: (() -> Bool)?
     /// What is done to the cards once the person says so.
     var changing: Changing?
     /// The person said so, and it is on its way.
@@ -489,7 +491,7 @@ import SwiftUI
     let rows = changing.rows
     guard !rows.isEmpty else { return }
     let isAsked = changing.needsWord
-    let offer = isAsked ? Offer(changing: changing) : Offer(undo: changing.apply(planned: []))
+    let offer = isAsked ? Offer(changing: changing) : Offer(giveBack: changing.apply(planned: []))
     answer {
       $0.append(
         .block(
@@ -506,26 +508,38 @@ import SwiftUI
       mark(id, key) { $0.state = .dropped }
       return
     }
-    let rows = changing.rows, seers = changing.seers
-    var isAsShown = false
-    mark(id, key) { shown in
-      isAsShown = shown.rows == rows && shown.seers == seers
-      (shown.rows, shown.seers) = (rows.isEmpty ? shown.rows : rows, seers)
-      if rows.isEmpty { shown.state = .failed }
-    }
-    if rows.isEmpty { offers[id] = nil }
-    // Something of it was changed since. What the person says yes to is what they see.
-    guard isAsShown else { return }
+    guard isAsShown(changing, id, key) else { return }
     offers[id]?.isTaken = true
     Task {
-      let planned = await changing.plan(), undo = planned.map(changing.apply)
-      let isThere = mark(id, key) { $0.state = undo == nil ? .failed : .done }
-      if isThere { offered[key, default: [:]][id] = undo.map { Offer(undo: $0) } }
+      guard let planned = await changing.plan() else {
+        offered[key]?[id] = nil
+        mark(id, key) { $0.state = .failed }
+        return
+      }
+      // Asking for the calendar may have taken a while.
+      guard isAsShown(changing, id, key) else {
+        planned.forEach { now.remove($0, withPlan: true) }
+        offered[key]?[id]?.isTaken = false
+        return
+      }
+      offered[key]?[id] = Offer(giveBack: changing.apply(planned: planned))
+      mark(id, key) { $0.state = .done }
     }
   }
+  /// What the person says yes to is what they see. Where something of it was changed since, or the talk is gone, it is
+  /// shown anew instead.
+  private func isAsShown(_ changing: Changing, _ id: Int, _ key: String) -> Bool {
+    let rows = changing.rows, seers = changing.seers
+    var isSame = false
+    mark(id, key) { shown in
+      isSame = shown.rows == rows && shown.seers == seers
+      if rows.isEmpty { shown.state = .gone } else { (shown.rows, shown.seers) = (rows, seers) }
+    }
+    if rows.isEmpty { offered[key]?[id] = nil }
+    return isSame && !rows.isEmpty
+  }
   func undoChanges(_ id: Int) {
-    guard let undo = offers[id]?.undo else { return }
-    undo()
+    guard let giveBack = offers[id]?.giveBack, giveBack() else { return }
     offers[id] = nil
     mark(id, key) { $0.state = .undone }
   }
@@ -615,7 +629,11 @@ import SwiftUI
     guard FileManager.default.fileExists(atPath: Self.file.path) else { isLoaded = true; return }
     guard let data = try? Data(contentsOf: Self.file) else { return }
     if let kept = try? JSONDecoder().decode([String: KeptTalk].self, from: data) {
-      talks = kept.merging(talks) { $1 }
+      talks = kept.mapValues { talk in
+        var talk = talk
+        talk.dropAsked()
+        return talk
+      }.merging(talks) { $1 }
     } else {
       // Set aside, or the next talk would be written over all that were there.
       try? FileManager.default.moveItem(
@@ -890,6 +908,7 @@ import SwiftUI
       return fail(
         String(localized: .chatCalendarFailed), String(localized: .chatCalendarFailedNote))
     }
+    now.tell(arrival)
     did(
       String(localized: .planAdded), note: "\(KeptItem.say(date, true)) \(title)",
       at: project.map { .project($0.id) } ?? .plans

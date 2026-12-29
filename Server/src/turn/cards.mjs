@@ -133,11 +133,20 @@ export function open(given, distanceOf) {
     get(note).kind !== "ノート"
       ? no(`${note} はノートではありません`)
       : takes.get(note).includes(kind) || no(`${note} に「${kind}」は入れられません`);
+  // As exactly as the iPhone keeps them.
+  const isAmount = (value) => Number.isFinite(value) && Math.abs(value) < 1e15;
   const checkValue = (field, value) => {
     if (!isWords(field) || field.length > 30) no("項目の名前は 30 文字までです");
-    if (value === null || Number.isFinite(value)) return;
+    if (value === null || isAmount(value)) return;
     if (isWords(value) && value.length <= 1000) return;
-    if (Number.isFinite(value?.額) && /^[A-Z]{3}$/.test(value.通貨)) return;
+    if (
+      Object.keys(value ?? {})
+        .sort()
+        .join() === "通貨,額" &&
+      isAmount(value.額) &&
+      /^[A-Z]{3}$/.test(value.通貨)
+    )
+      return;
     no(`「${field}」に入れられるのは、言葉、数、{額, 通貨}、消す時の null だけです`);
   };
   const isMoment = (at) => {
@@ -148,7 +157,7 @@ export function open(given, distanceOf) {
   const write = (changes, change) => {
     if (changes.filter(({ does }) => does === "change" || does === "add").length >= MOST_CHANGES)
       no(`一度に変えられるのは ${MOST_CHANGES} 枚までです`);
-    unwritten ??= copy(cards);
+    unwritten ??= { cards: copy(cards), known: [...known] };
     changes.push(change);
   };
 
@@ -226,7 +235,7 @@ export function open(given, distanceOf) {
       if (isDone()) no(LATE);
       const card = get(id);
       if (card.kind !== "もの") no(`いま直せるのは「もの」だけです。${id} は「${card.kind}」です`);
-      if (Object.keys(rest).length > 0 || typeof fields !== "object" || fields === null)
+      if (Object.keys(rest).length > 0 || fields?.constructor !== Object)
         no("change には (id, {name?, in?, fields?}) を渡してください");
       if (name === undefined && note === undefined && Object.keys(fields).length === 0)
         no("変えることが 1 つもありません");
@@ -252,6 +261,10 @@ export function open(given, distanceOf) {
       });
       if (name !== undefined) card.name = name.trim();
       card.in = home;
+      // What was known of it in the project stays behind.
+      if (home === null)
+        for (const field of Object.keys(card.fields))
+          if (field !== "メモ" && field !== "棚" && !FIXED.has(field)) delete card.fields[field];
       for (const [field, value] of Object.entries(fields)) {
         if (value === null) delete card.fields[field];
         else [card.fields[field]] = [copy(value), known.add(field)];
@@ -308,8 +321,10 @@ export function open(given, distanceOf) {
   });
 
   const putBack = (old) => {
-    for (const { id } of cards.splice(0, cards.length, ...old)) byId.delete(id);
+    for (const { id } of cards.splice(0, cards.length, ...old.cards)) byId.delete(id);
     for (const card of cards) byId.set(card.id, card);
+    known.clear();
+    for (const field of old.known) known.add(field);
   };
 
   let last = Promise.resolve();

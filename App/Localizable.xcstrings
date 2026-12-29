@@ -1394,18 +1394,18 @@
         "ja" : { "stringUnit" : { "state" : "translated", "value" : "変えていないよ" } }
       }
     },
-    "change.expired" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "Nothing was changed, because the app was closed. Ask again if you still want it." } },
-        "ja" : { "stringUnit" : { "state" : "translated", "value" : "アプリを閉じたので、変えていないよ。まだ要るなら、もう一度頼んでね" } }
-      }
-    },
-    "change.failed" : {
+    "change.gone" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : { "stringUnit" : { "state" : "translated", "value" : "Couldn't be changed. It may be gone, or be so already." } },
         "ja" : { "stringUnit" : { "state" : "translated", "value" : "変えられなかったよ。もうないか、すでにその内容かもしれない" } }
+      }
+    },
+    "change.inProject" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "In %@" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "プロジェクト: %@" } }
       }
     },
     "change.name" : {
@@ -1439,8 +1439,8 @@
     "change.seen" : {
       "extractionState" : "manual",
       "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "%@ sees this too" } },
-        "ja" : { "stringUnit" : { "state" : "translated", "value" : "%@にも見えるよ" } }
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "This changes what %@ sees" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "%@が見ているものも変わるよ" } }
       }
     },
     "change.todo" : {

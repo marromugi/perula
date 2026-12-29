@@ -377,6 +377,7 @@ import XCTest
       say("?")
       XCTAssertTrue(app.buttons[yes].waitForExistence(timeout: 10))
       shows("ABC")
+      shows("2031")
       shot("\(language)-asked")
       press(no)
       shows(dropped)

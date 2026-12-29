@@ -46,11 +46,11 @@ struct CardEditsTests {
         == .change(.init(id: "A", fields: ["席": .number(4)])))
     #expect(
       try read(#"{"does":"add","id":"n","kind":"やること","name":"電話","in":"N","about":"A"}"#)
-        == .add(.init(name: "電話", home: "N", about: "A")))
+        == .add(.init(id: "n", name: "電話", home: "N", about: "A")))
     let starts = try #require(KeptItem.day("2027-01-16T12:00")).date
     #expect(
       try read(#"{"does":"add","id":"n","kind":"予定","name":"そば","at":"2027-01-16T12:00"}"#)
-        == .add(.init(name: "そば", starts: starts)))
+        == .add(.init(id: "n", name: "そば", starts: starts)))
   }
   @Test(arguments: [
     #"{"does":"burn","id":"A"}"#, #"{"does":"add","id":"n","kind":"予定","name":"x"}"#,
@@ -114,21 +114,117 @@ struct CardEditsTests {
     #expect(item.text == "新しい" && item.finding == nil && item.state == .settled)
   }
 
-  @Test func givesBackOnlyWhatNoOneChangedSince() {
-    let change = CardEdits.Change(id: "", name: "x", fields: ["メモ": .words("y")])
-    var wrote = soba
+  @Test func isNotReadAnewOnceSomethingOfItWasTakenAway() {
+    var item = soba
+    item.state = .waiting
+    item.take(.init(id: "", fields: ["人数": .nothing, "席": .number(3), "分類": .words("昼")]))
+    #expect(item.state == .waiting)
+    item.take(.init(id: "", fields: ["費用": .nothing]))
+    #expect(item.state == .settled && item.filed?.text(Filed.cost) == nil)
+  }
+  @Test func takesAllThatIsKnownAlongToAnotherProject() {
+    var item = soba
+    item.go(to: wedding)
+    var filed = soba.filed
+    filed?.project = wedding
+    #expect(item.filed == filed)
+    item.go(to: nil)
+    #expect(item.filed == nil)
+    item.go(to: trip)
+    #expect(item.filed == Filed(project: trip))
+  }
+
+  private enum Way { case stays, goes(UUID?) }
+  /// `change` done to `old`, then what the person did, and then put back.
+  private func back(
+    _ old: KeptItem, _ change: CardEdits.Change, _ way: Way = .stays,
+    _ person: (inout KeptItem) -> Void = { _ in }
+  ) -> KeptItem {
+    var wrote = old
+    if case .goes(let project) = way { wrote.go(to: project) }
     wrote.take(change)
     var now = wrote
-    now.giveBack(change, from: soba, wrote: wrote)
-    #expect(now.note == "静か" && now.name == "そば処")
-    now = wrote
-    now.note = "自分で"
-    now.finding?.name = "自分の名"
-    now.giveBack(change, from: soba, wrote: wrote)
-    #expect(now.note == "自分で" && now.name == "自分の名")
-    now = wrote
-    now.giveBack(.init(id: "", fields: ["席": .number(1)]), from: soba, wrote: wrote)
-    #expect(now.note == "y" && now.name == "x")
+    person(&now)
+    now.giveBack(change, from: old, wrote: wrote)
+    return now
+  }
+  @Test func givesBackAllOfIt() {
+    let soba = soba
+    let fields: [String: Worth] = [
+      "メモ": .words("m"), "費用": .nothing, "席": .number(9), "分類": .words("昼"), "階": .number(2),
+    ]
+    #expect(back(soba, .init(id: "", name: "x", fields: fields)) == soba)
+    let away = CardEdits.Change(
+      id: "", name: "x", home: .note(wedding.uuidString), fields: fields)
+    #expect(back(soba, away, .goes(wedding)) == soba)
+    let out = CardEdits.Change(
+      id: "", home: .outside, fields: ["メモ": .words("m"), "棚": .words("s")])
+    #expect(back(soba, out, .goes(nil)) == soba)
+  }
+  @Test func givesBackWhatWasReadBeforeItWentIntoAProject() {
+    var loose = soba
+    (loose.filed, loose.shelf, loose.state) = (nil, "s", .unread)
+    let change = CardEdits.Change(id: "", home: .note(trip.uuidString))
+    let now = back(loose, change, .goes(trip)) { item in
+      item.filed = Filed(project: trip, kind: "店", facts: [])
+      item.finding?.name = "読んだ名"
+      item.shops = [.init(name: "店")]
+      item.state = .found
+    }
+    #expect(now == loose)
+  }
+  @Test func leavesWhatThePersonDidSince() {
+    let fields: [String: Worth] = [
+      "メモ": .words("m"), "費用": .money(1200, "JPY"), "席": .number(9), "分類": .words("昼"),
+    ]
+    let now = back(soba, .init(id: "", name: "x", fields: fields)) { item in
+      item.note = "自分で"
+      item.finding?.name = "自分の名"
+      item.filed?.kind = "夜"
+      item.filed?.set("席", "7", .said)
+    }
+    #expect(now.note == "自分で" && now.name == "自分の名" && now.filed?.kind == "夜")
+    #expect(now.filed?.text("席") == "7" && now.filed?.text(Filed.cost) == "900 JPY")
+    let noted = back(soba, .init(id: "", fields: ["メモ": .words("m")])) { item in
+      item.go(to: wedding)
+      item.filed?.set(Filed.cost, "1 JPY", .said)
+    }
+    #expect(noted.note == "静か" && noted.filed?.project == wedding)
+    #expect(noted.filed?.text(Filed.cost) == "1 JPY")
+    let other = UUID()
+    let moved = back(soba, .init(id: "", home: .note(wedding.uuidString)), .goes(wedding)) {
+      $0.go(to: other)
+    }
+    #expect(moved.filed?.project == other)
+    var loose = soba
+    (loose.filed, loose.shelf) = (nil, "s")
+    let shelved = CardEdits.Change(id: "", fields: ["棚": .words("t")])
+    #expect(back(loose, shelved).shelf == "s")
+    #expect(back(loose, shelved) { $0.shelf = "u" }.shelf == "u")
+  }
+
+  @Test func isNoLongerAskedOnceTheAppWasClosed() {
+    let rows = [Block.Changes.Row(card: "a", name: "電話", what: Block.Changes.todo)]
+    let bit = { (state: Block.Changes.State) in
+      KeptTalk.Bit.block(.changes(.init(rows: rows, state: state)))
+    }
+    var talk = KeptTalk()
+    talk.messages = [
+      .init(id: 1, kind: .said("?", about: nil)),
+      .init(id: 2, kind: .answer([.words("w"), bit(.done), bit(.asked)])),
+    ]
+    talk.dropAsked()
+    let states = talk.messages.flatMap { message -> [Block.Changes.State] in
+      guard case .answer(let bits) = message.kind else { return [] }
+      return bits.compactMap {
+        if case .block(.changes(let changes)) = $0 { changes.state } else { nil }
+      }
+    }
+    #expect(states == [.done, .dropped])
+  }
+  @Test func leavesOutAStateOfANewerVersion() throws {
+    let json = #"{"type":"changes","changes":{"rows":[],"state":"thought over"}}"#
+    #expect(try JSONDecoder().decode(Block.self, from: Data(json.utf8)) == .unknown)
   }
 
   @Test func tellsWhatChangesAndNothingElse() {
@@ -149,7 +245,10 @@ struct CardEditsTests {
       soba.rows(.init(id: "S", home: .outside, fields: ["棚": .words("s")]), called: "そば処", name)
         == [
           .init(card: "S", name: "そば処", what: "ノート", was: .words("金沢")),
+          .init(card: "S", name: "そば処", what: "分類", was: .words("店")),
           .init(card: "S", name: "そば処", what: "棚", now: .words("s")),
+          .init(card: "S", name: "そば処", what: "費用", was: .money(900, "JPY")),
+          .init(card: "S", name: "そば処", what: "席", was: .words("4")),
         ])
     #expect(
       soba.rows(
@@ -166,23 +265,25 @@ struct CardEditsTests {
         Fact(name: Filed.cost, text: "5000 JPY", source: .written),
         Fact(name: "席", text: "80", source: .guessed),
       ])
+    #expect(new.keeping(Filed(project: wedding)).kind == "会場")
     let kept = new.keeping(try #require(soba.filed))
-    #expect(kept.kind == "会場" && kept.text(Filed.cost) == "5000 JPY" && kept.text("席") == "4")
+    #expect(kept.kind == "店" && kept.text(Filed.cost) == "5000 JPY" && kept.text("席") == "4")
   }
 
   @Test func tellsClaudeHowItEnded() throws {
     let rows: [Block.Changes.Row] = [
-      .init(name: "そば処", what: "費用", was: .money(900, "JPY"), now: .number(4)),
-      .init(name: "電話", what: Block.Changes.todo),
-      .init(name: "昼", what: Block.Changes.plan, now: .words("2027-01-16T12:00")),
+      .init(card: "S", name: "そば処", what: "費用", was: .money(900, "JPY"), now: .number(4)),
+      .init(card: "a", name: "電話", what: Block.Changes.todo, home: "金沢", about: "そば処"),
+      .init(card: "b", name: "昼", what: Block.Changes.plan, now: .words("2027-01-16T12:00")),
     ]
     let asked = Block.changes(.init(rows: rows, state: .asked, seers: "ゆき"))
     #expect(
       asked.told
-        == "[カードの変更(本人の返事を待っている。まだ変えていない): 「そば処」の費用を 900 JPY から 4 へ、やること「電話」を足す、予定「昼」を足す(2027-01-16T12:00)]"
+        == "[カードの変更(本人の返事を待っている。まだ変えていない): 「そば処」の費用を 900 JPY から 4 へ、やること「電話」を足す(ノート「金沢」、「そば処」について)、予定「昼」を足す(2027-01-16T12:00)]"
     )
     let ends: [(Block.Changes.State, String)] = [
       (.done, "変えた"), (.undone, "元に戻した"), (.dropped, "変えていない"), (.failed, "変えられなかった"),
+      (.gone, "変えられなかった"),
     ]
     for (state, words) in ends {
       #expect(Block.changes(.init(rows: rows, state: state)).told.contains(words))
@@ -202,11 +303,11 @@ struct CardEditsTests {
     #expect(seen(edits(toTrip), wedding, false) == [trip])
     #expect(seen(edits(toTrip), wedding, true).isEmpty)
     var todo = CardEdits()
-    todo.take([.add(.init(name: "x", home: trip.uuidString))])
+    todo.take([.add(.init(id: "n", name: "x", home: trip.uuidString))])
     #expect(seen(todo, nil, true) == [trip] && !todo.needsWord(seenIn: []))
     #expect(todo.needsWord(seenIn: [trip]))
     var plan = CardEdits()
-    plan.take([.add(.init(name: "x", starts: .now))])
+    plan.take([.add(.init(id: "n", name: "x", starts: .now))])
     #expect(plan.needsWord(seenIn: seen(plan, nil, false)))
   }
 }

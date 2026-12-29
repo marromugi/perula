@@ -292,10 +292,9 @@ struct ChangesView: View {
 
   var body: some View {
     VStack(alignment: .leading, spacing: 12) {
-      ForEach(changes.rows.indices, id: \.self) { index in
-        let row = changes.rows[index]
-        let isFirst = index == 0 || row.card == nil || changes.rows[index - 1].card != row.card
-        if isFirst, index > 0 { Divider() }
+      ForEach(changes.rows) { row in
+        let isFirst = changes.rows.first { $0.card == row.card } == row
+        if isFirst, row != changes.rows.first { Divider() }
         VStack(alignment: .leading, spacing: 3) {
           if isFirst { Text(row.name).font(.headline) }
           line(row)
@@ -308,7 +307,7 @@ struct ChangesView: View {
             .accessibilityIdentifier("change")
           Button(.actionCancel) { decide(false) }.buttonStyle(Choice())
         }.disabled(offer.isTaken).opacity(offer.isTaken ? 0.6 : 1)
-      } else if changes.state == .done, offer?.undo != nil {
+      } else if changes.state == .done, offer?.giveBack != nil {
         Button(.actionUndo, systemImage: "arrow.uturn.backward", action: undo).buttonStyle(Small())
       }
     }.padding(.horizontal, 16).padding(.vertical, 10)
@@ -316,14 +315,21 @@ struct ChangesView: View {
   @ViewBuilder private func line(_ row: Block.Changes.Row) -> some View {
     let now = said(row.now, row)
     switch row.what {
-    case Block.Changes.todo: Text(.changeTodo).font(.subheadline)
-    case Block.Changes.plan: Text(.changePlan(now)).font(.subheadline)
+    case Block.Changes.todo: added(String(localized: .changeTodo), row)
+    case Block.Changes.plan: added(String(localized: .changePlan(now)), row)
     default:
       VStack(alignment: .leading, spacing: 1) {
         Text(title(row.what)).font(.footnote).foregroundStyle(.primary.opacity(0.6))
         Text(now).fontWeight(.medium)
         Text(.memoryWas(said(row.was, row))).font(.footnote).foregroundStyle(.primary.opacity(0.6))
       }
+    }
+  }
+  @ViewBuilder private func added(_ words: String, _ row: Block.Changes.Row) -> some View {
+    Text(words).font(.subheadline)
+    if let home = row.home { Text(.changeInProject(home)).font(.subheadline) }
+    if let about = row.about {
+      Text(.talkAbout(about)).font(.footnote).foregroundStyle(.primary.opacity(0.6))
     }
   }
   private func title(_ what: String) -> String {
@@ -336,20 +342,24 @@ struct ChangesView: View {
   private func said(_ worth: Worth?, _ row: Block.Changes.Row) -> String {
     guard let worth else { return String(localized: .changeNothing) }
     if row.what == Worth.kind, case .words(let kind) = worth { return Filed.title(kind) }
+    // The year is told where it is another one, so that a wrong one is seen before the person says yes.
+    if case .words(let words) = worth, let day = KeptItem.day(words),
+      !Calendar.current.isDate(day.date, equalTo: .now, toGranularity: .year),
+      words.contains(/^\d{4}-\d{2}-\d{2}(?:T\d{2}:\d{2})?$/)
+    {
+      let style = Date.FormatStyle().year().month().day().weekday(.abbreviated)
+      return day.date.formatted(day.hasTime ? style.hour().minute() : style)
+    }
     return worth.said(as: row.what)
   }
   private var said: String? {
     switch changes.state {
-    case .asked:
-      offer == nil
-        ? String(localized: .changeExpired)
-        : changes.seers.map { String(localized: .changeSeen($0)) }
+    case .asked: changes.seers.map { String(localized: .changeSeen($0)) }
     case .done: String(localized: .changeDone)
     case .undone: String(localized: .undoDone)
     case .dropped: String(localized: .changeDropped)
-    case .failed:
-      changes.rows.contains { $0.what == Block.Changes.plan }
-        ? String(localized: .chatCalendarFailedNote) : String(localized: .changeFailed)
+    case .failed: String(localized: .chatCalendarFailedNote)
+    case .gone: String(localized: .changeGone)
     }
   }
 }

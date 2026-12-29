@@ -33,6 +33,17 @@
       #expect(ran.changes == [.init(does: .remember, id: "new1", about: "SOBA", text: "静か")])
       #expect(await desk.run("return perula.memories().length").output == "2")
     }
+    @Test func tellsWhatIsRememberedFromWhatIsChanged() async throws {
+      let ran = try await desk().run(
+        #"perula.remember({about: "me", text: "x"}); perula.change("c1", {fields: {メモ: "m"}}); perula.change("c2", {fields: {メモ: null}})"#
+      )
+      #expect(ran.changes == [.init(does: .remember, id: "new1", about: "me", text: "x")])
+      #expect(
+        ran.edits == [
+          .change(.init(id: "SOBA", fields: ["メモ": .words("m")])),
+          .change(.init(id: "SHOW", fields: ["メモ": .nothing])),
+        ])
+    }
     @Test func laysOutWhatIsPointedTo() async throws {
       let desk = try desk()
       let shown = await desk.show(#"{"blocks":[{"type":"cards","ids":["c1"],"fields":["分類"]}]}"#)

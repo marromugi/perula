@@ -31,8 +31,10 @@ struct Changing {
     }
       + additions.map { new in
         .init(
-          name: new.name, what: new.starts == nil ? Block.Changes.todo : Block.Changes.plan,
-          now: new.starts.map { .words(KeptItem.moment($0, in: .current)) })
+          card: new.id, name: new.name,
+          what: new.starts == nil ? Block.Changes.todo : Block.Changes.plan,
+          now: new.starts.map { .words(KeptItem.moment($0, in: .current)) },
+          home: project(new.home)?.name, about: kept(new.about)?.title)
       }
   }
 
@@ -60,7 +62,7 @@ struct Changing {
       guard let starts = new.starts else { continue }
       guard
         let arrival = await now.book(
-          new.name, at: starts, in: project(new.home)?.id, about: kept(new.about))
+          new.name, at: starts, in: project(new.home)?.id, about: kept(new.about)?.id)
       else {
         made.forEach { now.remove($0, withPlan: true) }
         return nil
@@ -69,20 +71,26 @@ struct Changing {
     }
     return made
   }
-  private func kept(_ card: String?) -> UUID? {
-    bag.items.first { $0.id.uuidString == card }?.id
+  private func kept(_ card: String?) -> KeptItem? {
+    bag.items.first { $0.id.uuidString == card }
   }
 
-  /// Does all the rest, and gives the way back.
-  func apply(planned: [Arrival]) -> () -> Void {
-    let before = bag.items, changed = changes
+  /// Does all the rest, and gives the way back, which tells whether all of it went back.
+  func apply(planned: [Arrival]) -> () -> Bool {
+    let changed = changes
     for (item, change) in changed {
       switch change.home {
       case .note(let id)?:
         if let project = project(id)?.id, project != item.filed?.project {
           bag.move(item.id, to: project)
-          if let old = item.filed {
-            bag.alter(item.id) { $0.filed = $0.filed?.keeping(old) }
+          // What is known of it from another project goes along, and is not read anew.
+          if item.filed != nil {
+            bag.alter(item.id) {
+              ($0.filed, $0.state, $0.tries, $0.next) = (
+                item.filed, item.state, item.tries, item.next
+              )
+              $0.go(to: project)
+            }
           }
         }
       case .outside?: if let filed = item.filed { bag.take(item.id, outOf: filed.project) }
@@ -91,27 +99,27 @@ struct Changing {
       bag.alter(item.id) { $0.take(change) }
     }
     let wrote = bag.items
-    var todos: [Arrival] = []
-    for new in additions where new.starts == nil {
-      let todo = Arrival(
-        title: new.name, cue: .undecided, kept: kept(new.about), project: project(new.home)?.id)
-      todos.append(todo)
-      Task { await now.put(todo) }
+    let todos = additions.filter { $0.starts == nil }.map { new in
+      Arrival(
+        title: new.name, cue: .undecided, kept: kept(new.about)?.id, project: project(new.home)?.id)
     }
-    return { [bag, now] in
-      bag.restore(changed.map(\.item.id), from: before)
+    for todo in todos { Task { await now.put(todo) } }
+    let deeds = planned.compactMap(now.tell)
+    return { [bag, now, projects] in
+      let home = { (id: UUID) in bag.items.first { $0.id == id }?.filed?.project }
       for (item, change) in changed {
         guard let wrote = wrote.first(where: { $0.id == item.id }) else { continue }
+        let left = home(item.id)
         bag.alter(item.id) { $0.giveBack(change, from: item, wrote: wrote) }
+        if let left, home(item.id) != left { projects.forget(item.id, in: left) }
       }
+      Task { await bag.lookUp() }
+      projects.takeBack(Set(deeds))
       // By now they may say something else.
-      let ids = { (all: [Arrival]) in Set(all.map(\.id)) }
-      for arrival in now.arrivals where ids(planned).contains(arrival.id) {
-        now.remove(arrival, withPlan: true)
-      }
-      for arrival in now.arrivals where ids(todos).contains(arrival.id) {
-        now.remove(arrival, withPlan: false)
-      }
+      let ids = Set((planned + todos).map(\.id))
+      return now.arrivals.filter { ids.contains($0.id) }.map {
+        now.remove($0, withPlan: $0.event != nil)
+      }.allSatisfy(\.self)
     }
   }
 }
@@ -126,13 +134,16 @@ extension Now {
       title: title, at: starts.addingTimeInterval(-3600), event: event, starts: starts, kept: kept,
       project: project)
     await put(arrival)
-    if let project {
-      Projects.shared.did(
-        .init(
-          project: project, item: kept,
-          words: String(localized: .planAddedWhat(KeptItem.say(starts, true), title)), isSeen: true)
-      )
-    }
     return arrival
+  }
+  /// Leaves word of a plan in its project.
+  @discardableResult func tell(_ plan: Arrival) -> Deed.ID? {
+    guard let project = plan.project, let starts = plan.starts else { return nil }
+    let deed = Deed(
+      project: project, item: plan.kept,
+      words: String(localized: .planAddedWhat(KeptItem.say(starts, true), plan.title)), isSeen: true
+    )
+    Projects.shared.did(deed)
+    return deed.id
   }
 }

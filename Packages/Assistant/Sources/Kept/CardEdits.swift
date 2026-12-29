@@ -19,13 +19,17 @@ public nonisolated struct CardEdits: Equatable, Sendable {
     ) { (self.id, self.name, self.home, self.fields) = (id, name, home, fields) }
   }
   public struct Addition: Equatable, Sendable {
+    /// What the script calls it.
+    public var id: Card.ID
     public var name: String
     public var home: Card.ID?
     public var about: Card.ID?
     /// Something to do has none.
     public var starts: Date?
-    public init(name: String, home: Card.ID? = nil, about: Card.ID? = nil, starts: Date? = nil) {
-      (self.name, self.home, self.about, self.starts) = (name, home, about, starts)
+    public init(
+      id: Card.ID, name: String, home: Card.ID? = nil, about: Card.ID? = nil, starts: Date? = nil
+    ) {
+      (self.id, self.name, self.home, self.about, self.starts) = (id, name, home, about, starts)
     }
   }
 
@@ -84,7 +88,7 @@ nonisolated extension CardEdits.Edit: Decodable {
       guard isPlan == (starts?.hasTime == true) else { throw refuse(.at) }
       self = .add(
         .init(
-          name: name ?? "", home: home,
+          id: try box.decode(String.self, forKey: .id), name: name ?? "", home: home,
           about: try box.decodeIfPresent(String.self, forKey: .about), starts: starts?.date))
     default: throw refuse(.does)
     }
@@ -92,6 +96,11 @@ nonisolated extension CardEdits.Edit: Decodable {
 }
 
 extension KeptItem {
+  /// Goes to a project, or out of any, with all that is known of it. What comes into its first is still to be read.
+  public mutating func go(to project: UUID?) {
+    guard let project else { filed = nil; return }
+    if filed == nil { filed = Filed(project: project) } else { filed?.project = project }
+  }
   /// Takes in what a script would have of it, apart from where it goes, which has to be done before.
   public mutating func take(_ change: CardEdits.Change) {
     for (field, worth) in change.fields {
@@ -102,7 +111,10 @@ extension KeptItem {
       case CardEdits.kind:
         filed?.kind = words ?? Filed.other
         if filed?.kind == Filed.memo { state = .settled }
-      default: filed?.set(field, words, .said)
+      default:
+        // Read later, it would be there again.
+        if words == nil, filed?.text(field) != nil, state == .waiting { state = .settled }
+        filed?.set(field, words, .said)
       }
     }
     if let name = change.name {
@@ -121,13 +133,34 @@ extension KeptItem {
     finding = new
   }
 
-  /// Puts back the words that a change wrote over, unless the person wrote others since. Where it was, and what was
-  /// known of it there, is put back before.
+  /// Puts back what a change wrote over, and nothing the person changed since. `wrote` is how the change left it.
   public mutating func giveBack(_ change: CardEdits.Change, from old: KeptItem, wrote: KeptItem) {
-    if change.fields[CardEdits.note] != nil, note == wrote.note { note = old.note }
-    if change.name != nil, name == wrote.name {
-      (finding, text) = (old.finding, old.text)
+    if change.home != nil, filed?.project == wrote.filed?.project,
+      old.filed?.project != wrote.filed?.project
+    {
+      if filed == nil || old.filed == nil {
+        filed = old.filed
+        // As it was read before it was read for the project.
+        if old.filed == nil { (finding, shops) = (old.finding, old.shops) }
+        (state, tries, next) = (old.state, old.tries, old.next)
+      } else if let project = old.filed?.project {
+        filed?.project = project
+      }
     }
+    for field in change.fields.keys {
+      switch field {
+      case CardEdits.note: if note == wrote.note { note = old.note }
+      case CardEdits.shelf: if shelf == wrote.shelf { shelf = old.shelf }
+      case CardEdits.kind: if filed?.kind == wrote.filed?.kind { filed?.kind = old.filed?.kind }
+      default:
+        if filed?.text(field) == wrote.filed?.text(field) {
+          let fact = old.filed?.facts.first { $0.name == field }
+          filed?.set(field, fact?.text, fact?.source ?? .said)
+        }
+      }
+    }
+    if change.name != nil, name == wrote.name { (finding, text) = (old.finding, old.text) }
+    if state == wrote.state { (state, tries, next) = (old.state, old.tries, old.next) }
   }
 
   /// What the change comes to, for the person to see: only what is not so already. `nameOf` tells what a project is called.
@@ -136,11 +169,8 @@ extension KeptItem {
   ) -> [Block.Changes.Row] {
     var after = self
     switch change.home {
-    case .outside?: after.filed = nil
-    case .note(let id)?:
-      if let project = UUID(uuidString: id), project != filed?.project {
-        after.filed = Filed(project: project)
-      }
+    case .outside?: after.go(to: nil)
+    case .note(let id)?: UUID(uuidString: id).map { after.go(to: $0) }
     case nil: break
     }
     let isMoved = after.filed?.project != filed?.project
@@ -157,7 +187,11 @@ extension KeptItem {
         Block.Changes.home, (filed?.project).flatMap(nameOf), (after.filed?.project).flatMap(nameOf)
       )
     }
-    for field in change.fields.keys.sorted(by: Self.isBefore) {
+    // Out of any project, what was known of it there is gone.
+    let left =
+      after.filed == nil && filed != nil
+      ? [CardEdits.kind] + (filed?.facts.map(\.name) ?? []) : []
+    for field in Set(change.fields.keys).union(left).sorted(by: Self.isBefore) {
       switch field {
       case CardEdits.note: add(field, note, after.note)
       case CardEdits.shelf: if after.filed == nil { add(field, shelf, after.shelf) }
@@ -176,9 +210,11 @@ extension KeptItem {
 }
 
 extension Filed {
-  /// What was read of it anew, with what the person had said of it.
+  /// What was read of it anew, with what the person said of it before or while it was read. Its kind is only there by
+  /// then when they said it.
   public func keeping(_ said: Filed) -> Filed {
     var new = self
+    new.kind = said.kind ?? kind
     for fact in said.facts where fact.source == .said { new.set(fact.name, fact.text, .said) }
     return new
   }
