@@ -86,7 +86,7 @@ import XCTest
   private func press(_ words: String) {
     let button = app.descendants(matching: .any).matching(
       NSPredicate(
-        format: "label CONTAINS %@ AND elementType IN %@", words,
+        format: "(label CONTAINS %@ OR value CONTAINS %@) AND elementType IN %@", words, words,
         [XCUIElement.ElementType.button.rawValue, XCUIElement.ElementType.switch.rawValue])
     ).firstMatch
     XCTAssertTrue(button.waitForExistence(timeout: 15), words)

@@ -193,6 +193,9 @@ import Together
       there = .kind(id, new)
     default:
       bag.rename(old, to: new)
+      if !isJoining {
+        Pockets.shared.follow(Pocket.shelf(old).id, to: Pocket.shelf(new).id)
+      }
       there = .shelf(new)
     }
     // Two groups made one keep the talk of the one that was there.
@@ -207,7 +210,10 @@ import Together
         } else {
           bag.called = called
           bag.restore(before.map(\.id), from: before)
-          if !isJoining { chat.follow(there, to: place) }
+          if !isJoining {
+            chat.follow(there, to: place)
+            Pockets.shared.follow(Pocket.shelf(new).id, to: Pocket.shelf(old).id)
+          }
         }
         if path.contains(there) { path = been }
       })
@@ -489,11 +495,21 @@ extension Still {
     var late: [String] = []
     var isFramed = false
     var act: Act?
+    /// What it stands for on the first screen, where it shows its own colour and sign.
+    var pocket: Pocket?
+    /// Those it is shared with.
+    var people: [String] = []
+  }
+
+  /// The pocket that is open, whichever part of it.
+  var pocket: Pocket? {
+    if case .shelf(let name) = place { return .shelf(name) }
+    return project.map { Pocket(id: $0.id.uuidString, name: $0.name) }
   }
 
   var title: String {
     switch place {
-    case .all: String(localized: .chatAll)
+    case .all: String(localized: .pocketTitle)
     case .project(let id): projects.project(id)?.name ?? ""
     case .kind(_, let kind): Filed.title(kind)
     case .item(let id): item(id)?.filed?.kind.map(Filed.title) ?? ""
@@ -581,12 +597,15 @@ extension Still {
               : sharing.partner(of: project.id).map { String(localized: .tileShownTo($0)) },
           note,
         ].compactMap(\.self).joined(separator: "\n"), badge: project.day.flatMap { left($0, date) },
-        act: .go(.project(project.id)))
+        act: .go(.project(project.id)),
+        pocket: Pocket(id: project.id.uuidString, name: project.name),
+        people: sharing.faces(of: project.id))
     }
     all += sharing.fromOthers.map { one in
       Tile(
         id: one.id, look: .tint(.sage), title: one.project.name,
-        note: String(localized: .seenBy(owner(one))), act: .go(.seen(one.id)))
+        note: String(localized: .seenBy(owner(one))), act: .go(.seen(one.id)),
+        pocket: Pocket(id: one.id, name: one.project.name), people: [owner(one)])
     }
     for group in bag.groups {
       all.append(
@@ -596,7 +615,7 @@ extension Still {
             ?? (group.items.contains { $0.shops.contains { $0.center != nil } }
               ? .map : .tint(.paper)),
           title: group.name, note: String(localized: .countItems(group.items.count)),
-          act: .go(.shelf(group.name))))
+          act: .go(.shelf(group.name)), pocket: .shelf(group.name)))
     }
     for book in books.books {
       let month = books.entries(book, in: date),
@@ -612,8 +631,10 @@ extension Still {
               ? sharing.person(of: book.id).map { String(localized: .tileWith($0.name)) }
               : sharing.isFree(book.id) ? nil : sharing.said(book.id).title,
           ].compactMap(\.self).joined(separator: "\n"),
-          act: .open(.notebook(book))))
+          act: .open(.notebook(book)), pocket: Pocket(id: book.id.uuidString, name: book.name),
+          people: sharing.faces(of: book.id)))
     }
+    let hasPockets = !all.isEmpty
     let coming = now.coming(date)
     if let first = coming.first {
       all.append(
@@ -629,12 +650,14 @@ extension Still {
           title: String(localized: .tileTodos(todos.count)),
           note: todos.prefix(3).map(\.title).joined(separator: "\n"), act: .go(.todos)))
     }
-    all.append(
-      Tile(
-        id: "new", wide: all.count.isMultiple(of: 2) || projects.all.isEmpty, rows: 1,
-        title: String(localized: .tileNew), note: String(localized: .tileNewNote),
-        act: .open(.project(Project(name: "")))))
-    if all.count == 1 {
+    // With pockets, a button above them makes another.
+    if !hasPockets {
+      all.append(
+        Tile(
+          id: "new", wide: true, rows: 1, title: String(localized: .tileNew),
+          note: String(localized: .tileNewNote), act: .open(.project(Project(name: "")))))
+    }
+    if !hasPockets, all.count == 1 {
       all.append(
         Tile(
           id: "hint", wide: true, rows: 1, title: String(localized: .tileHint),

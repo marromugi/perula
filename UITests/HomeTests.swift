@@ -42,7 +42,9 @@ import XCTest
     XCTAssertTrue(any(words).waitForExistence(timeout: time), words)
   }
   private func press(_ words: String) {
-    let button = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", words)).firstMatch
+    let button = app.buttons.matching(
+      NSPredicate(format: "label CONTAINS %@ OR value CONTAINS %@", words, words)
+    ).firstMatch
     XCTAssertTrue(button.waitForExistence(timeout: 10), words)
     // A menu still opening closes when swiped.
     _ = button.wait(for: \.isHittable, toEqual: true, timeout: 5)
@@ -68,6 +70,30 @@ import XCTest
     press("春の結婚式")
     shows("川辺のホール")
     shot("ja-project")
+  }
+
+  /// A pocket keeps the colour and the sign it is given.
+  func testGivesAPocketAColorAndASign() throws {
+    try begin(kept: true)
+    app.buttons["ポケット"].firstMatch.tap()
+    shows("春の結婚式")
+    shot("ja-pockets")
+    press("春の結婚式")
+    shows("川辺のホール")
+    shot("ja-pocket")
+    app.buttons["name"].firstMatch.tap()
+    press("色とアイコンを変える")
+    press("そら")
+    press("音楽")
+    XCTAssertTrue(app.buttons["音楽"].firstMatch.isSelected)
+    shot("ja-pocket-look")
+    press("これでよい")
+    shot("ja-pocket-blue")
+    app.buttons["name"].firstMatch.tap()
+    press("色とアイコンを変える")
+    XCTAssertTrue(app.buttons["音楽"].firstMatch.waitForExistence(timeout: 10))
+    XCTAssertTrue(app.buttons["音楽"].firstMatch.isSelected)
+    XCTAssertTrue(app.buttons["そら"].firstMatch.isSelected)
   }
 
   /// Every sheet the menu opens, with nothing kept, in both languages.
