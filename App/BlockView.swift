@@ -79,7 +79,10 @@ struct BlockView<Changed: View>: View {
       }.disabled(isBusy)
     case .map(let stops, let way): StopsMap(stops: stops, way: way)
     case .screen(let design, let state):
-      ScreenView(design: design, state: state, isLive: isLast && !isBusy, say: say, hold: hold)
+      VStack(alignment: .leading, spacing: 8) {
+        ScreenView(design: design, state: state, isLive: isLast && !isBusy, say: say, hold: hold)
+        LayInPocket(design: design, state: state)
+      }
     case .changes(let changes): sheet { change(changes) }.disabled(isBusy)
     case .unknown:
       Text(.chatCannotShow).font(.footnote).foregroundStyle(.primary.opacity(0.6))

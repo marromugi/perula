@@ -201,6 +201,8 @@ struct FieldsEditor: View {
 
 struct NotebookView: View {
   let id: Notebook.ID
+  /// Says what a button of a laid screen says.
+  var say: (String) -> Void = { _ in }
   @State private var books = Notebooks.shared
   @State private var month = Date.now
   @State private var words = ""
@@ -302,6 +304,9 @@ struct NotebookView: View {
     let sums = Money.total(found.compactMap { $0.money(book) })
     Text(book.name).font(.system(size: 34, weight: .bold))
     audience(book)
+    PocketScreens(
+      pocket: Pocket(id: book.id.uuidString, name: book.name), turn: opened == nil ? 0 : 1, say: say
+    )
     if isMonthly {
       VStack(alignment: .leading, spacing: 4) {
         if asked.isEmpty {

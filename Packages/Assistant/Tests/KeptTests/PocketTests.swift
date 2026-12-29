@@ -30,6 +30,37 @@ struct PocketTests {
     #expect(file.looks["a"] == PocketLook(hue: 0, icon: .star))
   }
 
+  @Test func laysAScreenOnceAndTheNewestFirst() throws {
+    var file = PocketsFile()
+    file.lay("a", nil, in: "x")
+    file.lay("b", nil, in: "x")
+    file.lay("a", "1", in: "x")
+    #expect(file.screens["x"]?.map(\.design) == ["a", "b"])
+    #expect(file.screens["x"]?.map(\.state) == ["1", nil])
+    let last = try #require(file.screens["x"]?.last?.id)
+    file.raise(last, in: "x")
+    file.hold("2", of: last, in: "x")
+    #expect(file.screens["x"]?.map(\.design) == ["b", "a"])
+    #expect(file.screens["x"]?.first?.state == "2")
+    let read = try JSONDecoder().decode(PocketsFile.self, from: JSONEncoder().encode(file))
+    #expect(read == file)
+  }
+  @Test func leavesNothingOfAScreenTakenOffOrAPocketThatIsGone() throws {
+    var file = PocketsFile(looks: ["y": .usual("本")])
+    file.lay("a", nil, in: "x")
+    file.lay("a", nil, in: "y")
+    file.takeOff(try #require(file.screens["x"]?.first?.id), in: "x")
+    file.forget("y")
+    #expect(file == PocketsFile())
+  }
+  @Test func bringsItsScreensUnderTheNewName() {
+    var file = PocketsFile()
+    file.lay("a", nil, in: "shelf:本")
+    file.follow("shelf:本", to: "shelf:小説")
+    #expect(file.screens["shelf:小説"]?.map(\.design) == ["a"])
+    #expect(file.screens["shelf:本"] == nil)
+  }
+
   @Test func fillsEveryRowButTheLast() {
     let rows = PocketRows.widths(
       [(100, 1), (100, 3), (150, 1), (500, 1), (90, 1)], in: 300, gap: 10)

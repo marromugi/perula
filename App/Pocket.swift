@@ -22,6 +22,28 @@ import SwiftUI
   func look(_ pocket: Pocket) -> PocketLook { kept.look(pocket.id, named: pocket.name) }
   func set(_ look: PocketLook, for pocket: Pocket) { kept.looks[pocket.id] = look; store() }
   func follow(_ old: String, to new: String) { kept.follow(old, to: new); store() }
+  func forget(_ id: String) { kept.forget(id); store() }
+
+  func screens(_ pocket: Pocket) -> [PocketScreen] { kept.screens[pocket.id] ?? [] }
+  func lay(_ design: String, _ state: String?, in pocket: Pocket) {
+    kept.lay(design, state, in: pocket.id); store()
+  }
+  func hold(_ state: String, of screen: PocketScreen, in pocket: Pocket) {
+    kept.hold(state, of: screen.id, in: pocket.id); store()
+  }
+  func raise(_ screen: PocketScreen, in pocket: Pocket) {
+    kept.raise(screen.id, in: pocket.id); store()
+  }
+  func takeOff(_ screen: PocketScreen, in pocket: Pocket) {
+    kept.takeOff(screen.id, in: pocket.id); store()
+  }
+
+  /// Every pocket of the person's own.
+  var all: [Pocket] {
+    Projects.shared.all.map { Pocket(id: $0.id.uuidString, name: $0.name) }
+      + Bag.shared.groups.map { .shelf($0.name) }
+      + Notebooks.shared.books.map { Pocket(id: $0.id.uuidString, name: $0.name) }
+  }
 }
 
 /// What things are kept in: a project, a group, or a notebook.
@@ -172,6 +194,77 @@ private struct Initial: View {
     Text(name.prefix(1)).font(.caption2.weight(.bold)).foregroundStyle(.white)
       .frame(minWidth: 24, minHeight: 24)
       .background(Person.hues[sum][1], in: .circle)
+  }
+}
+
+/// The screens laid in a pocket, drawn again whenever what they are drawn from may have changed.
+struct PocketScreens: View {
+  let pocket: Pocket
+  /// Changes when something was changed over it.
+  var turn = 0
+  let say: (String) -> Void
+  @State private var pockets = Pockets.shared
+  var body: some View {
+    let screens = pockets.screens(pocket)
+    ForEach(screens) { screen in
+      VStack(alignment: .leading, spacing: 0) {
+        ScreenView(
+          design: screen.design, state: screen.state, isLive: true, moment: moment, say: say
+        ) { pockets.hold($0, of: screen, in: pocket) }
+        HStack {
+          Spacer()
+          Menu(.screenChange, systemImage: "ellipsis") {
+            if screen.id != screens.first?.id {
+              Button(.screenUp, systemImage: "arrow.up") {
+                withAnimation(.smooth) { pockets.raise(screen, in: pocket) }
+              }
+            }
+            Button(.screenTakeOff, systemImage: "minus.circle", role: .destructive) {
+              withAnimation(.smooth) { pockets.takeOff(screen, in: pocket) }
+            }
+          }.labelStyle(.iconOnly).foregroundStyle(.secondary).frame(width: 44, height: 44)
+        }
+      }
+    }
+  }
+  private var moment: Int {
+    var all = Hasher()
+    all.combine(turn)
+    all.combine(Bag.shared.items.count)
+    all.combine(Notebooks.shared.all.entries.count)
+    for arrival in Now.shared.arrivals {
+      all.combine(arrival.id)
+      all.combine(arrival.answer)
+    }
+    return all.finalize()
+  }
+}
+
+/// Lays a screen from a talk in a pocket, where it goes on being drawn.
+struct LayInPocket: View {
+  let design: String, state: String?
+  @State private var pockets = Pockets.shared
+  var body: some View {
+    let all = pockets.all
+    let there = all.filter { pocket in
+      pockets.screens(pocket).contains { $0.design == design }
+    }
+    if !all.isEmpty {
+      Menu {
+        ForEach(all) { pocket in
+          Button(pocket.name, systemImage: pockets.look(pocket).icon.symbol) {
+            withAnimation(.smooth) { pockets.lay(design, state, in: pocket) }
+          }
+        }
+      } label: {
+        Label(
+          there.isEmpty
+            ? String(localized: .screenLay)
+            : String(localized: .screenLaid(there.map(\.name).formatted(.list(type: .and)))),
+          systemImage: there.isEmpty ? "square.grid.2x2" : "checkmark"
+        ).font(.footnote.weight(.semibold)).frame(minHeight: 44).contentShape(.rect)
+      }
+    }
   }
 }
 

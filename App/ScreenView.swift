@@ -7,6 +7,8 @@ struct ScreenView: View {
   let state: String?
   /// Whether anything can still be pressed.
   let isLive: Bool
+  /// Changes when what it is drawn from may have.
+  var moment = 0
   let say: (String) -> Void
   let hold: (String) -> Void
   @State private var world: Composed?
@@ -26,6 +28,7 @@ struct ScreenView: View {
     .onAppear { if world == nil { draw() } }
     // An answer may have changed what it is drawn from.
     .onChange(of: isLive) { draw() }
+    .onChange(of: moment) { draw() }
     .onChange(of: world?.pressed) {
       if let world, world.pressed > 0, let left = world.told("left") { hold(left) }
     }
