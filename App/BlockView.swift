@@ -314,6 +314,8 @@ struct ChangesView: View {
   let decide: (Bool) -> Void
   let undo: () -> Void
 
+  private var isRemoval: Bool { changes.rows.allSatisfy { $0.what == Block.Changes.removed } }
+
   var body: some View {
     VStack(alignment: .leading, spacing: 12) {
       ForEach(changes.rows) { row in
@@ -330,8 +332,10 @@ struct ChangesView: View {
       if let said { Text(said).font(.footnote).foregroundStyle(.primary.opacity(0.66)) }
       if changes.state == .asked, let offer {
         Flow(gap: 8) {
-          Button(.changeDo) { decide(true) }.buttonStyle(Choice(isFilled: true))
-            .accessibilityIdentifier("change")
+          Button(isRemoval ? .changeRemove : .changeDo) { decide(true) }.buttonStyle(
+            Choice(isFilled: true)
+          )
+          .accessibilityIdentifier("change")
           Button(.actionCancel) { decide(false) }.buttonStyle(Choice())
         }.disabled(offer.isTaken).opacity(offer.isTaken ? 0.6 : 1)
       } else if changes.state == .done, offer?.giveBack != nil {
@@ -399,7 +403,7 @@ struct ChangesView: View {
   private var said: String? {
     switch changes.state {
     case .asked: changes.seers.map { String(localized: .changeSeen($0)) }
-    case .done: String(localized: .changeDone)
+    case .done: String(localized: isRemoval ? .changeRemoved : .changeDone)
     case .undone: String(localized: .undoDone)
     case .dropped: String(localized: .changeDropped)
     case .failed: String(localized: .chatCalendarFailedNote)

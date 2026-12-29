@@ -1457,6 +1457,13 @@
         "ja" : { "stringUnit" : { "state" : "translated", "value" : "プロジェクト" } }
       }
     },
+    "change.remove" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Remove" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "消す" } }
+      }
+    },
     "change.removePlan" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1483,6 +1490,13 @@
       "localizations" : {
         "en" : { "stringUnit" : { "state" : "translated", "value" : "Removed from to-dos" } },
         "ja" : { "stringUnit" : { "state" : "translated", "value" : "やることから消した" } }
+      }
+    },
+    "change.removed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Removed" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "消したよ" } }
       }
     },
     "change.seen" : {
