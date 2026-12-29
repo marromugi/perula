@@ -20,6 +20,7 @@ import XCTest
       "-AppleLanguages", "(\(language))", "-AppleLocale", language == "ja" ? "ja_JP" : "en_US",
       "-maySend-words", "<true/>", "-maySend-collected-looked-up", "<true/>",
       "-maySend-records", "<true/>", "-maySend-todos", "<true/>",
+      "-maySend-plans-in-talk", "<false/>",
       "-maySend-receipts", "<true/>", "-maySend-pictures", "<false/>",
     ]
   }
@@ -71,12 +72,14 @@ import XCTest
 
   /// Every sheet the menu opens, with nothing kept, in both languages.
   func testOpensEverySheet() throws {
+    // The names of the calendars are in the language of whoever made them.
+    app.resetAuthorizationStatus(for: .calendar)
     for (language, menu, sheets, closing) in [
       (
         "ja", "メニュー",
         [
           ("つながっている人", "まだ、だれともつながっていません"), ("行った所", "行った所"), ("家や会社の場所", "場所"),
-          ("話し方", "ていねい"), ("Claude に送るもの", "集めたもの"),
+          ("話し方", "ていねい"), ("カレンダー", "カレンダー"), ("Claude に送るもの", "集めたもの"),
         ], ["もどる", "閉じる"]
       ),
       (
@@ -84,7 +87,7 @@ import XCTest
         [
           ("Connected people", "not connected with anyone"),
           ("Where you've been", "Where you've been"),
-          ("Home, work", "Place"), ("Voice", "Polite"),
+          ("Home, work", "Place"), ("Voice", "Polite"), ("Calendars", "Calendars"),
           ("What goes to Claude", "What you've gathered"),
         ], ["Back", "Close"]
       ),
@@ -225,6 +228,43 @@ import XCTest
       card.tap()
       shows("庭がある")
       shot("\(language)-opened")
+      app.terminate()
+    }
+  }
+
+  /// Places come up on a map in the talk, and with a way to go, the way there can be opened.
+  func testShowsPlacesOnAMap() throws {
+    for (language, navigate, maps) in [
+      ("ja", "道案内を始める", "地図で開く"), ("en", "Start directions", "Open in Maps"),
+    ] {
+      speak(language)
+      let look: @Sendable (Data) -> [String] = { _ in
+        Self.step(calls: [
+          ("run", ["code": "return perula.find({kind: '店'}).map((c) => c.id).join(' ')"])
+        ])
+      }
+      let show = { @Sendable (body: Data, more: [String: String]) in
+        let ids = Self.output(body).trimmingCharacters(in: ["\""]).split(separator: " ").map(
+          String.init)
+        let at = ids.indices.map { $0 == 0 ? "10:00" : "" }
+        let map = (["type": "map", "ids": ids, "at": at] as [String: Any]).merging(more) { $1 }
+        return Self.step(calls: [("show", ["blocks": [map]])])
+      }
+      server.give(
+        "/v1/turns",
+        steps: [look, { show($0, ["by": "walk"]) }, look, { show($0, [:]) }])
+      try begin(kept: true)
+      for (said, button) in [("1", navigate), ("2", maps)] {
+        say(said)
+        let open = app.buttons.matching(identifier: "maps").matching(
+          NSPredicate(format: "label == %@", button)
+        ).firstMatch
+        XCTAssertTrue(open.waitForExistence(timeout: 20), button)
+        // Its tiles and the road come from the network, which a test does not wait on.
+        sleep(5)
+        shot("\(language)-map-\(said)")
+      }
+      XCTAssertTrue(any("川辺のホール").exists)
       app.terminate()
     }
   }

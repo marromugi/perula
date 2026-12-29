@@ -1,3 +1,4 @@
+import Assistant
 import Foundation
 
 /// One day, written up to be read like a short article.
@@ -10,13 +11,16 @@ public struct DayPage: Codable, Identifiable, Equatable {
     public init(_ kind: Kind, _ id: UUID) { (self.kind, self.id) = (kind, id) }
   }
   public struct Part: Codable, Equatable {
-    public var heading: String
+    /// None where the title says it.
+    public var heading: String?
     public var words: String
-    /// Stands in the words, and matters most there.
-    public var strong: String?
     public var of: [Subject]
-    public init(heading: String, words: String, strong: String? = nil, of: [Subject]) {
-      (self.heading, self.words, self.strong, self.of) = (heading, words, strong, of)
+    /// Where it was found, on a day nothing came about.
+    public var sources: [FoundPiece.Source]?
+    public init(
+      heading: String?, words: String, of: [Subject] = [], sources: [FoundPiece.Source]? = nil
+    ) {
+      (self.heading, self.words, self.of, self.sources) = (heading, words, of, sources)
     }
   }
   /// What no part tells of, by its name.
@@ -29,18 +33,29 @@ public struct DayPage: Codable, Identifiable, Equatable {
   /// Like 2026-12-24.
   public var day: String
   public var title: String
-  public var lead: String?
   public var parts: [Part]
   public var rest: [Rest]
   public var isRead: Bool
   public var id: String { day }
 
   public init(
-    day: String, title: String, lead: String? = nil, parts: [Part], rest: [Rest] = [],
-    isRead: Bool = false
+    day: String, title: String, parts: [Part], rest: [Rest] = [], isRead: Bool = false
   ) {
-    (self.day, self.title, self.lead) = (day, title, lead)
+    (self.day, self.title) = (day, title)
     (self.parts, self.rest, self.isRead) = (parts, rest, isRead)
+  }
+  public init(day: String, _ found: FoundPiece) {
+    self.init(
+      day: day, title: found.title,
+      parts: found.parts.map { .init(heading: $0.heading, words: $0.words, sources: $0.sources) })
+  }
+
+  /// It tells of what was found, since nothing came about.
+  public var isQuiet: Bool { parts.contains { $0.sources != nil } }
+  /// How long it takes to read, at 500 letters a minute.
+  public var minutes: Int {
+    let letters = parts.reduce(title.count) { $0 + ($1.heading?.count ?? 0) + $1.words.count }
+    return max(1, (letters + 499) / 500)
   }
 }
 
@@ -53,6 +68,8 @@ public struct DaysFile: Codable, Equatable {
   public mutating func put(_ page: DayPage) {
     pages = (pages.filter { $0.day != page.day } + [page]).sorted { $0.day > $1.day }
   }
+  /// Those of the last quiet days, the newest first.
+  public var foundTitles: [String] { pages.filter(\.isQuiet).prefix(14).map(\.title) }
   public mutating func read(_ day: String) {
     for index in pages.indices where pages[index].day == day { pages[index].isRead = true }
   }

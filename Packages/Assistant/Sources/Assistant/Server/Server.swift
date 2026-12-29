@@ -117,6 +117,17 @@ struct Server {
     }
   }
 
+  func writeQuietDay(_ input: Components.Schemas.QuietDayInput) async throws
+    -> Components.Schemas.FoundArticle
+  {
+    switch try await client.writeQuietDay(body: .json(input)) {
+    case .ok(let ok): return try ok.body.json
+    case .unauthorized: throw Refusal.signedOut
+    case .tooManyRequests: throw Refusal.dailyLimit
+    case .badRequest, .contentTooLarge, .internalServerError, .undocumented: throw Refusal.failed
+    }
+  }
+
   func makeTool(_ input: Components.Schemas.ToolInput) async throws -> Components.Schemas.Tool {
     switch try await client.makeTool(body: .json(input)) {
     case .ok(let ok): return try ok.body.json

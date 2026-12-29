@@ -48,6 +48,11 @@ package protocol APIProtocol: Sendable {
     /// - Remark: HTTP `POST /v1/days`.
     /// - Remark: Generated from `#/paths//v1/days/post(writeDay)`.
     func writeDay(_ input: Operations.WriteDay.Input) async throws -> Operations.WriteDay.Output
+    /// Finds something on the web to read on a day nothing came about, and says where it is from. It counts as one of the day's messages, and nothing of it is kept.
+    ///
+    /// - Remark: HTTP `POST /v1/days/quiet`.
+    /// - Remark: Generated from `#/paths//v1/days/quiet/post(writeQuietDay)`.
+    func writeQuietDay(_ input: Operations.WriteQuietDay.Input) async throws -> Operations.WriteQuietDay.Output
     /// Answers what the person said about what they are looking at, in words with pieces of UI among them. It counts as one of the day's messages, and nothing of it is kept.
     ///
     /// - Remark: HTTP `POST /v1/talks`.
@@ -227,6 +232,19 @@ extension APIProtocol {
         body: Operations.WriteDay.Input.Body
     ) async throws -> Operations.WriteDay.Output {
         try await writeDay(Operations.WriteDay.Input(
+            headers: headers,
+            body: body
+        ))
+    }
+    /// Finds something on the web to read on a day nothing came about, and says where it is from. It counts as one of the day's messages, and nothing of it is kept.
+    ///
+    /// - Remark: HTTP `POST /v1/days/quiet`.
+    /// - Remark: Generated from `#/paths//v1/days/quiet/post(writeQuietDay)`.
+    package func writeQuietDay(
+        headers: Operations.WriteQuietDay.Input.Headers = .init(),
+        body: Operations.WriteQuietDay.Input.Body
+    ) async throws -> Operations.WriteQuietDay.Output {
+        try await writeQuietDay(Operations.WriteQuietDay.Input(
             headers: headers,
             body: body
         ))

@@ -1542,23 +1542,17 @@
           "title": {
             "type": "string"
           },
-          "lead": {
-            "type": "string"
-          },
           "parts": {
             "type": "array",
             "items": {
               "type": "object",
               "properties": {
                 "heading": {
-                  "type": "string"
+                  "type": "string",
+                  "description": "None where the title says it"
                 },
                 "words": {
                   "type": "string"
-                },
-                "strong": {
-                  "type": "string",
-                  "description": "Stands in the words as it is, and is what matters most there"
                 },
                 "of": {
                   "type": "array",
@@ -1569,7 +1563,6 @@
                 }
               },
               "required": [
-                "heading",
                 "words",
                 "of"
               ]
@@ -1705,6 +1698,108 @@
           "facts"
         ],
         "description": "One thing that came about in perula that day"
+      },
+      "FoundArticle": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "parts": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "heading": {
+                  "type": "string"
+                },
+                "words": {
+                  "type": "string"
+                },
+                "sources": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "title": {
+                        "type": "string"
+                      },
+                      "url": {
+                        "type": "string",
+                        "format": "uri"
+                      }
+                    },
+                    "required": [
+                      "title",
+                      "url"
+                    ]
+                  },
+                  "minItems": 1
+                }
+              },
+              "required": [
+                "words",
+                "sources"
+              ]
+            },
+            "minItems": 1
+          }
+        },
+        "required": [
+          "title",
+          "parts"
+        ],
+        "description": "Something found on the web, and where"
+      },
+      "QuietDayInput": {
+        "type": "object",
+        "properties": {
+          "timeZone": {
+            "type": "string",
+            "maxLength": 100,
+            "example": "Asia/Tokyo"
+          },
+          "language": {
+            "type": "string",
+            "enum": [
+              "en",
+              "ja"
+            ],
+            "description": "What the summary is written in"
+          },
+          "date": {
+            "type": "string",
+            "format": "date",
+            "description": "The day nothing came about on"
+          },
+          "likes": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 40
+            },
+            "maxItems": 5,
+            "description": "Fields the person seems to like, such as cafes. Never what they kept"
+          },
+          "titles": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            },
+            "maxItems": 14,
+            "description": "Of the last ones, so that none is written twice"
+          }
+        },
+        "required": [
+          "timeZone",
+          "language",
+          "date",
+          "likes",
+          "titles"
+        ]
       },
       "Told": {
         "oneOf": [
@@ -3255,6 +3350,89 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/DayArticle"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request does not match this document",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sign in again",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The request is over 1 MiB",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Today's messages are used up",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The server failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/days/quiet": {
+      "post": {
+        "operationId": "writeQuietDay",
+        "description": "Finds something on the web to read on a day nothing came about, and says where it is from. It counts as one of the day's messages, and nothing of it is kept.",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/QuietDayInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The article",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FoundArticle"
                 }
               }
             }

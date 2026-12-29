@@ -8,7 +8,7 @@ import Together
 /// Almost nothing, until there is one thing worth saying. What has been put away comes up from below.
 struct StillView<Conversation: View>: View {
   private enum Tool: String, Identifiable {
-    case sending, places, stays, conversation, people, speaking; var id: Self { self }
+    case sending, calendars, places, stays, conversation, people, speaking; var id: Self { self }
   }
   @ViewBuilder let conversation: () -> Conversation
   @State private var still = Still()
@@ -222,6 +222,7 @@ struct StillView<Conversation: View>: View {
         Group {
           switch tool {
           case .sending: SendingView()
+          case .calendars: CalendarsView()
           case .places: PlacesView(watch: .shared)
           case .stays: StaysView(log: .shared, watch: .shared)
           case .conversation: conversation()
@@ -242,6 +243,7 @@ struct StillView<Conversation: View>: View {
               nil, nil, nil, nil
             )
             still.handing.trouble = nil
+            Calendars.shared.trouble = nil
             still.sharing.trouble = nil
           }
         }
@@ -278,7 +280,7 @@ struct StillView<Conversation: View>: View {
   }
   private var trouble: String? {
     still.bag.trouble ?? still.now.trouble ?? still.projects.trouble ?? still.books.trouble
-      ?? still.handing.trouble
+      ?? Calendars.shared.trouble ?? still.handing.trouble
       ?? still.sharing.trouble
   }
 
@@ -381,6 +383,7 @@ struct StillView<Conversation: View>: View {
           }
           Button(.menuPlaces, systemImage: "map") { tool = .places }
           Button(.voiceTitle, systemImage: "quote.bubble") { tool = .speaking }
+          Button(.calendarsTitle, systemImage: "calendar") { tool = .calendars }
           Button(.sendingTitle, systemImage: "paperplane") { tool = .sending }
           Button(.menuConversation, systemImage: "bubble.left.and.bubble.right") {
             tool = .conversation

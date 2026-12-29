@@ -6,21 +6,15 @@ import { ask, Unfinished } from "../reader";
 import { numbersIn } from "../talk/numbers";
 import { instructionsFor } from "./instructions";
 
-/** Twice, Claude wrote nothing that tells of the day. */
-class NotWritten extends Error {
+/** Claude wrote nothing that can be shown. */
+export class NotWritten extends Error {
   override name = "NotWritten";
 }
 
 const Draft = z.object({
   title: z.string(),
-  lead: z.string().nullable(),
   parts: z.array(
-    z.object({
-      heading: z.string(),
-      words: z.string(),
-      strong: z.string().nullable(),
-      of: z.array(z.string()),
-    }),
+    z.object({ heading: z.string().nullable(), words: z.string(), of: z.array(z.string()) }),
   ),
 });
 type Draft = z.infer<typeof Draft>;
@@ -85,11 +79,11 @@ function madeUp(input: DayInput): (words: string) => string[] {
     });
 }
 
-function faultsIn({ title, lead, parts }: Draft, input: DayInput): string[] {
+function faultsIn({ title, parts }: Draft, input: DayInput): string[] {
   const ids = new Set(input.happened.map(({ id }) => id));
   const used = parts.flatMap(({ of }) => of);
   const made = madeUp(input);
-  const all = [title, lead ?? "", ...parts.flatMap(({ heading, words }) => [heading, words])];
+  const all = [title, ...parts.flatMap(({ heading, words }) => [heading ?? "", words])];
   return [
     ...used.filter((id) => !ids.has(id)).map((id) => `There is no ${id}`),
     ...[...ids].filter((id) => !used.includes(id)).map((id) => `No part tells of ${id}`),
@@ -101,29 +95,25 @@ function faultsIn({ title, lead, parts }: Draft, input: DayInput): string[] {
     ),
     ...(title.trim() === "" ? ["The title is empty"] : []),
     ...parts
-      .filter(({ heading, words }) => heading.trim() === "" || words.trim() === "")
+      .filter(({ heading, words }, index) => (index > 0 && !heading?.trim()) || words.trim() === "")
       .map(({ of }) => `The part about ${of.join(", ")} has no heading or no words`),
   ];
 }
 
 /** Only what holds. What no part is left to tell of is named, so that the person misses nothing. */
-function settled({ title, lead, parts }: Draft, input: DayInput): DayArticle {
+function settled({ title, parts }: Draft, input: DayInput): DayArticle {
   const left = new Set(input.happened.map(({ id }) => id));
   const made = madeUp(input);
   const holds = (words: string) => words.trim() !== "" && made(words).length === 0;
-  const kept = parts.flatMap(({ heading, words, strong, of }) => {
-    if (!holds(heading) || !holds(words)) return [];
+  const kept = parts.flatMap(({ heading, words, of }, index) => {
+    if (!holds(words) || (index > 0 && !holds(heading ?? ""))) return [];
     const own = of.filter((id) => left.delete(id));
     if (own.length === 0) return [];
-    const isThere = strong !== null && strong.trim() !== "" && words.includes(strong);
-    return [{ heading, words, ...(isThere && { strong }), of: own }];
+    return [{ ...(heading !== null && holds(heading) && { heading }), words, of: own }];
   });
   const [first] = kept;
   if (!first) throw new NotWritten("Nothing told of the day");
-  return {
-    title: holds(title) ? title : first.heading,
-    ...(lead !== null && holds(lead) && { lead }),
-    parts: kept,
-    rest: [...left],
-  };
+  const named = [title, ...kept.map(({ heading }) => heading ?? "")].find(holds);
+  if (named === undefined) throw new NotWritten("Nothing names the day");
+  return { title: named, parts: kept, rest: [...left] };
 }

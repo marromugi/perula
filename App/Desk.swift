@@ -41,12 +41,19 @@ final class Desk: CardWork {
   init(
     _ permits: Permits, does: @escaping (Chat.Doing) -> Void, show: @escaping ([Block]) -> Void
   ) {
+    let now = Now.shared
+    now.follow()
+    let arrivals = now.arrivals.filter { !now.gone.contains($0.id) }
+    let known = permits.may(.todos) == true ? Set(arrivals.compactMap(\.event)) : []
+    let calendar =
+      permits.may(.plans) == true ? Calendars.shared.plansToTell(.now, without: known) : []
     // The places are not told of, so they are not read either.
     let carried = Carried(
-      Bag.shared.items, Projects.shared.stored, Notebooks.shared.all, Now.shared.arrivals, [],
+      Bag.shared.items, Projects.shared.stored, Notebooks.shared.all, arrivals, [],
       me: "me")
     Memories.shared.load()
-    let telling = Telling(carried, Memories.shared.kept.memories, permits: permits)
+    let telling = Telling(
+      carried, Memories.shared.kept.memories, calendar: calendar, permits: permits)
     doings = Doings(Memories.shared.kept)
     (self.telling, self.does, self.show) = (telling, does, show)
     let spots = telling.spots

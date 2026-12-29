@@ -36,6 +36,8 @@ struct Picture: Equatable {
   struct Change: Equatable { let before: Arrival, words: String }
   private(set) var last: Change?
   private(set) var isRefused = false
+  /// Those whose plan was deleted in the calendar app. They keep quiet, and speak again if the plan comes back.
+  private(set) var gone: Set<UUID> = []
   private var untied = Set(UserDefaults.standard.stringArray(forKey: "untied") ?? [])
   /// What could not be done, for the person to read.
   var trouble: String?
@@ -66,7 +68,9 @@ struct Picture: Equatable {
   }
 
   func waiting(_ now: Date) -> [Arrival] {
-    let all = arrivals.filter { $0.isWaiting(now) }.sorted { ($0.at ?? now) > ($1.at ?? now) }
+    let all = arrivals.filter { $0.isWaiting(now) && !gone.contains($0.id) }.sorted {
+      ($0.at ?? now) > ($1.at ?? now)
+    }
     return all.filter { $0.id == chosen } + all.filter { $0.id != chosen }
   }
 
@@ -129,14 +133,26 @@ struct Picture: Equatable {
     follow()
     isRefused = await center.notificationSettings().authorizationStatus == .denied
     let set = Set(await center.pendingNotificationRequests().map(\.identifier))
-    for arrival in arrivals where arrival.answer == nil && !set.contains(arrival.id.uuidString) {
+    for arrival in arrivals
+    where arrival.answer == nil && !set.contains(arrival.id.uuidString)
+      && !gone.contains(arrival.id)
+    {
       if let at = arrival.at, at > .now.addingTimeInterval(2) { await notify(arrival, at: at) }
     }
   }
 
-  /// A plan moved in the calendar app takes its notice along. One that can't be found keeps its notice, as a sync can change its identifier.
+  /// A plan moved in the calendar app takes its notice along, and one deleted there takes it away.
   func follow() {
-    guard EKEventStore.authorizationStatus(for: .event) == .fullAccess else { return }
+    guard Calendars.shared.isOpen else { gone = []; return }
+    gone = arrivals.deletedPlans {
+      events.event(withIdentifier: $0) != nil
+    } between: { from, to in
+      events.events(matching: events.predicateForEvents(withStart: from, end: to, calendars: nil))
+        .map { ($0.eventIdentifier ?? "", $0.title ?? "") }
+    }
+    let quiet = gone.map(\.uuidString)
+    center.removePendingNotificationRequests(withIdentifiers: quiet)
+    center.removeDeliveredNotifications(withIdentifiers: quiet)
     for index in arrivals.indices where arrivals[index].answer == nil {
       let arrival = arrivals[index]
       guard let id = arrival.event, let starts = arrival.starts, let at = arrival.at,
@@ -264,14 +280,13 @@ struct Picture: Equatable {
   }
   /// The days ahead on the phone's calendar, the next first.
   func coming(_ now: Date, days: Int = 7) -> [(title: String, at: Date, place: String?)] {
-    guard EKEventStore.authorizationStatus(for: .event) == .fullAccess,
+    guard Calendars.shared.isOpen,
       let end = Calendar.current.date(byAdding: .day, value: days, to: now)
     else { return [] }
-    return events.events(
-      matching: events.predicateForEvents(withStart: now, end: end, calendars: nil)
-    ).filter { !$0.isAllDay && $0.startDate > now }.sorted { $0.startDate < $1.startDate }.map {
-      ($0.title ?? "", $0.startDate, $0.location)
-    }
+    return Calendars.shared.events(in: events, from: now, to: end)
+      .filter { !$0.isAllDay && $0.startDate > now }.sorted { $0.startDate < $1.startDate }.map {
+        ($0.title ?? "", $0.startDate, $0.location)
+      }
   }
 
   /// Whether it is gone.
@@ -297,7 +312,7 @@ struct Picture: Equatable {
     guard await mayPlan() else { return nil }
     return write(plan, was: old)
   }
-  func mayPlan() async -> Bool { (try? await events.requestFullAccessToEvents()) == true }
+  func mayPlan() async -> Bool { await Calendars.shared.ask(with: events) }
   /// Writes only what is not as it was, so that what the person changed in the calendar app stays.
   /// On the way back it also leaves what is no longer as it was written, and one that is gone stays gone.
   func write(_ plan: Arrival, was old: Arrival?, isBack: Bool = false) -> String? {
@@ -322,7 +337,7 @@ struct Picture: Equatable {
         event.location = place(plan.kept)
       }
     }
-    if event.calendar == nil { event.calendar = events.defaultCalendarForNewEvents }
+    if event.calendar == nil { event.calendar = Calendars.shared.taking(in: events) }
     do { try events.save(event, span: .thisEvent); return event.eventIdentifier } catch {
       // Else it would be read again as if it had been saved.
       event.reset()
@@ -368,25 +383,21 @@ struct Picture: Equatable {
 
   /// The rest of today on the phone's calendar, apart from what is already listed.
   func today(_ now: Date) -> [(title: String, at: Date, place: String?)] {
-    guard EKEventStore.authorizationStatus(for: .event) == .fullAccess,
+    guard Calendars.shared.isOpen,
       let end = Calendar.current.date(
         byAdding: .day, value: 1, to: Calendar.current.startOfDay(for: now))
     else { return [] }
     let known = Set(arrivals.filter { $0.answer == nil }.compactMap(\.event))
-    return events.events(
-      matching: events.predicateForEvents(withStart: now, end: end, calendars: nil)
-    )
-    .filter { !$0.isAllDay && $0.startDate > now && !known.contains($0.eventIdentifier ?? "") }.map
-    { ($0.title ?? "", $0.startDate, $0.location) }
+    return Calendars.shared.events(in: events, from: now, to: end)
+      .filter { !$0.isAllDay && $0.startDate > now && !known.contains($0.eventIdentifier ?? "") }
+      .map { ($0.title ?? "", $0.startDate, $0.location) }
   }
 
   /// What the calendar had at a moment.
   func plan(at date: Date) -> String? {
-    guard EKEventStore.authorizationStatus(for: .event) == .fullAccess else { return nil }
-    return events.events(
-      matching: events.predicateForEvents(
-        withStart: date.addingTimeInterval(-1800), end: date.addingTimeInterval(1800),
-        calendars: nil)
+    guard Calendars.shared.isOpen else { return nil }
+    return Calendars.shared.events(
+      in: events, from: date.addingTimeInterval(-1800), to: date.addingTimeInterval(1800)
     ).first { !$0.isAllDay }?.title
   }
 

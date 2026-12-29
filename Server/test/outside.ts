@@ -123,6 +123,22 @@ async function claude(body: string, key: string | null): Promise<Response> {
     );
   }
   const day = wordsOf(messages[0]?.content ?? "");
+  if (day.startsWith("A quiet day: ")) {
+    const { answers = [] } = articles.find(({ mark }) => day.includes(mark)) ?? {};
+    const { content, stop } = z
+      .object({ content: z.array(z.unknown()), stop: z.string() })
+      .parse(answers[messages.length - 1]);
+    return Response.json({
+      id: "msg_test",
+      type: "message",
+      role: "assistant",
+      model,
+      content,
+      stop_reason: stop,
+      stop_sequence: null,
+      usage: { input_tokens: 10, output_tokens: 5, server_tool_use: { web_search_requests: 2 } },
+    });
+  }
   if (day.startsWith("The day: ")) {
     const { answers = [] } = articles.find(({ mark }) => day.includes(mark)) ?? {};
     const answer = answers[messages.length > 1 ? 1 : 0] ?? answers[0];

@@ -759,6 +759,60 @@ describe("showing", () => {
     });
   });
 
+  describe("on a map", () => {
+    const placed = (...blocks: unknown[]) =>
+      openWith(
+        {
+          cards: [
+            ...WORLD.cards,
+            {
+              id: "DINNER",
+              kind: "予定",
+              name: "夕飯",
+              fields: { 始まる時: "2027-01-16T18:30", について: { カード: "SOBA" } },
+            },
+          ],
+        },
+        (one, other) => (one === other && ["SOBA", "SHOW"].includes(one) ? 0 : undefined),
+      ).show({ blocks });
+    it("puts the cards in the order given, and a plan where what it is about is", () => {
+      expect(
+        placed({ type: "map", ids: ["c5", "c11"], by: "walk" }, { type: "map", ids: ["c4"] }),
+      ).toEqual({
+        blocks: [
+          {
+            type: "map",
+            stops: [
+              { id: "SHOW", name: "ガラス展" },
+              { id: "SOBA", name: "そば処いろは", at: "18:30" },
+            ],
+            by: "walk",
+          },
+          { type: "map", stops: [{ id: "SOBA", name: "そば処いろは" }] },
+        ],
+      });
+    });
+    it("says when, and leaves out what is not known", () => {
+      const at = (...times: string[]) =>
+        placed({ type: "map", ids: ["c5", "c11"], at: times }) as unknown as {
+          blocks: { stops: { at?: string }[] }[];
+        };
+      expect(at("9:05", "").blocks[0]?.stops.map((stop) => stop.at)).toEqual(["9:05", "18:30"]);
+      expect(at("", "19:00").blocks[0]?.stops.map((stop) => stop.at)).toEqual([undefined, "19:00"]);
+    });
+    it.each([
+      ["a time of no day", { ids: ["c4"], at: ["25:00"] }, "形が違います"],
+      ["fewer times than places", { ids: ["c4", "c5"], at: ["9:00"] }, "同じ数"],
+      ["a card without a place", { ids: ["c4", "c6"] }, "c6 は場所の分からない"],
+      ["a card that isn't there", { ids: ["c99"] }, "c99"],
+      ["no cards", { ids: [] }, "形が違います"],
+      ["eleven", { ids: Array.from({ length: 11 }, () => "c4") }, "形が違います"],
+      ["a way it does not know", { ids: ["c4"], by: "boat" }, "形が違います"],
+    ])("says why it can't show %s", (_, map, why) => {
+      expect(placed({ type: "map", ...map })).toEqual({ failed: expect.stringContaining(why) });
+    });
+  });
+
   it.each([undefined, null, {}, { blocks: "x" }, { blocks: [null] }])("survives %j", (input) => {
     expect(open(WORLD).show(input)).toEqual({ failed: expect.any(String) });
   });
@@ -917,4 +971,34 @@ describe("arranging plans and things to do", () => {
     expect([failed, changes]).toEqual([true, []]);
     expect(output).toContain(why);
   });
+});
+
+describe("a plan of the calendar outside the app", () => {
+  const CALENDAR: Given = {
+    cards: [
+      {
+        id: "calendar a",
+        kind: "カレンダーの予定",
+        name: "歯医者",
+        fields: { 始まる時: "2027-01-16T15:00", 終わる時: "2027-01-16T15:30" },
+      },
+    ],
+  };
+  it("is found, and is in the way of a new plan", async () => {
+    const desk = open(CALENDAR);
+    expect(
+      await run(`return perula.find({始まる時: "2027-01-16"}).map((c) => c.name)`, desk),
+    ).toEqual(["歯医者"]);
+    const add = `perula.add({kind: "予定", name: "ご飯", at: "2027-01-16T15:30"})`;
+    expect(await desk.run(add)).toMatchObject({
+      failed: true,
+      output: expect.stringContaining("歯医者"),
+    });
+  });
+  it.each([`perula.change("c1", {name: "x"})`, `perula.remove("c1")`])(
+    "can't be touched by %s",
+    async (code) => {
+      expect(await open(CALENDAR).run(code)).toMatchObject({ failed: true, changes: [] });
+    },
+  );
 });

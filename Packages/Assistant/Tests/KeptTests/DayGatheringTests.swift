@@ -110,14 +110,35 @@ struct DayGatheringTests {
     let day = try gathered(items)
     let page = day.page(
       WrittenDay(
-        title: "題", lead: nil, parts: [.init(heading: "見出し", words: "文", strong: "文", of: [1])],
+        title: "題", parts: [.init(heading: nil, words: "文", of: [1])],
         rest: [0]))
     #expect(
       page
         == DayPage(
           day: "2026-12-28", title: "題",
-          parts: [.init(heading: "見出し", words: "文", strong: "文", of: [.init(.item, items[1].id)])],
+          parts: [.init(heading: nil, words: "文", of: [.init(.item, items[1].id)])],
           rest: [.init(name: "あ", subject: .init(.item, items[0].id))]))
+  }
+
+  @Test func aQuietDayGoesByWhatIsKeptMostAndNamesNothing() throws {
+    let kept = { (kind: String?) in
+      KeptItem(text: "名前", filed: Filed(project: self.trip.id, kind: kind))
+    }
+    let items = ["喫茶店", "本", "庭園", "喫茶店", "本", "喫茶店", Filed.memo, Filed.memo, nil].map(kept)
+    let may = { (key: String) in key == "maySend-days" ? true : nil }
+    #expect(DayGathering.likes(items, permits: Permits(may)) == ["喫茶店", "本"])
+    #expect(DayGathering.likes(items, permits: Permits { _ in nil }).isEmpty)
+    let page = DayPage(
+      day: "2026-12-28",
+      .init(title: "題", parts: [.init(heading: nil, words: "文", sources: [])]))
+    #expect(page.isQuiet && DaysFile(pages: [page]).foundTitles == ["題"])
+    #expect(!DayPage(day: "2026-12-28", title: "題", parts: []).isQuiet)
+  }
+
+  @Test(arguments: [(498, 1), (499, 1), (500, 2), (1500, 4)])
+  func readsFiveHundredLettersAMinute(_ words: Int, _ minutes: Int) {
+    let part = DayPage.Part(heading: nil, words: String(repeating: "あ", count: words))
+    #expect(DayPage(day: "2026-12-28", title: "題", parts: [part]).minutes == minutes)
   }
 
   @Test func daysAreKeptOnceTheNewestFirst() throws {
@@ -135,12 +156,17 @@ struct DayGatheringTests {
   @Test func readsDaysAsTheyWereWritten() throws {
     let id = "AAAAAAAA-0000-4000-8000-000000000001"
     let file =
-      #"{"pages":[{"day":"2026-12-28","title":"題","lead":"書き出し","parts":[{"heading":"見出し","words":"文","strong":"文","of":[{"kind":"entry","id":"\#(id)"}]}],"rest":[{"name":"本","subject":{"kind":"deed","id":"\#(id)"}}],"isRead":true}]}"#
+      #"{"pages":[{"day":"2026-12-28","title":"題","parts":[{"words":"文","of":[{"kind":"entry","id":"\#(id)"}]},{"heading":"見出し","words":"文","of":[],"sources":[{"title":"頁","link":"https://example.com/a"}]}],"rest":[{"name":"本","subject":{"kind":"deed","id":"\#(id)"}}],"isRead":true}]}"#
     let read = try JSONDecoder().decode(DaysFile.self, from: Data(file.utf8))
     let uuid = try #require(UUID(uuidString: id))
     let page = DayPage(
-      day: "2026-12-28", title: "題", lead: "書き出し",
-      parts: [.init(heading: "見出し", words: "文", strong: "文", of: [.init(.entry, uuid)])],
+      day: "2026-12-28", title: "題",
+      parts: [
+        .init(heading: nil, words: "文", of: [.init(.entry, uuid)]),
+        .init(
+          heading: "見出し", words: "文",
+          sources: [.init(title: "頁", link: try #require(URL(string: "https://example.com/a")))]),
+      ],
       rest: [.init(name: "本", subject: .init(.deed, uuid))], isRead: true)
     #expect(read.pages == [page])
     #expect(try JSONDecoder().decode(DaysFile.self, from: JSONEncoder().encode(read)) == read)

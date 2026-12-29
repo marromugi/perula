@@ -35,8 +35,30 @@ struct WrittenDaysTests {
     #expect(
       day
         == WrittenDay(
-          title: "題", lead: nil, parts: [.init(heading: "見出し", words: "文", strong: nil, of: [2])],
+          title: "題", parts: [.init(heading: "見出し", words: "文", of: [2])],
           rest: [0, 1]))
+  }
+
+  @Test func aQuietDaySendsFieldsAndTitlesAlone() async throws {
+    await server.line(
+      "writeQuietDay",
+      .json(
+        200,
+        #"{"title":"題","parts":[{"words":"文","sources":[{"title":"頁","url":"https://example.com/a"}]}]}"#
+      ))
+    let found = try await reader.find(
+      "2026-12-28", likes: (0..<6).map { "分野\($0)" }, after: (0..<15).map { "題\($0)" })
+    let link = try #require(URL(string: "https://example.com/a"))
+    #expect(
+      found
+        == FoundPiece(
+          title: "題",
+          parts: [.init(heading: nil, words: "文", sources: [.init(title: "頁", link: link)])]))
+    let request = try #require(await server.requests.last)
+    let body = try #require(
+      try JSONSerialization.jsonObject(with: Data(request.body.utf8)) as? [String: Any])
+    #expect(Set(body.keys) == ["timeZone", "language", "date", "likes", "titles"])
+    #expect((body["likes"] as? [String])?.count == 5 && (body["titles"] as? [String])?.count == 14)
   }
 
   @Test func sendsWithinTheServersLimits() async throws {
@@ -51,7 +73,7 @@ struct WrittenDaysTests {
     let first = try #require(all.first), facts = try #require(first["facts"] as? [[String: Any]])
     let length = { (value: Any?) in (value as? String)?.utf16.count }
     #expect(length(first["name"]) == 200 && length(first["place"]) == 60)
-    #expect(length(first["words"]) == 500 && facts.count == 12 && length(facts[0]["text"]) == 500)
+    #expect(length(first["words"]) == 500 && facts.count == 12 && length(facts[0]["text"]) == 200)
   }
 
   @Test func saysWhyItWasNotWritten() async throws {

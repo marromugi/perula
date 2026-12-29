@@ -2083,18 +2083,14 @@ extension Components {
         package struct DayArticle: Codable, Hashable, Sendable {
             /// - Remark: Generated from `#/components/schemas/DayArticle/title`.
             package var title: Swift.String
-            /// - Remark: Generated from `#/components/schemas/DayArticle/lead`.
-            package var lead: Swift.String?
             /// - Remark: Generated from `#/components/schemas/DayArticle/PartsPayload`.
             package struct PartsPayloadPayload: Codable, Hashable, Sendable {
+                /// None where the title says it
+                ///
                 /// - Remark: Generated from `#/components/schemas/DayArticle/PartsPayload/heading`.
-                package var heading: Swift.String
+                package var heading: Swift.String?
                 /// - Remark: Generated from `#/components/schemas/DayArticle/PartsPayload/words`.
                 package var words: Swift.String
-                /// Stands in the words as it is, and is what matters most there
-                ///
-                /// - Remark: Generated from `#/components/schemas/DayArticle/PartsPayload/strong`.
-                package var strong: Swift.String?
                 /// What it tells of
                 ///
                 /// - Remark: Generated from `#/components/schemas/DayArticle/PartsPayload/of`.
@@ -2102,25 +2098,21 @@ extension Components {
                 /// Creates a new `PartsPayloadPayload`.
                 ///
                 /// - Parameters:
-                ///   - heading:
+                ///   - heading: None where the title says it
                 ///   - words:
-                ///   - strong: Stands in the words as it is, and is what matters most there
                 ///   - of: What it tells of
                 package init(
-                    heading: Swift.String,
+                    heading: Swift.String? = nil,
                     words: Swift.String,
-                    strong: Swift.String? = nil,
                     of: [Components.Schemas.ThingId]
                 ) {
                     self.heading = heading
                     self.words = words
-                    self.strong = strong
                     self.of = of
                 }
                 package enum CodingKeys: String, CodingKey {
                     case heading
                     case words
-                    case strong
                     case of
                 }
             }
@@ -2136,23 +2128,19 @@ extension Components {
             ///
             /// - Parameters:
             ///   - title:
-            ///   - lead:
             ///   - parts:
             ///   - rest: What no part tells of. The app lists it, so nothing is missed.
             package init(
                 title: Swift.String,
-                lead: Swift.String? = nil,
                 parts: Components.Schemas.DayArticle.PartsPayload,
                 rest: [Components.Schemas.ThingId]
             ) {
                 self.title = title
-                self.lead = lead
                 self.parts = parts
                 self.rest = rest
             }
             package enum CodingKeys: String, CodingKey {
                 case title
-                case lead
                 case parts
                 case rest
             }
@@ -2312,6 +2300,143 @@ extension Components {
                 case place
                 case words
                 case facts
+            }
+        }
+        /// Something found on the web, and where
+        ///
+        /// - Remark: Generated from `#/components/schemas/FoundArticle`.
+        package struct FoundArticle: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/FoundArticle/title`.
+            package var title: Swift.String
+            /// - Remark: Generated from `#/components/schemas/FoundArticle/PartsPayload`.
+            package struct PartsPayloadPayload: Codable, Hashable, Sendable {
+                /// - Remark: Generated from `#/components/schemas/FoundArticle/PartsPayload/heading`.
+                package var heading: Swift.String?
+                /// - Remark: Generated from `#/components/schemas/FoundArticle/PartsPayload/words`.
+                package var words: Swift.String
+                /// - Remark: Generated from `#/components/schemas/FoundArticle/PartsPayload/SourcesPayload`.
+                package struct SourcesPayloadPayload: Codable, Hashable, Sendable {
+                    /// - Remark: Generated from `#/components/schemas/FoundArticle/PartsPayload/SourcesPayload/title`.
+                    package var title: Swift.String
+                    /// - Remark: Generated from `#/components/schemas/FoundArticle/PartsPayload/SourcesPayload/url`.
+                    package var url: Swift.String
+                    /// Creates a new `SourcesPayloadPayload`.
+                    ///
+                    /// - Parameters:
+                    ///   - title:
+                    ///   - url:
+                    package init(
+                        title: Swift.String,
+                        url: Swift.String
+                    ) {
+                        self.title = title
+                        self.url = url
+                    }
+                    package enum CodingKeys: String, CodingKey {
+                        case title
+                        case url
+                    }
+                }
+                /// - Remark: Generated from `#/components/schemas/FoundArticle/PartsPayload/sources`.
+                package typealias SourcesPayload = [Components.Schemas.FoundArticle.PartsPayloadPayload.SourcesPayloadPayload]
+                /// - Remark: Generated from `#/components/schemas/FoundArticle/PartsPayload/sources`.
+                package var sources: Components.Schemas.FoundArticle.PartsPayloadPayload.SourcesPayload
+                /// Creates a new `PartsPayloadPayload`.
+                ///
+                /// - Parameters:
+                ///   - heading:
+                ///   - words:
+                ///   - sources:
+                package init(
+                    heading: Swift.String? = nil,
+                    words: Swift.String,
+                    sources: Components.Schemas.FoundArticle.PartsPayloadPayload.SourcesPayload
+                ) {
+                    self.heading = heading
+                    self.words = words
+                    self.sources = sources
+                }
+                package enum CodingKeys: String, CodingKey {
+                    case heading
+                    case words
+                    case sources
+                }
+            }
+            /// - Remark: Generated from `#/components/schemas/FoundArticle/parts`.
+            package typealias PartsPayload = [Components.Schemas.FoundArticle.PartsPayloadPayload]
+            /// - Remark: Generated from `#/components/schemas/FoundArticle/parts`.
+            package var parts: Components.Schemas.FoundArticle.PartsPayload
+            /// Creates a new `FoundArticle`.
+            ///
+            /// - Parameters:
+            ///   - title:
+            ///   - parts:
+            package init(
+                title: Swift.String,
+                parts: Components.Schemas.FoundArticle.PartsPayload
+            ) {
+                self.title = title
+                self.parts = parts
+            }
+            package enum CodingKeys: String, CodingKey {
+                case title
+                case parts
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/QuietDayInput`.
+        package struct QuietDayInput: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/QuietDayInput/timeZone`.
+            package var timeZone: Swift.String
+            /// What the summary is written in
+            ///
+            /// - Remark: Generated from `#/components/schemas/QuietDayInput/language`.
+            @frozen package enum LanguagePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case en = "en"
+                case ja = "ja"
+            }
+            /// What the summary is written in
+            ///
+            /// - Remark: Generated from `#/components/schemas/QuietDayInput/language`.
+            package var language: Components.Schemas.QuietDayInput.LanguagePayload
+            /// The day nothing came about on
+            ///
+            /// - Remark: Generated from `#/components/schemas/QuietDayInput/date`.
+            package var date: Swift.String
+            /// Fields the person seems to like, such as cafes. Never what they kept
+            ///
+            /// - Remark: Generated from `#/components/schemas/QuietDayInput/likes`.
+            package var likes: [Swift.String]
+            /// Of the last ones, so that none is written twice
+            ///
+            /// - Remark: Generated from `#/components/schemas/QuietDayInput/titles`.
+            package var titles: [Swift.String]
+            /// Creates a new `QuietDayInput`.
+            ///
+            /// - Parameters:
+            ///   - timeZone:
+            ///   - language: What the summary is written in
+            ///   - date: The day nothing came about on
+            ///   - likes: Fields the person seems to like, such as cafes. Never what they kept
+            ///   - titles: Of the last ones, so that none is written twice
+            package init(
+                timeZone: Swift.String,
+                language: Components.Schemas.QuietDayInput.LanguagePayload,
+                date: Swift.String,
+                likes: [Swift.String],
+                titles: [Swift.String]
+            ) {
+                self.timeZone = timeZone
+                self.language = language
+                self.date = date
+                self.likes = likes
+                self.titles = titles
+            }
+            package enum CodingKeys: String, CodingKey {
+                case timeZone
+                case language
+                case date
+                case likes
+                case titles
             }
         }
         /// One step of an answer. An answer without an end broke off.

@@ -88,12 +88,23 @@ public struct DayGathering {
     all = found.sorted { $0.at < $1.at }.map { ($0.subject, $0.happened) }
   }
 
+  /// What kinds of things the person keeps most, to find something for a quiet day by. Never what they kept, and one
+  /// thing alone tells of no liking.
+  public static func likes(_ items: [KeptItem], permits: Permits) -> [String] {
+    guard permits.may(.days) == true, permits.may(.collected) != false else { return [] }
+    let kinds = items.compactMap(\.filed?.kind).filter { $0 != Filed.other && $0 != Filed.memo }
+    return Dictionary(grouping: kinds, by: \.self).filter { $0.value.count > 1 }.sorted {
+      ($1.value.count, $0.key) < ($0.value.count, $1.key)
+    }
+    .prefix(5).map(\.key)
+  }
+
   public func page(_ written: WrittenDay) -> DayPage {
     DayPage(
-      day: day, title: written.title, lead: written.lead,
+      day: day, title: written.title,
       parts: written.parts.map { part in
         .init(
-          heading: part.heading, words: part.words, strong: part.strong,
+          heading: part.heading, words: part.words,
           of: part.of.map { all[$0].subject })
       },
       rest: written.rest.map { .init(name: all[$0].happened.name, subject: all[$0].subject) })

@@ -75,6 +75,7 @@ struct BlockView<Changed: View>: View {
           }
         }
       }.disabled(isBusy)
+    case .map(let stops, let way): StopsMap(stops: stops, way: way)
     case .changes(let changes): sheet { change(changes) }.disabled(isBusy)
     case .unknown:
       Text(.chatCannotShow).font(.footnote).foregroundStyle(.primary.opacity(0.6))
@@ -114,7 +115,7 @@ private struct CardRow: View {
   let open: (String) -> Void
 
   var body: some View {
-    let behind = Behind(card.id)
+    let behind = Behind(card.id), isThere = behind != nil || isOfCalendar
     Button {
       open(card.id)
     } label: {
@@ -140,10 +141,12 @@ private struct CardRow: View {
         }.multilineTextAlignment(.leading)
         Spacer(minLength: 0)
       }.padding(.horizontal, 14).padding(.vertical, 9).frame(minHeight: 62).contentShape(.rect)
-        .opacity(behind == nil ? 0.55 : 1)
+        .opacity(isThere ? 1 : 0.55)
     }.buttonStyle(Sinking()).disabled(behind == nil).accessibilityElement(children: .combine)
       .accessibilityIdentifier("card")
   }
+  /// It can be seen here, and opened only in the calendar app.
+  private var isOfCalendar: Bool { card.id.hasPrefix(Telling.CalendarPlan.mark) }
   @ViewBuilder private func face(_ behind: Behind?) -> some View {
     if case .kept(let item)? = behind, let picture = Bag.shared.picture(item) {
       Color.clear.overlay { Image(uiImage: picture).resizable().scaledToFill() }.clipped()
@@ -151,8 +154,10 @@ private struct CardRow: View {
     } else {
       ZStack {
         Color.primary.opacity(0.07)
-        Image(systemName: behind?.symbol ?? "questionmark").font(.body.weight(.medium))
-          .foregroundStyle(.primary.opacity(0.65))
+        Image(systemName: behind?.symbol ?? (isOfCalendar ? "calendar" : "questionmark")).font(
+          .body.weight(.medium)
+        )
+        .foregroundStyle(.primary.opacity(0.65))
       }.accessibilityHidden(true)
     }
   }
@@ -223,12 +228,17 @@ private struct TimeRow: View {
     }.padding(.horizontal, 14).padding(.top, 4).fixedSize(horizontal: false, vertical: true)
       .accessibilityElement(children: .combine)
   }
-  private var said: String {
-    let parts = time.at.split(separator: ":").compactMap { Int($0) }
+  private var said: String { time.at.clock }
+}
+
+extension String {
+  /// A time as Claude writes one, the way the reader's own clock says it.
+  var clock: String {
+    let parts = split(separator: ":").compactMap { Int($0) }
     guard parts.count == 2,
       let date = Calendar.current.date(
         bySettingHour: parts[0], minute: parts[1], second: 0, of: .now)
-    else { return time.at }
+    else { return self }
     return date.formatted(.dateTime.hour().minute())
   }
 }
@@ -455,6 +465,8 @@ extension Worth {
     case "確か": String(localized: .cardSure)
     case "頼んだ言葉": String(localized: .cardRequest)
     case "始まる時": String(localized: .cardBegins)
+    case "終わる時", "最後の日": String(localized: .cardEnds)
+    case "カレンダー": String(localized: .calendarsTitle)
     case "について": String(localized: .cardAbout)
     case "答え": String(localized: .cardAnswer)
     case "答えた時": String(localized: .cardAnswered)

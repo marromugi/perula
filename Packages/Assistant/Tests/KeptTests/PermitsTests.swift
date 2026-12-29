@@ -27,7 +27,7 @@ struct PermitsTests {
   @Test(arguments: [
     (Permits.Kind.words, "maySend-words"), (.collected, "maySend-collected-looked-up"),
     (.records, "maySend-records"), (.todos, "maySend-todos"), (.pictures, "maySend-pictures"),
-    (.plans, "maySend-plans"), (.receipts, "maySend-receipts"),
+    (.plans, "maySend-plans-in-talk"), (.receipts, "maySend-receipts"),
     (.days, "maySend-days"),
   ])
   func readsWhatBuildsBeforeWrote(_ kind: Permits.Kind, _ key: String) {
@@ -63,19 +63,26 @@ struct PermitsTests {
   }
 
   @Test func aTalkAsksFirstForWhatItNeeds() {
-    #expect(Permits.ofTalkIfAllowed == [.records, .todos])
+    #expect(Permits.ofTalkIfAllowed == [.records, .todos, .plans])
     var asked = permits()
     #expect(asked.unasked(ofTalk: false) == [.words, .collected])
     #expect(asked.unasked(ofTalk: true) == [.words, .receipts])
     asked.set(.words, true)
     #expect(asked.unasked(ofTalk: false) == [.collected])
     asked.set(.collected, true)
-    #expect(asked.unasked(ofTalk: false) == [.records, .todos])
+    #expect(asked.unasked(ofTalk: false) == [.records, .todos, .plans])
     asked.set(.records, false)
-    #expect(asked.unasked(ofTalk: false) == [.todos])
+    #expect(asked.unasked(ofTalk: false) == [.todos, .plans])
     asked.set(.todos, false)
+    #expect(asked.unasked(ofTalk: false) == [.plans])
+    asked.set(.plans, false)
     #expect(asked.unasked(ofTalk: false).isEmpty)
     #expect(asked.allows(Permits.ofTalk(isReceipt: false)))
+  }
+  @Test func plansThatWentOnlyFromTheMenuAreAskedAboutAgain() {
+    #expect(permits(["maySend-plans": true]).may(.plans) == nil)
+    #expect(permits(["maySend-plans": false]).may(.plans) == false)
+    #expect(permits(["maySend-plans": false, "maySend-plans-in-talk": true]).may(.plans) == true)
   }
   @Test func aTalkThatWasRefusedAsksForNothingMore() {
     let refused = permits(["maySend-words": false, "maySend-collected-looked-up": false])

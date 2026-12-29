@@ -600,15 +600,10 @@ export type DayInput = z.infer<typeof DayInput>;
 export const DayArticle = z
   .object({
     title: z.string(),
-    lead: z.string().optional(),
     parts: z.array(
       z.object({
-        heading: z.string(),
+        heading: z.string().optional().openapi({ description: "None where the title says it" }),
         words: z.string(),
-        strong: z
-          .string()
-          .optional()
-          .openapi({ description: "Stands in the words as it is, and is what matters most there" }),
         of: z.array(ThingId).openapi({ description: "What it tells of" }),
       }),
     ),
@@ -618,6 +613,41 @@ export const DayArticle = z
   })
   .openapi("DayArticle", { description: "One day, to be read like a short article" });
 export type DayArticle = z.infer<typeof DayArticle>;
+
+export const QuietDayInput = z
+  .object({
+    timeZone: MessageInput.shape.timeZone,
+    language: SharedInput.shape.language,
+    date: z.iso.date().openapi({ description: "The day nothing came about on" }),
+    likes: z
+      .array(z.string().trim().min(1).max(40))
+      .max(5)
+      .openapi({
+        description: "Fields the person seems to like, such as cafes. Never what they kept",
+      }),
+    titles: z
+      .array(z.string().trim().min(1).max(100))
+      .max(14)
+      .openapi({ description: "Of the last ones, so that none is written twice" }),
+  })
+  .openapi("QuietDayInput");
+export type QuietDayInput = z.infer<typeof QuietDayInput>;
+
+export const FoundArticle = z
+  .object({
+    title: z.string(),
+    parts: z
+      .array(
+        z.object({
+          heading: z.string().optional(),
+          words: z.string(),
+          sources: z.array(z.object({ title: z.string(), url: z.url() })).min(1),
+        }),
+      )
+      .min(1),
+  })
+  .openapi("FoundArticle", { description: "Something found on the web, and where" });
+export type FoundArticle = z.infer<typeof FoundArticle>;
 
 const told = <T extends string, S extends z.ZodRawShape>(type: T, shape: S) =>
   z.object({ type: z.literal(type), ...shape });

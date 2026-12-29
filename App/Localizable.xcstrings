@@ -1128,6 +1128,111 @@
         "ja" : { "stringUnit" : { "state" : "translated", "value" : "%1$@%2$@" } }
       }
     },
+    "calendars.allow" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Allow Access" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "許可する" } }
+      }
+    },
+    "calendars.ask" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "perula can show the plans on this iPhone's calendars and put new ones there. iOS asks you first." } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "この iPhone のカレンダーの予定を見せたり、新しい予定を入れたりできるようになります。次に iOS が許可を確かめます。" } }
+      }
+    },
+    "calendars.closed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "perula can't see your calendars. In Settings, set Calendars to Full Access." } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "カレンダーを見られません。設定で、カレンダーを「フルアクセス」にしてください。" } }
+      }
+    },
+    "calendars.footer" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Calendars of Google and others appear here once you add the account to this iPhone." } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "Google などのカレンダーは、iPhone の設定でアカウントを足すと、ここに出ます。" } }
+      }
+    },
+    "calendars.inTalk" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Look at the calendar in talks" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "会話でカレンダーを見る" } }
+      }
+    },
+    "calendars.inTalkNote" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "It can tell you what else is on that day. Only the plans an answer needs are sent to Claude, an AI service." } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "ほかの予定と重なっていないかを、答えられるようになります。答えに要る予定だけを、AI の Claude に送ります。" } }
+      }
+    },
+    "calendars.notLoaded" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "What you chose for your calendars couldn't be loaded, so all of them are looked at. Choose again in Calendars, from the menu." } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "カレンダーの設定を読み込めなかったので、いまは全部のカレンダーを見ています。メニューの「カレンダー」で選び直してください。" } }
+      }
+    },
+    "calendars.of" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "%1$@ (%2$@)" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "%1$@(%2$@)" } }
+      }
+    },
+    "calendars.own" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "The iPhone's default" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "iPhone の標準" } }
+      }
+    },
+    "calendars.ownNamed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "The iPhone's default: %@" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "iPhone の標準: %@" } }
+      }
+    },
+    "calendars.shown" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Calendars to look at" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "見るカレンダー" } }
+      }
+    },
+    "calendars.shownNote" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Plans in the ones you turn off don't appear in perula and aren't used for answers. Plans made in perula stay. The one that takes new plans is always looked at." } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "オフにしたカレンダーの予定は、perula に出さず、答えにも使いません。perula で入れた予定は、オフにしても残ります。予定を入れる先は、いつも見ます。" } }
+      }
+    },
+    "calendars.target" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Where new plans go" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "予定を入れる先" } }
+      }
+    },
+    "calendars.targetNote" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Plans already made stay where they are." } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "前に入れた予定は、元のカレンダーに残ります。" } }
+      }
+    },
+    "calendars.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Calendars" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "カレンダー" } }
+      }
+    },
     "car" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -3362,6 +3467,48 @@
         "ja" : { "stringUnit" : { "state" : "translated", "value" : "・" } }
       }
     },
+    "map.car" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "%@ by car" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "車で%@" } }
+      }
+    },
+    "map.gone" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "These places are no longer kept" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "この場所は、もうためていないよ" } }
+      }
+    },
+    "map.navigate" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Start directions" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "道案内を始める" } }
+      }
+    },
+    "map.open" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Open in Maps" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "地図で開く" } }
+      }
+    },
+    "map.transit" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "%@ by transit" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "電車やバスで%@" } }
+      }
+    },
+    "map.walk" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "%@ on foot" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "歩いて%@" } }
+      }
+    },
     "measure.cheapest" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -4846,6 +4993,20 @@
         "ja" : { "stringUnit" : { "state" : "translated", "value" : "話した時に、どのプロジェクトの中のものも含めて、集めたものの中から、答えるために調べた分の、名前、種類、リンク、文、要約、日時や営業時間、費用などの項目、メモ、店のある地域と駅。プロジェクトの名前と日付、ものの数と項目の名前、いま開いているものの名前は、毎回送ります。写真と、地図の上の位置は送りません。店と店がどれだけ離れているかは伝えます。" } }
       }
     },
+    "sending.days" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "What came about in the day" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "その日にあったこと" } }
+      }
+    },
+    "sending.days.note" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "When the diary is written: the times, names and words of what was kept, noted, changed or done that day, and which project or notebook it is in. On a day with nothing, only the kinds of things you keep most and the titles of the last pieces, to find something on the web." } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "日記を書く時に、その日に集めたもの、記録、変えたこと、終えたことの時刻、名前、書いた言葉と、入れてあるプロジェクトや記録帳の名前。何もなかった日は、よく集めるものの種類と、前の読み物の題だけを送り、ウェブで見つけたことを書きます。" } }
+      }
+    },
     "sending.footer" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -4898,8 +5059,8 @@
     "sending.plans.note" : {
       "extractionState" : "manual",
       "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "When you ask about your plans in Conversation, from the menu, only the ones the answer needs." } },
-        "ja" : { "stringUnit" : { "state" : "translated", "value" : "メニューの「会話」で予定を聞いた時に、答えに要る予定だけ。" } }
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "When you talk about your plans, only the ones on your calendar that the answer needs: their title, time, place and the calendar's name. How many there are goes along every time." } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "予定のことを話した時に、カレンダーの中から、答えに要る予定の名前、日時、場所、カレンダーの名前だけ。いくつあるかは、毎回送ります。" } }
       }
     },
     "sending.receipts" : {
@@ -4947,8 +5108,8 @@
     "sending.todos.note" : {
       "extractionState" : "manual",
       "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "When you talk, out of your to-dos and the plans you made in perula, what is looked up to answer you: what it is, what it's about, when, and whether and when it was done. How many there are goes along every time. Other plans in your calendar aren't sent. With this off, you can still talk about everything else." } },
-        "ja" : { "stringUnit" : { "state" : "translated", "value" : "話した時に、頼みごとと、perula で入れた予定から、答えるために調べた分の、題、何についてか、日時、済んだかどうかとその時刻。いくつあるかは、毎回送ります。カレンダーにあるほかの予定は送りません。切っても、ほかのことは話せます。" } }
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "When you talk, out of your to-dos and the plans you made in perula, what is looked up to answer you: what it is, what it's about, when, and whether and when it was done. How many there are goes along every time. Other plans in your calendar are sent only with “Plans” on. With this off, you can still talk about everything else." } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "話した時に、頼みごとと、perula で入れた予定から、答えるために調べた分の、題、何についてか、日時、済んだかどうかとその時刻。いくつあるかは、毎回送ります。カレンダーにあるほかの予定は、「予定」をオンにした時だけ送ります。切っても、ほかのことは話せます。" } }
       }
     },
     "sending.words.note" : {

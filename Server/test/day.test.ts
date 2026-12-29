@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { DayArticle, type Happening } from "../src/contract";
+import { DayArticle, FoundArticle, type Happening } from "../src/contract";
 import { claudeSaw, Phone } from "./phone";
 
 const RECEIPT: Happening = {
@@ -20,20 +20,14 @@ const CAFE: Happening = {
   facts: [],
 };
 const LUNCH = {
-  heading: "お昼は1,280円でした",
+  heading: null,
   words: "昼過ぎに渡されたレシートです。家計ノートに入れました。",
-  strong: "家計ノート",
   of: ["1"],
 };
-const SHOP = {
-  heading: "こもれび喫茶を入れました",
-  words: "夕方に渡されたお店です。",
-  strong: null,
-  of: ["2"],
-};
-const WHOLE = { title: "お昼は1,280円でした", lead: "お店も1つ入れました。", parts: [LUNCH, SHOP] };
-const { strong: _, ...PLAIN_SHOP } = SHOP;
-const ARTICLE = { ...WHOLE, parts: [LUNCH, PLAIN_SHOP], rest: [] };
+const SHOP = { heading: "こもれび喫茶を入れました", words: "夕方に渡されたお店です。", of: ["2"] };
+const WHOLE = { title: "お昼は1,280円でした", parts: [LUNCH, SHOP] };
+const { heading: _, ...FIRST } = LUNCH;
+const ARTICLE = { ...WHOLE, parts: [FIRST, SHOP], rest: [] };
 
 /** Without digits, which would count as numbers Claude was given. */
 const newMark = () =>
@@ -75,7 +69,6 @@ describe("writing a day", () => {
     ["a heading is empty", { ...WHOLE, parts: [LUNCH, { ...SHOP, heading: "" }] }],
     ["a part has no words", { ...WHOLE, parts: [LUNCH, { ...SHOP, words: " " }] }],
     ["the title has a number of its own", { ...WHOLE, title: "食費は18,400円です" }],
-    ["the lead has a number of its own", { ...WHOLE, lead: "歩いて45分です。" }],
     [
       "a part has a number of its own",
       { ...WHOLE, parts: [LUNCH, { ...SHOP, words: "歩いて45分です。" }] },
@@ -90,12 +83,12 @@ describe("writing a day", () => {
     const stays = async (draft: unknown) => (await write([draft])).article;
     expect(await stays({ ...WHOLE, parts: [LUNCH] })).toEqual({
       ...ARTICLE,
-      parts: [LUNCH],
+      parts: [FIRST],
       rest: ["2"],
     });
     expect(await stays({ ...WHOLE, parts: [LUNCH, { ...SHOP, words: "45分です。" }] })).toEqual({
       ...ARTICLE,
-      parts: [LUNCH],
+      parts: [FIRST],
       rest: ["2"],
     });
     expect(await stays({ ...WHOLE, parts: [LUNCH, { ...SHOP, of: ["1", "9", "2"] }] })).toEqual(
@@ -104,19 +97,11 @@ describe("writing a day", () => {
     expect(await stays({ ...WHOLE, parts: [LUNCH, SHOP, { ...SHOP, of: ["9"] }] })).toEqual(
       ARTICLE,
     );
-    expect(await stays({ ...WHOLE, title: "45分", lead: "45分" })).toEqual({
-      title: LUNCH.heading,
+    expect(await stays({ ...WHOLE, title: "45分" })).toEqual({
+      title: SHOP.heading,
       parts: ARTICLE.parts,
       rest: [],
     });
-  });
-
-  it("marks only words that stand there", async () => {
-    const parts = [{ ...LUNCH, strong: "どこにもない" }, SHOP];
-    const { article, asked } = await write([{ ...WHOLE, lead: null, parts }]);
-    const { strong: _gone, ...plain } = LUNCH;
-    expect(article).toEqual({ title: WHOLE.title, parts: [plain, PLAIN_SHOP], rest: [] });
-    expect(asked).toHaveLength(1);
   });
 
   it("keeps the first article when Claude fails to mend it, and logs only why", async () => {
@@ -128,7 +113,7 @@ describe("writing a day", () => {
       [{ ...WHOLE, parts: [] }, "NotWritten"],
     ]) {
       const { article } = await write([half, answer]);
-      expect(article).toMatchObject({ parts: [LUNCH], rest: ["2"] });
+      expect(article).toMatchObject({ parts: [FIRST], rest: ["2"] });
       expect(errors).toHaveBeenLastCalledWith(JSON.stringify({ event: "day_not_mended", error }));
     }
   });
@@ -136,6 +121,9 @@ describe("writing a day", () => {
   it("fails when nothing tells of the day", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     expect((await write([{ ...WHOLE, parts: [] }])).article).toBe(500);
+    expect((await write([{ title: "45分", parts: [{ ...LUNCH, of: ["1", "2"] }] }])).article).toBe(
+      500,
+    );
   });
 
   it("does not take a failure of its own for one of Claude's", async () => {
@@ -179,5 +167,99 @@ describe("writing a day", () => {
     await write([{ ...WHOLE, parts: [LUNCH] }, WHOLE], {}, phone);
     for (let sent = 1; sent < left; sent++) await write([WHOLE], {}, phone);
     expect((await write([WHOLE], {}, phone)).article).toBe(429);
+  });
+});
+
+describe("a day nothing came about on", () => {
+  const PLUM = { url: "https://example.com/plum", title: "梅の咲く順" };
+  const page = (one: object) => ({
+    type: "web_search_result",
+    encrypted_content: "x",
+    page_age: null,
+    ...one,
+  });
+  const searched = (...content: unknown[]) => ({
+    type: "web_search_tool_result",
+    tool_use_id: "srvtoolu_1",
+    content: content.map((one) => page(one as object)),
+  });
+  const says = (draft: unknown) => ({ type: "text", text: JSON.stringify(draft) });
+  const PART = { heading: null, words: "白い梅が先に咲くそうです。", sources: [PLUM.url] };
+  const DRAFT = { title: "梅は、白いほうから咲くそうです", parts: [PART] };
+  const find = async (...answers: { content: unknown[]; stop?: string }[]) => {
+    const mark = newMark();
+    await fetch("https://test.invalid/articles", {
+      method: "POST",
+      body: JSON.stringify({
+        mark,
+        answers: answers.map(({ content, stop = "end_turn" }) => ({ content, stop })),
+      }),
+    });
+    const response = await new Phone().call("POST", "/v1/days/quiet", {
+      timeZone: "Asia/Tokyo",
+      language: "ja",
+      date: "2026-12-28",
+      likes: ["庭園", mark],
+      titles: ["前の題"],
+    });
+    return {
+      article:
+        response.status === 200 ? FoundArticle.parse(await response.json()) : response.status,
+      asked: await claudeSaw(mark),
+    };
+  };
+
+  it("tells what was found, and where", async () => {
+    const { article, asked } = await find({
+      content: [{ type: "text", text: "調べます" }, searched(PLUM), says(DRAFT)],
+    });
+    expect(article).toEqual({
+      title: DRAFT.title,
+      parts: [{ words: PART.words, sources: [PLUM] }],
+    });
+    expect(asked[0]?.body).toContain("前の題");
+  });
+
+  it("leaves out what is from no page that was found", async () => {
+    const parts = [
+      PART,
+      { heading: "a", words: "b", sources: ["https://example.com/made-up"] },
+      { heading: "c", words: "d", sources: [] },
+      { heading: "e", words: "f", sources: ["javascript:alert(1)"] },
+    ];
+    const bad = { url: "javascript:alert(1)", title: "x" };
+    const { article } = await find({ content: [searched(PLUM, bad), says({ ...DRAFT, parts })] });
+    expect(article).toMatchObject({ parts: [{ words: PART.words }] });
+    expect((article as FoundArticle).parts).toHaveLength(1);
+  });
+
+  it("goes on with a search that was paused", async () => {
+    const { article, asked } = await find(
+      { content: [searched(PLUM)], stop: "pause_turn" },
+      { content: [says(DRAFT)] },
+    );
+    expect(article).toMatchObject({ parts: [{ sources: [PLUM] }] });
+    expect(asked).toHaveLength(2);
+  });
+
+  it("fails rather than tell what has no source", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const failed = {
+      type: "web_search_tool_result",
+      tool_use_id: "srvtoolu_1",
+      content: { type: "web_search_tool_result_error", error_code: "unavailable" },
+    };
+    expect((await find({ content: [failed, says(DRAFT)] })).article).toBe(500);
+    expect((await find({ content: [searched(PLUM), says(DRAFT)], stop: "refusal" })).article).toBe(
+      500,
+    );
+  });
+
+  it("logs how many searches it took, and nothing of the person", async () => {
+    const lines = vi.spyOn(console, "log").mockImplementation(() => {});
+    await find({ content: [searched(PLUM), says(DRAFT)] });
+    const line = lines.mock.calls.map(([one]) => String(one)).find((one) => one.includes("quiet_"));
+    expect(JSON.parse(line ?? "{}")).toMatchObject({ event: "quiet_day_written", searches: 2 });
+    expect(line).not.toContain("庭園");
   });
 });

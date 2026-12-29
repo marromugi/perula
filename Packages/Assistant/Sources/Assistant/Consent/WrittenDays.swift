@@ -27,23 +27,41 @@ public struct Happened: Equatable, Sendable {
 /// A day as Claude wrote it up. What it tells of is known by its place among what was sent.
 public struct WrittenDay: Equatable, Sendable {
   public struct Part: Equatable, Sendable {
-    public var heading: String
+    /// None where the title says it.
+    public var heading: String?
     public var words: String
-    /// Stands in the words, and matters most there.
-    public var strong: String?
     public var of: [Int]
-    public init(heading: String, words: String, strong: String?, of: [Int]) {
-      (self.heading, self.words, self.strong, self.of) = (heading, words, strong, of)
+    public init(heading: String?, words: String, of: [Int]) {
+      (self.heading, self.words, self.of) = (heading, words, of)
     }
   }
   public var title: String
-  public var lead: String?
   public var parts: [Part]
   /// What no part tells of, with what was too much to send.
   public var rest: [Int]
-  public init(title: String, lead: String?, parts: [Part], rest: [Int]) {
-    (self.title, self.lead, self.parts, self.rest) = (title, lead, parts, rest)
+  public init(title: String, parts: [Part], rest: [Int]) {
+    (self.title, self.parts, self.rest) = (title, parts, rest)
   }
+}
+
+/// Something found on the web, and where.
+public struct FoundPiece: Equatable, Sendable {
+  public struct Source: Codable, Equatable, Sendable {
+    public var title: String
+    public var link: URL
+    public init(title: String, link: URL) { (self.title, self.link) = (title, link) }
+  }
+  public struct Part: Equatable, Sendable {
+    public var heading: String?
+    public var words: String
+    public var sources: [Source]
+    public init(heading: String?, words: String, sources: [Source]) {
+      (self.heading, self.words, self.sources) = (heading, words, sources)
+    }
+  }
+  public var title: String
+  public var parts: [Part]
+  public init(title: String, parts: [Part]) { (self.title, self.parts) = (title, parts) }
 }
 
 extension SharedReader {
@@ -62,21 +80,51 @@ extension SharedReader {
       places[id] = place
     }
     guard !sent.isEmpty else { throw .failed }
-    do {
-      let article = try await server.writeDay(
-        .init(
-          timeZone: TimeZone.current.identifier,
-          language: Locale.current.language.languageCode == .japanese ? .ja : .en, date: day,
-          happened: sent))
+    let input = Components.Schemas.DayInput(
+      timeZone: TimeZone.current.identifier,
+      language: Locale.current.language.languageCode == .japanese ? .ja : .en, date: day,
+      happened: sent)
+    return try await refusing {
+      let article = try await server.writeDay(input)
       let parts = article.parts.map { part in
         WrittenDay.Part(
-          heading: part.heading, words: part.words, strong: part.strong,
+          heading: part.heading, words: part.words,
           of: part.of.compactMap { places[$0] })
       }
       let told = Set(parts.flatMap(\.of))
       return WrittenDay(
-        title: article.title, lead: article.lead, parts: parts,
+        title: article.title, parts: parts,
         rest: happened.indices.filter { !told.contains($0) })
+    }
+  }
+
+  /// Has something found on the web to read on a day nothing came about. `likes` are fields, such as cafes, and `titles`
+  /// those of the last ones. Nothing else of the person is sent.
+  public func find(_ day: String, likes: [String], after titles: [String])
+    async throws(SharedRefusal) -> FoundPiece
+  {
+    let input = Components.Schemas.QuietDayInput(
+      timeZone: TimeZone.current.identifier,
+      language: Locale.current.language.languageCode == .japanese ? .ja : .en, date: day,
+      likes: Array(likes.compactMap { $0.sent(toUTF16: 40) }.prefix(5)),
+      titles: Array(titles.compactMap { $0.sent(toUTF16: 100) }.prefix(14)))
+    return try await refusing {
+      let article = try await server.writeQuietDay(input)
+      return FoundPiece(
+        title: article.title,
+        parts: article.parts.map { part in
+          .init(
+            heading: part.heading, words: part.words,
+            sources: part.sources.compactMap { source in
+              URL(string: source.url).map { .init(title: source.title, link: $0) }
+            })
+        })
+    }
+  }
+
+  private func refusing<T>(_ ask: () async throws -> T) async throws(SharedRefusal) -> T {
+    do {
+      return try await ask()
     } catch Refusal.signedOut {
       onSignedOut()
       throw .signedOut
@@ -97,7 +145,7 @@ extension Happened {
       did: .init(rawValue: did.rawValue) ?? .changed, name: name, place: place?.sent(toUTF16: 60),
       words: words?.sent(toUTF16: 500),
       facts: facts.sorted { $0.key < $1.key }.lazy.compactMap { name, text in
-        guard let name = name.sent(toUTF16: 60), let text = text.sent(toUTF16: 500) else {
+        guard let name = name.sent(toUTF16: 60), let text = text.sent(toUTF16: 200) else {
           return nil
         }
         return .init(name: name, text: text)

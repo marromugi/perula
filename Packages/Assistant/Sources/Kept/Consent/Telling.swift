@@ -22,21 +22,40 @@ public struct Telling {
     public struct Column: Encodable, Equatable { public var name: String, type: String }
   }
   public struct Memory: Encodable, Equatable { public var id: String, about: String, text: String }
-  public init(_ carried: Carried, _ memories: [Remembered.Memory], permits: Permits) {
-    self.init(carried.book.reading(), memories, permits: permits)
+  /// A plan of the iPhone's calendar that nothing of the app stands for.
+  public struct CalendarPlan {
+    public var id: String, title: String, start: Date, end: Date, isAllDay: Bool
+    public var place: String?, calendar: String
+    /// What the id of its card begins with.
+    public static let mark = "calendar "
+    public init(
+      id: String, title: String, start: Date, end: Date, isAllDay: Bool, place: String?,
+      calendar: String
+    ) {
+      (self.id, self.title, self.start, self.end) = (id, title, start, end)
+      (self.isAllDay, self.place, self.calendar) = (isAllDay, place, calendar)
+    }
+  }
+  public init(
+    _ carried: Carried, _ memories: [Remembered.Memory], calendar: [CalendarPlan] = [],
+    permits: Permits
+  ) {
+    self.init(carried.book.reading(), memories, calendar: calendar, permits: permits)
   }
   init(
-    _ book: Book.Reading, _ memories: [Remembered.Memory], permits: Permits,
-    in zone: TimeZone = .current
+    _ book: Book.Reading, _ memories: [Remembered.Memory], calendar: [CalendarPlan] = [],
+    permits: Permits, in zone: TimeZone = .current
   ) {
     let told = book.cards.values.filter { card in
       Self.permit(for: card).map { permits.may($0) == true } ?? false
     }
     let ids = Set(told.map(\.id))
     // The newest first, since what is too long is cut at its end.
-    cards = told.sorted { (Self.made($0), $1.id) > (Self.made($1), $0.id) }.map { card in
-      Self.tell(card, book, ids, mayWordsInPictures: permits.may(.pictures) == true, zone)
-    }
+    let plans = permits.may(.plans) == true ? calendar : []
+    cards =
+      told.sorted { (Self.made($0), $1.id) > (Self.made($1), $0.id) }.map { card in
+        Self.tell(card, book, ids, mayWordsInPictures: permits.may(.pictures) == true, zone)
+      } + plans.map { Self.tell($0, zone) }
     self.memories = memories.compactMap { memory in
       let about = memory.about == Remembered.me ? memory.about : book.card(memory.about)?.id
       guard let about, about == Remembered.me || ids.contains(about) else { return nil }
@@ -69,11 +88,22 @@ public struct Telling {
     cards.firstIndex { $0.id == id }.map { "c\($0 + 1)" }
   }
 
+  public static let daysBack = 31, daysAhead = 365
+
   /// What is not among the cards, so that Claude doesn't say that there is none.
-  public static func unseen(_ permits: Permits) -> String {
-    let kinds: [(Permits.Kind, String)] = [(.records, "ノートの記録"), (.todos, "頼みごとと、その予定")]
+  /// `isOpen` is whether iOS lets the calendar be read.
+  public static func unseen(_ permits: Permits, isCalendarOpen isOpen: Bool) -> String {
+    let kinds: [(Permits.Kind, String)] = [
+      (.records, "ノートの記録"), (.todos, "頼みごとと、その予定"), (.plans, "カレンダー"),
+    ]
     let closed = kinds.filter { permits.may($0.0) != true }.map(\.1)
-    return "カレンダーと、行った所は、この会話からは見えない。設定を変えても、まだ見えない。"
+    let calendar =
+      permits.may(.plans) != true
+      ? ""
+      : isOpen
+        ? "カレンダーは、本人が見せているものの、\(daysBack) 日前から \(daysAhead) 日先までだけが見える。"
+        : "カレンダーは、iPhone の設定で許可されていないので見えない。"
+    return "行った所は、この会話からは見えない。設定を変えても、まだ見えない。" + calendar
       + (closed.isEmpty ? "" : "本人が見せていないもの: \(closed.joined(separator: "、"))。")
       + "見えないもののことを聞かれたら、ないとは言わずに、見えないと言う。聞かれていない時は、見えないことに触れない。"
   }
@@ -110,6 +140,24 @@ public struct Telling {
 
   private static func made(_ card: Card) -> Date {
     if case .instant(let at) = card["作った時"] { at } else { .distantPast }
+  }
+
+  private static func tell(_ plan: CalendarPlan, _ zone: TimeZone) -> Told {
+    let moment = { KeptItem.moment($0, in: zone) }
+    let day = { (at: Date) in Worth.words(String(moment(at).prefix(10))) }
+    var fields: [String: Worth] = ["カレンダー": .words(plan.calendar)]
+    if plan.isAllDay {
+      fields["日付"] = day(plan.start)
+      // It ends as its last day does.
+      let last = day(max(plan.start, plan.end.addingTimeInterval(-1)))
+      if last != fields["日付"] { fields["最後の日"] = last }
+    } else {
+      fields["始まる時"] = .words(moment(plan.start))
+      fields["終わる時"] = .words(moment(plan.end))
+    }
+    if let place = plan.place, !place.isEmpty { fields["場所"] = .words(place) }
+    return Told(
+      id: CalendarPlan.mark + plan.id, kind: "カレンダーの予定", name: plan.title, fields: fields)
   }
 
   private static func tell(
