@@ -72,3 +72,31 @@ export const Entries = z
   })
   .openapi("Entries");
 export type Entries = z.infer<typeof Entries>;
+
+export const RoomId = id("Chosen at random by the iPhone that opens the talk to others");
+export const GuestInput = z
+  .object({
+    seesAll: z
+      .boolean()
+      .default(false)
+      .openapi({ description: "What was said before too, which only who said it all may show" }),
+  })
+  .openapi("GuestInput");
+export const RoomRead = z
+  .object({
+    people: z
+      .array(z.object({ state: z.enum(["invited", "here", "left"]), isMe: z.boolean() }))
+      .openapi({ description: "In an order that never changes" }),
+    entries: z.array(
+      z.object({
+        seq: z.int(),
+        id: z.string(),
+        by: z.int().openapi({ description: "Which of the people, counted from 0" }),
+        at: z.iso.datetime(),
+        sealed: z.string(),
+      }),
+    ),
+    hasMore: z.boolean(),
+  })
+  .openapi("RoomRead");
+export type RoomRead = z.infer<typeof RoomRead>;

@@ -63,6 +63,7 @@ export { AgentSafe } from "./agent/safe";
 export { Assistant } from "./assistant/assistant";
 export { MeetingPlace } from "./link/meeting";
 export { PictureShelf } from "./link/pictures";
+export { Room } from "./link/room";
 export { SharedSpace } from "./link/space";
 
 /** A picture for a notebook, with its words and every notebook's fields, needs more than half of this. */
@@ -719,6 +720,138 @@ app.openapi(
     (await spaceOf(c, c.req.valid("param").spaceId).leave(c.var.person))
       ? c.body(null, 204)
       : c.json(problem("notFound"), 404),
+);
+
+// Talks among several people
+
+const roomOf = (c: Context<Hono>, id: string) => c.executionCtx.exports.Room.getByName(id);
+const roomPath = { params: z.object({ roomId: RoomId }) };
+const notYours = problemResponse("Someone else has said something in it, which is not this person's to show");
+
+app.openapi(
+  createRoute({
+    method: "put",
+    path: "/v1/rooms/{roomId}",
+    operationId: "makeRoom",
+    security,
+    middleware: signedIn,
+    request: roomPath,
+    responses: { 204: done, 400: invalid, 401: signedOut, 409: taken, ...anywhere },
+  }),
+  async (c) =>
+    (await roomOf(c, c.req.valid("param").roomId).make(c.var.person))
+      ? c.body(null, 204)
+      : c.json(problem("taken"), 409),
+);
+app.openapi(
+  createRoute({
+    method: "put",
+    path: "/v1/rooms/{roomId}/guests/{spaceId}",
+    operationId: "inviteToRoom",
+    description: "Invites the one this person shares the space with.",
+    security,
+    middleware: signedIn,
+    request: {
+      params: z.object({ roomId: RoomId, spaceId: SpaceId }),
+      ...body(GuestInput),
+    },
+    responses: {
+      204: done,
+      400: invalid,
+      401: signedOut,
+      403: notYours,
+      404: gone,
+      409: full,
+      ...anywhere,
+    },
+  }),
+  async (c) => {
+    const { roomId, spaceId } = c.req.valid("param");
+    const people = await spaceOf(c, spaceId).people(c.var.person);
+    const guest = people?.find((person) => person !== c.var.person);
+    if (!guest || guest.startsWith("agent:")) return c.json(problem("notFound"), 404);
+    const { seesAll } = c.req.valid("json");
+    const invited = await roomOf(c, roomId).invite(c.var.person, guest, seesAll);
+    if (invited === "notFound") return c.json(problem("notFound"), 404);
+    if (invited === "notYours") return c.json(problem("notYours"), 403);
+    return invited === "invited" ? c.body(null, 204) : c.json(problem("full"), 409);
+  },
+);
+app.openapi(
+  createRoute({
+    method: "put",
+    path: "/v1/rooms/{roomId}/me",
+    operationId: "comeToRoom",
+    security,
+    middleware: signedIn,
+    request: roomPath,
+    responses: { 204: done, 400: invalid, 401: signedOut, 404: gone, ...anywhere },
+  }),
+  async (c) =>
+    (await roomOf(c, c.req.valid("param").roomId).come(c.var.person))
+      ? c.body(null, 204)
+      : c.json(problem("notFound"), 404),
+);
+app.openapi(
+  createRoute({
+    method: "delete",
+    path: "/v1/rooms/{roomId}/me",
+    operationId: "leaveRoom",
+    description: "Leaves the talk, or turns the invitation down.",
+    security,
+    middleware: signedIn,
+    request: roomPath,
+    responses: { 204: done, 400: invalid, 401: signedOut, 404: gone, ...anywhere },
+  }),
+  async (c) =>
+    (await roomOf(c, c.req.valid("param").roomId).leave(c.var.person))
+      ? c.body(null, 204)
+      : c.json(problem("notFound"), 404),
+);
+app.openapi(
+  createRoute({
+    method: "post",
+    path: "/v1/rooms/{roomId}/entries",
+    operationId: "putInRoom",
+    security,
+    middleware: signedIn,
+    request: { ...roomPath, ...body(EntriesInput) },
+    responses: { 204: done, 400: invalid, 401: signedOut, 404: gone, 409: full, ...anywhere },
+  }),
+  async (c) => {
+    const room = roomOf(c, c.req.valid("param").roomId);
+    const put = await room.put(c.var.person, c.req.valid("json").entries);
+    if (put === "notFound") return c.json(problem("notFound"), 404);
+    return put === "put" ? c.body(null, 204) : c.json(problem("full"), 409);
+  },
+);
+app.openapi(
+  createRoute({
+    method: "get",
+    path: "/v1/rooms/{roomId}/entries",
+    operationId: "readRoom",
+    security,
+    middleware: signedIn,
+    request: {
+      ...roomPath,
+      query: z.object({ after: z.coerce.number().int().min(0).default(0) }),
+    },
+    responses: {
+      200: {
+        description: "What came after, and who is there",
+        content: { "application/json": { schema: RoomRead } },
+      },
+      400: invalid,
+      401: signedOut,
+      404: gone,
+      ...anywhere,
+    },
+  }),
+  async (c) => {
+    const room = roomOf(c, c.req.valid("param").roomId);
+    const read = await room.read(c.var.person, c.req.valid("query").after);
+    return read ? c.json(read, 200) : c.json(problem("notFound"), 404);
+  },
 );
 
 // Pictures of what is shared
