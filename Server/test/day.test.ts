@@ -66,6 +66,7 @@ describe("writing a day", () => {
     ["something isn't there", { ...WHOLE, parts: [LUNCH, { ...SHOP, of: ["2", "9"] }] }],
     ["something is told twice", { ...WHOLE, parts: [LUNCH, { ...SHOP, of: ["2", "1"] }] }],
     ["a title is empty", { ...WHOLE, title: " " }],
+    ["the title has the date in it", { ...WHOLE, title: "2026年12月28日のお昼です" }],
     ["a heading is empty", { ...WHOLE, parts: [LUNCH, { ...SHOP, heading: "" }] }],
     ["a part has no words", { ...WHOLE, parts: [LUNCH, { ...SHOP, words: " " }] }],
     ["the title has a number of its own", { ...WHOLE, title: "食費は18,400円です" }],
@@ -240,6 +241,14 @@ describe("a day nothing came about on", () => {
     );
     expect(article).toMatchObject({ parts: [{ sources: [PLUM] }] });
     expect(asked).toHaveLength(2);
+  });
+
+  it("ends no title and no heading with a full stop", async () => {
+    const parts = [PART, { ...PART, heading: "色の順です。" }];
+    const { article } = await find({
+      content: [searched(PLUM), says({ title: "梅の話です。", parts })],
+    });
+    expect(article).toMatchObject({ title: "梅の話です", parts: [{}, { heading: "色の順です" }] });
   });
 
   it("fails rather than tell what has no source", async () => {

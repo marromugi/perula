@@ -13,7 +13,7 @@ const rows = (properties: Record<string, unknown>, ...required: string[]) => ({
   items: { type: "object", properties, required },
 });
 
-const SCREEN = `screen: 部品で組む画面。集計や比較、選びながら変わるものを、1 つにまとめて見せたい時だけ使う。ほかの部品で足りるなら使わない。計算と検査は iPhone がする。だめな所があると理由が返るので、そこだけ直してもう一度出す。2 回直してもだめなら、ほかの部品か言葉で答える
+const SCREEN = `screen: 部品で組む画面。集計や比較、選びながら変わるものを、1 つにまとめて見せたい時に使う。「画面にして」「1 つにまとめて」と頼まれたら、cards ではなくこれで組む。カードを並べるだけで足りるなら使わない。計算と検査は iPhone がする。だめな所があると理由が返るので、そこだけ直してもう一度出す。2 回直してもだめなら、ほかの部品か言葉で答える
 {"type":"screen","tables":{"r":{"find":{"in":"c1"},"take":{"yen":"金額","day":"日付","kind":"費目"}}},"state":{},"groups":[{"children":[{"t":"number","label":"今月使ったお金","value":"{num(sum(i in r, i.yen, month(i.day) == month(today)))}","unit":"円","huge":true},{"t":"ratio","of":"r","as":"i","name":"i.kind","value":"i.yen","unit":"円"}]},{"title":"最近のレシート","card":true,"children":[{"t":"list","of":"r","as":"i","sort":"i.day","desc":true,"child":{"t":"row","children":[{"t":"text","text":"{date(i.day)}","size":"small"},{"t":"text","text":"{i.name}","fill":true},{"t":"number","value":"{num(i.yen)}","unit":"円"}]}}]}]}
 tables: 名前は英字。find は perula.find と同じ絞り方、take は {英字の名前: カードの項目名}。行は {id, name, take の名前}。金額は数になる
 state: 本人が変えるもの。{"near":{"start":0.5},"ok":{"per":"r","start":false}}。per は 1 行ごと

@@ -20,6 +20,7 @@ const copy = (value) => (value === undefined ? undefined : JSON.parse(JSON.strin
 
 const MOST_CHANGES = 50;
 const ADDED = "added ";
+const KINDS = new Set(["ノート", "記録", "もの", "店", "予定", "やること", "カレンダーの予定"]);
 // What the iPhone made or read by itself, or keeps in a way of its own. Any other name is the person's to give.
 const FIXED = new Set(
   "名前 ノート 予定 やること 作った時 日付 しまった お金 リンク 本文 要約 始まり 終わり 営業時間 行った 行った時 地域 住所 駅 位置 確か 写真 写真の文字 頼んだ言葉 明細 分担 始まる時 について 答え 答えた時".split(
@@ -232,7 +233,8 @@ export function open(given, distanceOf, screens) {
       const kinds = new Set(cards.map((card) => card.kind));
       for (const field of Object.keys(where)) if (field !== "name") checkField(field);
       const wanted = kind === undefined ? undefined : [kind].flat();
-      if (wanted && !wanted.some((one) => kinds.has(one)))
+      // That there is none yet of a kind the app has is an answer, and no mistake.
+      if (wanted && !wanted.some((one) => kinds.has(one) || KINDS.has(one)))
         no(`種類「${wanted.join("、")}」のカードはありません。種類は ${[...kinds].join("、")}`);
       return copy(
         cards.filter(
