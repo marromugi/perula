@@ -46,6 +46,7 @@ import Kept
     Now.shared.leave(project.id)
     Notebooks.shared.leave(project.id)
     stored.projects.removeAll { $0.id == project.id }
+    Pockets.shared.forget(project.id.uuidString)
     stored.deeds.removeAll { $0.project == project.id }
     store()
   }

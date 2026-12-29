@@ -46,15 +46,55 @@ public struct PocketLook: Codable, Equatable, Sendable {
   }
 }
 
+/// A screen that was put together in a talk and laid in a pocket. It is drawn from the cards as they are each time.
+public struct PocketScreen: Codable, Equatable, Identifiable, Sendable {
+  public var id: UUID
+  /// Both as in a block of a talk.
+  public var design: String
+  public var state: String?
+  public init(id: UUID = UUID(), design: String, state: String? = nil) {
+    (self.id, self.design, self.state) = (id, design, state)
+  }
+}
+
 /// `pockets.json`. Only what the person picked, by the id of what the pocket holds.
 public struct PocketsFile: Codable, Equatable {
   public var looks: [String: PocketLook]
-  public init(looks: [String: PocketLook] = [:]) { self.looks = looks }
+  public var screens: [String: [PocketScreen]]
+  public init(looks: [String: PocketLook] = [:], screens: [String: [PocketScreen]] = [:]) {
+    (self.looks, self.screens) = (looks, screens)
+  }
+  public init(from decoder: any Decoder) throws {
+    let box = try decoder.container(keyedBy: CodingKeys.self)
+    looks = try box.decodeIfPresent([String: PocketLook].self, forKey: .looks) ?? [:]
+    screens = try box.decodeIfPresent([String: [PocketScreen]].self, forKey: .screens) ?? [:]
+  }
+
+  /// The newest above the others. The same one is there once.
+  public mutating func lay(_ design: String, _ state: String?, in id: String) {
+    let others = (screens[id] ?? []).filter { $0.design != design }
+    screens[id] = [PocketScreen(design: design, state: state)] + others
+  }
+  public mutating func hold(_ state: String, of screen: PocketScreen.ID, in id: String) {
+    guard let index = screens[id]?.firstIndex(where: { $0.id == screen }) else { return }
+    screens[id]?[index].state = state
+  }
+  public mutating func raise(_ screen: PocketScreen.ID, in id: String) {
+    guard let index = screens[id]?.firstIndex(where: { $0.id == screen }), index > 0 else { return }
+    screens[id]?.swapAt(index, index - 1)
+  }
+  public mutating func takeOff(_ screen: PocketScreen.ID, in id: String) {
+    screens[id]?.removeAll { $0.id == screen }
+    if screens[id]?.isEmpty == true { screens[id] = nil }
+  }
+  /// Forgets a pocket that is gone.
+  public mutating func forget(_ id: String) { (looks[id], screens[id]) = (nil, nil) }
 
   public func look(_ id: String, named name: String) -> PocketLook { looks[id] ?? .usual(name) }
-  /// A pocket known by its name keeps its look under the new one.
+  /// A pocket known by its name keeps what it has under the new one.
   public mutating func follow(_ old: String, to new: String) {
-    guard old != new, let look = looks.removeValue(forKey: old) else { return }
-    looks[new] = look
+    guard old != new else { return }
+    if let look = looks.removeValue(forKey: old) { looks[new] = look }
+    if let own = screens.removeValue(forKey: old) { screens[new] = own + (screens[new] ?? []) }
   }
 }

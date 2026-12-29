@@ -314,6 +314,7 @@ import XCTest
       steps: [
         { _ in drawn },
         { _ in Self.step("わかった") },
+        { _ in Self.step("わかった") },
       ])
     try begin(kept: true)
     say("まとめて")
@@ -326,8 +327,24 @@ import XCTest
     let settle = app.buttons["これにする"].firstMatch
     for _ in 0..<5 where !settle.isHittable { app.swipeUp(velocity: .slow) }
     shot("ja-screen-pressed")
-    settle.tap()
+    // Laid in a pocket, it is there with what was set in it.
+    let lay = app.buttons["ポケットに置く"].firstMatch
+    for _ in 0..<5 where !lay.isHittable { app.swipeUp(velocity: .slow) }
+    lay.tap()
+    app.buttons["春の結婚式"].firstMatch.tap()
+    shows("「春の結婚式」に置いてある")
+    app.buttons["会話を閉じる"].firstMatch.tap()
+    app.buttons["ポケット"].firstMatch.tap()
+    press("春の結婚式")
+    shows("合わせて")
+    shows("3人")
+    shot("ja-pocket-screen")
+    press("これにする")
     shows("3人で決まり")
+    app.buttons["会話を閉じる"].firstMatch.tap()
+    press("この画面を変える")
+    press("外す")
+    XCTAssertTrue(any("合わせて").waitForNonExistence(timeout: 10))
   }
 
   func testLooksThingsUpAndShowsThem() throws {

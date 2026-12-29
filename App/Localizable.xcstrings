@@ -5224,6 +5224,41 @@
         "ja" : { "stringUnit" : { "state" : "translated", "value" : "%lld件をすべて見る" } }
       }
     },
+    "screen.change" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Change this screen" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "この画面を変える" } }
+      }
+    },
+    "screen.laid" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "In %@" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "「%@」に置いてある" } }
+      }
+    },
+    "screen.lay" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Put in a pocket" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "ポケットに置く" } }
+      }
+    },
+    "screen.takeOff" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Take Off" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "外す" } }
+      }
+    },
+    "screen.up" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Move Up" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "上へ動かす" } }
+      }
+    },
     "seen.add" : {
       "extractionState" : "manual",
       "localizations" : {

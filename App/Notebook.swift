@@ -99,6 +99,7 @@ import SwiftUI
   }
   func remove(_ entry: Entry) { drop([entry]); store() }
   func remove(_ book: Notebook) {
+    Pockets.shared.forget(book.id.uuidString)
     drop(kept.entries.filter { $0.notebook == book.id }); kept.books.removeAll { $0.id == book.id };
     store()
   }

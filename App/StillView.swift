@@ -141,7 +141,11 @@ struct StillView<Conversation: View>: View {
           case .project(let project): ProjectView(project: project) { open(.project($0.id)) }
           case .item(let id):
             KeptView(kept: still.bag, now: still.now, id: id) { still.put(id, in: $0) }
-          case .notebook(let book): NotebookView(id: book.id)
+          case .notebook(let book):
+            NotebookView(id: book.id) { words in
+              still.sheet = nil
+              afterAlert { ask(words) }
+            }
           case .entry(let entry): EntryView(entry: entry)
           case .ask(let arrival, let said): AskView(now: still.now, draft: arrival, said: said)
           case .hand(let request):
@@ -312,7 +316,7 @@ struct StillView<Conversation: View>: View {
             .transition(.opacity)
           Bento(
             still: still, date: date, pull: pull, act: act, rename: beginNaming,
-            paint: { looking = $0 }
+            paint: { looking = $0 }, say: ask
           ) { close() }
           .offset(y: (1 - pull) * high * 0.8)
           .opacity(min(1, pull * 2.2))
@@ -1010,6 +1014,8 @@ private struct Bento: View {
   let rename: (Still.Place) -> Void
   /// Picks another colour and sign.
   let paint: (Pocket) -> Void
+  /// Says what a button of a laid screen says.
+  let say: (String) -> Void
   let close: () -> Void
   @State private var over = 0.0
 
@@ -1063,6 +1069,11 @@ private struct Bento: View {
         if let notice = still.bag.notice {
           Text(notice).font(.footnote.weight(.semibold)).foregroundStyle(.secondary).padding(
             .horizontal, 10)
+        }
+        if let pocket = still.pocket, still.shown == nil, still.name(of: still.place) == pocket.name
+        {
+          PocketScreens(pocket: pocket, turn: still.sheet == nil ? 0 : 1, say: say)
+            .padding(.horizontal, 6)
         }
         PocketGrid(gap: 8) {
           ForEach(all.filter { $0.pocket != nil }) { tile in
