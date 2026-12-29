@@ -127,6 +127,17 @@ struct TellingTests {
     #expect(note.columns == [.init(name: "店", type: "place"), .init(name: "合計", type: "money")])
   }
 
+  @Test func tellsWhatCanBePutIntoANote() {
+    let takes = { (telling: Telling) in
+      telling.cards.reduce(into: [:]) { $0[$1.name ?? $1.kind] = $1.takes }
+    }
+    #expect(takes(telling(.collected, .records, .todos)) == ["旅行": ["もの", "やること", "予定"]])
+    var over = trip
+    over.isPutAway = true
+    let away = Carried([], ProjectsFile(projects: [over]), NotebooksFile(), [], [], me: "a")
+    #expect(takes(Telling(away, [], permits: Permits { _ in true })) == [:])
+  }
+
   /// All the kinds let go, and still none of this is in what the scripts can reach.
   @Test(arguments: [
     "35.5", "139.5", "35.6", "うち", "架空町", "picture-file", "かくした", "ひみつの欄", "写真にあった字", "レシートの字",

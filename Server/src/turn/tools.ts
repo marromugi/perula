@@ -17,7 +17,7 @@ export const TOOLS: Anthropic.Tool[] = [
   {
     name: "run",
     description:
-      "JavaScript を動かして、調べる、比べる、計算するをまとめて行う。return した値と console.log が返る。途中で誤りが出たら、その回に変えたことは 1 つも残らない。",
+      "JavaScript を動かして、調べる、比べる、計算する、変えるをまとめて行う。return した値と console.log が返る。途中で誤りが出たら、その回に変えたことは 1 つも残らない。",
     input_schema: {
       type: "object",
       properties: {

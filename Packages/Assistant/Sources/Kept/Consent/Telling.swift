@@ -17,6 +17,8 @@ public struct Telling {
     public var shown: [Card.ID]?
     public var fields: [String: Worth]
     public var columns: [Column]?
+    /// The kinds that may be put in it.
+    public var takes: [String]?
     public struct Column: Encodable, Equatable { public var name: String, type: String }
   }
   public struct Memory: Encodable, Equatable { public var id: String, about: String, text: String }
@@ -144,7 +146,10 @@ public struct Telling {
     return Told(
       id: card.id, kind: kind, name: card.name, in: home.flatMap { ids.contains($0) ? $0 : nil },
       shown: shown.isEmpty ? nil : shown.sorted(), fields: fields,
-      columns: own.isEmpty ? nil : own.map { .init(name: $0.name, type: $0.type) })
+      columns: own.isEmpty ? nil : own.map { .init(name: $0.name, type: $0.type) },
+      // A notebook takes records, which can't be written from here.
+      takes: isNote && card["お金"] == nil && card["しまった"] != .flag(true)
+        ? ["もの", "やること", "予定"] : nil)
   }
 
   private static func worth(
@@ -154,20 +159,11 @@ public struct Telling {
     case .text(let words), .day(let words), .moment(let words, _): .words(words)
     case .number(let number, _): .number(number)
     case .money(let amount, let currency): .money(amount, currency)
-    case .instant(let at): .words(written(at, zone))
+    case .instant(let at): .words(KeptItem.moment(at, in: zone))
     case .link(let link): .words(link.absoluteString)
     case .flag(let isOn): .flag(isOn)
     case .card(let to): book.card(to).flatMap { ids.contains($0.id) ? .card($0.id) : nil }
     case .place, .picture, .unknown: nil
     }
-  }
-  /// On the clock and the calendar the days are written in, whichever the iPhone shows.
-  private static func written(_ at: Date, _ zone: TimeZone) -> String {
-    var calendar = KeptItem.calendar
-    calendar.timeZone = zone
-    let parts = calendar.dateComponents([.year, .month, .day, .hour, .minute], from: at)
-    return String(
-      format: "%04d-%02d-%02dT%02d:%02d", parts.year ?? 0, parts.month ?? 0, parts.day ?? 0,
-      parts.hour ?? 0, parts.minute ?? 0)
   }
 }

@@ -35,6 +35,8 @@ final class Desk: CardWork {
   private let looks: () -> Void
   private let show: ([Block]) -> Void
   private var doings: Doings
+  /// What is to become of the cards, which is done only once the answer is whole.
+  private(set) var edits = CardEdits()
 
   init(
     _ permits: Permits, looks: @escaping () -> Void, show: @escaping ([Block]) -> Void
@@ -57,7 +59,10 @@ final class Desk: CardWork {
     if !Task.isCancelled { looks() }
     let ran = await cards.run(code)
     // What was asked is no longer wanted once the person left.
-    if !Task.isCancelled { doings.take(ran.changes) }
+    if !Task.isCancelled {
+      doings.take(ran.changes)
+      edits.take(ran.edits)
+    }
     return (ran.output, ran.isFailed)
   }
   func show(_ pieces: String) async -> String? {

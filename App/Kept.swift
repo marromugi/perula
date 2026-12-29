@@ -323,11 +323,12 @@ import Vision
         new.set("場所", station, .looked)
       }
     }
-    // Moved, taken out, or made a memo while it was read and looked for on the map.
-    guard let filed = items.first(where: { $0.id == item.id })?.filed,
-      filed.project == project.id, filed.kind != Filed.memo
+    // Moved, taken out, named by the person, or made a memo while it was read and looked for on the map.
+    guard let there = items.first(where: { $0.id == item.id }), there.state == .waiting,
+      let filed = there.filed, filed.project == project.id, filed.kind != Filed.memo
     else { return }
     if new.kind == nil { new.kind = Filed.other }
+    new = new.keeping(filed)
     change(item.id) {
       $0.filed = new
       $0.shops = shops
@@ -495,6 +496,8 @@ import Vision
     change(item.id) {
       try? keep(small, in: &$0); $0.isPictured = true; $0.wordsInPicture = nil;
       ($0.state, $0.tries, $0.next) = (.waiting, 0, nil)
+      // Nothing was found of what it is, and now there may be.
+      if $0.filed?.kind == Filed.other { $0.filed?.kind = nil }
     }
     await lookUp()
   }

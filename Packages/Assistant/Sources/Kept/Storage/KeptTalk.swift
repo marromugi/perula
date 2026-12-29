@@ -67,6 +67,20 @@ public struct KeptTalk: Codable {
     }
     return all
   }
+  /// What was asked before the app was closed can't be answered any more, so it was not done.
+  public mutating func dropAsked() {
+    for index in messages.indices {
+      guard case .answer(let bits) = messages[index].kind else { continue }
+      messages[index].kind = .answer(
+        bits.map { bit in
+          guard case .block(.changes(var changes)) = bit, changes.state == .asked else {
+            return bit
+          }
+          changes.state = .dropped
+          return .block(.changes(changes))
+        })
+    }
+  }
   /// The words with what they are about, which the person sees above them.
   public static func asked(_ words: String, about: String?) -> String {
     about.map { "「\($0)」について: \(words)" } ?? words

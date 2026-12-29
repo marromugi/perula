@@ -344,6 +344,239 @@ describe("remembering", () => {
   });
 });
 
+describe("changing cards", () => {
+  const all = ["もの", "やること", "予定"];
+  const HOME: Given = {
+    cards: [
+      { id: "TRIP", kind: "ノート", name: "金沢", fields: {}, takes: all },
+      { id: "WED", kind: "ノート", name: "結婚式", fields: {}, takes: all },
+      { id: "BOOK", kind: "ノート", name: "家計簿", fields: {}, takes: ["記録"] },
+      { id: "SOBA", kind: "もの", name: "そば処", in: "TRIP", fields: { 費用: yen(900) } },
+      { id: "LAMP", kind: "もの", name: "灯り", fields: { 棚: "欲しいもの" } },
+      { id: "R1", kind: "記録", in: "BOOK", fields: {} },
+    ],
+  };
+
+  it("hands the iPhone what is changed, and goes on from it", async () => {
+    const desk = open(HOME);
+    const { changes, failed } = await desk.run(`
+      perula.change("c4", {in: "c2", name: " そば ", fields: {費用: {額: 1200, 通貨: "JPY"}, 席: 4, メモ: null}});
+      perula.change("c5", {fields: {棚: "部屋", メモ: "高い"}})`);
+    expect(failed).toBe(false);
+    expect(changes).toEqual([
+      {
+        does: "change",
+        id: "SOBA",
+        name: "そば",
+        in: "WED",
+        fields: { 費用: yen(1200), 席: 4, メモ: null },
+      },
+      { does: "change", id: "LAMP", fields: { 棚: "部屋", メモ: "高い" } },
+    ]);
+    expect(await run(`return [perula.get("c4"), perula.find({席: 4}).length]`, desk)).toEqual([
+      {
+        id: "c4",
+        kind: "もの",
+        name: "そば",
+        in: "c2",
+        also: [],
+        fields: { 費用: yen(1200), 席: 4 },
+      },
+      1,
+    ]);
+    const out = await desk.run(`perula.change("c4", {in: null, fields: {棚: "x"}})`);
+    expect(out.changes).toEqual([{ does: "change", id: "SOBA", in: null, fields: { 棚: "x" } }]);
+  });
+
+  it("adds what is to be done and plans, which can be found and shown", async () => {
+    const desk = open(HOME);
+    const { changes } = await desk.run(`
+      perula.add({kind: "やること", name: " 電話する ", about: "c4", in: "c1"});
+      perula.add({kind: "予定", name: "そば", at: "2027-01-16T12:00"})`);
+    expect(changes).toEqual([
+      { does: "add", id: "added 7", kind: "やること", name: "電話する", in: "TRIP", about: "SOBA" },
+      { does: "add", id: "added 8", kind: "予定", name: "そば", at: "2027-01-16T12:00" },
+    ]);
+    expect(await run(`return perula.find({kind: ["やること", "予定"]})`, desk)).toEqual([
+      {
+        id: "c7",
+        kind: "やること",
+        name: "電話する",
+        in: "c1",
+        also: [],
+        fields: { について: { カード: "c4" } },
+      },
+      {
+        id: "c8",
+        kind: "予定",
+        name: "そば",
+        in: null,
+        also: [],
+        fields: { 始まる時: "2027-01-16T12:00" },
+      },
+    ]);
+    const { failed } = desk.show({ blocks: [{ type: "cards", ids: ["c1", "c8"] }] }) as {
+      failed: string;
+    };
+    expect(failed).toContain("c8 は足したばかり");
+    const kept = await desk.run(`perula.remember({about: "c7", text: "x"})`);
+    expect([kept.failed, kept.changes]).toEqual([true, []]);
+  });
+
+  it("leaves everything as it was when the script fails on the way", async () => {
+    const desk = open(HOME);
+    await desk.run(`perula.change("c4", {name: "一"})`);
+    const { changes, failed } = await desk.run(`
+      perula.change("c4", {name: "二", in: null});
+      perula.add({kind: "やること", name: "x"});
+      throw new Error("x")`);
+    expect([changes, failed]).toEqual([[], true]);
+    expect(await run(`return [perula.get("c4").name, perula.get("c4").in]`, desk)).toEqual([
+      "一",
+      "c1",
+    ]);
+    expect(await run(`return perula.get("c7")`, desk)).toContain("ありません");
+    const next = await desk.run(`return perula.add({kind: "やること", name: "y"}).id`);
+    expect([next.output, next.changes]).toEqual([
+      `"c7"`,
+      [{ does: "add", id: "added 7", kind: "やること", name: "y" }],
+    ]);
+  });
+
+  it.each([
+    ["a card that isn't there", `change("c9", {name: "x"})`, "ありません"],
+    ["a kind that can't be changed", `change("c6", {name: "x"})`, "「もの」だけ"],
+    ["nothing to change", `change("c4", {})`, "1 つもありません"],
+    ["what it does not know", `change("c4", {note: "x"})`, "渡してください"],
+    ["fields that are none", `change("c4", {fields: null})`, "渡してください"],
+    ["a name that says nothing", `change("c4", {name: " "})`, "name"],
+    ["a name that is too long", `change("c4", {name: "x".repeat(101)})`, "name"],
+    ["a home that is no note", `change("c4", {in: "c5"})`, "ノートではありません"],
+    ["a note that doesn't take it", `change("c4", {in: "c3"})`, "入れられません"],
+    ["what the iPhone fills in", `change("c4", {fields: {行った: true}})`, "変えられません"],
+    ["a field outside any note", `change("c5", {fields: {費用: 1}})`, "メモ"],
+    ["a field as it leaves the note", `change("c4", {in: null, fields: {席: 1}})`, "メモ"],
+    ["a shelf inside a note", `change("c4", {fields: {棚: "x"}})`, "棚"],
+    ["a field without a name", `change("c4", {fields: {" ": 1}})`, "名前"],
+    ["a field with a long name", `change("c4", {fields: {["x".repeat(31)]: 1}})`, "名前"],
+    ["a value of another form", `change("c4", {fields: {席: [1]}})`, "入れられるのは"],
+    [
+      "an amount in no currency",
+      `change("c4", {fields: {席: {額: 1, 通貨: "円"}}})`,
+      "入れられるのは",
+    ],
+    [
+      "an amount of more parts",
+      `change("c4", {fields: {席: {額: 1, 通貨: "JPY", 税: 1}}})`,
+      "入れられるのは",
+    ],
+    ["a longer currency", `change("c4", {fields: {席: {額: 1, 通貨: "JPYX"}}})`, "入れられるのは"],
+    [
+      "a currency after more",
+      `change("c4", {fields: {席: {額: 1, 通貨: "xJPY"}}})`,
+      "入れられるのは",
+    ],
+    ["a number past counting", `change("c4", {fields: {席: 1e15}})`, "入れられるのは"],
+    ["nothing at all for a value", `change("c4", {fields: {席: undefined}})`, "入れられるのは"],
+    ["fields in a list", `change("c4", {fields: ["x"]})`, "渡してください"],
+    [
+      "a plan at a list",
+      `add({kind: "予定", name: "x", at: ["2027-01-16T12:00"]})`,
+      "at が要ります",
+    ],
+    ["a plan at no words", `add({kind: "予定", name: "x", at: 20270116})`, "at が要ります"],
+    ["words that say nothing", `change("c4", {fields: {席: ""}})`, "入れられるのは"],
+    ["words that are too long", `change("c4", {fields: {席: "x".repeat(1001)}})`, "入れられるのは"],
+    ["a kind that can't be added", `add({kind: "記録", name: "x"})`, "だけです"],
+    ["an addition without a name", `add({kind: "やること"})`, "name"],
+    ["an addition with more", `add({kind: "やること", name: "x", fields: {}})`, "渡してください"],
+    ["one where it isn't taken", `add({kind: "やること", name: "x", in: "c3"})`, "入れられません"],
+    ["one about a note", `add({kind: "やること", name: "x", about: "c1"})`, "about"],
+    [
+      "something to do at a time",
+      `add({kind: "やること", name: "x", at: "2027-01-16T12:00"})`,
+      "「予定」です",
+    ],
+    ["a plan without a time", `add({kind: "予定", name: "x"})`, "at が要ります"],
+    ["a plan of only a day", `add({kind: "予定", name: "x", at: "2027-01-16"})`, "at が要ります"],
+    [
+      "a plan on a day there isn't",
+      `add({kind: "予定", name: "x", at: "2027-02-30T12:00"})`,
+      "at が要ります",
+    ],
+  ])("refuses %s", async (_, call, why) => {
+    const { changes, failed, output } = await open(HOME).run(`perula.${call}`);
+    expect([changes, failed]).toEqual([[], true]);
+    expect(output).toContain(why);
+  });
+
+  it("takes what is just as long or as large as it may be", async () => {
+    const { failed, changes } = await open(HOME).run(`
+      perula.change("c4", {name: " " + "x".repeat(100) + " ", fields: {["y".repeat(30)]: "z".repeat(1000), 席: 999999999999999}})`);
+    expect([failed, changes.length]).toEqual([false, 1]);
+  });
+
+  it("leaves behind what was known in the project it goes out of", async () => {
+    const desk = open(HOME);
+    await desk.run(`perula.change("c4", {fields: {メモ: "m"}})`);
+    const fields = { 費用: yen(900), メモ: "m" };
+    expect(await run(`return perula.get("c4").fields`, desk)).toEqual(fields);
+    await desk.run(`perula.change("c4", {in: null, fields: {棚: "s"}})`);
+    await desk.run(`perula.change("c4", {in: null})`);
+    expect(await run(`return perula.get("c4").fields`, desk)).toEqual({ メモ: "m", 棚: "s" });
+  });
+
+  it("takes a field away, and leaves what the iPhone filled in", async () => {
+    const cards = HOME.cards.map((card, index) =>
+      index === 3 ? { ...card, fields: { ...card.fields, 要約: "手打ち" } } : card,
+    );
+    const desk = open({ ...HOME, cards });
+    await desk.run(`perula.change("c4", {fields: {費用: null}})`);
+    expect(await run(`return perula.get("c4").fields`, desk)).toEqual({ 要約: "手打ち" });
+    await desk.run(`perula.change("c4", {in: null})`);
+    expect(await run(`return perula.get("c4").fields`, desk)).toEqual({ 要約: "手打ち" });
+  });
+
+  it.each(
+    "名前 ノート 予定 やること 作った時 日付 しまった お金 リンク 本文 要約 始まり 終わり 営業時間 行った 行った時 地域 住所 駅 位置 確か 写真 写真の文字 頼んだ言葉 明細 分担 始まる時 について 答え 答えた時".split(
+      " ",
+    ),
+  )("changes no %s", async (field) => {
+    const { changes, output } = await open(HOME).run(
+      `perula.change("c4", {fields: {${field}: 1}})`,
+    );
+    expect([changes, output]).toEqual([[], expect.stringContaining("変えられません")]);
+  });
+
+  it("forgets the names a failed script gave", async () => {
+    const desk = open(HOME);
+    await desk.run(`perula.change("c4", {fields: {席: 1}}); throw new Error("x")`);
+    expect(await run(`return perula.find({席: 1})`, desk)).toContain("持つカードはありません");
+    expect(await run(`return perula.find({棚: "欲しいもの"}).length`, desk)).toBe(1);
+  });
+
+  it("changes as many as it says at a time, whatever is remembered beside", async () => {
+    const many = (count: number) =>
+      open(HOME).run(`perula.remember({about: "me", text: "x"});
+        for (let i = 0; i < ${count}; i++) perula.change("c4", {name: "x" + i})`);
+    expect((await many(50)).changes).toHaveLength(51);
+    expect((await many(51)).output).toContain("50 枚");
+    const added = await open(HOME).run(
+      `for (let i = 0; i < 51; i++) perula.add({kind: "やること", name: "x"})`,
+    );
+    expect(added.output).toContain("50 枚");
+  });
+
+  it("changes nothing once the script is over", async () => {
+    const desk = open(HOME);
+    for (const call of [`change("c4", {name: "x"})`, `add({kind: "やること", name: "x"})`]) {
+      await desk.run(`globalThis.later = () => perula.${call}`);
+      expect(() => (globalThis as unknown as { later: () => void }).later()).toThrow("await");
+    }
+    expect(await run(`return perula.get("c4").name`, desk)).toBe("そば処");
+  });
+});
+
 describe("telling what there is", () => {
   it("lists the notes in each other, the columns, the fields in use, and what is remembered", () => {
     expect(open(WORLD).overview()).toBe(

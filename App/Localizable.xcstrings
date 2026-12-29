@@ -1373,6 +1373,90 @@
         "ja" : { "stringUnit" : { "state" : "translated", "value" : "はい" } }
       }
     },
+    "change.do" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Do this" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "この内容にする" } }
+      }
+    },
+    "change.done" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Changed" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "変えたよ" } }
+      }
+    },
+    "change.dropped" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Nothing was changed" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "変えていないよ" } }
+      }
+    },
+    "change.gone" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Couldn't be changed. It may be gone, or be so already." } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "変えられなかったよ。もうないか、すでにその内容かもしれない" } }
+      }
+    },
+    "change.inProject" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "In %@" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "プロジェクト: %@" } }
+      }
+    },
+    "change.nothing" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "None" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "なし" } }
+      }
+    },
+    "change.plan" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "New plan: %@" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "予定に入れる: %@" } }
+      }
+    },
+    "change.planDone" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Added to plans: %@" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "予定に入れた: %@" } }
+      }
+    },
+    "change.project" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Project" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "プロジェクト" } }
+      }
+    },
+    "change.seen" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "This changes what %@ sees" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "%@が見ているものも変わるよ" } }
+      }
+    },
+    "change.todo" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "New to-do" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "やることに入れる" } }
+      }
+    },
+    "change.todoDone" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Added to to-dos" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "やることに入れた" } }
+      }
+    },
     "chat.all" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -5458,8 +5542,8 @@
     "talk.about" : {
       "extractionState" : "manual",
       "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "About %@" } },
-        "ja" : { "stringUnit" : { "state" : "translated", "value" : "%@について" } }
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "About “%@”" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "「%@」について" } }
       }
     },
     "talk.clear" : {

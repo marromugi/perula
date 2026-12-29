@@ -311,6 +311,154 @@ import XCTest
     XCTAssertTrue(app.buttons["忘れて"].waitForExistence(timeout: 5))
   }
 
+  /// What the person alone sees is changed at once, shown as it was and as it is, and put back with one press.
+  func testChangesACardAndPutsItBack() throws {
+    for (language, done, was, undo, undone) in [
+      ("ja", "変えたよ", "前は: ", "元に戻す", "元に戻したよ"),
+      ("en", "Changed", "Before: ", "Undo", "Put back as it was"),
+    ] {
+      speak(language)
+      server.give(
+        "/v1/turns",
+        steps: [
+          { _ in
+            Self.step(calls: [
+              (
+                "run",
+                [
+                  "code": """
+                  const [seats] = perula.find({text: '席順', kind: 'もの'});
+                  perula.change(seats.id, {name: '席順を決める', fields: {席: 80, メモ: 'ABC'}});
+                  perula.add({kind: 'やること', name: 'DEF', about: seats.id})
+                  """
+                ]
+              )
+            ])
+          }, { _ in Self.step("OK") }, { _ in Self.step("OK!") },
+        ])
+      try begin(kept: true)
+      say("?")
+      shows(done)
+      shows("80")
+      shows("席順を決める")
+      shows(was + "席順を考える")
+      shows("DEF")
+      XCTAssertFalse(app.buttons["change"].exists)
+      shot("\(language)-changed")
+      press(undo)
+      shows(undone)
+      XCTAssertFalse(any(done).exists)
+      say("?!")
+      shows("OK!")
+      let next = try XCTUnwrap(
+        JSONSerialization.jsonObject(with: try XCTUnwrap(server.sent(to: "/v1/turns").last))
+          as? [String: Any])
+      let before = (next["earlier"] as? [[String: Any]])?.last?["answer"] as? String ?? ""
+      XCTAssertTrue(before.contains("本人が元に戻した") && before.contains("DEF"), before)
+      XCTAssertTrue((next["overview"] as? String ?? "").contains("もの"))
+      app.terminate()
+    }
+  }
+
+  /// What someone else sees too is changed only once the person says so, whatever Claude says of it.
+  func testAsksBeforeOthersSeeAChange() throws {
+    server.give(
+      "/v1/turns",
+      steps: [
+        { _ in
+          Self.step(calls: [
+            (
+              "run",
+              [
+                "code":
+                  "perula.change(perula.find({text: '川辺', kind: 'もの'})[0].id, {fields: {メモ: 'ABC'}})"
+              ]
+            )
+          ])
+        }, { _ in Self.step("変えたよ、もう。") },
+      ])
+    try begin(kept: true)
+    say("?")
+    shows("ハルが見ているものも変わるよ")
+    XCTAssertFalse(app.buttons["元に戻す"].exists)
+    shot("ja-seen")
+    app.buttons["change"].tap()
+    XCTAssertTrue(app.buttons["元に戻す"].waitForExistence(timeout: 5))
+    XCTAssertFalse(app.buttons["change"].exists)
+    press("元に戻す")
+    shows("元に戻したよ")
+  }
+
+  /// Nothing goes to the calendar before the person says so.
+  func testAsksBeforeAPlan() throws {
+    let plan: @Sendable (Data) -> [String] = { _ in
+      Self.step(calls: [
+        ("run", ["code": "perula.add({kind: '予定', name: 'ABC', at: '2031-01-16T12:00'})"])
+      ])
+    }
+    for (language, yes, no, dropped, done, undo, undone) in [
+      ("ja", "この内容にする", "やめる", "変えていないよ", "変えたよ", "元に戻す", "元に戻したよ"),
+      ("en", "Do this", "Cancel", "Nothing was changed", "Changed", "Undo", "Put back as it was"),
+    ] {
+      speak(language)
+      server.give(
+        "/v1/turns", steps: [plan, { _ in Self.step("OK") }, plan, { _ in Self.step("OK!") }])
+      try begin(kept: true)
+      say("?")
+      XCTAssertTrue(app.buttons[yes].waitForExistence(timeout: 10))
+      shows("ABC")
+      shows("2031")
+      shot("\(language)-asked")
+      press(no)
+      shows(dropped)
+      XCTAssertFalse(app.buttons[yes].exists)
+      say("?!")
+      XCTAssertTrue(app.buttons[yes].waitForExistence(timeout: 10))
+      press(yes)
+      let board = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+      // The calendar, and then the notice an hour before. Each asks once on a simulator.
+      let calendar = board.buttons["kTCCServiceCalendar-allow-button"].firstMatch
+      // A new simulator can take a good ten seconds to ask, and one that was asked goes on at once.
+      let end = Date.now.addingTimeInterval(60)
+      while !calendar.waitForExistence(timeout: 1), !any(done).exists, .now < end {}
+      if calendar.exists {
+        calendar.tap()
+        XCTAssertTrue(calendar.waitForNonExistence(timeout: 5))
+      }
+      let notices = board.alerts.buttons.element(boundBy: 1)
+      if notices.waitForExistence(timeout: 4) { notices.tap() }
+      shows(done)
+      shot("\(language)-planned")
+      press(undo)
+      shows(undone)
+      app.terminate()
+    }
+  }
+
+  /// An answer that is left before it is whole changes no card, and says so.
+  func testChangesNothingWhenTheAnswerIsLeft() throws {
+    server.give(
+      "/v1/turns",
+      steps: [
+        { _ in
+          Self.step(calls: [("run", ["code": "perula.add({kind: 'やること', name: 'ABC'})"])])
+        }, { _ in Self.step("OK") }, { _ in Self.step("OK!") },
+      ])
+    try begin(kept: true)
+    server.delay = 3
+    say("?")
+    let asked = Date.now
+    while server.sent(to: "/v1/turns").count < 2, asked.timeIntervalSinceNow > -20 {
+      Thread.sleep(forTimeInterval: 0.1)
+    }
+    XCTAssertEqual(server.sent(to: "/v1/turns").count, 2)
+    server.delay = 0
+    say("?!")
+    shows("OK!")
+    shows("変えていないよ")
+    XCTAssertFalse(any("変えたよ").exists)
+  }
+
   /// Left for a new talk while the answer still comes, what was changed until then is shown there.
   func testTellsInTheNewTalkWhatTheLastOneChanged() throws {
     server.give(
@@ -560,9 +708,9 @@ import XCTest
 
   /// From the money kept to a record, and on to splitting it, in both languages.
   func testSplitsAReceiptAgain() throws {
-    for (language, all, split, how, close, one) in [
-      ("ja", "ためたものを見る", "分け方を変える", "誰と、どう分ける", "とじる", "川辺のホール"),
-      ("en", "See What You've Kept", "Change the Split", "Who's splitting it", "Close", "川辺のホール"),
+    for (language, all, split, how, one) in [
+      ("ja", "ためたものを見る", "分け方を変える", "誰と、どう分ける", "川辺のホール"),
+      ("en", "See What You've Kept", "Change the Split", "Who's splitting it", "川辺のホール"),
     ] {
       speak(language)
       try begin(kept: true)

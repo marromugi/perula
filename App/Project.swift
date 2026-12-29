@@ -63,6 +63,9 @@ import Kept
     return unseen.first.map { first in unseen.filter { $0.project == first.project } } ?? []
   }
   func did(_ deed: Deed) { stored.deeds.append(deed); store() }
+  func takeBack(_ deeds: Set<Deed.ID>) {
+    stored.deeds.removeAll { deeds.contains($0.id) }; store()
+  }
   func see(_ deeds: [Deed]) {
     for index in stored.deeds.indices
     where deeds.contains(where: { $0.id == stored.deeds[index].id }) {

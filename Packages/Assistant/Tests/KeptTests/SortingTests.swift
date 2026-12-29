@@ -29,6 +29,12 @@ struct SortingTests {
     item.learn(found(name: "ホール"), [], hadWords: true)
     #expect(item == written)
   }
+  @Test func whatThePersonNamedWhileItWasReadKeepsTheName() {
+    var item = KeptItem(text: "a", state: .waiting)
+    item.take(.init(id: "", name: "見学"))
+    item.learn(found(name: "ホール"), [], hadWords: true)
+    #expect(item.name == "見学" && item.state == .settled)
+  }
   @Test func whatWasFiledWhileItWasReadIsReadAgain() {
     var item = KeptItem(text: "a", state: .waiting, filed: Filed(project: wedding))
     item.learn(found(name: "ホール"), [], hadWords: true)

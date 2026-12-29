@@ -15,6 +15,8 @@ export type Given = {
     shown?: string[];
     fields: Record<string, Value>;
     columns?: { name: string; type: string }[];
+    /** The kinds a script may put in this note. */
+    takes?: string[];
   }[];
   memories?: { id: string; about: string; text: string }[];
   /** Left out when the person has not let them go to Claude. */
@@ -23,12 +25,32 @@ export type Given = {
 export type MemoryChange =
   | { does: "remember"; id: string; about: string; text: string }
   | { does: "forget"; id: string };
+/** What a script would have of the cards. The iPhone does it, and asks the person first where it has to. */
+export type CardChange =
+  | {
+      does: "change";
+      id: string;
+      name?: string;
+      in?: string | null;
+      fields?: Record<string, Value | null>;
+    }
+  | {
+      does: "add";
+      id: string;
+      kind: "やること" | "予定";
+      name: string;
+      in?: string;
+      about?: string;
+      at?: string;
+    };
 export class Unusable extends Error {}
 export function open(
   given: Given,
   distanceOf: (one: string, other: string) => number | undefined,
 ): {
-  run(code: string): Promise<{ failed: boolean; output: string; changes: MemoryChange[] }>;
+  run(
+    code: string,
+  ): Promise<{ failed: boolean; output: string; changes: (MemoryChange | CardChange)[] }>;
   show(
     input: unknown,
   ): { blocks: ({ type: string } & Record<string, unknown>)[] } | { failed: string };

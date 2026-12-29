@@ -2,7 +2,7 @@ import Kept
 import SwiftUI
 
 /// Draws one piece of an answer, in perula's own look.
-struct BlockView: View {
+struct BlockView<Changed: View>: View {
   let block: Block
   /// Whether its choices still stand.
   let isLast: Bool
@@ -13,6 +13,7 @@ struct BlockView: View {
   let tick: (Int) -> Void
   let forget: (String) -> Void
   let putBack: (Block.Memory) -> Void
+  @ViewBuilder let change: (Block.Changes) -> Changed
 
   var body: some View {
     switch block {
@@ -70,6 +71,7 @@ struct BlockView: View {
           }
         }
       }.disabled(isBusy)
+    case .changes(let changes): sheet { change(changes) }.disabled(isBusy)
     case .unknown:
       Text(.chatCannotShow).font(.footnote).foregroundStyle(.primary.opacity(0.6))
     }
@@ -280,7 +282,99 @@ private struct MemoryRow: View {
   }
 }
 
+/// What becomes of the cards, as it was and as it is then.
+struct ChangesView: View {
+  let changes: Block.Changes
+  /// Gone once the app was closed.
+  let offer: Chat.Offer?
+  let decide: (Bool) -> Void
+  let undo: () -> Void
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 12) {
+      ForEach(changes.rows) { row in
+        let isFirst = changes.rows.first { $0.card == row.card } == row
+        if isFirst, row != changes.rows.first { Divider() }
+        VStack(alignment: .leading, spacing: 3) {
+          if isFirst {
+            // One that gets another name goes by the new one here, over what it was.
+            Text(row.what == Block.Changes.name ? said(row.now, row) : row.name).font(.headline)
+          }
+          line(row)
+        }.accessibilityElement(children: .combine)
+      }
+      if let said { Text(said).font(.footnote).foregroundStyle(.primary.opacity(0.66)) }
+      if changes.state == .asked, let offer {
+        Flow(gap: 8) {
+          Button(.changeDo) { decide(true) }.buttonStyle(Choice(isFilled: true))
+            .accessibilityIdentifier("change")
+          Button(.actionCancel) { decide(false) }.buttonStyle(Choice())
+        }.disabled(offer.isTaken).opacity(offer.isTaken ? 0.6 : 1)
+      } else if changes.state == .done, offer?.giveBack != nil {
+        Button(.actionUndo, systemImage: "arrow.uturn.backward", action: undo).buttonStyle(Small())
+      }
+    }.padding(.horizontal, 16).padding(.vertical, 10)
+  }
+  @ViewBuilder private func line(_ row: Block.Changes.Row) -> some View {
+    let now = said(row.now, row)
+    switch row.what {
+    case Block.Changes.name: was(row)
+    case Block.Changes.todo:
+      added(String(localized: changes.state == .done ? .changeTodoDone : .changeTodo), row)
+    case Block.Changes.plan:
+      added(
+        String(localized: changes.state == .done ? .changePlanDone(now) : .changePlan(now)), row)
+    default:
+      VStack(alignment: .leading, spacing: 1) {
+        Text(title(row.what)).font(.footnote).foregroundStyle(.primary.opacity(0.6))
+        Text(now).fontWeight(.medium)
+        was(row)
+      }
+    }
+  }
+  private func was(_ row: Block.Changes.Row) -> some View {
+    Text(.memoryWas(said(row.was, row))).font(.footnote).foregroundStyle(.primary.opacity(0.6))
+  }
+  @ViewBuilder private func added(_ words: String, _ row: Block.Changes.Row) -> some View {
+    Text(words).font(.subheadline)
+    if let home = row.home { Text(.changeInProject(home)).font(.subheadline) }
+    if let about = row.about {
+      Text(.talkAbout(about)).font(.footnote).foregroundStyle(.primary.opacity(0.6))
+    }
+  }
+  private func title(_ what: String) -> String {
+    switch what {
+    case Block.Changes.home: String(localized: .changeProject)
+    default: Worth.title(what)
+    }
+  }
+  private func said(_ worth: Worth?, _ row: Block.Changes.Row) -> String {
+    guard let worth else { return String(localized: .changeNothing) }
+    if row.what == Worth.kind, case .words(let kind) = worth { return Filed.title(kind) }
+    // The year is told where it is another one, so that a wrong one is seen before the person says yes.
+    if case .words(let words) = worth, let day = KeptItem.day(words),
+      !Calendar.current.isDate(day.date, equalTo: .now, toGranularity: .year),
+      words.contains(/^\d{4}-\d{2}-\d{2}(?:T\d{2}:\d{2})?$/)
+    {
+      let style = Date.FormatStyle().year().month().day().weekday(.abbreviated)
+      return day.date.formatted(day.hasTime ? style.hour().minute() : style)
+    }
+    return worth.said(as: row.what)
+  }
+  private var said: String? {
+    switch changes.state {
+    case .asked: changes.seers.map { String(localized: .changeSeen($0)) }
+    case .done: String(localized: .changeDone)
+    case .undone: String(localized: .undoDone)
+    case .dropped: String(localized: .changeDropped)
+    case .failed: String(localized: .chatCalendarFailedNote)
+    case .gone: String(localized: .changeGone)
+    }
+  }
+}
+
 extension Worth {
+  fileprivate static let kind = "分類"
   /// As it is read on a screen. `field` is what holds it.
   func said(as field: String) -> String {
     switch self {

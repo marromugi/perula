@@ -12,6 +12,12 @@ import SwiftUI
   struct Offer {
     var undo: (() -> Void)?; var place: Still.Place?;
     var choices: [(words: String, act: () -> Void)] = []
+    /// Puts the cards back, and tells whether all of it was.
+    var giveBack: (() -> Bool)?
+    /// What is done to the cards once the person says so.
+    var changing: Changing?
+    /// The person said so, and it is on its way.
+    var isTaken = false
   }
   private(set) var isOpen = false
   private(set) var isThinking = false {
@@ -187,7 +193,7 @@ import SwiftUI
     withAnimation(.smooth) {
       change()
       desk = last
-      confess()
+      confess(isElsewhere: true)
     }
     write()
   }
@@ -414,7 +420,7 @@ import SwiftUI
         }
         guard !Task.isCancelled, key == self.key else { return }
         withAnimation(.smooth) {
-          isThinking = false; confess()
+          isThinking = false; confess(isWhole: true)
         }
         write()
       } catch {
@@ -450,9 +456,9 @@ import SwiftUI
     }
   }
   /// Goes on with the answer, or begins it.
-  private func answer(_ change: (inout [Bit]) -> Void) {
+  private func answer(anew: Bool = false, _ change: (inout [Bit]) -> Void) {
     var bits: [Bit] = []
-    if case .answer(let already)? = talk.messages.last?.kind {
+    if !anew, case .answer(let already)? = talk.messages.last?.kind {
       bits = already
     } else {
       add(.answer([]))
@@ -460,15 +466,100 @@ import SwiftUI
     change(&bits)
     talk.messages[talk.messages.count - 1].kind = .answer(bits)
   }
-  /// Says what was remembered and forgotten where Claude did not, however the answer ended.
-  private func confess() {
+  /// Says what was remembered and forgotten where Claude did not, however the answer ended, and does what it would have
+  /// of the cards when it is whole. `isElsewhere` is in another talk than the one it was asked in.
+  private func confess(isWhole: Bool = false, isElsewhere: Bool = false) {
     guard let desk else { return }
     self.desk = nil
     desk.keep()
-    let untold = desk.untold(), gone = desk.forgotten
-    if !untold.isEmpty { answer { $0.append(.block(.memories(untold))) } }
+    let untold = desk.untold(), gone = desk.forgotten, changing = Changing(desk.edits)
+    if !untold.isEmpty {
+      answer(anew: isElsewhere) { $0.append(.block(.memories(untold))) }
+    }
+    if isWhole {
+      propose(changing)
+    } else if !isElsewhere, !changing.rows.isEmpty {
+      answer { $0.append(.block(.changes(.init(rows: changing.rows, state: .dropped)))) }
+    }
     if !gone.isEmpty { didForget(gone) }
   }
+
+  // MARK: Changing the cards
+
+  /// Does it at once, or asks first where the person's word is needed.
+  private func propose(_ changing: Changing) {
+    let rows = changing.rows
+    guard !rows.isEmpty else { return }
+    let isAsked = changing.needsWord
+    let offer = isAsked ? Offer(changing: changing) : Offer(giveBack: changing.apply(planned: []))
+    answer {
+      $0.append(
+        .block(
+          .changes(
+            .init(rows: rows, state: isAsked ? .asked : .done, seers: changing.seers))))
+    }
+    if let id = talk.messages.last?.id { offers[id] = offer }
+  }
+  func decide(_ id: Int, _ isWanted: Bool) {
+    guard let changing = offers[id]?.changing, offers[id]?.isTaken == false else { return }
+    let key = self.key
+    guard isWanted else {
+      offers[id] = nil
+      mark(id, key) { $0.state = .dropped }
+      return
+    }
+    guard isAsShown(changing, id, key) else { return }
+    offers[id]?.isTaken = true
+    Task {
+      guard let planned = await changing.plan() else {
+        offered[key]?[id] = nil
+        mark(id, key) { $0.state = .failed }
+        return
+      }
+      // Asking for the calendar may have taken a while.
+      guard isAsShown(changing, id, key) else {
+        planned.forEach { now.remove($0, withPlan: true) }
+        offered[key]?[id]?.isTaken = false
+        return
+      }
+      offered[key]?[id] = Offer(giveBack: changing.apply(planned: planned))
+      mark(id, key) { $0.state = .done }
+    }
+  }
+  /// What the person says yes to is what they see. Where something of it was changed since, or the talk is gone, it is
+  /// shown anew instead.
+  private func isAsShown(_ changing: Changing, _ id: Int, _ key: String) -> Bool {
+    let rows = changing.rows, seers = changing.seers
+    var isSame = false
+    mark(id, key) { shown in
+      isSame = shown.rows == rows && shown.seers == seers
+      if rows.isEmpty { shown.state = .gone } else { (shown.rows, shown.seers) = (rows, seers) }
+    }
+    if rows.isEmpty { offered[key]?[id] = nil }
+    return isSame && !rows.isEmpty
+  }
+  func undoChanges(_ id: Int) {
+    guard let giveBack = offers[id]?.giveBack, giveBack() else { return }
+    offers[id] = nil
+    mark(id, key) { $0.state = .undone }
+  }
+  /// Whether it is there still.
+  @discardableResult private func mark(
+    _ id: Int, _ key: String, _ change: (inout Block.Changes) -> Void
+  ) -> Bool {
+    guard let index = talks[key]?.messages.firstIndex(where: { $0.id == id }),
+      case .answer(var bits)? = talks[key]?.messages[index].kind,
+      let at = bits.lastIndex(where: {
+        if case .block(.changes) = $0 { true } else { false }
+      }), case .block(.changes(var changes)) = bits[at]
+    else { return false }
+    change(&changes)
+    bits[at] = .block(.changes(changes))
+    withAnimation(.smooth) { talks[key]?.messages[index].kind = .answer(bits) }
+    write()
+    return true
+  }
+
   private func didForget(_ gone: [Remembered.Memory]) {
     did(String(localized: .memoryForgot), note: gone.map(\.text).joined(separator: "\n")) {
       Memories.shared.change { $0.restore(gone) }
@@ -538,7 +629,11 @@ import SwiftUI
     guard FileManager.default.fileExists(atPath: Self.file.path) else { isLoaded = true; return }
     guard let data = try? Data(contentsOf: Self.file) else { return }
     if let kept = try? JSONDecoder().decode([String: KeptTalk].self, from: data) {
-      talks = kept.merging(talks) { $1 }
+      talks = kept.mapValues { talk in
+        var talk = talk
+        talk.dropAsked()
+        return talk
+      }.merging(talks) { $1 }
     } else {
       // Set aside, or the next talk would be written over all that were there.
       try? FileManager.default.moveItem(
@@ -806,20 +901,14 @@ import SwiftUI
     }
   }
   func plan(_ title: String, at date: Date, _ thing: Int?) async {
-    var arrival = Arrival(title: title, at: date.addingTimeInterval(-3600))
-    (arrival.project, arrival.kept, arrival.starts) = (project?.id, thing.flatMap(item)?.id, date)
-    guard let event = await now.plan(title, at: date, changing: nil) else {
+    guard
+      let arrival = await now.book(
+        title, at: date, in: project?.id, about: thing.flatMap(item)?.id)
+    else {
       return fail(
         String(localized: .chatCalendarFailed), String(localized: .chatCalendarFailedNote))
     }
-    arrival.event = event
-    await now.put(arrival)
-    if let project {
-      projects.did(
-        .init(
-          project: project.id, item: arrival.kept,
-          words: String(localized: .planAddedWhat(KeptItem.say(date, true), title)), isSeen: true))
-    }
+    now.tell(arrival)
     did(
       String(localized: .planAdded), note: "\(KeptItem.say(date, true)) \(title)",
       at: project.map { .project($0.id) } ?? .plans

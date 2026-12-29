@@ -20,7 +20,7 @@ extension KeptItem {
   /// Takes in what reading it on its own found. `hadWords` is whether there was more to go on than a link or a picture.
   public mutating func learn(_ finding: SharedFinding, _ shops: [Shop], hadWords: Bool) {
     // Made a memo while it was read, it stays as the person wrote it.
-    if filed?.kind == Filed.memo { return }
+    if filed?.kind == Filed.memo || state == .settled { return }
     self.finding = finding
     self.shops = shops
     let isUnread =
