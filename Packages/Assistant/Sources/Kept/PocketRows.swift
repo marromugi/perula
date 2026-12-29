@@ -1,5 +1,5 @@
 /// Lays cells of different widths in rows that reach both sides. The last row stays as wide as it is.
-public enum PocketRows {
+public nonisolated enum PocketRows {
   /// The rows, each with the widths of its cells. `grow` is how much of the rest of a row a cell takes.
   public static func widths(
     _ cells: [(width: Double, grow: Double)], in whole: Double, gap: Double
