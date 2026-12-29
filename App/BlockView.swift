@@ -11,6 +11,8 @@ struct BlockView<Changed: View>: View {
   let open: (String) -> Void
   let say: (String) -> Void
   let tick: (Int) -> Void
+  /// Keeps what was set in a screen.
+  let hold: (String) -> Void
   let forget: (String) -> Void
   let putBack: (Block.Memory) -> Void
   @ViewBuilder let change: (Block.Changes) -> Changed
@@ -76,6 +78,8 @@ struct BlockView<Changed: View>: View {
         }
       }.disabled(isBusy)
     case .map(let stops, let way): StopsMap(stops: stops, way: way)
+    case .screen(let design, let state):
+      ScreenView(design: design, state: state, isLive: isLast && !isBusy, say: say, hold: hold)
     case .changes(let changes): sheet { change(changes) }.disabled(isBusy)
     case .unknown:
       Text(.chatCannotShow).font(.footnote).foregroundStyle(.primary.opacity(0.6))

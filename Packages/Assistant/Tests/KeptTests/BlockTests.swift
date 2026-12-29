@@ -36,6 +36,8 @@ struct BlockTests {
       .map([.init(id: "A", name: "駅")], by: .walk)
     ),
     (#"{"type":"map","stops":[]}"#, .map([], by: nil)),
+    (#"{"type":"screen","design":"{}"}"#, .screen(design: "{}", state: nil)),
+    (#"{"type":"screen","design":"{}","state":"[]"}"#, .screen(design: "{}", state: "[]")),
     (#"{"type":"check","items":["傘"]}"#, .check(["傘"], ticked: [])),
     (#"{"type":"check","items":["傘","本"],"ticked":[1]}"#, .check(["傘", "本"], ticked: [1])),
     (#"{"type":"choice","options":["a","b"]}"#, .choice(["a", "b"])),
@@ -88,7 +90,8 @@ struct BlockTests {
     #expect(
       told == [
         "ここ", "[見せたカード: 麺屋]", "[見せた流れ: 9:05 出発、10:00 着く]", "[見せた量: 宿 12.5円]", "[見せた量: 宿 0]",
-        "[見せた地図(歩きで回る順): 駅]", "[見せた地図: ]", "[見せた一覧: 傘]", "[見せた一覧: 傘、本(済み)]", "[選んでもらうもの: a、b]",
+        "[見せた地図(歩きで回る順): 駅]", "[見せた地図: ]", "[見せた画面: ]", "[見せた画面: ]", "[見せた一覧: 傘]",
+        "[見せた一覧: 傘、本(済み)]", "[選んでもらうもの: a、b]",
         "[見せた、覚えていること: x、y]",
       ])
   }

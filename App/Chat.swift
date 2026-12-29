@@ -593,6 +593,15 @@ import SwiftUI
     talk.messages[index].kind = .answer(bits)
     write()
   }
+  func hold(_ message: Int, _ bit: Int, _ state: String) {
+    guard let index = talk.messages.firstIndex(where: { $0.id == message }),
+      case .answer(var bits) = talk.messages[index].kind, bits.indices.contains(bit),
+      case .block(.screen(let design, _)) = bits[bit]
+    else { return }
+    bits[bit] = .block(.screen(design: design, state: state))
+    talk.messages[index].kind = .answer(bits)
+    write()
+  }
   private func add(_ kind: Message.Kind) {
     talk.messages.append(Message(id: (talk.messages.last?.id ?? 0) + 1, kind: kind))
     talk.messages = talk.messages.suffix(60)

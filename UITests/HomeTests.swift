@@ -156,6 +156,62 @@ import XCTest
   }
 
   /// Looks a thing up here, shows it, and what is shown can be opened, ticked and chosen from.
+  func testDrawsAScreenThatFollowsWhatIsPressed() throws {
+    speak("ja")
+    let screen: [String: Any] = [
+      "type": "screen", "tables": ["r": ["find": ["kind": "もの"]]], "state": ["n": ["start": 2]],
+      "groups": [
+        [
+          "children": [
+            ["t": "number", "label": "合わせて", "value": "{$n * 100}", "unit": "円", "huge": true]
+          ]
+        ],
+        [
+          "title": "集めたもの", "card": true,
+          "children": [
+            [
+              "t": "list", "of": "r", "as": "i",
+              "child": [
+                "t": "row",
+                "children": [
+                  ["t": "photo", "of": "i.id", "shape": "tiny"],
+                  ["t": "text", "text": "{i.name}", "fill": true],
+                ],
+              ],
+            ],
+            [
+              "t": "row",
+              "children": [
+                ["t": "text", "text": "人数", "fill": true],
+                ["t": "stepper", "bind": "n", "min": 0, "max": 9, "unit": "人"],
+              ],
+            ],
+            ["t": "button", "text": "これにする", "look": "main", "do": ["say": "{$n}人で決まり"]],
+          ],
+        ],
+      ],
+    ]
+    server.give(
+      "/v1/turns",
+      steps: [
+        { _ in Self.step(calls: [("show", ["blocks": [screen]])]) },
+        { _ in Self.step("わかった") },
+      ])
+    try begin(kept: true)
+    say("まとめて")
+    shows("集めたもの")
+    shows("川辺のホール")
+    shot("ja-screen")
+    let more = app.buttons["増やす"].firstMatch
+    for _ in 0..<5 where !more.isHittable { app.swipeUp(velocity: .slow) }
+    more.tap()
+    let settle = app.buttons["これにする"].firstMatch
+    for _ in 0..<5 where !settle.isHittable { app.swipeUp(velocity: .slow) }
+    shot("ja-screen-pressed")
+    settle.tap()
+    shows("3人で決まり")
+  }
+
   func testLooksThingsUpAndShowsThem() throws {
     for (language, asked, look, bring, map, option, answer) in [
       ("ja", "式場はどこ？", "ここだよ。", "靴", "地図", "もっと見る", "これで全部だよ"),

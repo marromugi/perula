@@ -38,6 +38,8 @@ targetTemplates:
       # What the agent's scripts reach. The server's checks run the same.
       - path: Server/src/turn/cards.mjs
         buildPhase: resources
+      - path: Server/src/turn/screens.mjs
+        buildPhase: resources
     dependencies:
       - target: PerulaShare
       - package: Modules
