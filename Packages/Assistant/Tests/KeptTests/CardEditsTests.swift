@@ -173,6 +173,10 @@ struct CardEditsTests {
     }
     #expect(now == loose)
   }
+  @Test func isReadAfterAllOnceItsNameIsGivenBack() {
+    let new = KeptItem(link: URL(string: "https://example.com"))
+    #expect(back(new, .init(id: "", name: "x")) == new)
+  }
   @Test func leavesWhatThePersonDidSince() {
     let fields: [String: Worth] = [
       "メモ": .words("m"), "費用": .money(1200, "JPY"), "席": .number(9), "分類": .words("昼"),

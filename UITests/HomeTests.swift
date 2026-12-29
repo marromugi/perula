@@ -327,9 +327,9 @@ import XCTest
                 "run",
                 [
                   "code": """
-                  const [hall] = perula.find({text: '川辺', kind: 'もの'});
-                  perula.change(hall.id, {fields: {席: 80, メモ: 'ABC'}});
-                  perula.add({kind: 'やること', name: 'DEF', about: hall.id})
+                  const [seats] = perula.find({text: '席順', kind: 'もの'});
+                  perula.change(seats.id, {name: '席順を決める', fields: {席: 80, メモ: 'ABC'}});
+                  perula.add({kind: 'やること', name: 'DEF', about: seats.id})
                   """
                 ]
               )
@@ -340,7 +340,8 @@ import XCTest
       say("?")
       shows(done)
       shows("80")
-      shows(was)
+      shows("席順を決める")
+      shows(was + "席順を考える")
       shows("DEF")
       XCTAssertFalse(app.buttons["change"].exists)
       shot("\(language)-changed")
@@ -357,6 +358,35 @@ import XCTest
       XCTAssertTrue((next["overview"] as? String ?? "").contains("もの"))
       app.terminate()
     }
+  }
+
+  /// What someone else sees too is changed only once the person says so, whatever Claude says of it.
+  func testAsksBeforeOthersSeeAChange() throws {
+    server.give(
+      "/v1/turns",
+      steps: [
+        { _ in
+          Self.step(calls: [
+            (
+              "run",
+              [
+                "code":
+                  "perula.change(perula.find({text: '川辺', kind: 'もの'})[0].id, {fields: {メモ: 'ABC'}})"
+              ]
+            )
+          ])
+        }, { _ in Self.step("変えたよ、もう。") },
+      ])
+    try begin(kept: true)
+    say("?")
+    shows("ハルが見ているものも変わるよ")
+    XCTAssertFalse(app.buttons["元に戻す"].exists)
+    shot("ja-seen")
+    app.buttons["change"].tap()
+    XCTAssertTrue(app.buttons["元に戻す"].waitForExistence(timeout: 5))
+    XCTAssertFalse(app.buttons["change"].exists)
+    press("元に戻す")
+    shows("元に戻したよ")
   }
 
   /// Nothing goes to the calendar before the person says so.
@@ -385,12 +415,15 @@ import XCTest
       say("?!")
       XCTAssertTrue(app.buttons[yes].waitForExistence(timeout: 10))
       press(yes)
-      let alerts = XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts
-      // The calendar, and then the notice an hour before.
-      for _ in 0..<2 where alerts.firstMatch.waitForExistence(timeout: 4) {
-        let buttons = alerts.firstMatch.buttons
-        buttons.element(boundBy: buttons.count - 1).tap()
+      let board = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+      // The calendar, and then the notice an hour before. Each asks once on a simulator.
+      let calendar = board.buttons["kTCCServiceCalendar-allow-button"].firstMatch
+      if calendar.waitForExistence(timeout: 4) {
+        calendar.tap()
+        XCTAssertTrue(calendar.waitForNonExistence(timeout: 5))
       }
+      let notices = board.alerts.buttons.element(boundBy: 1)
+      if notices.waitForExistence(timeout: 4) { notices.tap() }
       shows(done)
       shot("\(language)-planned")
       press(undo)
@@ -672,9 +705,9 @@ import XCTest
 
   /// From the money kept to a record, and on to splitting it, in both languages.
   func testSplitsAReceiptAgain() throws {
-    for (language, all, split, how, close, one) in [
-      ("ja", "ためたものを見る", "分け方を変える", "誰と、どう分ける", "とじる", "川辺のホール"),
-      ("en", "See What You've Kept", "Change the Split", "Who's splitting it", "Close", "川辺のホール"),
+    for (language, all, split, how, one) in [
+      ("ja", "ためたものを見る", "分け方を変える", "誰と、どう分ける", "川辺のホール"),
+      ("en", "See What You've Kept", "Change the Split", "Who's splitting it", "川辺のホール"),
     ] {
       speak(language)
       try begin(kept: true)
