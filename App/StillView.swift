@@ -792,7 +792,7 @@ struct StillView<Conversation: View>: View {
       WordField(
         title: .talkField, prompt: prompt, words: $words, isWriting: $isAsking, send: ask
       ) {
-        Menu(.talkPicture, systemImage: "plus") {
+        Menu {
           if Camera.isThere {
             Button(.askPictureTake, systemImage: "camera") {
               retaking = nil; isCameraOpen = true
@@ -805,11 +805,14 @@ struct StillView<Conversation: View>: View {
           Button(.talkPaste, systemImage: "doc.on.clipboard") {
             if let copied = UIPasteboard.general.string { ask(copied) }
           }
-        }.frame(width: 44, height: 44).contentShape(.circle)
+        } label: {
+          Label(.talkPicture, systemImage: "plus").labelStyle(.iconOnly)
+            .font(.title3.weight(.medium)).frame(width: 44, height: 44).contentShape(.circle)
+        }
         if words.isEmpty, still.asked != nil, !chat.isOpen {
           Button(.talkClear, systemImage: "xmark") {
             withAnimation(.spring(duration: 0.5)) { still.back() }
-          }.frame(width: 44, height: 44)
+          }.labelStyle(.iconOnly).font(.title3.weight(.medium)).frame(width: 44, height: 44)
         }
       }
     }

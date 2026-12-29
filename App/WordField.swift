@@ -7,6 +7,7 @@ struct WordField<Adding: View>: View {
   @Binding var words: String
   let isWriting: FocusState<Bool>.Binding
   let send: (String) -> Void
+  /// Dresses itself: what is set on it from here goes into its menu too, whose rows then can't be pressed.
   @ViewBuilder let adding: Adding
 
   private var isEmpty: Bool { words.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
@@ -30,7 +31,7 @@ struct WordField<Adding: View>: View {
         if !isEmpty { send(words) }
       }
       HStack(spacing: 4) {
-        adding.labelStyle(.iconOnly).font(.title3.weight(.medium))
+        adding
         Spacer(minLength: 0)
         Button(.actionSend, systemImage: "arrow.up") { send(words) }.labelStyle(.iconOnly)
           .font(.headline).foregroundStyle(.ground).frame(width: 36, height: 36)
