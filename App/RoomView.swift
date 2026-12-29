@@ -92,28 +92,30 @@ struct RoomView: View {
   // MARK: Talking
 
   private func talk(_ room: KeptRoom) -> some View {
-    ScrollViewReader { scroll in
-      ScrollView {
-        LazyVStack(alignment: .leading, spacing: 14) {
-          ForEach(room.messages) { said($0) }
-          if let answering = rooms.answering[id] {
-            agent(Agent.shared.name.words, answering).id("answering")
-          }
-          if let refusal = rooms.refusals[id] {
-            aside(Text(refusal))
-          }
-          if room.state == .over { aside(Text(.roomOver)) }
-          Color.clear.frame(height: 1).id("end")
-        }.padding(.horizontal, 20).padding(.top, 24).padding(.bottom, 12)
+    VStack(spacing: 0) {
+      head(room)
+      ScrollViewReader { scroll in
+        ScrollView {
+          LazyVStack(alignment: .leading, spacing: 14) {
+            ForEach(room.messages) { said($0) }
+            if let answering = rooms.answering[id] {
+              agent(Agent.shared.name.words, answering).id("answering")
+            }
+            if let refusal = rooms.refusals[id] {
+              aside(Text(refusal))
+            }
+            if room.state == .over { aside(Text(.roomOver)) }
+            Color.clear.frame(height: 1).id("end")
+          }.padding(.horizontal, 20).padding(.top, 16).padding(.bottom, 12)
+        }
+        .defaultScrollAnchor(.bottom)
+        .scrollDismissesKeyboard(.interactively)
+        .onChange(of: room.messages.last?.id) {
+          withAnimation(.smooth) { scroll.scrollTo("end", anchor: .bottom) }
+        }
+        .onChange(of: rooms.answering[id]) { scroll.scrollTo("end", anchor: .bottom) }
       }
-      .defaultScrollAnchor(.bottom)
-      .scrollDismissesKeyboard(.interactively)
-      .onChange(of: room.messages.last?.id) {
-        withAnimation(.smooth) { scroll.scrollTo("end", anchor: .bottom) }
-      }
-      .onChange(of: rooms.answering[id]) { scroll.scrollTo("end", anchor: .bottom) }
     }
-    .safeAreaInset(edge: .top, spacing: 0) { head(room) }
     .safeAreaInset(edge: .bottom, spacing: 0) {
       if room.state != .over { field(room) }
     }
@@ -212,7 +214,7 @@ struct RoomView: View {
         words = ""
       } adding: {
       }
-      .glassEffect(.regular.interactive(), in: .rect(cornerRadius: 28, style: .continuous))
+      .glassEffect(.regular, in: .rect(cornerRadius: 28, style: .continuous))
     }.padding(.horizontal, 14).padding(.bottom, 8)
   }
 }

@@ -761,6 +761,7 @@ struct StillView<Conversation: View>: View {
     ).ignoresSafeArea().allowsHitTesting(false)
   }
 
+  /// Its glass does not follow the finger, or it would take the presses meant for the menu that opens over it.
   private var field: some View {
     VStack(alignment: .leading, spacing: 0) {
       if let about = chat.about {
@@ -792,7 +793,7 @@ struct StillView<Conversation: View>: View {
       WordField(
         title: .talkField, prompt: prompt, words: $words, isWriting: $isAsking, send: ask
       ) {
-        Menu {
+        Menu(.talkPicture, systemImage: "plus") {
           if Camera.isThere {
             Button(.askPictureTake, systemImage: "camera") {
               retaking = nil; isCameraOpen = true
@@ -805,18 +806,15 @@ struct StillView<Conversation: View>: View {
           Button(.talkPaste, systemImage: "doc.on.clipboard") {
             if let copied = UIPasteboard.general.string { ask(copied) }
           }
-        } label: {
-          Label(.talkPicture, systemImage: "plus").labelStyle(.iconOnly)
-            .font(.title3.weight(.medium)).frame(width: 44, height: 44).contentShape(.circle)
-        }
+        }.frame(width: 44, height: 44).contentShape(.circle)
         if words.isEmpty, still.asked != nil, !chat.isOpen {
           Button(.talkClear, systemImage: "xmark") {
             withAnimation(.spring(duration: 0.5)) { still.back() }
-          }.labelStyle(.iconOnly).font(.title3.weight(.medium)).frame(width: 44, height: 44)
+          }.frame(width: 44, height: 44)
         }
       }
     }
-    .glassEffect(.regular.interactive(), in: .rect(cornerRadius: 28, style: .continuous))
+    .glassEffect(.regular, in: .rect(cornerRadius: 28, style: .continuous))
   }
   private var prompt: String {
     if chat.isOpen { return String(localized: .talkGoOn) }

@@ -301,11 +301,8 @@ import XCTest
     be("sora", "ソラ")
     share("春の結婚式", "ゆき", "見る")
     press("席順を考える")
-    let only = app.switches["自分だけ"].firstMatch
-    XCTAssertTrue(only.waitForExistence(timeout: 10))
-    only.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap()
-    XCTAssertEqual(only.value as? String, "1")
-    app.buttons["直す"].firstMatch.tap()
+    press("自分だけにする")
+    XCTAssertTrue(any("自分だけにする").waitForNonExistence(timeout: 10))
     be("sora", "ソラ")
     press("春の結婚式")
     app.wordField.tap()
