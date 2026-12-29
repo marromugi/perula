@@ -1408,13 +1408,6 @@
         "ja" : { "stringUnit" : { "state" : "translated", "value" : "プロジェクト: %@" } }
       }
     },
-    "change.name" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "Name" } },
-        "ja" : { "stringUnit" : { "state" : "translated", "value" : "名前" } }
-      }
-    },
     "change.nothing" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1427,6 +1420,13 @@
       "localizations" : {
         "en" : { "stringUnit" : { "state" : "translated", "value" : "New plan: %@" } },
         "ja" : { "stringUnit" : { "state" : "translated", "value" : "予定に入れる: %@" } }
+      }
+    },
+    "change.planDone" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Added to plans: %@" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "予定に入れた: %@" } }
       }
     },
     "change.project" : {
@@ -1448,6 +1448,13 @@
       "localizations" : {
         "en" : { "stringUnit" : { "state" : "translated", "value" : "New to-do" } },
         "ja" : { "stringUnit" : { "state" : "translated", "value" : "やることに入れる" } }
+      }
+    },
+    "change.todoDone" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Added to to-dos" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "やることに入れた" } }
       }
     },
     "chat.all" : {
@@ -5535,8 +5542,8 @@
     "talk.about" : {
       "extractionState" : "manual",
       "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "About %@" } },
-        "ja" : { "stringUnit" : { "state" : "translated", "value" : "%@について" } }
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "About “%@”" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "「%@」について" } }
       }
     },
     "talk.clear" : {

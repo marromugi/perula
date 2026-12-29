@@ -296,7 +296,10 @@ struct ChangesView: View {
         let isFirst = changes.rows.first { $0.card == row.card } == row
         if isFirst, row != changes.rows.first { Divider() }
         VStack(alignment: .leading, spacing: 3) {
-          if isFirst { Text(row.name).font(.headline) }
+          if isFirst {
+            // One that gets another name goes by the new one here, over what it was.
+            Text(row.what == Block.Changes.name ? said(row.now, row) : row.name).font(.headline)
+          }
           line(row)
         }.accessibilityElement(children: .combine)
       }
@@ -315,15 +318,22 @@ struct ChangesView: View {
   @ViewBuilder private func line(_ row: Block.Changes.Row) -> some View {
     let now = said(row.now, row)
     switch row.what {
-    case Block.Changes.todo: added(String(localized: .changeTodo), row)
-    case Block.Changes.plan: added(String(localized: .changePlan(now)), row)
+    case Block.Changes.name: was(row)
+    case Block.Changes.todo:
+      added(String(localized: changes.state == .done ? .changeTodoDone : .changeTodo), row)
+    case Block.Changes.plan:
+      added(
+        String(localized: changes.state == .done ? .changePlanDone(now) : .changePlan(now)), row)
     default:
       VStack(alignment: .leading, spacing: 1) {
         Text(title(row.what)).font(.footnote).foregroundStyle(.primary.opacity(0.6))
         Text(now).fontWeight(.medium)
-        Text(.memoryWas(said(row.was, row))).font(.footnote).foregroundStyle(.primary.opacity(0.6))
+        was(row)
       }
     }
+  }
+  private func was(_ row: Block.Changes.Row) -> some View {
+    Text(.memoryWas(said(row.was, row))).font(.footnote).foregroundStyle(.primary.opacity(0.6))
   }
   @ViewBuilder private func added(_ words: String, _ row: Block.Changes.Row) -> some View {
     Text(words).font(.subheadline)
@@ -334,7 +344,6 @@ struct ChangesView: View {
   }
   private func title(_ what: String) -> String {
     switch what {
-    case Block.Changes.name: String(localized: .changeName)
     case Block.Changes.home: String(localized: .changeProject)
     default: Worth.title(what)
     }
