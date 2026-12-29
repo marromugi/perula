@@ -5000,6 +5000,20 @@
         "ja" : { "stringUnit" : { "state" : "translated", "value" : "話した時に、どのプロジェクトの中のものも含めて、集めたものの中から、答えるために調べた分の、名前、種類、リンク、文、要約、日時や営業時間、費用などの項目、メモ、店のある地域と駅。プロジェクトの名前と日付、ものの数と項目の名前、いま開いているものの名前は、毎回送ります。写真と、地図の上の位置は送りません。店と店がどれだけ離れているかは伝えます。" } }
       }
     },
+    "sending.days" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "What came about in the day" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "その日にあったこと" } }
+      }
+    },
+    "sending.days.note" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "When the diary is written: the times, names and words of what was kept, noted, changed or done that day, and which project or notebook it is in. On a day with nothing, only the kinds of things you keep most and the titles of the last pieces, to find something on the web." } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "日記を書く時に、その日に集めたもの、記録、変えたこと、終えたことの時刻、名前、書いた言葉と、入れてあるプロジェクトや記録帳の名前。何もなかった日は、よく集めるものの種類と、前の読み物の題だけを送り、ウェブで見つけたことを書きます。" } }
+      }
+    },
     "sending.footer" : {
       "extractionState" : "manual",
       "localizations" : {
