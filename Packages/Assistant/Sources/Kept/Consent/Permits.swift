@@ -8,6 +8,7 @@ public struct Permits {
       switch self {
       case .collected: "maySend-collected-looked-up"
       case .plans: "maySend-plans-in-talk"
+      case .days: "maySend-days-with-pockets"
       default: "maySend-\(rawValue)"
       }
     }
@@ -27,6 +28,8 @@ public struct Permits {
     if said[.collected] == nil, before == false { said[.collected] = false }
     // Plans once went only from the conversation in the menu.
     if said[.plans] == nil, stored("maySend-plans") == false { said[.plans] = false }
+    // A yes given before the names of the pockets were among it does not reach them.
+    if said[.days] == nil, stored("maySend-days") == false { said[.days] = false }
   }
 
   public func may(_ kind: Kind) -> Bool? { said[kind] }

@@ -14,7 +14,8 @@ import SwiftUI
   }
 }
 
-/// Every page of the diary. A page is written when it is first looked for, never by itself.
+/// Every page of the diary. The one of the day before is written by itself once the app is open, and any other when it is
+/// asked for.
 @Observable final class Diary {
   enum Trouble { case notAllowed, signedOut, usedUp, failed }
   static let shared = Diary()
@@ -50,6 +51,14 @@ import SwiftUI
       arrivals: Now.shared.arrivals, permits: Sending.shared.permits, nameless: KeptItem.nameless)
   }
 
+  /// Has the page of the day before there before anyone looks for it. What went wrong is told where the diary is opened.
+  func writeAhead(_ now: Date) {
+    let day = DiaryWeek.yesterday(now)
+    guard Sending.shared.may(.days) == true, troubles[day] == nil, Bag.shared.isReady,
+      Projects.shared.isReady, Notebooks.shared.isReady, Now.shared.isReady
+    else { return }
+    write(day)
+  }
   func write(_ day: String) {
     load()
     guard isLoaded, page(day) == nil, !writing.contains(day), let date = KeptItem.day(day)?.date
@@ -61,6 +70,11 @@ import SwiftUI
     else { troubles[day] = .failed; return }
     let gathered = gathering(date)
     let likes = DayGathering.likes(Bag.shared.items, permits: Sending.shared.permits)
+    let bag = Bag.shared, projects = Projects.shared
+    let pockets = DayGathering.pockets(
+      projects.all.map { ($0.name, projects.items($0.id)) }
+        + bag.groups.map { ($0.name, $0.items) },
+      Notebooks.shared.all, permits: Sending.shared.permits)
     troubles[day] = nil
     writing.insert(day)
     Task {
@@ -68,7 +82,8 @@ import SwiftUI
         let page: DayPage
         if gathered.all.isEmpty {
           page = DayPage(
-            day: day, try await reader.find(day, likes: likes, after: kept.foundTitles))
+            day: day,
+            try await reader.find(day, likes: likes, pockets: pockets, after: kept.foundTitles))
         } else {
           page = gathered.page(try await reader.write(day, gathered.all.map(\.happened)))
         }

@@ -625,6 +625,20 @@ export const QuietDayInput = z
       .openapi({
         description: "Fields the person seems to like, such as cafes. Never what they kept",
       }),
+    pockets: z
+      .array(
+        z.object({
+          name: z.string().trim().min(1).max(60),
+          holds: z.int().min(0).openapi({ description: "How many things" }),
+          kinds: z
+            .array(z.string().trim().min(1).max(40))
+            .max(5)
+            .openapi({ description: "Of the things in it, the most common first" }),
+        }),
+      )
+      .max(12)
+      .default([])
+      .openapi({ description: "The one added to last comes first. Never what is in them" }),
     titles: z
       .array(z.string().trim().min(1).max(100))
       .max(14)

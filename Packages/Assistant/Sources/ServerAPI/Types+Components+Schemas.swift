@@ -2406,6 +2406,47 @@ extension Components {
             ///
             /// - Remark: Generated from `#/components/schemas/QuietDayInput/likes`.
             package var likes: [Swift.String]
+            /// - Remark: Generated from `#/components/schemas/QuietDayInput/PocketsPayload`.
+            package struct PocketsPayloadPayload: Codable, Hashable, Sendable {
+                /// - Remark: Generated from `#/components/schemas/QuietDayInput/PocketsPayload/name`.
+                package var name: Swift.String
+                /// How many things
+                ///
+                /// - Remark: Generated from `#/components/schemas/QuietDayInput/PocketsPayload/holds`.
+                package var holds: Swift.Int
+                /// Of the things in it, the most common first
+                ///
+                /// - Remark: Generated from `#/components/schemas/QuietDayInput/PocketsPayload/kinds`.
+                package var kinds: [Swift.String]
+                /// Creates a new `PocketsPayloadPayload`.
+                ///
+                /// - Parameters:
+                ///   - name:
+                ///   - holds: How many things
+                ///   - kinds: Of the things in it, the most common first
+                package init(
+                    name: Swift.String,
+                    holds: Swift.Int,
+                    kinds: [Swift.String]
+                ) {
+                    self.name = name
+                    self.holds = holds
+                    self.kinds = kinds
+                }
+                package enum CodingKeys: String, CodingKey {
+                    case name
+                    case holds
+                    case kinds
+                }
+            }
+            /// The one added to last comes first. Never what is in them
+            ///
+            /// - Remark: Generated from `#/components/schemas/QuietDayInput/pockets`.
+            package typealias PocketsPayload = [Components.Schemas.QuietDayInput.PocketsPayloadPayload]
+            /// The one added to last comes first. Never what is in them
+            ///
+            /// - Remark: Generated from `#/components/schemas/QuietDayInput/pockets`.
+            package var pockets: Components.Schemas.QuietDayInput.PocketsPayload?
             /// Of the last ones, so that none is written twice
             ///
             /// - Remark: Generated from `#/components/schemas/QuietDayInput/titles`.
@@ -2417,18 +2458,21 @@ extension Components {
             ///   - language: What the summary is written in
             ///   - date: The day nothing came about on
             ///   - likes: Fields the person seems to like, such as cafes. Never what they kept
+            ///   - pockets: The one added to last comes first. Never what is in them
             ///   - titles: Of the last ones, so that none is written twice
             package init(
                 timeZone: Swift.String,
                 language: Components.Schemas.QuietDayInput.LanguagePayload,
                 date: Swift.String,
                 likes: [Swift.String],
+                pockets: Components.Schemas.QuietDayInput.PocketsPayload? = nil,
                 titles: [Swift.String]
             ) {
                 self.timeZone = timeZone
                 self.language = language
                 self.date = date
                 self.likes = likes
+                self.pockets = pockets
                 self.titles = titles
             }
             package enum CodingKeys: String, CodingKey {
@@ -2436,6 +2480,7 @@ extension Components {
                 case language
                 case date
                 case likes
+                case pockets
                 case titles
             }
         }

@@ -99,6 +99,39 @@ public struct DayGathering {
     .prefix(5).map(\.key)
   }
 
+  /// The pockets, the one added to last first, with what kinds of things each holds. Never what is in them.
+  public static func pockets(
+    _ kept: [(name: String, items: [KeptItem])], _ notebooks: NotebooksFile, permits: Permits
+  ) -> [PocketOutline] {
+    guard permits.may(.days) == true else { return [] }
+    var found: [(at: Date, pocket: PocketOutline)] = []
+    if permits.may(.collected) != false {
+      found += kept.map { name, items in
+        let kinds = Dictionary(
+          grouping: items.compactMap(\.filed?.kind).filter {
+            $0 != Filed.other && $0 != Filed.memo
+          }, by: \.self)
+        return (
+          items.map(\.at).max() ?? .distantPast,
+          PocketOutline(
+            name: name, holds: items.count,
+            kinds: kinds.sorted { ($1.value.count, $0.key) < ($0.value.count, $1.key) }.map(\.key))
+        )
+      }
+    }
+    if permits.may(.records) != false {
+      found += notebooks.books.map { book in
+        let entries = notebooks.entries.filter { $0.notebook == book.id }
+        return (
+          entries.map(\.at).max() ?? .distantPast,
+          PocketOutline(name: book.name, holds: entries.count, kinds: [])
+        )
+      }
+    }
+    return found.filter { $0.pocket.holds > 0 && KeptItem.unlessBlank($0.pocket.name) != nil }
+      .sorted { $0.at > $1.at }.map(\.pocket)
+  }
+
   public func page(_ written: WrittenDay) -> DayPage {
     DayPage(
       day: day, title: written.title,

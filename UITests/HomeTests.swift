@@ -151,7 +151,7 @@ import XCTest
 
   /// A quiet day is written when the diary is opened, and stays. The agent takes the name it is given.
   func testReadsWhatWasFoundOnAQuietDay() throws {
-    app.launchArguments += ["-maySend-days", "<true/>"]
+    app.launchArguments += ["-maySend-days-with-pockets", "<true/>"]
     server.give(
       "/v1/days/quiet",
       Self.json([
@@ -225,15 +225,15 @@ import XCTest
       to: folder.appending(path: "projects.json"))
     app.launchEnvironment["PERULA_FILES"] = folder.path
     app.launch()
-    shows("昨日の日記を読む")
+    shows("昨日の日記を書きました")
     shot("ja-face")
-    press("昨日の日記を読む")
+    press("昨日の日記を書きました")
     shows("お昼は、あおば食堂でした")
     shows("1日の振り返り")
     shot("ja-diary-day")
     press("もどる")
     XCTAssertTrue(app.buttons["perulaの名前を変える"].waitForExistence(timeout: 10))
-    XCTAssertFalse(any("昨日の日記を読む").exists)
+    XCTAssertFalse(any("昨日の日記を書きました").exists)
     XCTAssertFalse(server.requests.contains { $0.contains("/v1/days") })
   }
 

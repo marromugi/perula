@@ -100,13 +100,20 @@ extension SharedReader {
 
   /// Has something found on the web to read on a day nothing came about. `likes` are fields, such as cafes, and `titles`
   /// those of the last ones. Nothing else of the person is sent.
-  public func find(_ day: String, likes: [String], after titles: [String])
-    async throws(SharedRefusal) -> FoundPiece
-  {
+  public func find(
+    _ day: String, likes: [String], pockets: [PocketOutline], after titles: [String]
+  ) async throws(SharedRefusal) -> FoundPiece {
     let input = Components.Schemas.QuietDayInput(
       timeZone: TimeZone.current.identifier,
       language: Locale.current.language.languageCode == .japanese ? .ja : .en, date: day,
       likes: Array(likes.compactMap { $0.sent(toUTF16: 40) }.prefix(5)),
+      pockets: pockets.compactMap { pocket in
+        pocket.name.sent(toUTF16: 60).map { name in
+          .init(
+            name: name, holds: pocket.holds,
+            kinds: Array(pocket.kinds.compactMap { $0.sent(toUTF16: 40) }.prefix(5)))
+        }
+      }.prefix(12).map(\.self),
       titles: Array(titles.compactMap { $0.sent(toUTF16: 100) }.prefix(14)))
     return try await refusing {
       let article = try await server.writeQuietDay(input)
@@ -150,5 +157,15 @@ extension Happened {
         }
         return .init(name: name, text: text)
       }.prefix(12).map(\.self))
+  }
+}
+
+/// What a pocket is called and what kinds of things it holds, without the things.
+public struct PocketOutline: Equatable, Sendable {
+  public var name: String
+  public var holds: Int
+  public var kinds: [String]
+  public init(name: String, holds: Int, kinds: [String]) {
+    (self.name, self.holds, self.kinds) = (name, holds, kinds)
   }
 }

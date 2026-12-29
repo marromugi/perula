@@ -2227,6 +2227,13 @@
         "ja" : { "stringUnit" : { "state" : "translated", "value" : "日記を書いています" } }
       }
     },
+    "diary.written" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Yesterday's page is written" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "昨日の日記を書きました" } }
+      }
+    },
     "diary.yesterday" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -5367,8 +5374,8 @@
     "sending.days.note" : {
       "extractionState" : "manual",
       "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "When the diary is written: the times, names and words of what was kept, noted, changed or done that day, and which project or notebook it is in. On a day with nothing, only the kinds of things you keep most and the titles of the last pieces, to find something on the web." } },
-        "ja" : { "stringUnit" : { "state" : "translated", "value" : "日記を書く時に、その日に集めたもの、記録、変えたこと、終えたことの時刻、名前、書いた言葉と、入れてあるプロジェクトや記録帳の名前。何もなかった日は、よく集めるものの種類と、前の読み物の題だけを送り、ウェブで見つけたことを書きます。" } }
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "To write your diary: the times and names of what you gathered, noted, changed, and finished that day, the words you wrote, and the names of the projects and notebooks they are in. On a day nothing came about, only the names of your pockets, what kinds of things and how many are in them, and the titles of earlier pieces, to write about something from the web that you might care about. The names of the things in them aren't sent then." } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "日記を書く時に、その日に集めたもの、記録、変えたこと、終えたことの時刻、名前、書いた言葉と、入れてあるプロジェクトや記録帳の名前。何もなかった日は、ポケットの名前、中にあるものの種類と数、前の読み物の題だけを送り、気になっていそうなことをウェブで調べて書きます。中のものの名前は送りません。" } }
       }
     },
     "sending.footer" : {

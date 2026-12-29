@@ -201,6 +201,7 @@ describe("a day nothing came about on", () => {
       language: "ja",
       date: "2026-12-28",
       likes: ["庭園", mark],
+      pockets: [{ name: "冬の旅行", holds: 4, kinds: ["宿"] }],
       titles: ["前の題"],
     });
     return {
@@ -219,6 +220,7 @@ describe("a day nothing came about on", () => {
       parts: [{ words: PART.words, sources: [PLUM] }],
     });
     expect(asked[0]?.body).toContain("前の題");
+    expect(asked[0]?.body).toContain("冬の旅行");
   });
 
   it("leaves out what is from no page that was found", async () => {
@@ -270,5 +272,6 @@ describe("a day nothing came about on", () => {
     const line = lines.mock.calls.map(([one]) => String(one)).find((one) => one.includes("quiet_"));
     expect(JSON.parse(line ?? "{}")).toMatchObject({ event: "quiet_day_written", searches: 2 });
     expect(line).not.toContain("庭園");
+    expect(line).not.toContain("旅行");
   });
 });
