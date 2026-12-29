@@ -50,10 +50,14 @@ import XCTest
       app.launchEnvironment["PERULA_FILES"] = nil
     }
     app.launch()
-    XCTAssertTrue(app.buttons[words.menu].firstMatch.waitForExistence(timeout: 20))
+    XCTAssertTrue(app.textFields.firstMatch.waitForExistence(timeout: 20))
   }
   private func open(_ words: Words) {
-    app.buttons[words.menu].firstMatch.tap()
+    let pocket = app.buttons[words.language == "ja" ? "ポケット" : "Pocket"].firstMatch
+    if pocket.exists, pocket.isHittable { pocket.tap() }
+    let menu = app.buttons[words.menu].firstMatch
+    _ = menu.wait(for: \.isHittable, toEqual: true, timeout: 5)
+    menu.tap()
     let item = app.buttons[words.title]
     XCTAssertTrue(item.waitForExistence(timeout: 5))
     _ = item.wait(for: \.isHittable, toEqual: true, timeout: 2)

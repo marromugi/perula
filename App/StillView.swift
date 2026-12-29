@@ -5,7 +5,7 @@ import PhotosUI
 import SwiftUI
 import Together
 
-/// Almost nothing, until there is one thing worth saying. What has been put away comes up from below.
+/// Its face, one line, and a field. Everything else comes when it is asked for; what has been put away comes up from below.
 struct StillView<Conversation: View>: View {
   private enum Tool: String, Identifiable {
     case sending, calendars, places, stays, conversation, people, speaking, diary;
@@ -31,6 +31,7 @@ struct StillView<Conversation: View>: View {
   @State private var joining: Still.Place?
   @State private var isNaming = false
   @State private var looking: Pocket?
+  @State private var telling: Still.Telling?
   @Namespace private var glass
   @FocusState private var isAsking: Bool
   @Environment(\.openURL) private var openURL
@@ -108,7 +109,16 @@ struct StillView<Conversation: View>: View {
       .onChange(of: still.projects.all) { still.settle() }
       .onChange(of: still.bag.items.count) { still.settle() }
       .onChange(of: still.sharing.fromOthers.map(\.id)) { still.settle() }
-      .onChange(of: chat.isOpen) { if !$1 { still.settle() } }
+      .onChange(of: chat.isOpen) {
+        telling = nil
+        if !$1 { still.settle() }
+      }
+      .onChange(of: pull == 1) { if $1 { telling = nil } }
+      .onChange(of: still.handing.asking.map(\.id)) { old, new in
+        // Handed over just now, it is asked about at once. What waited from before has its line.
+        let isFree = pull == 0 && !chat.isOpen && !isAsking && tool == nil && still.sheet == nil
+        if isFree, scenePhase == .active, !Set(new).isSubset(of: old) { tell(.handed) }
+      }
       .onChange(of: still.handing.word) { _, word in
         guard let word else { return withAnimation(.smooth) { still.untell() } }
         withAnimation(.smooth) {
@@ -316,8 +326,8 @@ struct StillView<Conversation: View>: View {
             .transition(.opacity)
           Bento(
             still: still, date: date, pull: pull, act: act, rename: beginNaming,
-            paint: { looking = $0 }, say: ask
-          ) { close() }
+            paint: { looking = $0 }, say: ask, close: close
+          ) { more(date) }
           .offset(y: (1 - pull) * high * 0.8)
           .opacity(min(1, pull * 2.2))
           .allowsHitTesting(pull == 1)
@@ -391,29 +401,13 @@ struct StillView<Conversation: View>: View {
   }
 
   private func quiet(_ date: Date) -> some View {
-    let moments = still.moments(date)
+    let moments = telling.map { still.moments(date, $0) } ?? []
     return VStack(alignment: .leading, spacing: 0) {
       HStack(spacing: 12) {
         Button(.diaryTitle, systemImage: "book.fill") { tool = .diary }.labelStyle(.iconOnly)
           .font(.body.weight(.medium)).frame(width: 44, height: 44)
           .glassEffect(.regular.interactive(), in: .circle)
-        Text(date, format: .dateTime.month(.defaultDigits).day().weekday()).font(.subheadline)
-          .foregroundStyle(.secondary)
         Spacer()
-        Menu(.menuTitle, systemImage: "ellipsis") {
-          Button(.peopleTitle, systemImage: "person.2") { tool = .people }
-          Button(.staysTitle, systemImage: "point.topleft.down.to.point.bottomright.curvepath") {
-            tool = .stays
-          }
-          Button(.menuPlaces, systemImage: "map") { tool = .places }
-          Button(.voiceTitle, systemImage: "quote.bubble") { tool = .speaking }
-          Button(.calendarsTitle, systemImage: "calendar") { tool = .calendars }
-          Button(.sendingTitle, systemImage: "paperplane") { tool = .sending }
-          Button(.menuConversation, systemImage: "bubble.left.and.bubble.right") {
-            tool = .conversation
-          }
-        }.labelStyle(.iconOnly).font(.title3).frame(width: 44, height: 44).foregroundStyle(
-          .secondary)
         Button(.pocketTitle, systemImage: "square.grid.2x2.fill") {
           isAsking = false
           withAnimation(.spring(duration: 0.6, bounce: 0.15)) { pull = 1 }
@@ -422,34 +416,38 @@ struct StillView<Conversation: View>: View {
       }
       Spacer()
       Group {
-        if let passing = still.passing {
-          Text(passing).font(.system(size: 30, weight: .bold)).transition(.opacity)
-        } else if let moment = moments.first {
+        if let moment = moments.first {
           saying(moment, date).id(moment.id).transition(
             .asymmetric(
               insertion: .opacity.combined(with: .offset(y: 26)),
               removal: .opacity.combined(with: .scale(scale: 0.92, anchor: .leading))))
-        } else if still.isEmpty {
-          Saying(title: String(localized: .emptyTitle), note: String(localized: .emptyNote)) {
-            EmptyView()
-          }
         } else {
           resting(date)
         }
       }.frame(maxWidth: .infinity, alignment: .leading)
       Spacer()
-      if moments.count > 1 {
-        Button(.momentMore(moments.count - 1)) {
-          withAnimation(.spring(duration: 0.5)) { still.turned += 1 }
-        }.font(.subheadline).foregroundStyle(.secondary).frame(minHeight: 44)
+      if !moments.isEmpty {
+        HStack {
+          if moments.count > 1 {
+            Button(.momentMore(moments.count - 1)) {
+              withAnimation(.spring(duration: 0.5)) { still.turned += 1 }
+            }.frame(minHeight: 44)
+          }
+          Spacer()
+          Button(.actionClose) { tell(nil) }.frame(minWidth: 44, minHeight: 44)
+        }.font(.subheadline).foregroundStyle(.secondary)
       }
     }
     .animation(.spring(duration: 0.5), value: moments.first?.id)
+    .onChange(of: moments.isEmpty) { if $1 { telling = nil } }
     .padding(.horizontal, 26)
     .padding(.bottom, 18)
   }
 
-  /// Nothing to say: only its face, and the page of the day before until that is read.
+  private func tell(_ what: Still.Telling?) {
+    still.turned = 0
+    withAnimation(.spring(duration: 0.5)) { telling = what }
+  }
   private func resting(_ date: Date) -> some View {
     VStack(spacing: 12) {
       Button {
@@ -457,11 +455,42 @@ struct StillView<Conversation: View>: View {
       } label: {
         AgentFace(size: 112)
       }.buttonStyle(Sinks()).accessibilityLabel(.nameChange(Agent.shared.name.words))
-      if Diary.shared.page(DiaryWeek.yesterday(date))?.isRead != true {
-        Button(.diaryYesterday) { tool = .diary }.font(.callout.weight(.semibold))
-          .frame(minHeight: 44)
-      }
+      line(date).font(.callout.weight(.semibold)).multilineTextAlignment(.center)
+        .frame(minHeight: 44)
     }.frame(maxWidth: .infinity).transition(.opacity)
+  }
+  /// Never more than one: what passes, what waits for the person's word, or the page of the day before until it is read.
+  @ViewBuilder private func line(_ date: Date) -> some View {
+    if let passing = still.passing {
+      Text(passing)
+    } else if let handed = still.handedLine {
+      Button(handed) { tell(.handed) }.accessibilityIdentifier("handed line")
+    } else if still.isEmpty {
+      Text(.emptyTitle)
+    } else if Diary.shared.page(DiaryWeek.yesterday(date))?.isRead != true {
+      Button(.diaryYesterday) { tool = .diary }
+    }
+  }
+  /// Everything that is not of the pockets themselves.
+  @ViewBuilder private func more(_ date: Date) -> some View {
+    let count = still.moments(date).count
+    if count > 0 {
+      Button(.noticesTitle(count), systemImage: "bell") {
+        close()
+        tell(.all)
+      }
+    }
+    Button(.peopleTitle, systemImage: "person.2") { tool = .people }
+    Button(.staysTitle, systemImage: "point.topleft.down.to.point.bottomright.curvepath") {
+      tool = .stays
+    }
+    Button(.menuPlaces, systemImage: "map") { tool = .places }
+    Button(.voiceTitle, systemImage: "quote.bubble") { tool = .speaking }
+    Button(.calendarsTitle, systemImage: "calendar") { tool = .calendars }
+    Button(.sendingTitle, systemImage: "paperplane") { tool = .sending }
+    Button(.menuConversation, systemImage: "bubble.left.and.bubble.right") {
+      tool = .conversation
+    }
   }
 
   @ViewBuilder private func saying(_ moment: Still.Moment, _ date: Date) -> some View {
@@ -609,7 +638,8 @@ struct StillView<Conversation: View>: View {
   }
   /// Goes back to the first screen, where what was handed over is asked about.
   private func showHanded() {
-    (tool, still.sheet, isAsking, still.turned) = (nil, nil, false, 0)
+    (tool, still.sheet, isAsking) = (nil, nil, false)
+    tell(.handed)
     withAnimation(.spring(duration: 0.5)) {
       if chat.isOpen { chat.close() }
       pull = 0
@@ -672,7 +702,7 @@ struct StillView<Conversation: View>: View {
           ).transition(.opacity.combined(with: .offset(y: 10)))
         }
         if !chat.isOpen, chat.about == nil, isAsking || pull == 1, words.isEmpty,
-          !still.suggestions.isEmpty || chat.hasTalk(at: still.place)
+          pull == 1 && !still.suggestions.isEmpty || chat.hasTalk(at: still.place)
         {
           ScrollView(.horizontal) {
             HStack(spacing: 8) {
@@ -682,7 +712,7 @@ struct StillView<Conversation: View>: View {
                   withAnimation(.spring(duration: 0.6, bounce: 0.14)) { chat.open(at: still.place) }
                 }.labelStyle(.titleAndIcon).buttonStyle(Choice(isSmall: true))
               }
-              ForEach(still.suggestions, id: \.self) { example in
+              ForEach(pull == 1 ? still.suggestions : [], id: \.self) { example in
                 Button(example) { pick(example) }.buttonStyle(Choice(isSmall: true))
               }
             }.padding(.horizontal, 16)
@@ -707,23 +737,16 @@ struct StillView<Conversation: View>: View {
             .glassEffect(.regular.interactive(), in: .circle)
           field
         }.padding(.horizontal, 16)
-        if !chat.isOpen {
-          Button {
-            if pull == 1 {
-              close()
-            } else {
-              isAsking = false; withAnimation(.spring(duration: 0.6, bounce: 0.15)) { pull = 1 }
-            }
-          } label: {
+        if !chat.isOpen, pull == 1 {
+          Button(action: close) {
             Capsule().fill(.ink.opacity(0.28)).frame(width: 42, height: 5).frame(
               maxWidth: .infinity, minHeight: 26
             ).contentShape(.rect)
-          }.accessibilityLabel(
-            pull == 1 ? String(localized: .talkPutAway) : String(localized: .talkSeeKept))
+          }.accessibilityLabel(.talkPutAway)
         }
       }
     }
-    .padding(.top, 8).padding(.bottom, chat.isOpen ? 8 : 0)
+    .padding(.top, 8).padding(.bottom, chat.isOpen || pull < 1 ? 8 : 0)
     .background { fade.opacity(isAsking || pull == 0 && !chat.isOpen ? 0 : 1) }
     .animation(.smooth, value: isAsking)
   }
@@ -1006,7 +1029,7 @@ struct Choice: ButtonStyle {
 }
 
 /// The same tiles stay as the place or the question changes, so they move and grow instead of being swapped.
-private struct Bento: View {
+private struct Bento<More: View>: View {
   let still: Still
   let date: Date
   let pull: Double
@@ -1017,6 +1040,7 @@ private struct Bento: View {
   /// Says what a button of a laid screen says.
   let say: (String) -> Void
   let close: () -> Void
+  @ViewBuilder let more: More
   @State private var over = 0.0
 
   var body: some View {
@@ -1053,6 +1077,10 @@ private struct Bento: View {
           if still.place == .all, all.contains(where: { $0.pocket != nil }) {
             Button(.pocketMake, systemImage: "plus") { act(.open(.project(Project(name: "")))) }
               .labelStyle(.iconOnly).font(.body.weight(.semibold)).frame(width: 44, height: 44)
+          }
+          if still.place == .all {
+            Menu(.menuTitle, systemImage: "ellipsis") { more }.labelStyle(.iconOnly)
+              .font(.title3).frame(width: 44, height: 44).foregroundStyle(.secondary)
           }
           Button(.talkPutAway, systemImage: "chevron.down", action: close).labelStyle(.iconOnly)
             .frame(

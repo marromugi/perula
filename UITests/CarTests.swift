@@ -35,6 +35,7 @@ import XCTest
     app.terminate()
     app.launchEnvironment["PERULA_FILES"] = nil
     begin()
+    press("ポケット")
     press("メニュー")
     press("行った所")
     XCTAssertTrue(app.buttons["前の日"].waitForExistence(timeout: 10))
@@ -161,6 +162,7 @@ import XCTest
       ),
     ] {
       begin(language)
+      press(language == "ja" ? "ポケット" : "Pocket")
       press(menu)
       press(title)
       shows(going)
@@ -185,6 +187,7 @@ import XCTest
   func testDeletesTheDrivesOfADay() throws {
     try keepTwoDays()
     begin()
+    press("ポケット")
     press("メニュー")
     press("行った所")
     press("前の日")
@@ -224,6 +227,7 @@ import XCTest
     ] {
       try keepTwoDays()
       begin(language)
+      press(language == "ja" ? "ポケット" : "Pocket")
       press(menu)
       press(title)
       press(before)
@@ -253,6 +257,7 @@ import XCTest
     try keepTwoDays()
     try FileManager.default.removeItem(at: folder.appending(path: "drives.json"))
     begin()
+    press("ポケット")
     press("メニュー")
     press("行った所")
     XCTAssertTrue(app.buttons["前の日"].isEnabled)
@@ -267,6 +272,7 @@ import XCTest
   func testEndsTheDriveWhereKeepingIsSwitchedOff() throws {
     try keepTwoDays()
     begin()
+    press("ポケット")
     press("メニュー")
     press("行った所")
     shows("運転中 ")
@@ -323,6 +329,7 @@ import XCTest
     // Opened again with what it kept.
     app.launchEnvironment["PERULA_FILES"] = nil
     begin()
+    press("ポケット")
     press("メニュー")
     press("行った所")
     shows("運転 ")
@@ -338,6 +345,7 @@ import XCTest
     begin()
     let fuel = "給油\(Int.random(in: 1000...9999))"
     ask("車に乗ったら\(fuel)")
+    press("ポケット")
     press("メニュー")
     press("行った所")
     keepStays(true)
@@ -428,6 +436,7 @@ import XCTest
 
   func testNoPlaceIsNamedAsTheCar() throws {
     begin()
+    press("ポケット")
     press("メニュー")
     press("家や会社の場所")
     press("場所を足す")

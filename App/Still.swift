@@ -29,7 +29,9 @@ import Together
       }
     }
   }
-  /// One thing worth saying on the quiet screen.
+  /// What is told of on the first screen, and only once it is asked for: what came of the things handed over, or everything.
+  enum Telling { case handed, all }
+  /// One thing worth saying.
   enum Moment: Identifiable {
     case kept([Entry]), handed(HandedPicture), stopped(HandedPictures.Hold)
     case news([Deed]), due(Arrival), plan(String, Date, String?), near(KeptItem, Double)
@@ -97,7 +99,8 @@ import Together
 
   // MARK: The quiet screen
 
-  func moments(_ date: Date) -> [Moment] {
+  /// What waits for the person among the things they handed over.
+  private var handed: [Moment] {
     var all: [Moment] = []
     let kept = handing.kept.compactMap(books.entry)
     if !kept.isEmpty { all.append(.kept(kept)) }
@@ -107,6 +110,26 @@ import Together
     case .usedUp(let until) where !handing.isResting: all.append(.stopped(.usedUp(until: until)))
     case .usedUp, .notAsked, .refused, .offline, nil: break
     }
+    return all
+  }
+  /// The same in one line. Nothing when nothing waits.
+  var handedLine: String? {
+    let asking = handing.asking.count
+    if asking > 0 { return String(localized: .topAsking(asking)) }
+    switch handed.first {
+    case .kept(let entries):
+      return entries.count == 1
+        ? String(localized: .handedKeptIn(books.book(entries[0].notebook)?.name ?? ""))
+        : String(localized: .handedSeveralKept(n: entries.count))
+    case .stopped(let hold):
+      return hold == .signedOut
+        ? String(localized: .handedSignIn) : String(localized: .handedRest)
+    default: return nil
+    }
+  }
+  func moments(_ date: Date, _ telling: Telling = .all) -> [Moment] {
+    var all = handed
+    if telling == .handed { return turn(all) }
     if !projects.news.isEmpty { all.append(.news(projects.news)) }
     all += now.waiting(date).map(Moment.due)
     if let plan = now.today(date).first(where: { $0.at.timeIntervalSince(date) < 3 * 3600 }) {
@@ -124,6 +147,9 @@ import Together
         all.append(.near(first.0, first.1))
       }
     }
+    return turn(all)
+  }
+  private func turn(_ all: [Moment]) -> [Moment] {
     guard !all.isEmpty else { return [] }
     let by = turned % all.count
     return Array(all[by...] + all[..<by])

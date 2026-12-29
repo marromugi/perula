@@ -64,7 +64,7 @@ import XCTest
 
   func testShowsWhatTheBuildBeforeLeft() throws {
     try begin(kept: true)
-    press("ためたものを見る")
+    press("ポケット")
     shows("春の結婚式")
     shot("ja-all")
     press("春の結婚式")
@@ -121,8 +121,9 @@ import XCTest
       speak(language)
       try begin(kept: false)
       shot("\(language)-home")
+      press(language == "ja" ? "ポケット" : "Pocket")
       for (index, (name, inside)) in sheets.enumerated() {
-        app.buttons[menu].firstMatch.tap()
+        press(menu)
         press(name)
         shows(inside)
         shot("\(language)-sheet-\(index)")
@@ -182,6 +183,22 @@ import XCTest
     XCTAssertEqual(server.sent(to: "/v1/days/quiet").count, 1)
   }
 
+  /// However much waits, the first screen has a face, one line and a field. The rest is told of when it is asked for.
+  func testStartsWithAlmostNothing() throws {
+    try begin(kept: true)
+    XCTAssertTrue(app.buttons["perulaの名前を変える"].waitForExistence(timeout: 10))
+    shot("ja-top")
+    XCTAssertFalse(app.buttons["わかった"].exists)
+    XCTAssertFalse(app.buttons["メニュー"].exists)
+    XCTAssertLessThanOrEqual(app.buttons.allElementsBoundByIndex.filter(\.isHittable).count, 5)
+    press("ポケット")
+    press("メニュー")
+    press("お知らせ")
+    shot("ja-notices")
+    press("閉じる")
+    XCTAssertTrue(app.buttons["perulaの名前を変える"].waitForExistence(timeout: 10))
+  }
+
   /// A page that is there is read without asking for anything.
   func testReadsBackTheDay() throws {
     let folder = URL.temporaryDirectory.appending(path: "diary-\(UUID())")
@@ -235,7 +252,7 @@ import XCTest
     speak("en")
     try begin(kept: false)
     speaksNoJapanese()
-    press("See What You've Kept")
+    press("Pocket")
     press("Start gathering something")
     shot("en-new-project")
     speaksNoJapanese()
@@ -1014,7 +1031,8 @@ import XCTest
   func testNamesWhatEndsAConnection() throws {
     speak("en")
     try begin(kept: true)
-    app.buttons["Menu"].firstMatch.tap()
+    press("Pocket")
+    press("Menu")
     press("Connected people")
     press("Disconnect")
     shows("Disconnect from ハル?")
@@ -1026,8 +1044,8 @@ import XCTest
   /// From the money kept to a record, and on to splitting it, in both languages.
   func testSplitsAReceiptAgain() throws {
     for (language, all, split, how, one) in [
-      ("ja", "ためたものを見る", "分け方を変える", "誰と、どう分ける", "川辺のホール"),
-      ("en", "See What You've Kept", "Change the Split", "Who's splitting it", "川辺のホール"),
+      ("ja", "ポケット", "分け方を変える", "誰と、どう分ける", "川辺のホール"),
+      ("en", "Pocket", "Change the Split", "Who's splitting it", "川辺のホール"),
     ] {
       speak(language)
       try begin(kept: true)
