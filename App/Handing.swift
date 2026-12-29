@@ -19,6 +19,8 @@ import UserNotifications
   private(set) var word: Word?
   /// Kept while the person was not looking, or by their answer, and not told on the screen yet.
   private(set) var kept: [Entry.ID] = []
+  /// Handed over since the app was opened.
+  private(set) var fresh: Set<UUID> = []
   /// The one a notification was about goes before the others.
   private(set) var chosen: UUID?
   /// Counts the times something brought the person to the first screen, where the pictures are asked about.
@@ -159,6 +161,7 @@ import UserNotifications
     } catch { trouble = String(localized: .bagPictureNotSaved); return }
     let request = request ?? old.flatMap { self.picture($0)?.request }
     pictures.hand(id, request: request?.isEmpty == false ? request : nil)
+    fresh.insert(id)
     store()
     if let old { await answer(.no, about: old) }
     switch self.picture(id).flatMap(Sending.shared.permits.mayRead) {

@@ -51,6 +51,13 @@ import XCTest
     for _ in 0..<5 where !button.isHittable { app.swipeUp(velocity: .slow) }
     button.tap()
   }
+  /// A row of an open menu. While it opens, its rows are there and yet can't be hit.
+  private func choose(_ words: String) {
+    let row = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", words)).firstMatch
+    XCTAssertTrue(row.waitForExistence(timeout: 10), words)
+    _ = row.wait(for: \.isHittable, toEqual: true, timeout: 5)
+    row.coordinate(withNormalizedOffset: .init(dx: 0.5, dy: 0.5)).tap()
+  }
   private func say(_ words: String) {
     let field = app.textFields.firstMatch
     field.tap()
@@ -124,7 +131,7 @@ import XCTest
       press(language == "ja" ? "ポケット" : "Pocket")
       for (index, (name, inside)) in sheets.enumerated() {
         press(menu)
-        press(name)
+        choose(name)
         shows(inside)
         shot("\(language)-sheet-\(index)")
         if language == "en" { speaksNoJapanese() }
@@ -193,7 +200,7 @@ import XCTest
     XCTAssertLessThanOrEqual(app.buttons.allElementsBoundByIndex.filter(\.isHittable).count, 5)
     press("ポケット")
     press("メニュー")
-    press("お知らせ")
+    choose("お知らせ")
     shot("ja-notices")
     press("閉じる")
     XCTAssertTrue(app.buttons["perulaの名前を変える"].waitForExistence(timeout: 10))
