@@ -71,12 +71,14 @@ import XCTest
 
   /// Every sheet the menu opens, with nothing kept, in both languages.
   func testOpensEverySheet() throws {
+    // The names of the calendars are in the language of whoever made them.
+    app.resetAuthorizationStatus(for: .calendar)
     for (language, menu, sheets, closing) in [
       (
         "ja", "メニュー",
         [
           ("つながっている人", "まだ、だれともつながっていません"), ("行った所", "行った所"), ("家や会社の場所", "場所"),
-          ("話し方", "ていねい"), ("Claude に送るもの", "集めたもの"),
+          ("話し方", "ていねい"), ("カレンダー", "カレンダー"), ("Claude に送るもの", "集めたもの"),
         ], ["もどる", "閉じる"]
       ),
       (
@@ -84,7 +86,7 @@ import XCTest
         [
           ("Connected people", "not connected with anyone"),
           ("Where you've been", "Where you've been"),
-          ("Home, work", "Place"), ("Voice", "Polite"),
+          ("Home, work", "Place"), ("Voice", "Polite"), ("Calendars", "Calendars"),
           ("What goes to Claude", "What you've gathered"),
         ], ["Back", "Close"]
       ),
