@@ -2,7 +2,7 @@ import Foundation
 
 /// What the person calls their agent. It stands above the diary, and calls the agent in a conversation with others.
 public struct AgentName: Equatable, Sendable {
-  public static let usual = AgentName("perula")!
+  public static let usual = AgentName(known: "perula")
   public static let longest = 12
   public let words: String
 
@@ -15,6 +15,7 @@ public struct AgentName: Equatable, Sendable {
     else { return nil }
     self.words = words
   }
+  private init(known words: String) { self.words = words }
   private static let marks: Set<Character> = ["@", "＠"]
 
   /// Whether what was said calls it, as in 「@テルラ、どこがいい？」. Its name alone doesn't, since the others may only
