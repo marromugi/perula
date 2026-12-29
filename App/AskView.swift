@@ -33,6 +33,7 @@ struct AskView: View {
   /// What the person has set by hand is no longer read from the sentence.
   @State private var isSet = false
   @State private var isPlanSet: Bool
+  @State private var link: String
   @State private var isOnlyMine: Bool?
   @State private var watch = Watch.shared
   @State private var placeID: String
@@ -70,6 +71,7 @@ struct AskView: View {
     isPlan = draft.event != nil || draft.wish != nil
     isPlanSet = draft.wish != nil
     placeID = draft.place ?? "home"
+    link = draft.link?.absoluteString ?? ""
     notice =
       draft.starts.flatMap { start in
         draft.at.flatMap { Notice(rawValue: start.timeIntervalSince($0).rounded()) }
@@ -78,11 +80,20 @@ struct AskView: View {
 
   private var isNew: Bool { draft.title.isEmpty }
   private var brought: Date { isPlan ? date.addingTimeInterval(-notice.rawValue) : date }
+  /// Nothing written is no link. Nothing at all is given for what is none.
+  private var page: URL?? {
+    let words = link.trimmingCharacters(in: .whitespacesAndNewlines)
+    if words.isEmpty { return .some(nil) }
+    guard let page = Arrival.page(words) ?? Arrival.page("https://\(words)"),
+      page.host()?.contains(".") == true
+    else { return nil }
+    return page
+  }
   private var needsPlace: Bool { cue == .leaving || cue == .home }
   private var place: Place? { unknown == nil ? watch.places.first { $0.id == placeID } : nil }
   private var isCar: Bool { unknown == nil && placeID == Place.car }
   private var isReady: Bool {
-    !title.isEmpty && !isWorking && (!needsPlace || isCar || place != nil)
+    !title.isEmpty && !isWorking && page != nil && (!needsPlace || isCar || place != nil)
   }
   private var placeName: String { unknown ?? place?.name ?? String(localized: .placeHome) }
 
@@ -339,6 +350,7 @@ struct AskView: View {
         }
       }
       if needsPlace { placeRows }
+      if isPlan || draft.link != nil { linkRow }
       // The others are told of what has a time or none, and not of what waits for a place.
       if !needsPlace { seen }
     }
@@ -427,6 +439,18 @@ struct AskView: View {
       .foregroundStyle(.orange)
   }
 
+  @ViewBuilder private var linkRow: some View {
+    HStack(spacing: 12) {
+      TextField(.cardLink, text: $link, prompt: Text(.askLink)).keyboardType(.URL)
+        .textInputAutocapitalization(.never).autocorrectionDisabled()
+        .accessibilityIdentifier("link")
+      if case .some(let page?) = page {
+        Button(.askLinkOpen, systemImage: "arrow.up.right") { openURL(page) }
+          .labelStyle(.iconOnly).font(.body.weight(.semibold)).frame(minWidth: 44, minHeight: 44)
+      }
+    }
+    if page == nil { warning(String(localized: .askLinkWrong)) }
+  }
   private func chip(_ name: String, _ value: Cue) -> some View {
     Button(name) {
       cue = value; isSet = true; isTyping = false; if value != .time { isPlan = false }
@@ -476,13 +500,14 @@ struct AskView: View {
     kept.at = cue == .time ? brought : nil
     kept.place = needsPlace && placeID != "home" ? placeID : nil
     kept.starts = nil
+    kept.link = page ?? nil
     if cue == .time, isPlan {
-      guard let id = await now.plan(title, at: date, changing: draft.event) else {
+      kept.starts = date
+      guard let id = await now.plan(kept, was: draft.event == nil ? nil : draft) else {
         trouble = String(localized: .askCalendarFailed)
         return
       }
       kept.event = id
-      kept.starts = date
     }
     SeenBy.keep(isOnlyMine, kept.id, in: kept.project)
     await now.put(kept)

@@ -35,6 +35,16 @@ export type CardChange =
       fields?: Record<string, Value | null>;
     }
   | {
+      does: "change";
+      kind: "やること" | "予定";
+      id: string;
+      name?: string;
+      at?: string;
+      about?: string | null;
+      link?: string | null;
+    }
+  | { does: "remove"; kind: "やること" | "予定"; id: string }
+  | {
       does: "add";
       id: string;
       kind: "やること" | "予定";
@@ -42,6 +52,7 @@ export type CardChange =
       in?: string;
       about?: string;
       at?: string;
+      link?: string;
     };
 export class Unusable extends Error {}
 export function open(

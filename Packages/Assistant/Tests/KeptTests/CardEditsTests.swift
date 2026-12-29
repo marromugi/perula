@@ -378,10 +378,10 @@ struct CardEditsTests {
     #expect(seen(edits(toTrip), wedding, true).isEmpty)
     var todo = CardEdits()
     todo.take([.add(.init(id: "n", name: "x", home: trip.uuidString))])
-    #expect(seen(todo, nil, true) == [trip] && !todo.needsWord(seenIn: []))
-    #expect(todo.needsWord(seenIn: [trip]))
+    #expect(seen(todo, nil, true) == [trip] && !todo.needsWord(seenIn: [], isPlan: { _ in false }))
+    #expect(todo.needsWord(seenIn: [trip], isPlan: { _ in false }))
     var plan = CardEdits()
     plan.take([.add(.init(id: "n", name: "x", starts: .now))])
-    #expect(plan.needsWord(seenIn: seen(plan, nil, false)))
+    #expect(plan.needsWord(seenIn: seen(plan, nil, false), isPlan: { _ in false }))
   }
 }

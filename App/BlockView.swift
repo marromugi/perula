@@ -342,6 +342,14 @@ struct ChangesView: View {
     case Block.Changes.name: was(row)
     case Block.Changes.todo:
       added(String(localized: changes.state == .done ? .changeTodoDone : .changeTodo), row)
+    case Block.Changes.removed:
+      let isDone = changes.state == .done
+      if let was = row.was {
+        let when = said(was, row)
+        Text(isDone ? .changeRemovePlanDone(when) : .changeRemovePlan(when)).font(.subheadline)
+      } else {
+        Text(isDone ? .changeRemoveTodoDone : .changeRemoveTodo).font(.subheadline)
+      }
     case Block.Changes.plan:
       added(
         String(localized: changes.state == .done ? .changePlanDone(now) : .changePlan(now)), row)
@@ -361,6 +369,9 @@ struct ChangesView: View {
     if let home = row.home { Text(.changeInProject(home)).font(.subheadline) }
     if let about = row.about {
       Text(.talkAbout(about)).font(.footnote).foregroundStyle(.primary.opacity(0.6))
+    }
+    if let link = row.link {
+      Text(link).font(.footnote).foregroundStyle(.primary.opacity(0.6)).lineLimit(2)
     }
   }
   private func title(_ what: String) -> String {

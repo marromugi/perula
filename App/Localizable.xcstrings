@@ -512,6 +512,27 @@
         "ja" : { "stringUnit" : { "state" : "translated", "value" : "100m ほど離れてから気づくので、忘れ物なら出る前の時刻も頼んでおくと確実です。" } }
       }
     },
+    "ask.link" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Link (optional)" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "リンク(なくてもよい)" } }
+      }
+    },
+    "ask.linkOpen" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Open the link" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "リンクを開く" } }
+      }
+    },
+    "ask.linkWrong" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "This isn't a link that can be opened" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "開けるリンクになっていないよ" } }
+      }
+    },
     "ask.notAdded" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1434,6 +1455,34 @@
       "localizations" : {
         "en" : { "stringUnit" : { "state" : "translated", "value" : "Project" } },
         "ja" : { "stringUnit" : { "state" : "translated", "value" : "プロジェクト" } }
+      }
+    },
+    "change.removePlan" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Remove from plans: %@" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "予定から消す: %@" } }
+      }
+    },
+    "change.removePlanDone" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Removed from plans: %@" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "予定から消した: %@" } }
+      }
+    },
+    "change.removeTodo" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Remove from to-dos" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "やることから消す" } }
+      }
+    },
+    "change.removeTodoDone" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Removed from to-dos" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "やることから消した" } }
       }
     },
     "change.seen" : {

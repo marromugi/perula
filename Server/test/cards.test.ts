@@ -445,7 +445,7 @@ describe("changing cards", () => {
 
   it.each([
     ["a card that isn't there", `change("c9", {name: "x"})`, "ありません"],
-    ["a kind that can't be changed", `change("c6", {name: "x"})`, "「もの」だけ"],
+    ["a kind that can't be changed", `change("c6", {name: "x"})`, "直せるのは"],
     ["nothing to change", `change("c4", {})`, "1 つもありません"],
     ["what it does not know", `change("c4", {note: "x"})`, "渡してください"],
     ["fields that are none", `change("c4", {fields: null})`, "渡してください"],
@@ -761,5 +761,160 @@ describe("showing", () => {
 
   it.each([undefined, null, {}, { blocks: "x" }, { blocks: [null] }])("survives %j", (input) => {
     expect(open(WORLD).show(input)).toEqual({ failed: expect.any(String) });
+  });
+});
+
+describe("arranging plans and things to do", () => {
+  const plan = (id: string, name: string, at: string, more = {}) => ({
+    id,
+    kind: "予定",
+    name,
+    fields: { 始まる時: at, ...more },
+  });
+  const HOME: Given = {
+    cards: [
+      { id: "SOBA", kind: "もの", name: "そば処", fields: {} },
+      plan("LUNCH", "ご飯", "2027-01-16T18:30"),
+      { id: "CALL", kind: "やること", name: "電話", fields: {} },
+      plan("DONE", "済み", "2027-01-17T12:00", { 答え: "yes" }),
+    ],
+  };
+
+  it("changes them, and goes on from it", async () => {
+    const desk = open(HOME);
+    const { changes, failed } = await desk.run(`
+      perula.change("c2", {name: " 夕飯 ", at: "2027-01-16T19:00", about: "c1", link: "https://example.com/a"});
+      perula.change("c3", {link: "http://example.com"})`);
+    expect(failed).toBe(false);
+    expect(changes).toEqual([
+      {
+        does: "change",
+        kind: "予定",
+        id: "LUNCH",
+        name: "夕飯",
+        at: "2027-01-16T19:00",
+        about: "SOBA",
+        link: "https://example.com/a",
+      },
+      { does: "change", kind: "やること", id: "CALL", link: "http://example.com" },
+    ]);
+    const now = {
+      始まる時: "2027-01-16T19:00",
+      について: { カード: "c1" },
+      リンク: "https://example.com/a",
+    };
+    expect(await run(`return perula.get("c2")`, desk)).toMatchObject({ name: "夕飯", fields: now });
+    const next = await desk.run(`return perula.change("c2", {about: null, link: null}).fields`);
+    expect(JSON.parse(next.output)).toEqual({ 始まる時: "2027-01-16T19:00" });
+    expect(next.changes).toEqual([
+      { does: "change", kind: "予定", id: "LUNCH", about: null, link: null },
+    ]);
+  });
+
+  it("takes them away, and gives their names to no other", async () => {
+    const desk = open(HOME);
+    const { changes } = await desk.run(`perula.remove("c2"); perula.remove("c3")`);
+    expect(changes).toEqual([
+      { does: "remove", kind: "予定", id: "LUNCH" },
+      { does: "remove", kind: "やること", id: "CALL" },
+    ]);
+    expect(await run(`return perula.get("c2")`, desk)).toContain("ありません");
+    // Its time is free again.
+    const added = await desk.run(
+      `return perula.add({kind: "予定", name: "x", at: "2027-01-16T18:30", link: "https://example.com"})`,
+    );
+    expect(JSON.parse(added.output)).toMatchObject({
+      id: "c5",
+      fields: { 始まる時: "2027-01-16T18:30", リンク: "https://example.com" },
+    });
+    expect(added.changes).toEqual([
+      {
+        does: "add",
+        id: "added 5",
+        kind: "予定",
+        name: "x",
+        at: "2027-01-16T18:30",
+        link: "https://example.com",
+      },
+    ]);
+  });
+
+  it("puts back what a script that fails took away", async () => {
+    const desk = open(HOME);
+    await desk.run(
+      `perula.remove("c2"); perula.add({kind: "やること", name: "x"}); throw new Error("x")`,
+    );
+    expect(await run(`return perula.get("c2").name`, desk)).toBe("ご飯");
+    expect(await run(`return perula.add({kind: "やること", name: "y"}).id`, desk)).toBe("c5");
+  });
+
+  it.each([
+    ["2027-01-16T18:30", true],
+    ["2027-01-16T17:31", true],
+    ["2027-01-16T19:29", true],
+    ["2027-01-16T17:30", false],
+    ["2027-01-16T19:30", false],
+    ["2027-01-17T18:30", false],
+    // What is done is in no one's way.
+    ["2027-01-17T12:00", false],
+  ])("does not put a plan at %s over another: %s", async (at, isRefused) => {
+    const add = (more: string) =>
+      open(HOME).run(`return perula.add({kind: "予定", name: "x", at: "${at}"${more}})`);
+    const { failed, output, changes } = await add("");
+    expect([failed, changes.length]).toEqual([isRefused, isRefused ? 0 : 1]);
+    if (isRefused) expect(output).toContain("c2「ご飯」2027-01-16T18:30");
+    expect((await add(", overlap: true")).failed).toBe(false);
+  });
+
+  it("moves a plan past itself, but not onto another", async () => {
+    const desk = open({ cards: [...HOME.cards, plan("LATE", "映画", "2027-01-16T21:00")] });
+    expect((await desk.run(`perula.change("c2", {at: "2027-01-16T19:00"})`)).failed).toBe(false);
+    const onto = await desk.run(`perula.change("c2", {at: "2027-01-16T20:30"})`);
+    expect([onto.failed, onto.changes]).toEqual([true, []]);
+    expect(onto.output).toContain("c5「映画」");
+    const over = await desk.run(`perula.change("c2", {at: "2027-01-16T20:30", overlap: true})`);
+    expect(over.changes).toEqual([
+      { does: "change", kind: "予定", id: "LUNCH", at: "2027-01-16T20:30" },
+    ]);
+    // One added just before counts as well.
+    await desk.run(`perula.add({kind: "予定", name: "朝", at: "2027-01-18T08:00"})`);
+    const twice = await desk.run(`perula.add({kind: "予定", name: "朝", at: "2027-01-18T08:00"})`);
+    expect(twice.output).toContain("c6「朝」");
+  });
+
+  it.each([
+    ["nothing", `change("c2", {})`, "1 つもありません"],
+    ["what it does not know", `change("c2", {fields: {メモ: "x"}})`, "渡してください"],
+    ["a name that says nothing", `change("c2", {name: " "})`, "name"],
+    ["a day without a time", `change("c2", {at: "2027-01-20"})`, "at は"],
+    ["no time at all", `change("c2", {at: null})`, "at は"],
+    ["a time for a thing to do", `change("c3", {at: "2027-01-20T10:00"})`, "時刻は付けられません"],
+    ["what it is about, when that is no thing", `change("c2", {about: "c3"})`, "「もの」の id"],
+    ["a link that is none", `change("c2", {link: "example.com"})`, "link は"],
+    ["a link to something else", `change("c2", {link: "tel:110"})`, "link は"],
+    ["a link with a space", `change("c2", {link: "https://a.jp/ b"})`, "link は"],
+    [
+      "a link that is too long",
+      `change("c2", {link: "https://a.jp/" + "x".repeat(2000)})`,
+      "link は",
+    ],
+    [
+      "a link that is none, on a new one",
+      `add({kind: "やること", name: "x", link: "x"})`,
+      "link は",
+    ],
+    ["one that is done", `change("c4", {name: "x"})`, "済んでいる"],
+    ["taking away one that is done", `remove("c4")`, "済んでいる"],
+    ["taking away a thing", `remove("c1")`, "消せるのは"],
+    ["taking away what is not there", `remove("c9")`, "ありません"],
+    [
+      "one that was just added",
+      `change(perula.add({kind: "やること", name: "x"}).id, {name: "y"})`,
+      "足したばかり",
+    ],
+  ])("refuses %s", async (_, code, why) => {
+    const { failed, output, changes } = await open(HOME).run(`perula.${code}`);
+    expect([failed, changes]).toEqual([true, []]);
+    expect(output).toContain(why);
   });
 });

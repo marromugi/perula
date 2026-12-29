@@ -117,10 +117,18 @@ extension Array where Element: Codable {
 }
 
 extension Arrival {
+  /// Only a page on the web, since a link comes from Claude or from someone else.
+  public nonisolated static func page(_ words: String) -> URL? {
+    guard let link = URL(string: words), ["http", "https"].contains(link.scheme?.lowercased()),
+      link.host()?.isEmpty == false
+    else { return nil }
+    return link
+  }
   /// Makes it what the fields say. A day someone else decided is brought up an hour before.
   public mutating func become(_ all: [String: String], in project: Project.ID, isNew: Bool) {
     (title, self.project) = (all["title"] ?? "", project)
     kept = all["item"].flatMap { UUID(uuidString: $0) }
+    link = all["link"].flatMap(Self.page)
     let starts = all["starts"].flatMap { try? Date($0, strategy: .iso8601) }
     let isOwnCue = !isNew && self.starts == starts && [.leaving, .home].contains(cue)
     if self.starts != starts {

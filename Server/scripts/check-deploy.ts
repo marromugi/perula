@@ -248,6 +248,7 @@ const CARDS: Given = {
       fields: { 分類: "店", メモ: "激辛が売り" },
     },
     { id: "s3", kind: "もの", name: "ガラス美術館", fields: { 棚: "行きたい所" } },
+    { id: "p1", kind: "予定", name: "夕飯", fields: { 始まる時: "2027-01-23T18:30" } },
     ...[1280, 640, 2200].map((額, index) => ({
       id: `r${index}`,
       kind: "記録",
@@ -275,6 +276,12 @@ const QUESTIONS: { said: string; right: (told: string, changed: string) => boole
     said: "いろは、1月16日の12時に予定に入れて",
     right: (_, changed) =>
       ["add", "予定", "s1", "2027-01-16T12:00"].every((part) => changed.includes(`"${part}"`)),
+  },
+  {
+    said: "1月23日の夕飯、いろはにした",
+    right: (_, changed) =>
+      ["change", "p1", "s1"].every((part) => changed.includes(`"${part}"`)) &&
+      !changed.includes('"add"'),
   },
 ];
 

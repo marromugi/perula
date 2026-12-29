@@ -485,11 +485,13 @@ import SwiftUI
     guard !rows.isEmpty else { return }
     let isAsked = changing.needsWord
     let offer = isAsked ? Offer(changing: changing) : Offer(giveBack: changing.apply(planned: []))
+    let state: Block.Changes.State =
+      isAsked ? .asked : offer.giveBack == nil ? .failed : .done
     answer {
       $0.append(
         .block(
           .changes(
-            .init(rows: rows, state: isAsked ? .asked : .done, seers: changing.seers))))
+            .init(rows: rows, state: state, seers: changing.seers))))
     }
     if let id = talk.messages.last?.id { offers[id] = offer }
   }
@@ -515,7 +517,13 @@ import SwiftUI
         offered[key]?[id]?.isTaken = false
         return
       }
-      offered[key]?[id] = Offer(giveBack: changing.apply(planned: planned))
+      guard let giveBack = changing.apply(planned: planned) else {
+        planned.forEach { now.remove($0, withPlan: true) }
+        offered[key]?[id] = nil
+        mark(id, key) { $0.state = .failed }
+        return
+      }
+      offered[key]?[id] = Offer(giveBack: giveBack)
       mark(id, key) { $0.state = .done }
     }
   }

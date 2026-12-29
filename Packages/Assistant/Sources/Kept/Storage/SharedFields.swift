@@ -101,7 +101,7 @@ extension Arrival {
   public var shared: [String: String?] {
     [
       "title": title, "starts": starts.map { $0.formatted(.iso8601) }, "item": kept?.uuidString,
-      "done": starts == nil && answer == .yes ? "1" : nil,
+      "done": starts == nil && answer == .yes ? "1" : nil, "link": link?.absoluteString,
     ]
   }
 }

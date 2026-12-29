@@ -80,13 +80,7 @@ struct Picture: Equatable {
 
   /// Keeps it first and sets its notification second, so a refused permission never loses what was asked for.
   func put(_ arrival: Arrival) async {
-    load()
-    if let index = arrivals.firstIndex(where: { $0.id == arrival.id }) {
-      arrivals[index] = arrival
-    } else {
-      arrivals.append(arrival)
-    }
-    store()
+    hold(arrival)
     center.removePendingNotificationRequests(withIdentifiers: [arrival.id.uuidString])
     center.removeDeliveredNotifications(withIdentifiers: [arrival.id.uuidString])
     if arrival.answer == nil, let at = arrival.at {
@@ -96,6 +90,16 @@ struct Picture: Equatable {
       _ = try? await center.requestAuthorization(options: [.alert, .sound])
     }
     await check()
+  }
+  /// Keeps it at once. Its notification is up to `put`.
+  func hold(_ arrival: Arrival) {
+    load()
+    if let index = arrivals.firstIndex(where: { $0.id == arrival.id }) {
+      arrivals[index] = arrival
+    } else {
+      arrivals.append(arrival)
+    }
+    store()
   }
 
   private func notify(_ arrival: Arrival, at date: Date) async {
@@ -131,7 +135,7 @@ struct Picture: Equatable {
   }
 
   /// A plan moved in the calendar app takes its notice along. One that can't be found keeps its notice, as a sync can change its identifier.
-  private func follow() {
+  func follow() {
     guard EKEventStore.authorizationStatus(for: .event) == .fullAccess else { return }
     for index in arrivals.indices where arrivals[index].answer == nil {
       let arrival = arrivals[index]
@@ -287,19 +291,72 @@ struct Picture: Equatable {
 
   /// Writes the plan on the phone's calendar, or changes the one already there. Gives nothing when it could not.
   func plan(_ title: String, at start: Date, changing id: String?) async -> String? {
-    guard (try? await events.requestFullAccessToEvents()) == true else { return nil }
-    let event = id.flatMap { events.event(withIdentifier: $0) } ?? EKEvent(eventStore: events)
-    let length =
-      event.eventIdentifier.flatMap { _ in
+    await plan(Arrival(title: title, event: id, starts: start), was: nil)
+  }
+  func plan(_ plan: Arrival, was old: Arrival?) async -> String? {
+    guard await mayPlan() else { return nil }
+    return write(plan, was: old)
+  }
+  func mayPlan() async -> Bool { (try? await events.requestFullAccessToEvents()) == true }
+  /// Writes only what is not as it was, so that what the person changed in the calendar app stays.
+  func write(_ plan: Arrival, was old: Arrival?) -> String? {
+    guard let start = plan.starts else { return nil }
+    let there = plan.event.flatMap { events.event(withIdentifier: $0) }
+    let event = there ?? EKEvent(eventStore: events), was = there == nil ? nil : old
+    if plan.title != was?.title { event.title = plan.title }
+    if start != was?.starts {
+      let length = there.flatMap { event in
         event.startDate.map { event.endDate.timeIntervalSince($0) }
-      } ?? 3600
-    event.title = title
-    event.startDate = start
-    event.endDate = start.addingTimeInterval(length)
+      }
+      event.startDate = start
+      event.endDate = start.addingTimeInterval(length ?? 3600)
+    }
+    if plan.link != was?.link { event.url = plan.link }
+    if plan.kept != was?.kept {
+      let place = { (id: UUID?) in Bag.shared.items.first { $0.id == id }?.whereabouts }
+      // One the person wrote there themselves stays.
+      if event.location?.isEmpty != false || event.location == place(was?.kept) {
+        event.location = place(plan.kept)
+      }
+    }
     if event.calendar == nil { event.calendar = events.defaultCalendarForNewEvents }
     do { try events.save(event, span: .thisEvent); return event.eventIdentifier } catch {
       return nil
     }
+  }
+  /// Takes it away, from the calendar too, and gives the way back. Nothing when the calendar refuses.
+  func takeOff(_ arrival: Arrival) -> (() -> Bool)? {
+    let copy = arrival.event.flatMap { events.event(withIdentifier: $0) }.map(copied)
+    guard remove(arrival, withPlan: true) else { return nil }
+    forget()
+    return { [self] in
+      var arrival = arrival
+      if let copy {
+        do { try events.save(copy, span: .thisEvent) } catch { return false }
+        arrival.event = copy.eventIdentifier
+      }
+      hold(arrival)
+      Task { await put(arrival) }
+      return true
+    }
+  }
+  /// A plan that is deleted can't be saved again, so what it held goes into a new one. Whom it was sent to can't.
+  private func copied(_ event: EKEvent) -> EKEvent {
+    let new = EKEvent(eventStore: events)
+    (new.title, new.calendar, new.timeZone) = (event.title, event.calendar, event.timeZone)
+    (new.startDate, new.endDate, new.isAllDay) = (event.startDate, event.endDate, event.isAllDay)
+    (new.url, new.notes, new.availability) = (event.url, event.notes, event.availability)
+    new.location = event.location
+    if let place = event.structuredLocation {
+      let copy = EKStructuredLocation(title: place.title ?? "")
+      (copy.geoLocation, copy.radius) = (place.geoLocation, place.radius)
+      new.structuredLocation = copy
+    }
+    new.alarms = event.alarms?.map { alarm in
+      alarm.absoluteDate.map { EKAlarm(absoluteDate: $0) }
+        ?? EKAlarm(relativeOffset: alarm.relativeOffset)
+    }
+    return new
   }
 
   /// The rest of today on the phone's calendar, apart from what is already listed.

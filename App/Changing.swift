@@ -20,6 +20,17 @@ struct Changing {
   private var additions: [CardEdits.Addition] {
     edits.additions.filter { $0.home == nil || project($0.home) != nil }
   }
+  /// The plans and things to do that are still ahead, as they are now.
+  private var arranged: [(old: Arrival, new: CardEdits.Arrangement)] {
+    edits.arrangements.compactMap { new in
+      guard let old = arrival(new.id), old.answer == nil else { return nil }
+      if case .some(let about?) = new.about, kept(about) == nil { return nil }
+      return (old, new)
+    }
+  }
+  private func arrival(_ card: String) -> Arrival? {
+    now.arrivals.first { $0.id.uuidString == card }
+  }
   private func project(_ id: String?) -> Project? {
     id.flatMap(UUID.init).flatMap(projects.project).flatMap { $0.isPutAway ? nil : $0 }
   }
@@ -29,16 +40,24 @@ struct Changing {
     changes.flatMap { item, change in
       item.rows(change, called: item.title) { projects.project($0)?.name }
     }
+      + arranged.flatMap { old, new in
+        old.rows(new) { kept($0.uuidString)?.title }
+      }
       + additions.map { new in
         .init(
           card: new.id, name: new.name,
           what: new.starts == nil ? Block.Changes.todo : Block.Changes.plan,
           now: new.starts.map { .words(KeptItem.moment($0, in: .current)) },
-          home: project(new.home)?.name, about: kept(new.about)?.title)
+          home: project(new.home)?.name, about: kept(new.about)?.title,
+          link: new.link?.absoluteString)
       }
   }
 
-  var needsWord: Bool { edits.needsWord(seenIn: audience) }
+  var needsWord: Bool {
+    edits.needsWord(seenIn: audience) {
+      arrival($0).map { $0.starts != nil || $0.event != nil } ?? false
+    }
+  }
   /// The others who see any of it, in words. Nothing also when they can't be named now.
   var seers: String? {
     let names = Set(audience.compactMap(sharing.partner))
@@ -46,7 +65,7 @@ struct Changing {
   }
   private var audience: Set<UUID> {
     let home = { [bag] (card: String) in
-      bag.items.first { $0.id.uuidString == card }?.filed?.project
+      bag.items.first { $0.id.uuidString == card }?.filed?.project ?? arrival(card)?.project
     }
     return edits.seenIn(homeOf: home) { [sharing] card in
       UUID(uuidString: card).map { sharing.isHidden($0, in: home(card)) } ?? false
@@ -57,12 +76,16 @@ struct Changing {
 
   /// Puts the plans on the calendar. Nothing when one could not be, and then none is left there.
   func plan() async -> [Arrival]? {
+    if arranged.contains(where: { $0.old.event != nil }) {
+      guard await now.mayPlan() else { return nil }
+    }
     var made: [Arrival] = []
     for new in additions {
       guard let starts = new.starts else { continue }
       guard
         let arrival = await now.book(
-          new.name, at: starts, in: project(new.home)?.id, about: kept(new.about)?.id)
+          new.name, at: starts, in: project(new.home)?.id, about: kept(new.about)?.id,
+          link: new.link)
       else {
         made.forEach { now.remove($0, withPlan: true) }
         return nil
@@ -75,8 +98,47 @@ struct Changing {
     bag.items.first { $0.id.uuidString == card }
   }
 
-  /// Does all the rest, and gives the way back, which tells whether all of it went back.
-  func apply(planned: [Arrival]) -> () -> Bool {
+  /// Changes and takes away what was planned already, and gives the ways back. Nothing when the calendar refused any,
+  /// and then all of it is as it was.
+  private func arrange() -> [() -> Bool]? {
+    var backs: [() -> Bool] = [], later: [Arrival] = []
+    for (old, change) in arranged {
+      if change.isRemoved {
+        guard let back = now.takeOff(old) else { backs.reversed().forEach { _ = $0() }; return nil }
+        backs.append(back)
+        continue
+      }
+      var wrote = old
+      wrote.take(change)
+      if old.event != nil {
+        guard let event = now.write(wrote, was: old) else {
+          backs.reversed().forEach { _ = $0() }
+          return nil
+        }
+        wrote.event = event
+      }
+      now.hold(wrote)
+      later.append(wrote)
+      backs.append { [now, wrote] in
+        guard let left = now.arrivals.first(where: { $0.id == old.id }) else { return true }
+        var back = left
+        back.giveBack(change, from: old, wrote: wrote)
+        if left.event != nil {
+          guard let event = now.write(back, was: left) else { return false }
+          back.event = event
+        }
+        now.hold(back)
+        Task { await now.put(back) }
+        return true
+      }
+    }
+    for one in later { Task { await now.put(one) } }
+    return backs
+  }
+
+  /// Does all the rest, and gives the way back, which tells whether all of it went back. Nothing when none was done.
+  func apply(planned: [Arrival]) -> (() -> Bool)? {
+    guard let backs = arrange() else { return nil }
     let changed = changes
     for (item, change) in changed {
       switch change.home {
@@ -101,16 +163,23 @@ struct Changing {
     let wrote = bag.items
     let todos = additions.filter { $0.starts == nil }.map { new in
       Arrival(
-        title: new.name, cue: .undecided, kept: kept(new.about)?.id, project: project(new.home)?.id)
+        title: new.name, cue: .undecided, kept: kept(new.about)?.id, project: project(new.home)?.id,
+        link: new.link)
     }
     for todo in todos { Task { await now.put(todo) } }
     let deeds = planned.compactMap(now.tell)
+    var left = (planned: planned, backs: backs)
     return { [bag, now, projects] in
+      // As the calendar has them by now.
+      now.follow()
       // First what the calendar may refuse. The rest waits until all of that is gone.
-      let isOut = now.arrivals.filter { planned.map(\.id).contains($0.id) }.map {
-        now.remove($0, withPlan: true)
-      }.allSatisfy(\.self)
-      guard isOut else { return false }
+      left.planned.removeAll { plan in
+        guard let plan = now.arrivals.first(where: { $0.id == plan.id }) else { return true }
+        return now.remove(plan, withPlan: true)
+      }
+      // What went back once is not put back again.
+      left.backs.removeAll { $0() }
+      guard left.planned.isEmpty, left.backs.isEmpty else { return false }
       projects.takeBack(Set(deeds))
       // One that has a time by now is the person's.
       for todo in now.arrivals where todos.map(\.id).contains(todo.id) && todo.event == nil {
@@ -134,13 +203,14 @@ struct Changing {
 
 extension Now {
   /// Puts a plan on the calendar and among what is ahead. Nothing when it could not be.
-  func book(_ title: String, at starts: Date, in project: UUID?, about kept: UUID?) async
-    -> Arrival?
+  func book(_ title: String, at starts: Date, in project: UUID?, about kept: UUID?, link: URL?)
+    async -> Arrival?
   {
-    guard let event = await plan(title, at: starts, changing: nil) else { return nil }
-    let arrival = Arrival(
-      title: title, at: starts.addingTimeInterval(-3600), event: event, starts: starts, kept: kept,
-      project: project)
+    var arrival = Arrival(
+      title: title, at: starts.addingTimeInterval(-3600), starts: starts, kept: kept,
+      project: project, link: link)
+    guard let event = await plan(arrival, was: nil) else { return nil }
+    arrival.event = event
     await put(arrival)
     return arrival
   }
