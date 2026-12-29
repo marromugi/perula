@@ -25,6 +25,16 @@ public nonisolated enum Block: Codable, Equatable, Sendable {
       (self.id, self.text, self.of, self.was) = (id, text, of, was)
     }
   }
+  /// Somewhere on a map. Where it is stays out of what is said and kept here.
+  public struct Stop: Codable, Equatable, Sendable {
+    public var id: Card.ID, name: String
+    /// When it begins there, or the person comes, as `10:05`.
+    public var at: String?
+    public init(id: Card.ID, name: String, at: String? = nil) {
+      (self.id, self.name, self.at) = (id, name, at)
+    }
+  }
+  public enum Way: String, Codable, Sendable { case walk, car, transit }
   /// What a question changes of the cards, or would.
   public struct Changes: Codable, Equatable, Sendable {
     /// Two of what a row can be about are no fields of a card.
@@ -71,11 +81,13 @@ public nonisolated enum Block: Codable, Equatable, Sendable {
   /// Which of them the person ticked off is told by where they stand.
   case check([String], ticked: Set<Int>)
   case choice([String]), memories([Memory]), changes(Changes)
+  /// With a way, they are gone to one after another.
+  case map([Stop], by: Way?)
   /// From a newer version.
   case unknown
 
   private enum Key: String, CodingKey {
-    case type, text, cards, items, unit, ticked, options, memories, changes
+    case type, text, cards, items, unit, ticked, options, memories, changes, stops, by
   }
 
   public init(from decoder: any Decoder) throws {
@@ -95,6 +107,10 @@ public nonisolated enum Block: Codable, Equatable, Sendable {
           ticked: try box.decodeIfPresent(Set<Int>.self, forKey: .ticked) ?? [])
       case "choice": .choice(try box.decode([String].self, forKey: .options))
       case "memories": .memories(try box.decode([Memory].self, forKey: .memories))
+      case "map":
+        .map(
+          try box.decode([Stop].self, forKey: .stops),
+          by: try? box.decodeIfPresent(Way.self, forKey: .by))
       case "changes":
         (try? box.decode(Changes.self, forKey: .changes)).map(Block.changes) ?? .unknown
       default: .unknown
@@ -119,6 +135,9 @@ public nonisolated enum Block: Codable, Equatable, Sendable {
     case .choice(let options): try put("choice", .options, options)
     case .memories(let memories): try put("memories", .memories, memories)
     case .changes(let changes): try put("changes", .changes, changes)
+    case .map(let stops, let way):
+      try put("map", .stops, stops)
+      try box.encodeIfPresent(way, forKey: .by)
     case .unknown: try box.encode("unknown", forKey: .type)
     }
   }
@@ -138,11 +157,39 @@ public nonisolated enum Block: Codable, Equatable, Sendable {
     case .memories(let memories):
       "[見せた、覚えていること: \(memories.map(\.text).joined(separator: "、"))]"
     case .changes(let changes): changes.told
+    case .map(let stops, let way):
+      "[見せた地図\(way.map { "(\($0.told)で回る順)" } ?? ""): \(stops.map { [$0.at, $0.name].compactMap(\.self).joined(separator: " ") }.joined(separator: "、"))]"
     case .unknown: ""
     }
   }
 }
 
+nonisolated extension Block.Way {
+  fileprivate var told: String {
+    switch self {
+    case .walk: "歩き"
+    case .car: "車"
+    case .transit: "電車やバス"
+    }
+  }
+  /// Apple's maps, showing how to go through all of them in that order.
+  public func page(through all: [Position]) -> URL? {
+    guard let first = all.first, let last = all.last, all.count > 1 else { return nil }
+    let words = { (at: Position) in "\(at.latitude),\(at.longitude)" }
+    let mode =
+      switch self {
+      case .walk: "walking"
+      case .car: "driving"
+      case .transit: "transit"
+      }
+    var page = URLComponents(string: "https://maps.apple.com/directions")
+    page?.queryItems =
+      [.init(name: "source", value: words(first))]
+      + all.dropFirst().dropLast().map { .init(name: "waypoint", value: words($0)) }
+      + [.init(name: "destination", value: words(last)), .init(name: "mode", value: mode)]
+    return page?.url
+  }
+}
 nonisolated extension Block.Changes {
   fileprivate var told: String {
     let what = rows.map { row in

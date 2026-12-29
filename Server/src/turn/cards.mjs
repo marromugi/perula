@@ -491,6 +491,7 @@ export function open(given, distanceOf) {
 
   const list = (value, each) => Array.isArray(value) && value.length > 0 && value.every(each);
   const whenOf = ({ fields }) => fields.始まる時 ?? fields.始まり ?? fields.日付 ?? "";
+  const isClock = (it) => typeof it === "string" && /^([01]?\d|2[0-3]):[0-5]\d$/.test(it);
   const PARTS = {
     words: ({ text }) => isWords(text) && { text },
     cards({ ids, fields = [] }) {
@@ -517,7 +518,7 @@ export function open(given, distanceOf) {
       };
     },
     times: ({ items }) =>
-      list(items, (it) => /^([01]?\d|2[0-3]):[0-5]\d$/.test(it?.at) && isWords(it.label)) && {
+      list(items, (it) => isClock(it?.at) && isWords(it.label)) && {
         items: items.map(({ at, label, note }) => ({ at, label, ...(isWords(note) && { note }) })),
       },
     bars: ({ items, unit }) =>
@@ -528,6 +529,27 @@ export function open(given, distanceOf) {
     check: ({ items }) => list(items, isWords) && { items },
     choice: ({ options }) =>
       list(options, isWords) && options.length > 1 && options.length <= 6 && { options },
+    map({ ids, by, at = [] }) {
+      if (!list(ids, isWords) || ids.length > 10) return false;
+      if (by !== undefined && !["walk", "car", "transit"].includes(by)) return false;
+      if (!Array.isArray(at) || !at.every((it) => it === "" || isClock(it))) return false;
+      if (at.length > 0 && at.length !== ids.length) no("map の at は、ids と同じ数だけ要ります");
+      const isSomewhere = ({ id }) => distanceOf(long.get(id), long.get(id)) !== undefined;
+      return {
+        stops: ids.map((id, index) => {
+          const card = get(id);
+          // A plan is where what it is about is.
+          const about = byId.get(card.fields.について?.カード);
+          const there =
+            [card, about].find((one) => one && long.has(one.id) && isSomewhere(one)) ??
+            no(`${id} は場所の分からないカードなので、地図に出せません`);
+          const planned = card.fields.始まる時?.split?.("T")[1];
+          const when = at[index] || planned;
+          return { id: long.get(there.id), name: there.name ?? "", ...(when && { at: when }) };
+        }),
+        ...(by && { by }),
+      };
+    },
     memories: ({ ids }) =>
       list(ids, isWords) && {
         memories: ids.map((id) => {

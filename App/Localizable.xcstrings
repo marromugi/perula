@@ -3467,6 +3467,48 @@
         "ja" : { "stringUnit" : { "state" : "translated", "value" : "・" } }
       }
     },
+    "map.car" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "%@ by car" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "車で%@" } }
+      }
+    },
+    "map.gone" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "These places are no longer kept" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "この場所は、もうためていないよ" } }
+      }
+    },
+    "map.navigate" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Start directions" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "道案内を始める" } }
+      }
+    },
+    "map.open" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Open in Maps" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "地図で開く" } }
+      }
+    },
+    "map.transit" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "%@ by transit" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "電車やバスで%@" } }
+      }
+    },
+    "map.walk" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "%@ on foot" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "歩いて%@" } }
+      }
+    },
     "measure.cheapest" : {
       "extractionState" : "manual",
       "localizations" : {
