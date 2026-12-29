@@ -1128,6 +1128,97 @@
         "ja" : { "stringUnit" : { "state" : "translated", "value" : "%1$@%2$@" } }
       }
     },
+    "calendars.allow" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Allow Access" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "許可する" } }
+      }
+    },
+    "calendars.ask" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "perula can show the plans on this iPhone's calendars and put new ones there. iOS asks you first." } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "この iPhone のカレンダーの予定を見せたり、新しい予定を入れたりできるようになります。次に iOS が許可を確かめます。" } }
+      }
+    },
+    "calendars.closed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "perula can't see your calendars. In Settings, set Calendars to Full Access." } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "カレンダーを見られません。設定で、カレンダーを「フルアクセス」にしてください。" } }
+      }
+    },
+    "calendars.footer" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Calendars of Google and others appear here once you add the account to this iPhone." } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "Google などのカレンダーは、iPhone の設定でアカウントを足すと、ここに出ます。" } }
+      }
+    },
+    "calendars.notLoaded" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "What you chose for your calendars couldn't be loaded, so all of them are looked at. Choose again in Calendars, from the menu." } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "カレンダーの設定を読み込めなかったので、いまは全部のカレンダーを見ています。メニューの「カレンダー」で選び直してください。" } }
+      }
+    },
+    "calendars.of" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "%1$@ (%2$@)" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "%1$@(%2$@)" } }
+      }
+    },
+    "calendars.own" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "The iPhone's default" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "iPhone の標準" } }
+      }
+    },
+    "calendars.ownNamed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "The iPhone's default: %@" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "iPhone の標準: %@" } }
+      }
+    },
+    "calendars.shown" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Calendars to look at" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "見るカレンダー" } }
+      }
+    },
+    "calendars.shownNote" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Plans in the ones you turn off don't appear in perula and aren't used for answers. Plans made in perula stay. The one that takes new plans is always looked at." } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "オフにしたカレンダーの予定は、perula に出さず、答えにも使いません。perula で入れた予定は、オフにしても残ります。予定を入れる先は、いつも見ます。" } }
+      }
+    },
+    "calendars.target" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Where new plans go" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "予定を入れる先" } }
+      }
+    },
+    "calendars.targetNote" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Plans already made stay where they are." } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "前に入れた予定は、元のカレンダーに残ります。" } }
+      }
+    },
+    "calendars.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Calendars" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "カレンダー" } }
+      }
+    },
     "car" : {
       "extractionState" : "manual",
       "localizations" : {

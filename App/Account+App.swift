@@ -44,10 +44,13 @@ extension Account {
     #if TESTFLIGHT
       Account(
         server: url(server), tokens: tokens,
-        calendar: WatchedCalendar(AllowedCalendar(PhoneCalendar()), log: log),
+        calendar: WatchedCalendar(
+          AllowedCalendar(PhoneCalendar(hidden: Calendars.shared.currentHiddenIDs)), log: log),
         watching: { WatchedTransport($0, log: log) })
     #else
-      Account(server: url(server), tokens: tokens, calendar: AllowedCalendar(PhoneCalendar()))
+      Account(
+        server: url(server), tokens: tokens,
+        calendar: AllowedCalendar(PhoneCalendar(hidden: Calendars.shared.currentHiddenIDs)))
     #endif
   }
 
