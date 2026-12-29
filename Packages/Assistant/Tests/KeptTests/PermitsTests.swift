@@ -25,8 +25,9 @@ struct PermitsTests {
   }
 
   @Test(arguments: [
-    (Permits.Kind.words, "maySend-words"), (.collected, "maySend-collected-everywhere"),
-    (.pictures, "maySend-pictures"), (.plans, "maySend-plans"), (.receipts, "maySend-receipts"),
+    (Permits.Kind.words, "maySend-words"), (.collected, "maySend-collected-looked-up"),
+    (.records, "maySend-records"), (.todos, "maySend-todos"), (.pictures, "maySend-pictures"),
+    (.plans, "maySend-plans"), (.receipts, "maySend-receipts"),
   ])
   func readsWhatBuildsBeforeWrote(_ kind: Permits.Kind, _ key: String) {
     #expect(kind.key == key)
@@ -44,9 +45,13 @@ struct PermitsTests {
       permits(["mayAskAboutShared": true, "maySend-pictures": false]).mayOfSharedPictures == false)
     #expect(permits(["maySend-collected": true]).may(.collected) == nil)
     #expect(permits(["maySend-collected": false]).may(.collected) == false)
+    // What was said last before is what holds, and only a no.
+    let moved = ["maySend-collected": false, "maySend-collected-everywhere": true]
+    #expect(permits(moved).may(.collected) == nil)
+    #expect(permits(["maySend-collected-everywhere": false]).may(.collected) == false)
     #expect(
-      permits(["maySend-collected": false, "maySend-collected-everywhere": true]).may(.collected)
-        == true)
+      permits(["maySend-collected-everywhere": false, "maySend-collected-looked-up": true])
+        .may(.collected) == true)
   }
 
   @Test func knowsWhatEachThingSends() {
@@ -54,6 +59,28 @@ struct PermitsTests {
     #expect(Permits.ofTalk(isReceipt: true) == [.words, .receipts])
     #expect(Permits.ofHanded(hasWords: true, hasPicture: false) == [.words])
     #expect(Permits.ofHanded(hasWords: false, hasPicture: true) == [.pictures])
+  }
+
+  @Test func aTalkAsksFirstForWhatItNeeds() {
+    #expect(Permits.ofTalkIfAllowed == [.records, .todos])
+    var asked = permits()
+    #expect(asked.unasked(ofTalk: false) == [.words, .collected])
+    #expect(asked.unasked(ofTalk: true) == [.words, .receipts])
+    asked.set(.words, true)
+    #expect(asked.unasked(ofTalk: false) == [.collected])
+    asked.set(.collected, true)
+    #expect(asked.unasked(ofTalk: false) == [.records, .todos])
+    asked.set(.records, false)
+    #expect(asked.unasked(ofTalk: false) == [.todos])
+    asked.set(.todos, false)
+    #expect(asked.unasked(ofTalk: false).isEmpty)
+    #expect(asked.allows(Permits.ofTalk(isReceipt: false)))
+  }
+  @Test func aTalkThatWasRefusedAsksForNothingMore() {
+    let refused = permits(["maySend-words": false, "maySend-collected-looked-up": false])
+    #expect(refused.unasked(ofTalk: false).isEmpty)
+    let receipts = permits(["maySend-words": true, "maySend-receipts": true])
+    #expect(receipts.unasked(ofTalk: true).isEmpty)
   }
 
   @Test func aSharedThingAsksForWhatItHolds() {
@@ -101,7 +128,8 @@ struct PermitsTests {
   }
 
   @Test func theKindsAreListedInTheOrderTheyAreShown() {
-    #expect(Permits.Kind.allCases == [.words, .collected, .pictures, .plans, .receipts])
+    #expect(
+      Permits.Kind.allCases == [.words, .collected, .records, .todos, .pictures, .plans, .receipts])
     #expect(Permits.Kind.allCases.map(\.id) == Permits.Kind.allCases)
   }
 

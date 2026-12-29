@@ -4,7 +4,7 @@ import Kept
 
 @Observable final class Projects {
   static let shared = Projects()
-  private var stored = ProjectsFile()
+  private(set) var stored = ProjectsFile()
   var trouble: String?
   @ObservationIgnored private var isLoaded = false
 

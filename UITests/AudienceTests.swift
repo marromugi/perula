@@ -62,7 +62,8 @@ import XCTest
     app.terminate()
     app.launchArguments = [
       "-AppleLanguages", "(\(language))", "-AppleLocale", language == "ja" ? "ja_JP" : "en_US",
-      "-maySend-words", "<true/>", "-maySend-collected-everywhere", "<true/>",
+      "-maySend-words", "<true/>", "-maySend-collected-looked-up", "<true/>",
+      "-maySend-records", "<true/>", "-maySend-todos", "<true/>",
       "-maySend-receipts", "<true/>", "-maySend-pictures", isHanding ? "<true/>" : "<false/>",
       "-myName", name,
     ]
@@ -281,7 +282,7 @@ import XCTest
     app.buttons["直す"].firstMatch.tap()
   }
 
-  /// Only the person's where it was, a thing is so where it is moved to by talking.
+  /// Only the person's where it was, a thing is so where it is moved to from a talk.
   func testWhatIsOnlyMineStaysSoWhenItIsMoved() throws {
     try alter("sora", "projects", "\"isPutAway\":true", "\"isPutAway\":false")
     // Two memos, which reach the others without being read first.
@@ -289,13 +290,15 @@ import XCTest
       "sora", "kept", #"{"tries":0,"state":"waiting","#,
       #"{"tries":0,"state":"settled","text":"持ち物を書く","filed":{"kind":"メモ","facts":[],"project":"AAAAAAAA-0000-4000-8000-000000000001"},"#
     )
-    server.give(
-      "/v1/talks",
-      events: [
-        #"{"type":"words","words":"旅行に移すね。"}"#,
-        #"{"type":"piece","view":{"part":"card","id":"a","children":[{"part":"text","text":"メモ"}]},"buttons":[{"text":"旅行に移す","deed":{"does":"move","groups":[{"to":"夏の旅行","things":["4","5"]}]}}]}"#,
-        #"{"type":"end","answer":"旅行に移すね。"}"#,
-      ])
+    // A talk from before the agent, whose button still does what it says.
+    try alter(
+      "sora", "talks", #""AAAAAAAA-0000-4000-8000-000000000010",3]"#,
+      #""AAAAAAAA-0000-4000-8000-000000000010",3,"AAAAAAAA-0000-4000-8000-000000000012",4,"AAAAAAAA-0000-4000-8000-000000000013",5]"#
+    )
+    try alter(
+      "sora", "talks", #"{"id":4,"kind":{"note":{"_0":"元に戻したよ"}}}"#,
+      #"{"id":5,"kind":{"answer":{"_0":[{"piece":{"_0":{"type":"piece","view":{"part":"card","id":"a","children":[{"part":"text","text":"メモ"}]},"buttons":[{"text":"旅行に移す","deed":{"does":"move","groups":[{"to":"夏の旅行","things":["4","5"]}]}}]}}}]}}}"#
+    )
     be("sora", "ソラ")
     share("夏の旅行", "あお", "見るだけ")
     be("sora", "ソラ")
@@ -308,9 +311,7 @@ import XCTest
     app.buttons["直す"].firstMatch.tap()
     be("sora", "ソラ")
     press("春の結婚式")
-    let field = app.textFields.firstMatch
-    field.tap()
-    field.typeText("旅行に移して\n")
+    press("前の続きを話す")
     press("旅行に移す")
     // The other one is for them to see.
     shows("にも見えるようになるよ")

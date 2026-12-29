@@ -8,6 +8,8 @@ struct ChatView: View {
   let act: (ComposedScreen.Deed) -> Void
   let write: () -> Void
   let find: (Found) -> Void
+  let open: (String) -> Void
+  let say: (String) -> Void
   let see: (Still.Place) -> Void
   @State private var height = 0.0
 
@@ -25,7 +27,7 @@ struct ChatView: View {
           ForEach(turns.before) { row($0) }
           VStack(alignment: .leading, spacing: 22) {
             ForEach(turns.last) { row($0).id($0.id) }
-            if chat.isWaiting { Thinking() }
+            if chat.isWaiting || chat.isLooking { Thinking() }
           }
           .padding(.top, 14)
           .frame(maxWidth: .infinity, minHeight: max(0, height + 14), alignment: .topLeading)
@@ -82,7 +84,8 @@ struct ChatView: View {
       .accessibilityElement(children: .ignore).accessibilityLabel(.chatYou(words))
     case .answer(let bits):
       AnswerView(
-        bits: bits, chat: chat, isLive: chat.pressable == message.id, act: act, write: write)
+        id: message.id, bits: bits, chat: chat, isLive: chat.pressable == message.id, act: act,
+        write: write, open: open, say: say)
     case .found(let found): FoundView(found: found, open: find)
     case .note(let words, let note):
       let offer = chat.offers[message.id]
@@ -110,6 +113,8 @@ struct ChatView: View {
           }
         }
       }
+      // Undone under an answer, it would change what the answer is about.
+      .disabled(chat.isThinking)
       .padding(16).frame(maxWidth: .infinity, alignment: .leading)
       .background(.surface.opacity(0.6), in: .rect(cornerRadius: 24, style: .continuous))
       .transition(.blurReplace)
@@ -118,11 +123,14 @@ struct ChatView: View {
 }
 
 private struct AnswerView: View {
+  let id: Int
   let bits: [Chat.Bit]
   let chat: Chat
   let isLive: Bool
   let act: (ComposedScreen.Deed) -> Void
   let write: () -> Void
+  let open: (String) -> Void
+  let say: (String) -> Void
   @Namespace private var inside
 
   var body: some View {
@@ -130,6 +138,16 @@ private struct AnswerView: View {
       ForEach(bits.indices, id: \.self) { index in
         switch bits[index] {
         case .words(let words): Prose(words: chat.fill(words))
+        case .block(let block):
+          BlockView(
+            block: block, isLast: chat.latest == id, isBusy: chat.isThinking, open: open, say: say
+          ) {
+            chat.tick(id, index, $0)
+          } forget: {
+            chat.forget($0)
+          } putBack: {
+            chat.putBack($0)
+          }.transition(.blurReplace.combined(with: .offset(y: 14)))
         case .drawing: Drawing().transition(.blurReplace)
         case .lost:
           Text(.chatCannotShow).font(.footnote).foregroundStyle(.primary.opacity(0.6))
@@ -176,7 +194,8 @@ private struct AnswerView: View {
               }.frame(maxWidth: .infinity, alignment: .leading)
             }
           }
-          .disabled(!isLive).opacity(isLive ? 1 : 0.6)
+          // What it moves or renames would take the talk from under the answer.
+          .disabled(!isLive || chat.isThinking).opacity(isLive ? 1 : 0.6)
           .transition(.blurReplace.combined(with: .offset(y: 14)))
         }
       }
@@ -205,7 +224,7 @@ private struct AnswerView: View {
 }
 
 /// The companion's words: ordinary text, all of one size, with bold and simple lists and nothing more.
-private struct Prose: View {
+struct Prose: View {
   let words: String
   @Environment(\.colorScheme) private var scheme
   /// Follows the reader's own text size.

@@ -179,7 +179,7 @@ struct StillView<Conversation: View>: View {
           Task { await still.handing.permitted() }
           if isAllowed { Task { await still.bag.lookUp() } }
           if chat.isAsking { chat.allowed() }
-        }.presentationBackground(.ground).interactiveDismissDisabled()
+        }.id(unasked).presentationBackground(.ground).interactiveDismissDisabled()
       }
       .confirmationDialog(
         .removeAsk(removing.count),
@@ -327,7 +327,8 @@ struct StillView<Conversation: View>: View {
               ).frame(width: 44, height: 44).glassEffect(.regular.interactive(), in: .circle)
             }.padding(.horizontal, 20)
             ChatView(
-              chat: chat, act: perform, write: { reply(chat.subject ?? "", at: nil) }, find: show
+              chat: chat, act: perform, write: { reply(chat.subject ?? "", at: nil) }, find: show,
+              open: show, say: ask
             ) { place in
               leave(); open(place)
             }
@@ -807,6 +808,16 @@ struct StillView<Conversation: View>: View {
         }
       }
     case .todo(let title, let thing): chat.todo(chat.fill(title), thing)
+    }
+  }
+  private func show(_ card: String) {
+    switch Behind(card) {
+    case .kept(let item)?: show(.kept(item.id))
+    case .entry(let entry, _)?: show(.entry(entry.id))
+    case .arrival(let arrival)?: show(.arrival(arrival.id))
+    case .project(let project)?: leave(); open(.project(project.id))
+    case .book(let book)?: still.sheet = .notebook(book)
+    case nil: break
     }
   }
   private func show(_ found: Found) {

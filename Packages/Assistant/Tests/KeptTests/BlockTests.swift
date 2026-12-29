@@ -1,0 +1,124 @@
+import Foundation
+import Testing
+
+@testable import Kept
+
+struct BlockTests {
+  /// As `cards.mjs` writes them.
+  private nonisolated static let written: [(String, Block)] = [
+    (#"{"type":"words","text":"ここ"}"#, .words("ここ")),
+    (
+      #"{"type":"cards","cards":[{"id":"A","name":"麺屋","facts":[{"name":"費用","value":{"額":1200.5,"通貨":"JPY"}},{"name":"人","value":["ケン",null]},{"name":"席","value":8},{"name":"行った","value":true}]}]}"#,
+      .cards([
+        .init(
+          id: "A", name: "麺屋",
+          facts: [
+            .init(name: "費用", value: .money(1200.5, "JPY")),
+            .init(name: "人", value: .list([.words("ケン"), .nothing])),
+            .init(name: "席", value: .number(8)), .init(name: "行った", value: .flag(true)),
+          ])
+      ])
+    ),
+    (
+      #"{"type":"times","items":[{"at":"9:05","label":"出発","note":"駅"},{"at":"10:00","label":"着く"}]}"#,
+      .times([.init(at: "9:05", label: "出発", note: "駅"), .init(at: "10:00", label: "着く")])
+    ),
+    (
+      #"{"type":"bars","items":[{"label":"宿","value":12.5}],"unit":"円"}"#,
+      .bars([.init(label: "宿", value: 12.5)], unit: "円")
+    ),
+    (
+      #"{"type":"bars","items":[{"label":"宿","value":0}]}"#,
+      .bars([.init(label: "宿", value: 0)], unit: nil)
+    ),
+    (#"{"type":"check","items":["傘"]}"#, .check(["傘"], ticked: [])),
+    (#"{"type":"check","items":["傘","本"],"ticked":[1]}"#, .check(["傘", "本"], ticked: [1])),
+    (#"{"type":"choice","options":["a","b"]}"#, .choice(["a", "b"])),
+    (
+      #"{"type":"memories","memories":[{"id":"m","text":"x","of":null},{"id":"n","text":"y","of":"麺屋"}]}"#,
+      .memories([.init(id: "m", text: "x"), .init(id: "n", text: "y", of: "麺屋")])
+    ),
+  ]
+  @Test(arguments: written.indices) func isReadAsTheScriptsWriteItAndKept(_ index: Int) throws {
+    let (text, block) = Self.written[index]
+    #expect(try JSONDecoder().decode(Block.self, from: Data(text.utf8)) == block)
+    #expect(try JSONDecoder().decode(Block.self, from: JSONEncoder().encode(block)) == block)
+  }
+
+  /// A talk with a piece this version doesn't know can still be opened.
+  @Test func readsANewerPieceAsOneItDoesNotKnow() throws {
+    let block = try JSONDecoder().decode(Block.self, from: Data(#"{"type":"map","at":1}"#.utf8))
+    #expect(block == .unknown && block.told.isEmpty)
+    #expect(try JSONDecoder().decode(Block.self, from: JSONEncoder().encode(block)) == .unknown)
+  }
+
+  @Test func staysInATalk() throws {
+    var talk = KeptTalk()
+    talk.messages = [.init(id: 1, kind: .answer([.block(.words("ここ")), .words("x")]))]
+    let back = try JSONDecoder().decode(KeptTalk.self, from: JSONEncoder().encode(talk))
+    guard case .answer(let bits) = back.messages[0].kind, case .block(let block) = bits[0] else {
+      Issue.record("no block"); return
+    }
+    #expect(block == .words("ここ"))
+  }
+
+  /// As the first version with pieces wrote it.
+  @Test func readsAPieceInATalkThatWasKept() throws {
+    let kept =
+      #"{"numbers":[],"earlier":[],"at":788000000,"messages":[{"id":0,"kind":{"answer":{"_0":[{"block":{"_0":{"type":"memories","memories":[{"id":"a","text":"y","was":"x"}]}}}]}}}]}"#
+    let talk = try JSONDecoder().decode(KeptTalk.self, from: Data(kept.utf8))
+    guard case .answer(let bits) = talk.messages[0].kind, case .block(let block) = bits[0] else {
+      Issue.record("no block"); return
+    }
+    #expect(block == .memories([.init(id: "a", text: "y", was: "x")]))
+  }
+
+  @Test func tellsALargeAmountWithoutMarksInIt() {
+    #expect(Block.bars([.init(label: "宿", value: 1200)], unit: "円").told == "[見せた量: 宿 1200円]")
+  }
+
+  @Test func tellsClaudeWhatWasSeen() {
+    let told = Self.written.map(\.1.told)
+    #expect(
+      told == [
+        "ここ", "[見せたカード: 麺屋]", "[見せた流れ: 9:05 出発、10:00 着く]", "[見せた量: 宿 12.5円]", "[見せた量: 宿 0]",
+        "[見せた一覧: 傘]", "[見せた一覧: 傘、本(済み)]", "[選んでもらうもの: a、b]", "[見せた、覚えていること: x、y]",
+      ])
+  }
+
+  /// A piece that is not known leaves no line of its own.
+  @Test func tellsNothingOfAPieceItDoesNotKnow() {
+    var talk = KeptTalk()
+    talk.messages = [
+      .init(id: 0, kind: .said("どこ", about: nil)),
+      .init(id: 1, kind: .answer([.words("ここ"), .block(.unknown), .words("だよ")])),
+      .init(id: 2, kind: .said("いま", about: nil)),
+    ]
+    #expect(talk.answered { $0 }.map(\.answer) == ["ここ\nだよ"])
+  }
+
+  /// Only what was answered goes along, and an older answer in its words alone.
+  @Test func tellsWhatWasAnsweredBefore() {
+    var talk = KeptTalk()
+    let kinds: [KeptTalk.Message.Kind] = [
+      .answer([.words("はじめに")]), .said("どこ？", about: "旅行"), .note("だめ", nil),
+      .said("どこ", about: nil),
+      .found([]), .answer([.words("{#1.name}"), .lost, .block(.choice(["a", "b"]))]),
+      .answer([.words("続き")]), .said("それで", about: nil), .answer([.drawing]),
+      .said("旅行は？", about: "春"), .answer([.words("いいね")]), .said("いま", about: nil),
+    ]
+    talk.messages = kinds.enumerated().map { .init(id: $0, kind: $1) }
+    let told = talk.answered { $0.replacing("{#1.name}", with: "川辺") }
+    #expect(told.map(\.said) == ["どこ", "「春」について: 旅行は？"])
+    #expect(told.map(\.answer) == ["川辺\n[選んでもらうもの: a、b]", "いいね"])
+  }
+
+  @Test func aPartWithAnAmountAloneIsNoMoney() throws {
+    let text = #"[{"名前":"ラーメン","額":980},{"カード":"A"},{"カード":null}]"#
+    #expect(
+      try JSONDecoder().decode([Worth].self, from: Data(text.utf8)) == [
+        .parts(["名前": .words("ラーメン"), "額": .number(980)]), .card("A"),
+        .parts(["カード": .nothing]),
+      ])
+  }
+}

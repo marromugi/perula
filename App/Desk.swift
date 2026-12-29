@@ -1,0 +1,91 @@
+import Assistant
+import Foundation
+import Kept
+
+/// What the agent was told to remember, kept on this iPhone in `remembered.json`.
+@Observable final class Memories {
+  static let shared = Memories()
+  private(set) var kept = Remembered()
+  @ObservationIgnored private var isLoaded = false
+
+  init() { load() }
+  /// The iPhone may be locked still. Then nothing is written either, so that what is kept is not lost.
+  func load() {
+    guard !isLoaded else { return }
+    guard FileManager.default.fileExists(atPath: file("remembered").path) else {
+      isLoaded = true; return
+    }
+    guard let data = try? Data(contentsOf: file("remembered")) else { return }
+    do { kept = try JSONDecoder().decode(Remembered.self, from: data) } catch {
+      setAside("remembered")
+    }
+    isLoaded = true
+  }
+  var isReady: Bool { isLoaded }
+  func change(_ change: (inout Remembered) -> Void) {
+    guard isLoaded else { return }
+    change(&kept); save(kept, "remembered")
+  }
+}
+
+/// What the agent reaches on this iPhone while it answers one question.
+final class Desk: CardWork {
+  let telling: Telling
+  private let cards: CardDesk
+  private let looks: () -> Void
+  private let show: ([Block]) -> Void
+  private var doings: Doings
+
+  init(
+    _ permits: Permits, looks: @escaping () -> Void, show: @escaping ([Block]) -> Void
+  ) {
+    // The places are not told of, so they are not read either.
+    let carried = Carried(
+      Bag.shared.items, Projects.shared.stored, Notebooks.shared.all, Now.shared.arrivals, [],
+      me: "me")
+    Memories.shared.load()
+    let telling = Telling(carried, Memories.shared.kept.memories, permits: permits)
+    doings = Doings(Memories.shared.kept)
+    (self.telling, self.looks, self.show) = (telling, looks, show)
+    let spots = telling.spots
+    cards = CardDesk(script: Self.script, given: telling.given) { spots.distance($0, $1) }
+  }
+
+  func overview() async -> String? { await cards.overview() }
+
+  func run(_ code: String) async -> (output: String, isFailed: Bool) {
+    if !Task.isCancelled { looks() }
+    let ran = await cards.run(code)
+    // What was asked is no longer wanted once the person left.
+    if !Task.isCancelled { doings.take(ran.changes) }
+    return (ran.output, ran.isFailed)
+  }
+  func show(_ pieces: String) async -> String? {
+    switch await cards.show(pieces) {
+    case .failure(let unshown): return unshown.why
+    case .success(let blocks):
+      if !Task.isCancelled {
+        let shown = doings.show(blocks)
+        keep()
+        show(shown)
+      }
+      return nil
+    }
+  }
+
+  /// Keeps what was changed. Whoever calls it shows the person what `untold` and `forgotten` tell.
+  func keep() { if !doings.isEmpty { Memories.shared.change { $0 = doings.after } } }
+  /// What Claude wrote down without showing it.
+  func untold() -> [Block.Memory] {
+    doings.untold { about in telling.cards.first { $0.id == about }?.name }
+  }
+  var forgotten: [Remembered.Memory] { doings.forgotten }
+
+  /// The same as the server's checks run.
+  private static let script: String = {
+    guard let file = Bundle.main.url(forResource: "cards", withExtension: "mjs"),
+      let script = try? String(contentsOf: file, encoding: .utf8)
+    else { preconditionFailure("The script is part of the app") }
+    return script
+  }()
+}

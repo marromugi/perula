@@ -1,11 +1,11 @@
 /// What the person has let go to Claude. Each kind is asked about once, the first time something of it would be sent.
 public struct Permits {
   public enum Kind: String, CaseIterable, Identifiable, Sendable {
-    case words, collected, pictures, plans, receipts
+    case words, collected, records, todos, pictures, plans, receipts
     public var id: Self { self }
     /// Where the answer is kept. The builds before wrote under the same names.
     public var key: String {
-      self == .collected ? "maySend-collected-everywhere" : "maySend-\(rawValue)"
+      self == .collected ? "maySend-collected-looked-up" : "maySend-\(rawValue)"
     }
   }
   private var said: [Kind: Bool] = [:]
@@ -17,8 +17,10 @@ public struct Permits {
     saidOfShared = stored("mayAskAboutShared")
     for kind in Kind.allCases { said[kind] = stored(kind.key) }
     if said[.words] == nil { said[.words] = saidOfShared }
-    // A yes given when only the open place was sent does not reach what is found in the others. A no still holds.
-    if said[.collected] == nil, stored("maySend-collected") == false { said[.collected] = false }
+    // A yes given when only the open place was sent, or only what the words matched, does not reach what is looked up
+    // for the answer. A no still holds.
+    let before = ["maySend-collected-everywhere", "maySend-collected"].lazy.compactMap(stored).first
+    if said[.collected] == nil, before == false { said[.collected] = false }
   }
 
   public func may(_ kind: Kind) -> Bool? { said[kind] }
@@ -34,6 +36,15 @@ public struct Permits {
   /// What talking sends. A receipt being split goes alone, without what is collected.
   public static func ofTalk(isReceipt: Bool) -> [Kind] {
     [.words, isReceipt ? .receipts : .collected]
+  }
+  /// What the agent is told of as well where the person lets it. Without a yes it answers from the rest.
+  public static let ofTalkIfAllowed: [Kind] = [.records, .todos]
+  /// What the person is to be asked before a talk goes on. What it can do without is asked by itself, so that a no to
+  /// that leaves the talk.
+  public func unasked(ofTalk isReceipt: Bool) -> [Kind] {
+    let needed = Self.ofTalk(isReceipt: isReceipt), first = unasked(needed)
+    if !first.isEmpty || isReceipt || !allows(needed) { return first }
+    return unasked(Self.ofTalkIfAllowed)
   }
   /// What handing something to a notebook sends.
   public static func ofHanded(hasWords: Bool, hasPicture: Bool) -> [Kind] {

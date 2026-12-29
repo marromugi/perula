@@ -19,6 +19,8 @@ final class StubServer: Sendable {
     var bodies: [(path: String, body: Data)] = []
     var replies: [Data] = []
     var given: [String: (status: String, type: String, body: String)] = [:]
+    /// What answers each request to a path in turn, from what was sent.
+    var steps: [String: [@Sendable (Data) -> [String]]] = [:]
     var delay = 0.0
     var spaces: [String: Space] = [:]
     /// What each person left there, by "person/id".
@@ -102,7 +104,14 @@ final class StubServer: Sendable {
     set { state.withLock { $0.delay = newValue } }
   }
   func give(_ path: String, events: [String]) {
-    give(path, events.map { "data: \($0)\n\n" }.joined(), type: "text/event-stream")
+    give(path, Self.stream(events), type: "text/event-stream")
+  }
+  /// Answers the next requests to a path one by one, each from what it was sent.
+  func give(_ path: String, steps: [@Sendable (Data) -> [String]]) {
+    state.withLock { $0.steps[path] = steps }
+  }
+  private static func stream(_ events: [String]) -> String {
+    events.map { "data: \($0)\n\n" }.joined()
   }
   /// Every reply the phone sent about its calendar, as it was written.
   var replies: [Data] { state.withLock { $0.replies } }
@@ -142,6 +151,19 @@ final class StubServer: Sendable {
     }
     let mood = mood
     if mood == .silent { return connection.cancel() }
+    let step = state.withLock { state in
+      state.steps[request.path].flatMap { $0.isEmpty ? nil : $0 }.map { steps in
+        state.steps[request.path] = Array(steps.dropFirst())
+        return steps[0]
+      }
+    }
+    if let step {
+      let told = Self.stream(step(request.body))
+      queue.asyncAfter(deadline: .now() + delay) {
+        self.send("200 OK", "text/event-stream", told, on: connection)
+      }
+      return
+    }
     if let given = state.withLock({ $0.given[String(request.path.prefix { $0 != "?" })] }) {
       queue.asyncAfter(deadline: .now() + delay) {
         self.send(given.status, given.type, given.body, on: connection)

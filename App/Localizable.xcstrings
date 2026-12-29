@@ -1100,6 +1100,13 @@
         "ja" : { "stringUnit" : { "state" : "translated", "value" : "今日調べられる回数を使い切りました。続きは明日調べます。" } }
       }
     },
+    "bar.amount" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "%1$@ %2$@" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "%1$@%2$@" } }
+      }
+    },
     "car" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1210,6 +1217,160 @@
       "localizations" : {
         "en" : { "stringUnit" : { "state" : "translated", "value" : "Do the same for Disconnects with Stopped Driving" } },
         "ja" : { "stringUnit" : { "state" : "translated", "value" : "同じように「接続解除」で「運転を終えた」も作る" } }
+      }
+    },
+    "card.about" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "About" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "何について" } }
+      }
+    },
+    "card.answer" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Answer" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "答え" } }
+      }
+    },
+    "card.answered" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Answered" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "答えた時" } }
+      }
+    },
+    "card.area" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Area" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "地域" } }
+      }
+    },
+    "card.begins" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Begins" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "始まる時" } }
+      }
+    },
+    "card.day" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Day" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "日付" } }
+      }
+    },
+    "card.ends" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Ends" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "終わり" } }
+      }
+    },
+    "card.hours" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Hours" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "営業時間" } }
+      }
+    },
+    "card.kind" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Kind" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "種類" } }
+      }
+    },
+    "card.link" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Link" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "リンク" } }
+      }
+    },
+    "card.made" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Added" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "入れた時" } }
+      }
+    },
+    "card.no" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "No" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "いいえ" } }
+      }
+    },
+    "card.notDone" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Not done" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "やらない" } }
+      }
+    },
+    "card.putAway" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Put away" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "しまった" } }
+      }
+    },
+    "card.request" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "What you asked" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "頼んだ言葉" } }
+      }
+    },
+    "card.shelf" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Group" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "まとまり" } }
+      }
+    },
+    "card.starts" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Starts" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "始まり" } }
+      }
+    },
+    "card.station" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Station" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "駅" } }
+      }
+    },
+    "card.summary" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Summary" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "要約" } }
+      }
+    },
+    "card.sure" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Confirmed" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "確か" } }
+      }
+    },
+    "card.wordsInPicture" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Text in the photo" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "写真の文字" } }
+      }
+    },
+    "card.yes" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Yes" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "はい" } }
       }
     },
     "chat.all" : {
@@ -3376,6 +3537,34 @@
         "ja" : { "stringUnit" : { "state" : "translated", "value" : "このまま少し待ってください。" } }
       }
     },
+    "memory.forget" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Forget" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "忘れて" } }
+      }
+    },
+    "memory.forgot" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Forgot what I remembered" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "覚えていたことを忘れたよ" } }
+      }
+    },
+    "memory.forgotten" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Forgotten" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "忘れた" } }
+      }
+    },
+    "memory.was" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Before: %@" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "前は: %@" } }
+      }
+    },
     "menu.conversation" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -4478,15 +4667,15 @@
     "sending.collected.note" : {
       "extractionState" : "manual",
       "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "When you talk: the name, kind, facts such as cost, and remarks of the things where you are, and on the first screen, of the things that match your words (from any project). Photos and positions on the map aren't sent." } },
-        "ja" : { "stringUnit" : { "state" : "translated", "value" : "話した時に、いま開いている所にあるものと、最初の画面では、話した言葉に合うもの(どのプロジェクトの中のものも)の、名前、種類、費用などの項目、ひとこと。写真と、地図の上の位置は送りません。" } }
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "When you talk, out of everything you've gathered in any project, what is looked up to answer you: names, kinds, links, text, summaries, dates and hours, fields such as cost, notes, and the area and station of shops. Which projects there are and their dates, how many things there are and what fields they have, and the name of what you have open go along every time. Photos and positions on the map aren't sent, only how far apart two shops are." } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "話した時に、どのプロジェクトの中のものも含めて、集めたものの中から、答えるために調べた分の、名前、種類、リンク、文、要約、日時や営業時間、費用などの項目、メモ、店のある地域と駅。プロジェクトの名前と日付、ものの数と項目の名前、いま開いているものの名前は、毎回送ります。写真と、地図の上の位置は送りません。店と店がどれだけ離れているかは伝えます。" } }
       }
     },
     "sending.footer" : {
       "extractionState" : "manual",
       "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "Whatever is on here, where you are, where you've been, your to-dos, and notebook records other than the receipt being split are never sent. With photos off, you can still write in notebooks by hand." } },
-        "ja" : { "stringUnit" : { "state" : "translated", "value" : "いまいる場所、行った所、頼みごとと、分けているレシートのほかのノートの記録は、どれを入れても送りません。写真を切っても、ノートには手で書けます。" } }
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Whatever is on here, where you are and where you've been are never sent. With photos off, you can still write in notebooks by hand." } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "いまいる場所と、行った所は、どれを入れても送りません。写真を切っても、ノートには手で書けます。" } }
       }
     },
     "sending.later" : {
@@ -4534,8 +4723,8 @@
     "sending.plans.note" : {
       "extractionState" : "manual",
       "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "When you ask about your plans, only the ones the answer needs." } },
-        "ja" : { "stringUnit" : { "state" : "translated", "value" : "会話で予定を聞いた時に、答えに要る予定だけ。" } }
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "When you ask about your plans in Conversation, from the menu, only the ones the answer needs." } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "メニューの「会話」で予定を聞いた時に、答えに要る予定だけ。" } }
       }
     },
     "sending.receipts" : {
@@ -4548,8 +4737,22 @@
     "sending.receipts.note" : {
       "extractionState" : "manual",
       "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "When you split a receipt: its shop, the names and prices of its items, the total, and the names and the split you tell me. Other records aren't sent." } },
-        "ja" : { "stringUnit" : { "state" : "translated", "value" : "レシートを分ける時に、その 1 枚の店、品物の名前と金額、合計と、あなたが話した相手の名前、分け方。ほかの記録は送りません。" } }
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "When you split a receipt: its shop, the names and prices of its items, the total, and the names and the split you tell me. Other records don't go along with it." } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "レシートを分ける時に、その 1 枚の店、品物の名前と金額、合計と、あなたが話した相手の名前、分け方。ほかの記録は、一緒には送りません。" } }
+      }
+    },
+    "sending.records" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Notebook records" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "ノートの記録" } }
+      }
+    },
+    "sending.records.note" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "When you talk, out of the records in your notebooks, what is looked up to answer you: shops, dates, amounts, items, what you wrote, and who it was split with. The names of the notebooks and their fields, and how many records there are, go along every time. With this off, you can still talk about everything else." } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "話した時に、ノートの中の記録から、答えるために調べた分の、店、日時、金額、品物、書いたこと、分けた相手の名前と額。ノートの名前と欄、記録の数は、毎回送ります。切っても、ほかのことは話せます。" } }
       }
     },
     "sending.title" : {
@@ -4559,11 +4762,25 @@
         "ja" : { "stringUnit" : { "state" : "translated", "value" : "Claude に送るもの" } }
       }
     },
+    "sending.todos" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "To-dos" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "頼みごと" } }
+      }
+    },
+    "sending.todos.note" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "When you talk, out of your to-dos and the plans you made in perula, what is looked up to answer you: what it is, what it's about, when, and whether and when it was done. How many there are goes along every time. Other plans in your calendar aren't sent. With this off, you can still talk about everything else." } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "話した時に、頼みごとと、perula で入れた予定から、答えるために調べた分の、題、何についてか、日時、済んだかどうかとその時刻。いくつあるかは、毎回送ります。カレンダーにあるほかの予定は送りません。切っても、ほかのことは話せます。" } }
+      }
+    },
     "sending.words.note" : {
       "extractionState" : "manual",
       "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "What you talk about and ask for, what you press on the screens in a talk, how you've written you'd like it to talk, the text of pages and posts you share, and the names and fields of what you gather and your notebooks. The records in a notebook aren't sent, except the one receipt you're splitting." } },
-        "ja" : { "stringUnit" : { "state" : "translated", "value" : "会話、会話の中の画面で押したこと、自分で書いた話し方、頼みごと、共有したリンクのページや投稿の文と、集めているものとノートの名前と項目。ノートの中の記録は、レシートを分ける時のその 1 枚のほかは送りません。" } }
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "What you talk about and ask for, what you press on the screens in a talk, how you've written you'd like it to talk, the text of pages and posts you share, and, to choose where to put what you hand over, the names and fields of what you gather and your notebooks. What you asked it to remember, and the name of what that is about, go along every time you talk." } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "会話、会話の中の画面で押したこと、自分で書いた話し方、頼みごと、共有したリンクのページや投稿の文と、渡したものをしまう所を選ぶための、集めているものとノートの名前と項目。覚えてと頼んだことと、それが何についてかの名前は、話すたびに送ります。" } }
       }
     },
     "sending.yes" : {

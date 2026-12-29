@@ -18,7 +18,8 @@ import XCTest
   private func speak(_ language: String) {
     app.launchArguments = [
       "-AppleLanguages", "(\(language))", "-AppleLocale", language == "ja" ? "ja_JP" : "en_US",
-      "-maySend-words", "<true/>", "-maySend-collected-everywhere", "<true/>",
+      "-maySend-words", "<true/>", "-maySend-collected-looked-up", "<true/>",
+      "-maySend-records", "<true/>", "-maySend-todos", "<true/>",
       "-maySend-receipts", "<true/>", "-maySend-pictures", "<false/>",
     ]
   }
@@ -128,17 +129,252 @@ import XCTest
     speaksNoJapanese()
   }
 
-  func testTalksAndDoesWhatAButtonSays() throws {
-    server.give(
-      "/v1/talks",
-      events: [
-        #"{"type":"words","words":"電話しておくといいよ。"}"#,
-        #"{"type":"piece","view":{"part":"card","id":"a","children":[{"part":"text","text":"会場に電話"}]},"buttons":[{"text":"やることに入れる","deed":{"does":"todo","title":"会場に電話"}}]}"#,
-        #"{"type":"end","answer":"電話しておくといいよ。"}"#,
+  /// One step of an answer, as the server tells it.
+  private nonisolated static func step(
+    _ words: String? = nil, calls: [(name: String, input: [String: Any])] = []
+  ) -> [String] {
+    var events: [[String: Any]] = words.map { [["type": "words", "words": $0]] } ?? []
+    for (index, call) in calls.enumerated() {
+      events.append([
+        "type": "call", "id": "call\(index)", "name": call.name, "input": json(call.input),
       ])
-    try begin(kept: true)
-    say("次は何をする？")
-    shows("電話しておくといいよ")
+    }
+    return (events + [["type": "end", "made": "[]"]]).map(json)
+  }
+  private nonisolated static func json(_ it: Any) -> String {
+    (try? JSONSerialization.data(withJSONObject: it)).map { String(decoding: $0, as: UTF8.self) }
+      ?? ""
+  }
+  /// What the script of the step before gave back.
+  private nonisolated static func output(_ body: Data) -> String {
+    let sent = (try? JSONSerialization.jsonObject(with: body)) as? [String: Any]
+    let steps = sent?["steps"] as? [[String: Any]], results = steps?.last?["results"]
+    return (results as? [[String: Any]])?.first?["output"] as? String ?? ""
+  }
+
+  /// Looks a thing up here, shows it, and what is shown can be opened, ticked and chosen from.
+  func testLooksThingsUpAndShowsThem() throws {
+    for (language, asked, look, bring, map, option, answer) in [
+      ("ja", "式場はどこ？", "ここだよ。", "靴", "地図", "もっと見る", "これで全部だよ"),
+      ("en", "Which hall was it?", "Here it is.", "Shoes", "Map", "Show more", "That's all"),
+    ] {
+      speak(language)
+      server.give(
+        "/v1/turns",
+        steps: [
+          { _ in
+            Self.step(calls: [
+              ("run", ["code": "return perula.find({text: '川辺', kind: 'もの'})[0].id"])
+            ])
+          },
+          { body in
+            let id = Self.output(body).trimmingCharacters(in: ["\""])
+            return Self.step(calls: [
+              (
+                "show",
+                [
+                  "blocks": [
+                    ["type": "words", "text": look],
+                    ["type": "cards", "ids": [id], "fields": ["費用", "ひとこと"]],
+                    [
+                      "type": "times",
+                      "items": [
+                        ["at": "9:30", "label": bring, "note": map],
+                        ["at": "13:00", "label": option],
+                      ],
+                    ],
+                    [
+                      "type": "bars",
+                      "items": [["label": bring, "value": 12], ["label": map, "value": 3]],
+                    ],
+                    ["type": "check", "items": [bring, map]],
+                    ["type": "choice", "options": [option, map]],
+                  ]
+                ]
+              )
+            ])
+          },
+          { _ in Self.step(answer) },
+        ])
+      try begin(kept: true)
+      say(asked)
+      shows(look)
+      shows("川辺のホール")
+      shot("\(language)-shown")
+      let sent = try server.sent(to: "/v1/turns").suffix(2).map {
+        try XCTUnwrap(JSONSerialization.jsonObject(with: $0) as? [String: Any])
+      }
+      XCTAssertTrue((sent[0]["overview"] as? String ?? "").contains("春の結婚式"))
+      XCTAssertNotNil(
+        Self.output(try XCTUnwrap(server.sent(to: "/v1/turns").last)).firstMatch(of: /^"c[0-9]+"$/))
+      let tick = app.buttons[bring].firstMatch
+      for _ in 0..<5 where !tick.isHittable { app.swipeUp(velocity: .slow) }
+      tick.tap()
+      XCTAssertTrue(tick.isSelected)
+      shot("\(language)-shown-below")
+      app.buttons.matching(identifier: "option").firstMatch.tap()
+      shows(answer)
+      let next = try XCTUnwrap(
+        JSONSerialization.jsonObject(with: try XCTUnwrap(server.sent(to: "/v1/turns").last))
+          as? [String: Any])
+      XCTAssertEqual(next["said"] as? String, option)
+      let before = (next["earlier"] as? [[String: Any]])?.last?["answer"] as? String ?? ""
+      XCTAssertTrue(before.contains("川辺のホール") && before.contains("\(bring)(済み)"), before)
+      let card = app.buttons.matching(identifier: "card").firstMatch
+      for _ in 0..<5 where !card.isHittable { app.swipeDown(velocity: .slow) }
+      card.tap()
+      shows("庭がある")
+      shot("\(language)-opened")
+      app.terminate()
+    }
+  }
+
+  /// What the agent wrote down or over is shown even where it says nothing of it, and the person can take it back.
+  func testShowsWhatIsRememberedAndTakesItBack() throws {
+    for (language, words, memory, forget, gone, undo, other, was) in [
+      ("ja", "わかった。", "辛いものは苦手", "忘れて", "覚えていたことを忘れたよ", "元に戻す", "辛いのも平気", "前は: 辛いものは苦手"),
+      (
+        "en", "Got it.", "No spicy food", "Forget", "Forgot what I remembered", "Undo",
+        "Spicy is fine", "Before: No spicy food"
+      ),
+    ] {
+      speak(language)
+      server.give(
+        "/v1/turns",
+        steps: [
+          { _ in
+            Self.step(calls: [
+              ("run", ["code": "return perula.remember({about: 'me', text: '\(memory)'})"])
+            ])
+          },
+          { _ in Self.step(words) },
+          { _ in
+            Self.step(calls: [
+              (
+                "run",
+                [
+                  "code":
+                    "return perula.remember({id: perula.memories()[0].id, text: '\(other)'})"
+                ]
+              )
+            ])
+          }, { _ in Self.step("OK") },
+        ])
+      try begin(kept: false)
+      say(memory)
+      shows(words)
+      let kept = app.buttons[forget]
+      XCTAssertTrue(kept.waitForExistence(timeout: 10))
+      shot("\(language)-remembered")
+      kept.tap()
+      shows(gone)
+      XCTAssertFalse(kept.exists)
+      shot("\(language)-forgotten")
+      press(undo)
+      XCTAssertTrue(kept.waitForExistence(timeout: 5))
+      say("?!")
+      shows("OK")
+      let sent = try XCTUnwrap(
+        JSONSerialization.jsonObject(with: try XCTUnwrap(server.sent(to: "/v1/turns").last))
+          as? [String: Any])
+      XCTAssertTrue((sent["overview"] as? String ?? "").contains(memory))
+      shows(was)
+      shot("\(language)-written-over")
+      press(undo)
+      XCTAssertTrue(any(was).waitForNonExistence(timeout: 5))
+      XCTAssertFalse(any(other).exists)
+      app.terminate()
+    }
+  }
+
+  /// What the agent forgot by itself is told of, and can be put back.
+  func testShowsWhatTheAgentForgot() throws {
+    server.give(
+      "/v1/turns",
+      steps: [
+        { _ in
+          Self.step(calls: [
+            ("run", ["code": "return perula.remember({about: 'me', text: '辛いものは苦手'})"])
+          ])
+        }, { _ in Self.step("わかった。") },
+        { _ in
+          Self.step(calls: [("run", ["code": "return perula.forget(perula.memories()[0].id)"])])
+        }, { _ in Self.step("OK") },
+      ])
+    try begin(kept: false)
+    say("辛いものは苦手")
+    XCTAssertTrue(app.buttons["忘れて"].waitForExistence(timeout: 10))
+    say("?!")
+    shows("覚えていたことを忘れたよ")
+    XCTAssertFalse(app.buttons["忘れて"].exists)
+    press("元に戻す")
+    XCTAssertTrue(app.buttons["忘れて"].waitForExistence(timeout: 5))
+  }
+
+  /// Left for a new talk while the answer still comes, what was changed until then is shown there.
+  func testTellsInTheNewTalkWhatTheLastOneChanged() throws {
+    server.give(
+      "/v1/turns",
+      steps: [
+        { _ in Self.step("やあ。") },
+        { _ in
+          Self.step(calls: [
+            ("run", ["code": "return perula.remember({about: 'me', text: '辛いものは苦手'})"])
+          ])
+        }, { _ in Self.step("わかった。") },
+      ])
+    try begin(kept: false)
+    say("こんにちは")
+    shows("やあ。")
+    server.delay = 3
+    say("?!")
+    let asked = Date.now
+    while server.sent(to: "/v1/turns").count < 3, asked.timeIntervalSinceNow > -20 {
+      Thread.sleep(forTimeInterval: 0.1)
+    }
+    XCTAssertEqual(server.sent(to: "/v1/turns").count, 3)
+    app.buttons["新しい会話"].tap()
+    shows("辛いものは苦手")
+    XCTAssertTrue(app.buttons["忘れて"].isEnabled)
+    XCTAssertFalse(any("?!").exists)
+  }
+
+  // MARK: Talks from before the agent
+
+  /// Leaves a talk behind whose last answer has this in it.
+  private func leave(_ bit: [String: Any]) throws {
+    let sample = try XCTUnwrap(
+      Bundle(for: HomeTests.self).url(forResource: "Files", withExtension: nil))
+    let folder = URL.temporaryDirectory.appending(path: UUID().uuidString)
+    try FileManager.default.copyItem(at: sample, to: folder)
+    let talk: [String: Any] = [
+      "numbers": [Any](), "earlier": [Any](), "at": 788_000_000,
+      "messages": [
+        ["id": 1, "kind": ["said": ["_0": "次は？"]]],
+        ["id": 2, "kind": ["answer": ["_0": [["words": ["_0": "そうだね。"]], bit]]]],
+      ],
+    ]
+    try JSONSerialization.data(withJSONObject: ["all": talk]).write(
+      to: folder.appending(path: "talks.json"))
+    app.launchEnvironment["PERULA_FILES"] = folder.path
+    app.launch()
+    XCTAssertTrue(app.textFields.firstMatch.waitForExistence(timeout: 20))
+    app.textFields.firstMatch.tap()
+    press(app.launchArguments.contains("(ja)") ? "前の続きを話す" : "Go On Talking")
+    shows("そうだね。")
+  }
+  private func piece(_ view: [String: Any], _ buttons: [[String: Any]] = []) -> [String: Any] {
+    ["piece": ["_0": ["type": "piece", "view": view, "buttons": buttons]]]
+  }
+  private func card(_ inside: [String: Any], _ state: String = "set") -> [String: Any] {
+    ["part": "card", "id": "a", "state": state, "children": [inside]]
+  }
+
+  func testDoesWhatAButtonOfAnOldTalkSays() throws {
+    try leave(
+      piece(
+        card(["part": "text", "text": "会場に電話"]),
+        [["text": "やることに入れる", "deed": ["does": "todo", "title": "会場に電話"]]]))
     press("やることに入れる")
     shows("やることに入れたよ")
     shot("ja-talk")
@@ -156,17 +392,13 @@ import XCTest
     Thread.sleep(forTimeInterval: 2)
     shot("ja-spent")
     XCTAssertTrue(server.requests.contains("POST /v1/notebook-readings"))
-    XCTAssertFalse(server.requests.contains { $0.contains("/v1/talks") })
+    XCTAssertFalse(server.requests.contains { $0.contains("/v1/turns") })
   }
 
-  /// It is pressed among the words, and what was pressed goes along with what is said next, also after the app was closed.
-  func testPressesAScreenInATalk() throws {
-    for (language, asked, before, left, button, settled, next) in [
-      ("ja", "6000円に収めたい", "外すものを選んでみて。", "残り", "これを買う", "海の図鑑を買う", "ほかには？"),
-      (
-        "en", "Keep it under 6000", "Try leaving some out.", "Left", "Buy These", "Buy Sea Book",
-        "What else?"
-      ),
+  /// A small screen of an old talk still counts, and what its button says is asked of the agent.
+  func testPressesAScreenOfAnOldTalk() throws {
+    for (language, left, button, settled) in [
+      ("ja", "残り", "これを買う", "海の図鑑を買う"), ("en", "Left", "Buy These", "Buy Sea Book"),
     ] {
       speak(language)
       let sea = language == "ja" ? "海の図鑑" : "Sea Book", tea = language == "ja" ? "お茶の本" : "Tea Book"
@@ -193,127 +425,70 @@ import XCTest
           ["id": "sea", "name": sea, "price": 3800], ["id": "tea", "name": tea, "price": 2400],
         ],
       ]
-      func json(_ it: Any) throws -> String {
-        String(decoding: try JSONSerialization.data(withJSONObject: it), as: UTF8.self)
-      }
-      let step = try json(["type": "tool", "made": json(made), "data": json(data)])
-      server.give(
-        "/v1/talks",
-        events: [
-          #"{"type":"words","words":"\#(before)"}"#, #"{"type":"drawing"}"#, step,
-          #"{"type":"end","answer":"\#(before)"}"#,
-        ])
-      try begin(kept: true)
-      say(asked)
-      shows(before)
+      server.give("/v1/turns", steps: [{ _ in Self.step("OK") }])
+      try leave(["tool": ["_0": ["made": Self.json(made), "data": Self.json(data)]]])
       shows("\(left) -200")
-      shot("\(language)-tool")
       press(tea)
       shows("\(left) 2,200")
       shot("\(language)-tool-pressed")
-      if language == "en" { speaksNoJapanese() }
-      server.give(
-        "/v1/talks", events: [#"{"type":"words","words":"OK"}"#, #"{"type":"end","answer":"OK"}"#])
       press(button)
       shows(settled)
       shows("OK")
-      app.terminate()
-
-      app.launchEnvironment["PERULA_FILES"] = nil
-      app.launch()
-      XCTAssertTrue(app.textFields.firstMatch.waitForExistence(timeout: 20))
-      say(next)
-      shows("\(left) 2,200")
-      shot("\(language)-tool-again")
-      let sent = try server.sent(to: "/v1/talks").suffix(3).map {
-        try XCTUnwrap(JSONSerialization.jsonObject(with: $0) as? [String: Any])
-      }
-      XCTAssertEqual(sent.map { $0["said"] as? String }, [asked, settled, next])
-      XCTAssertEqual(sent.map { $0["canPress"] as? Bool }, [true, true, true])
-      XCTAssertNil(sent[0]["pressed"])
-      for one in sent.dropFirst() {
-        let pressed = try XCTUnwrap(one["pressed"] as? String)
-        let state =
-          try JSONSerialization.jsonObject(with: Data(pressed.utf8)) as? [String: [String: Bool]]
-        XCTAssertEqual(state, ["buy": ["sea": true, "tea": false]])
-      }
+      let sent = try XCTUnwrap(
+        JSONSerialization.jsonObject(with: try XCTUnwrap(server.sent(to: "/v1/turns").last))
+          as? [String: Any])
+      XCTAssertEqual(sent["said"] as? String, settled)
       app.terminate()
     }
   }
 
-  /// A talk is words of one size. What is only to be looked at has nothing to press under it.
+  /// A talk is words of one size.
   func testAnswersInWordsOfOneSize() throws {
-    for (language, asked, words, look, suggest, write) in [
-      (
-        "ja", "どっちがいいと思う？", "川辺のほうかな。窓が大きくて、昼がきれいそう。", "くらべると、こう。", "こう分けるのは、どう？", "書く"
-      ),
-      (
-        "en", "Which one do you like?", "The river one, I think. Big windows, lovely by day.",
-        "Side by side, like this.", "How about sorting them so?", "Write"
-      ),
+    for (language, asked, words) in [
+      ("ja", "どっちがいいと思う？", "川辺のほうかな。窓が大きくて、昼がきれいそう。"),
+      ("en", "Which one do you like?", "The river one, I think. Big windows, lovely by day."),
     ] {
       speak(language)
+      server.give("/v1/turns", steps: [{ _ in Self.step(words) }])
       try begin(kept: true)
-      func card(_ state: String, _ inside: String = #"{"part":"text","text":"60"}"#) -> String {
-        #"{"part":"card","id":"a","state":"\#(state)","children":[\#(inside)]}"#
-      }
-      func answer(_ words: String, _ view: String?) {
-        let piece = view.map { #"{"type":"piece","view":\#($0),"buttons":[]}"# }
-        server.give(
-          "/v1/talks",
-          events: [#"{"type":"words","words":"\#(words)"}"#] + [piece].compactMap(\.self) + [
-            #"{"type":"end","answer":"\#(words)"}"#
-          ])
-        say(asked)
-        shows(String(words.suffix(8)))
-        Thread.sleep(forTimeInterval: 1)
-      }
-      let written = app.buttons[write]
-      answer(words, nil)
+      say(asked)
+      shows(String(words.suffix(8)))
+      Thread.sleep(forTimeInterval: 1)
       shot("\(language)-words")
       // In one piece, with its marks: no sentence of it was set apart.
       XCTAssertTrue(app.staticTexts[words].exists, words)
-      answer(look, card("set"))
-      shot("\(language)-look")
-      XCTAssertTrue(app.staticTexts[look].exists, look)
-      XCTAssertFalse(written.exists)
-      answer(suggest, card("tentative"))
-      shot("\(language)-suggest")
-      XCTAssertTrue(app.staticTexts[suggest].exists, suggest)
-      XCTAssertTrue(written.exists)
-      for choice in [
-        #"{"part":"choices","options":["60","80"]}"#,
-        #"{"part":"button","text":"60","deed":{"does":"say","words":"60"}}"#,
-      ] {
-        // As deep as a press can lie.
-        let boxes = [("scroll", ""), ("grid", #""columns":2,"#), ("row", ""), ("column", "")]
-        answer(
-          look,
-          card(
-            "set",
-            boxes.reduce(choice) { inside, box in
-              #"{"part":"\#(box.0)",\#(box.1)"children":[\#(inside)]}"#
-            }))
-        XCTAssertTrue(written.exists, choice)
-      }
-      shot("\(language)-choices")
       app.terminate()
     }
   }
 
-  /// Claude may name a day and no hour. The day must be there to go on from, in a language no words are read in.
+  /// What is only to be looked at in an old talk has nothing to press under it.
+  func testAnOldPieceAsksOnlyWhereItAsked() throws {
+    let text = ["part": "text", "text": "60"]
+    // As deep as a press can lie.
+    let deep = ["scroll", "grid", "row", "column"].reduce(
+      ["part": "choices", "options": ["60", "80"]] as [String: Any]
+    ) { inside, box in
+      ["part": box, "columns": 2, "children": [inside]]
+    }
+    for (view, asks) in [(card(text), false), (card(text, "tentative"), true), (card(deep), true)] {
+      try leave(piece(view))
+      XCTAssertEqual(app.buttons["書く"].waitForExistence(timeout: 2), asks)
+      app.terminate()
+    }
+  }
+
+  /// A piece may name a day and no hour. The day must be there to go on from, in a language no words are read in.
   func testAPlanOfOnlyADayKeepsIt() throws {
     speak("en")
-    server.give(
-      "/v1/talks",
-      events: [
-        #"{"type":"words","words":"That day is free."}"#,
-        #"{"type":"piece","view":{"part":"card","id":"a","children":[{"part":"text","text":"Visit the hall"}]},"buttons":[{"text":"Choose a time","deed":{"does":"plan","title":"Visit the hall","at":"2027-01-16"}}]}"#,
-        #"{"type":"end","answer":"That day is free."}"#,
-      ])
-    try begin(kept: false)
-    say("When can I visit?")
-    shows("That day is free")
+    try leave(
+      piece(
+        card(["part": "text", "text": "Visit the hall"]),
+        [
+          [
+            "text": "Choose a time",
+            "deed": ["does": "plan", "title": "Visit the hall", "at": "2027-01-16"],
+          ]
+        ]))
     press("Choose a time")
     shows("Visit the hall")
     shows("Jan 16")
@@ -333,10 +508,10 @@ import XCTest
       say("?!")
       shows(ask)
       shot("\(language)-consent")
-      XCTAssertFalse(server.requests.contains { $0.contains("/v1/talks") })
+      XCTAssertFalse(server.requests.contains { $0.contains("/v1/turns") })
       press(no)
       shows(off)
-      XCTAssertFalse(server.requests.contains { $0.contains("/v1/talks") })
+      XCTAssertFalse(server.requests.contains { $0.contains("/v1/turns") })
       app.terminate()
     }
   }
