@@ -1073,7 +1073,7 @@ private struct Bento: View {
         if let pocket = still.pocket, still.shown == nil, still.name(of: still.place) == pocket.name
         {
           PocketScreens(pocket: pocket, turn: still.sheet == nil ? 0 : 1, say: say)
-            .padding(.horizontal, 6)
+            .padding(.horizontal, 10).padding(.top, 12)
         }
         PocketGrid(gap: 8) {
           ForEach(all.filter { $0.pocket != nil }) { tile in
