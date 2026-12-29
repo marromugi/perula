@@ -3264,6 +3264,132 @@
         "ja" : { "stringUnit" : { "state" : "translated", "value" : "合ってる" } }
       }
     },
+    "hue.blue" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Blue" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "あい" } }
+      }
+    },
+    "hue.green" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Green" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "みどり" } }
+      }
+    },
+    "hue.leaf" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Light green" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "わかば" } }
+      }
+    },
+    "hue.orange" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Orange" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "だいだい" } }
+      }
+    },
+    "hue.pink" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Pink" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "もも" } }
+      }
+    },
+    "hue.purple" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Purple" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "ふじ" } }
+      }
+    },
+    "hue.sky" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Sky blue" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "そら" } }
+      }
+    },
+    "hue.yellow" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Yellow" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "やまぶき" } }
+      }
+    },
+    "icon.bag" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Bag" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "袋" } }
+      }
+    },
+    "icon.book" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Book" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "本" } }
+      }
+    },
+    "icon.gift" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Gift" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "贈り物" } }
+      }
+    },
+    "icon.leaf" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Leaf" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "葉" } }
+      }
+    },
+    "icon.meal" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Meal" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "食事" } }
+      }
+    },
+    "icon.music" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Music" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "音楽" } }
+      }
+    },
+    "icon.paper" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Paper" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "紙" } }
+      }
+    },
+    "icon.pencil" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Pencil" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "鉛筆" } }
+      }
+    },
+    "icon.star" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Star" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "星" } }
+      }
+    },
+    "icon.travel" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Suitcase" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "かばん" } }
+      }
+    },
     "item.nameless" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -4935,6 +5061,34 @@
       "localizations" : {
         "en" : { "stringUnit" : { "state" : "translated", "value" : "%1$@, %2$@. It's on your calendar" } },
         "ja" : { "stringUnit" : { "state" : "translated", "value" : "%1$@、%2$@。予定に入れたよ" } }
+      }
+    },
+    "pocket.done" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Looks Good" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "これでよい" } }
+      }
+    },
+    "pocket.look" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Color and Icon" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "色とアイコンを変える" } }
+      }
+    },
+    "pocket.make" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Make a Pocket" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "ポケットを作る" } }
+      }
+    },
+    "pocket.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Pocket" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "ポケット" } }
       }
     },
     "project.day" : {

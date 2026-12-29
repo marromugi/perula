@@ -30,6 +30,7 @@ struct StillView<Conversation: View>: View {
   @State private var newName = ""
   @State private var joining: Still.Place?
   @State private var isNaming = false
+  @State private var looking: Pocket?
   @Namespace private var glass
   @FocusState private var isAsking: Bool
   @Environment(\.openURL) private var openURL
@@ -244,6 +245,7 @@ struct StillView<Conversation: View>: View {
         }
       }
       .fullScreenCover(isPresented: $isNaming) { NamingView { isNaming = false } }
+      .sheet(item: $looking) { pocket in PocketLookView(pocket: pocket) { looking = nil } }
       .alert(
         String(localized: .stillFailed),
         isPresented: Binding {
@@ -308,12 +310,15 @@ struct StillView<Conversation: View>: View {
             .allowsHitTesting(pull == 0)
             .accessibilityHidden(pull > 0)
             .transition(.opacity)
-          Bento(still: still, date: date, pull: pull, act: act, rename: beginNaming) { close() }
-            .offset(y: (1 - pull) * high * 0.8)
-            .opacity(min(1, pull * 2.2))
-            .allowsHitTesting(pull == 1)
-            .accessibilityHidden(pull < 1)
-            .transition(.opacity)
+          Bento(
+            still: still, date: date, pull: pull, act: act, rename: beginNaming,
+            paint: { looking = $0 }
+          ) { close() }
+          .offset(y: (1 - pull) * high * 0.8)
+          .opacity(min(1, pull * 2.2))
+          .allowsHitTesting(pull == 1)
+          .accessibilityHidden(pull < 1)
+          .transition(.opacity)
         }
         if chat.isOpen {
           // Words are read on a plain ground; the colour stays above them and around the pictures.
@@ -377,7 +382,8 @@ struct StillView<Conversation: View>: View {
       return focus.flatMap { chat.spots[$0] }.map { Pool.about($0, chat.colors(focus), 0.8) }
         ?? Pool.bento
     }
-    return pull > 0.5 ? Pool.bento : Pool.quiet
+    guard pull > 0.5 else { return Pool.quiet }
+    return still.pocket.map { Pockets.shared.look($0).pools } ?? Pool.bento
   }
 
   private func quiet(_ date: Date) -> some View {
@@ -404,6 +410,11 @@ struct StillView<Conversation: View>: View {
           }
         }.labelStyle(.iconOnly).font(.title3).frame(width: 44, height: 44).foregroundStyle(
           .secondary)
+        Button(.pocketTitle, systemImage: "square.grid.2x2.fill") {
+          isAsking = false
+          withAnimation(.spring(duration: 0.6, bounce: 0.15)) { pull = 1 }
+        }.labelStyle(.iconOnly).font(.body.weight(.medium)).frame(width: 44, height: 44)
+          .glassEffect(.regular.interactive(), in: .circle)
       }
       Spacer()
       Group {
@@ -997,11 +1008,14 @@ private struct Bento: View {
   let pull: Double
   let act: (Still.Tile.Act) -> Void
   let rename: (Still.Place) -> Void
+  /// Picks another colour and sign.
+  let paint: (Pocket) -> Void
   let close: () -> Void
   @State private var over = 0.0
 
   var body: some View {
-    ScrollView {
+    let all = still.tiles(date)
+    return ScrollView {
       VStack(alignment: .leading, spacing: 12) {
         HStack(spacing: 4) {
           if still.place != .all {
@@ -1012,8 +1026,15 @@ private struct Bento: View {
           if still.name(of: still.place) != nil {
             Menu {
               Button(.stayRename, systemImage: "pencil") { rename(still.place) }
+              if let pocket = still.pocket {
+                Button(.pocketLook, systemImage: "paintpalette") { paint(pocket) }
+              }
             } label: {
-              HStack(spacing: 5) {
+              HStack(spacing: 8) {
+                if let pocket = still.pocket {
+                  let look = Pockets.shared.look(pocket)
+                  Image(systemName: look.icon.symbol).foregroundStyle(look.ink)
+                }
                 Text(still.title).font(.headline).contentTransition(.opacity).lineLimit(1);
                 Image(systemName: "chevron.down.circle.fill").font(.footnote).foregroundStyle(
                   .secondary)
@@ -1023,6 +1044,10 @@ private struct Bento: View {
             Text(still.title).font(.headline).contentTransition(.opacity)
           }
           Spacer()
+          if still.place == .all, all.contains(where: { $0.pocket != nil }) {
+            Button(.pocketMake, systemImage: "plus") { act(.open(.project(Project(name: "")))) }
+              .labelStyle(.iconOnly).font(.body.weight(.semibold)).frame(width: 44, height: 44)
+          }
           Button(.talkPutAway, systemImage: "chevron.down", action: close).labelStyle(.iconOnly)
             .frame(
               width: 44, height: 44
@@ -1039,8 +1064,26 @@ private struct Bento: View {
           Text(notice).font(.footnote.weight(.semibold)).foregroundStyle(.secondary).padding(
             .horizontal, 10)
         }
+        PocketGrid(gap: 8) {
+          ForEach(all.filter { $0.pocket != nil }) { tile in
+            if let pocket = tile.pocket, let does = tile.act {
+              PocketCell(
+                pocket: pocket, note: [tile.big, tile.note, tile.badge].dotted
+              ) { act(does) }
+              .layoutValue(key: PocketGrid.Grow.self, value: Double(max(3, pocket.name.count)))
+              .contextMenu {
+                if case .go(let place) = does, still.name(of: place) != nil {
+                  Button(.stayRename, systemImage: "pencil") { rename(place) }
+                }
+                Button(.pocketLook, systemImage: "paintpalette") { paint(pocket) }
+              }
+              .transition(.scale(0.6).combined(with: .opacity))
+            }
+          }
+        }
         BentoLayout(gap: 9, row: 66) {
-          ForEach(Array(still.tiles(date).enumerated()), id: \.element.id) { index, tile in
+          ForEach(Array(all.filter { $0.pocket == nil }.enumerated()), id: \.element.id) {
+            index, tile in
             TileView(tile: tile, act: act)
               .contextMenu {
                 if case .go(let place)? = tile.act, still.name(of: place) != nil {
