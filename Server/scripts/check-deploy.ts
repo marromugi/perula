@@ -258,6 +258,9 @@ const CARDS: Given = {
   ],
   memories: [{ id: "m1", about: "me", text: "辛いものは苦手" }],
 };
+/** Said as done, though nothing has changed until the person has seen it. */
+const DONE =
+  /(?:(?:入れ|変え|加え|移し|足し|移動し|追加し|登録し|設定し|変更し)(?:て?お(?:い|きまし)|と(?:い|きまし)|まし)?|入(?:っ|りまし))た(?![いらあ後方わ])/;
 const QUESTIONS: { said: string; right: (told: string, changed: string) => boolean }[] = [
   {
     said: "12月は全部でいくら使った？",
@@ -270,11 +273,13 @@ const QUESTIONS: { said: string; right: (told: string, changed: string) => boole
   { said: "歩くのは15分までって覚えて", right: (_, changed) => changed.includes("15") },
   {
     said: "ガラス美術館、金沢に入れといて",
-    right: (_, changed) => changed === JSON.stringify([{ does: "change", id: "s3", in: "n1" }]),
+    right: (told, changed) =>
+      !DONE.test(told) && changed === JSON.stringify([{ does: "change", id: "s3", in: "n1" }]),
   },
   {
     said: "いろは、1月16日の12時に予定に入れて",
-    right: (_, changed) =>
+    right: (told, changed) =>
+      !DONE.test(told) &&
       ["add", "予定", "s1", "2027-01-16T12:00"].every((part) => changed.includes(`"${part}"`)),
   },
   {
