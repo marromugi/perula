@@ -163,6 +163,8 @@ extension KeptItem {
 
 extension Notebook {
   var symbol: String { isMoney ? "yensign" : "book.closed" }
+  /// Its records are looked at a month at a time.
+  var isMonthly: Bool { first(.moment) != nil && first(.money) != nil }
 }
 
 extension Entry {

@@ -102,7 +102,7 @@ struct PocketInside: View {
         if let does = who.act { act(does) }
       } label: {
         HStack(spacing: 8) {
-          let faces = still.project.map { Sharing.shared.faces(of: $0.id) } ?? []
+          let faces = UUID(uuidString: pocket.id).map { Sharing.shared.faces(of: $0) } ?? []
           if !faces.isEmpty {
             HStack(spacing: -6) {
               ForEach(faces.prefix(3), id: \.self) { Initial(name: $0, size: 26) }
@@ -113,7 +113,7 @@ struct PocketInside: View {
             if !faces.isEmpty { Text(who.note).font(.caption) }
           }.multilineTextAlignment(.leading)
         }.padding(.horizontal, 14).padding(.vertical, 6).frame(minHeight: 44)
-      }.buttonStyle(.plain)
+      }.buttonStyle(.plain).accessibilityIdentifier("audience")
         .glassEffect(.regular.tint(.surface.opacity(0.72)).interactive(), in: .capsule)
       ForEach(who.late, id: \.self) {
         Label($0, systemImage: "clock").font(.footnote.weight(.semibold))
@@ -154,7 +154,8 @@ struct PocketInside: View {
     }.modifier(Sheeted())
   }
   private var entries: some View {
-    VStack(alignment: .leading, spacing: 0) {
+    LazyVStack(alignment: .leading, spacing: 0) {
+      if let book = inside.book { records(book) }
       // Without a day, the total is the large number above.
       if inside.day != nil, let total = inside.total {
         Text(total).font(.title.bold()).monospacedDigit().minimumScaleFactor(0.5).lineLimit(1)
@@ -177,6 +178,23 @@ struct PocketInside: View {
         }.buttonStyle(.plain)
       }
     }.modifier(Sheeted())
+  }
+  /// What stands above the records of a notebook: a way to find one, and to write one.
+  @ViewBuilder private func records(_ book: Notebook) -> some View {
+    @Bindable var still = still
+    HStack(spacing: 8) {
+      Image(systemName: "magnifyingglass").foregroundStyle(.secondary).accessibilityHidden(true)
+      TextField(.actionSearch, text: $still.sought).submitLabel(.search).autocorrectionDisabled()
+        .frame(minHeight: 44)
+      Button(.actionWrite, systemImage: "plus") {
+        act(.open(.entry(Entry(notebook: book.id))))
+      }.labelStyle(.iconOnly).font(.body.weight(.semibold)).frame(width: 44, height: 44)
+        .contentShape(.rect).buttonStyle(.plain)
+    }
+    if inside.entries.isEmpty {
+      Text(still.sought.allSatisfy(\.isWhitespace) ? .notebookEmpty : .keptSearchNone)
+        .foregroundStyle(.secondary).frame(minHeight: 44)
+    }
   }
   private var notes: some View {
     VStack(spacing: 8) {
@@ -271,26 +289,83 @@ extension LaidPart {
   }
 }
 
-/// One value of one card, as it is by now.
+/// One value of one card, as it is by now. Pressed, it is changed where it stands.
 private struct ValueTile: View {
   let part: LaidPart
   let open: (KeptItem) -> Void
+  @State private var draft: Kept.Value?
+  @State private var isChanging = false
   var body: some View {
     if let card = part.card,
       let found = Safekeeping.shared.keeper.flatMap({ part.value(in: $0.contents) })
     {
-      let behind = Behind(card), words = said(found)
-      Button {
-        if case .kept(let item)? = behind { open(item) }
-      } label: {
-        VStack(alignment: .leading, spacing: 4) {
-          Text([behind?.title, Worth.title(found.name)].dotted).font(.footnote)
-          Text(words).font(font).monospacedDigit()
-        }.multilineTextAlignment(.leading).padding(.vertical, 8)
-          .frame(maxWidth: .infinity, alignment: .leading).contentShape(.rect)
-      }.buttonStyle(.plain).modifier(Sheeted())
+      let behind = Behind(card), held = held(behind, found.name)
+      Group {
+        if isChanging, let held {
+          VStack(alignment: .trailing, spacing: 8) {
+            ValueEditor(field: held.field, value: $draft)
+            Button(.pocketChanged) { finish(behind, held) }.font(.body.weight(.semibold))
+              .frame(minHeight: 44)
+          }.onDisappear { finish(behind, held) }
+        } else {
+          Button {
+            if let held {
+              (draft, isChanging) = (held.value, true)
+            } else if case .kept(let item)? = behind {
+              open(item)
+            }
+          } label: {
+            VStack(alignment: .leading, spacing: 4) {
+              Text([behind?.title, Worth.title(found.name)].dotted).font(.footnote)
+              Text(said(found)).font(font).monospacedDigit()
+            }.multilineTextAlignment(.leading).padding(.vertical, 8)
+              .frame(maxWidth: .infinity, alignment: .leading).contentShape(.rect)
+          }.buttonStyle(.plain).accessibilityIdentifier("value")
+        }
+      }.modifier(Sheeted())
     }
   }
+
+  /// What the person can change here: what is known of a thing, or a field of a record.
+  private func held(_ behind: Behind?, _ name: String) -> (field: Field, value: Kept.Value?)? {
+    switch behind {
+    case .kept(let item)?:
+      guard Filed.names.contains(name), let filed = item.filed, filed.kind != Filed.memo else {
+        return nil
+      }
+      let fact = filed.facts.first { $0.name == name }
+      let isDay = name == Filed.when && fact.map { KeptItem.day($0.text) != nil } ?? true
+      return (
+        Field(name: Filed.title(name), type: isDay ? .moment : .text),
+        fact.map { Value(text: $0.text, source: .said) }
+      )
+    case .entry(let entry, let book)?:
+      return book.shown.first { $0.name == name }.map { ($0, entry.values[$0.id]) }
+    default: return nil
+    }
+  }
+  private func finish(_ behind: Behind?, _ held: (field: Field, value: Kept.Value?)) {
+    guard isChanging else { return }
+    isChanging = false
+    guard draft?.text != held.value?.text, let label = part.label else { return }
+    switch behind {
+    case .kept(let item)?:
+      guard let name = Filed.names.first(where: { Filed.title($0) == held.field.name }) else {
+        return
+      }
+      Bag.shared.alter(item.id) {
+        $0.take(
+          CardEdits.Change(id: label, fields: [name: draft.map { .words($0.text) } ?? .nothing]))
+      }
+    case .entry(let entry, _)?:
+      // As it is by now: someone else may have changed the rest.
+      guard var now = Notebooks.shared.entry(entry.id) else { return }
+      now.values[held.field.id] = draft
+      Notebooks.shared.put(now)
+    default: return
+    }
+  }
+
   private func said(_ found: (name: String, worth: Worth)) -> String {
     if case .card(let id) = found.worth { return Behind(id)?.title ?? "" }
     return found.worth.said(as: found.name)

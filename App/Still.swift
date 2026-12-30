@@ -7,17 +7,17 @@ import Together
 @Observable final class Still {
   enum Place: Hashable {
     case all, project(UUID), kind(UUID, String), item(UUID), deeds(UUID), shops, shelf(String),
-      plans, todos, away, seen(String), seenThing(String, UUID)
+      notebook(UUID), plans, todos, away, seen(String), seenThing(String, UUID)
   }
   enum Sheet: Identifiable {
-    case project(Project), item(UUID), notebook(Notebook), entry(Entry), ask(Arrival, String), hand(
+    case project(Project), item(UUID), fields(UUID), entry(Entry), ask(Arrival, String), hand(
       String), handed(HandedPicture.Wish), sorting(UUID), share(Sharing.Thing), meet, agent(
         AgentCode)
     var id: String {
       switch self {
       case .project(let p): "p\(p.id)"
       case .item(let id): "i\(id)"
-      case .notebook(let b): "n\(b.id)"
+      case .fields(let id): "n\(id)"
       case .entry(let e): "e\(e.id)"
       case .ask(let a, _): "a\(a.id)"
       case .hand: "hand"
@@ -69,6 +69,9 @@ import Together
   var passing: String?
   /// How many of the moments were put behind the others.
   var turned = 0
+  /// The month whose records are shown, and what is looked for among those of every month.
+  var month = Date.now
+  var sought = ""
   private(set) var here: CLLocation?
   private var declined: [String: Date] = [:]
 
@@ -171,6 +174,7 @@ import Together
   // MARK: Going about
 
   func go(_ place: Place) {
+    if case .notebook = place, self.place != place { (month, sought) = (.now, "") }
     if place == .all { path = [] } else if self.place != place { path.append(place) }
     clear()
   }
@@ -183,6 +187,7 @@ import Together
   func name(of place: Place) -> String? {
     switch place {
     case .project(let id): projects.project(id)?.name
+    case .notebook(let id): books.book(id)?.name
     case .kind(_, let name), .shelf(let name): name
     default: nil
     }
@@ -192,6 +197,7 @@ import Together
   func naming(_ place: Place, _ new: String) -> Naming {
     switch place {
     case .project(let id): projects.all.contains { $0.id != id && $0.name == new } ? .taken : .free
+    case .notebook(let id): books.books.contains { $0.id != id && $0.name == new } ? .taken : .free
     case .kind(let id, let old):
       new == Filed.memo
         ? .taken : new != old && projects.kinds(id).contains { $0.name == new } ? .joins : .free
@@ -214,6 +220,11 @@ import Together
       project.name = new
       projects.put(project)
       there = place
+    case .notebook(let id):
+      guard var book = books.book(id) else { return }
+      book.name = new
+      books.change(book)
+      there = place
     case .kind(let id, _):
       for item in projects.items(id) where item.filed?.kind == old {
         bag.alter(item.id) { $0.filed?.kind = new }
@@ -235,6 +246,8 @@ import Together
       undo: { [self] in
         if case .project(let id) = place {
           if var project = projects.project(id) { project.name = old; projects.put(project) }
+        } else if case .notebook(let id) = place {
+          if var book = books.book(id) { book.name = old; books.change(book) }
         } else {
           bag.called = called
           bag.restore(before.map(\.id), from: before)
@@ -252,6 +265,7 @@ import Together
       switch place {
       case .project(let id), .kind(let id, _), .deeds(let id): projects.project(id) == nil
       case .item(let id): item(id) == nil
+      case .notebook(let id): books.book(id) == nil
       case .shelf(let name): !bag.groups.contains { $0.name == name }
       case .seen(let id), .seenThing(let id, _): seen(id) == nil
       default: false
@@ -530,6 +544,9 @@ extension Still {
   /// The pocket that is open, whichever part of it.
   var pocket: Pocket? {
     if case .shelf(let name) = place { return .shelf(name) }
+    if case .notebook(let id) = place {
+      return books.book(id).map { Pocket(id: id.uuidString, name: $0.name) }
+    }
     return project.map { Pocket(id: $0.id.uuidString, name: $0.name) }
   }
 
@@ -543,6 +560,7 @@ extension Still {
     case .deeds: String(localized: .tileDeeds)
     case .shops: String(localized: .tileKept)
     case .shelf(let name): name
+    case .notebook(let id): books.book(id)?.name ?? ""
     case .plans: String(localized: .sendingPlans)
     case .todos: String(localized: .todoTitle)
     case .away: String(localized: .tileAway)
@@ -559,6 +577,12 @@ extension Still {
       guard sharing.isTheirs(id), let name = sharing.person(of: id)?.name else { return nil }
       return sharing.audience(id).isEmpty
         ? String(localized: .seenWith(name)) : String(localized: .seenWithAudience(name))
+    case .notebook(let id):
+      guard sharing.isTheirs(id), let name = sharing.person(of: id)?.name else { return nil }
+      let others = sharing.audience(id)
+      return others.isEmpty
+        ? String(localized: .seenWith(name))
+        : String(localized: .seenViewers(others.formatted(.list(type: .and))))
     default: return nil
     }
   }
@@ -574,6 +598,7 @@ extension Still {
     switch place {
     case .all: return everything(date)
     // Without a question, what is in it has a form of its own.
+    case .notebook: return []
     case .project: return shown?.compactMap(item).map { face($0, wide: true) } ?? []
     case .kind(let id, let kind):
       return (shown?.compactMap(item) ?? projects.items(id).filter { $0.filed?.kind == kind }).map {
@@ -656,7 +681,7 @@ extension Still {
               ? sharing.person(of: book.id).map { String(localized: .tileWith($0.name)) }
               : sharing.isFree(book.id) ? nil : sharing.said(book.id).title,
           ].compactMap(\.self).joined(separator: "\n"),
-          act: .open(.notebook(book)), pocket: Pocket(id: book.id.uuidString, name: book.name)))
+          act: .go(.notebook(book.id)), pocket: Pocket(id: book.id.uuidString, name: book.name)))
     }
     // With pockets, a button above them makes another.
     if all.isEmpty {
@@ -696,13 +721,16 @@ extension Still {
     var things: [KeptItem] = []
     var notes: [KeptItem] = []
     var entries: [(entry: Entry, book: Notebook)] = []
+    /// The one that is open, whose records these are.
+    var book: Notebook?
     var stops: [Block.Stop] = []
     /// Who sees it.
     var who: Tile?
     var having: Set<PocketPart> {
       let parts: [(PocketPart, Bool)] = [
         (.date, !plans.isEmpty), (.check, !todos.isEmpty),
-        (.total, !entries.isEmpty), (.album, !things.isEmpty), (.notes, !notes.isEmpty),
+        (.total, !entries.isEmpty || book != nil), (.album, !things.isEmpty),
+        (.notes, !notes.isEmpty),
         (.map, !stops.isEmpty),
       ]
       return Set(parts.filter { $0.1 }.map { $0.0 })
@@ -738,6 +766,18 @@ extension Still {
           .map(todo),
         things: things, notes: notes, entries: books.entries(of: id),
         stops: Self.stops(things), who: audience(.init(project)))
+    case .notebook(let id):
+      guard let book = books.book(id) else { return nil }
+      let words = sought.split(whereSeparator: \.isWhitespace)
+      let found =
+        words.isEmpty
+        ? book.isMonthly ? books.entries(book, in: month) : books.entries(book)
+        : books.entries(book).filter { entry in
+          let text = entry.words(book)
+          return words.allSatisfy { text.localizedStandardContains($0) }
+        }
+      return Inside(
+        entries: found.map { ($0, book) }, book: book, who: audience(.init(book)))
     default: return nil
     }
   }

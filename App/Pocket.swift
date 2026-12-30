@@ -36,12 +36,6 @@ import SwiftUI
   func hold(_ state: String, of screen: PocketScreen, in pocket: Pocket) {
     kept.hold(state, of: screen.id, in: pocket.id); store()
   }
-  func raise(_ screen: PocketScreen, in pocket: Pocket) {
-    kept.raise(screen.id, in: pocket.id); store()
-  }
-  func takeOff(_ screen: PocketScreen, in pocket: Pocket) {
-    kept.takeOff(screen.id, in: pocket.id); store()
-  }
 
   // MARK: The page, as one list
 
@@ -77,7 +71,8 @@ import SwiftUI
       if ahead.contains(where: { $0.event == nil && $0.starts == nil }) { having.insert(.check) }
       if !Notebooks.shared.entries(of: project.id).isEmpty { having.insert(.total) }
     } else {
-      return []
+      // The records are there even before the first, as that is where one is written.
+      return UUID(uuidString: pocket.id).flatMap(Notebooks.shared.book) == nil ? [] : [.total]
     }
     if !things.isEmpty { having.insert(.album) }
     if things.contains(where: { $0.shops.filter { $0.center != nil }.count == 1 }) {
@@ -223,40 +218,11 @@ struct PocketRow: View {
   }
 }
 
-/// The screens laid in a notebook, drawn again whenever what they are drawn from may have changed.
-struct PocketScreens: View {
-  let pocket: Pocket
-  /// Changes when something was changed over it.
-  var turn = 0
-  let say: (String) -> Void
-  @State private var pockets = Pockets.shared
-  var body: some View {
-    let screens = pockets.screens(pocket)
-    ForEach(screens) { screen in
-      VStack(alignment: .leading, spacing: 0) {
-        LaidScreen(pocket: pocket, screen: screen, turn: turn, say: say)
-        HStack {
-          Spacer()
-          Menu(.screenChange, systemImage: "ellipsis") {
-            if screen.id != screens.first?.id {
-              Button(.screenUp, systemImage: "arrow.up") {
-                withAnimation(.smooth) { pockets.raise(screen, in: pocket) }
-              }
-            }
-            Button(.screenTakeOff, systemImage: "minus.circle", role: .destructive) {
-              withAnimation(.smooth) { pockets.takeOff(screen, in: pocket) }
-            }
-          }.labelStyle(.iconOnly).foregroundStyle(.secondary).frame(width: 44, height: 44)
-        }
-      }
-    }
-  }
-}
-
-/// One of them, as it is now.
+/// A screen laid in a pocket, drawn again whenever what it is drawn from may have changed.
 struct LaidScreen: View {
   let pocket: Pocket
   let screen: PocketScreen
+  /// Changes when something was changed over it.
   var turn = 0
   let say: (String) -> Void
   var body: some View {

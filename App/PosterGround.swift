@@ -108,7 +108,7 @@ extension Still {
   var poster: Poster? {
     guard shown == nil, let pocket else { return nil }
     switch place {
-    case .project, .shelf: return .usual(pocket.id)
+    case .project, .shelf, .notebook: return .usual(pocket.id)
     default: return nil
     }
   }

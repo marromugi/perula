@@ -117,6 +117,7 @@ struct StillView<Conversation: View>: View {
         }
       }
       .onChange(of: still.projects.all) { still.settle() }
+      .onChange(of: still.books.books.map(\.id)) { still.settle() }
       .onChange(of: still.bag.items.count) { still.settle() }
       .onChange(of: still.sharing.fromOthers.map(\.id)) { still.settle() }
       .onChange(of: chat.isOpen) {
@@ -165,10 +166,19 @@ struct StillView<Conversation: View>: View {
           case .project(let project): ProjectView(project: project) { open(.project($0.id)) }
           case .item(let id):
             KeptView(kept: still.bag, now: still.now, id: id) { still.put(id, in: $0) }
-          case .notebook(let book):
-            NotebookView(id: book.id) { words in
-              still.sheet = nil
-              afterAlert { ask(words) }
+          case .fields(let id):
+            if let book = still.books.book(id) {
+              ScrollView {
+                VStack(alignment: .leading, spacing: 20) {
+                  FieldsEditor(
+                    book: Binding {
+                      still.books.book(id) ?? book
+                    } set: {
+                      still.books.change($0)
+                    })
+                }.padding(26).padding(.top, 10)
+              }.foregroundStyle(.ink).presentationBackground(.ground)
+                .presentationDragIndicator(.visible)
             }
           case .entry(let entry): EntryView(entry: entry)
           case .ask(let arrival, let said): AskView(now: still.now, draft: arrival, said: said)
@@ -188,6 +198,8 @@ struct StillView<Conversation: View>: View {
             MeetView {
               if let project = still.project {
                 next = .share(.init(project))
+              } else if case .notebook(let id) = still.place, let book = still.books.book(id) {
+                next = .share(.init(book))
               } else {
                 afterAlert { open(.all) }
               }
@@ -198,6 +210,9 @@ struct StillView<Conversation: View>: View {
           afterAlert {
             isAsking = false; chat.split(id)
           }
+        }.environment(\.openNotebook) { id in
+          still.sheet = nil
+          afterAlert { open(.notebook(id)) }
         }
       }
       .sheet(
@@ -910,7 +925,7 @@ struct StillView<Conversation: View>: View {
     case .entry(let entry, _)?: show(.entry(entry.id))
     case .arrival(let arrival)?: show(.arrival(arrival.id))
     case .project(let project)?: show(.project(project.id))
-    case .book(let book)?: still.sheet = .notebook(book)
+    case .book(let book)?: show(.notebook(book.id))
     case nil:
       if let shelf = Pocket.shelf(in: card) {
         show(.shelf(shelf))

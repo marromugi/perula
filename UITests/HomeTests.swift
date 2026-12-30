@@ -892,6 +892,17 @@ import XCTest
     press("春の結婚式")
     shows("60 名で 380 万円から")
     shotAtRest("ja-pocket-laid-by-talk")
+    // The value is put right where it stands.
+    app.buttons["value"].firstMatch.tap()
+    let cost = any("60 名で 380 万円から")
+    XCTAssertTrue(cost.comes(within: 5))
+    cost.tap()
+    cost.typeText("JKL")
+    shot("ja-value-changed")
+    press("できた")
+    let value = app.buttons.matching(
+      NSPredicate(format: "identifier == 'value' AND label CONTAINS 'JKL'"))
+    XCTAssertTrue(value.firstMatch.comes(within: 5))
     press("川辺のホール")
     let words = any("DEF")
     for _ in 0..<5 where !words.isHittable { app.swipeUp(velocity: .slow) }
@@ -1249,6 +1260,33 @@ import XCTest
     shot("en-disconnect")
     XCTAssertEqual(app.buttons.matching(identifier: "Disconnect").count, 2)
     XCTAssertLessThan(app.buttons.matching(identifier: "Cancel").count, 2)
+  }
+
+  /// A notebook is a pocket like the others: its records are looked for and its fields changed from its page.
+  func testOpensANotebookAsAPocket() throws {
+    try begin(kept: true)
+    list()
+    press("2,480")
+    shows("マルヤマ")
+    shotAtRest("ja-notebook-page")
+    app.buttons["name"].firstMatch.tap()
+    let name = app.textFields["name"].firstMatch
+    XCTAssertTrue(name.comes(within: 5) && name.hasKeyboard(within: 5))
+    name.typeText("と旅")
+    press("できた")
+    shows("会計と旅")
+    press("前の月")
+    XCTAssertTrue(any("マルヤマ").waitForNonExistence(timeout: 5))
+    let search = app.textFields["探す"].firstMatch
+    search.tap()
+    search.typeText("マルヤマ")
+    shows("¥2,480")
+    shot("ja-notebook-search")
+    app.swipeDown()
+    press("このポケットのメニュー")
+    choose("項目を変える")
+    shows("会計と旅ノートの項目")
+    shotAtRest("ja-notebook-fields")
   }
 
   /// From the money kept to a record, and on to splitting it, in both languages.

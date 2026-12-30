@@ -7,6 +7,12 @@ extension EnvironmentValues {
     get { self[Split.self] }
     set { self[Split.self] = newValue }
   }
+  /// Goes to the page of a notebook, away from what is open over it.
+  var openNotebook: ((Notebook.ID) -> Void)? {
+    get { self[Open.self] }
+    set { self[Open.self] = newValue }
+  }
+  private struct Open: EnvironmentKey { static let defaultValue: ((Notebook.ID) -> Void)? = nil }
   private struct Split: EnvironmentKey { static let defaultValue: ((Entry.ID) -> Void)? = nil }
 }
 
