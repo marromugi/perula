@@ -453,7 +453,10 @@ import XCTest
       shot("\(language)-asked-pockets")
       pocket.tap()
       shows("川辺のホール")
-      app.buttons.matching(NSPredicate(format: "label == %@", back)).firstMatch.tap()
+      // The pocket is still on its way up, and its name comes to where the button was.
+      let way = app.buttons.matching(NSPredicate(format: "label == %@", back)).firstMatch
+      XCTAssertTrue(way.canBeHit(within: 10))
+      way.tap()
       XCTAssertTrue(app.buttons["春の結婚式"].firstMatch.comes(within: 10))
       XCTAssertTrue(any(asked).exists)
       app.terminate()

@@ -231,12 +231,12 @@ private struct AlbumView: View {
   private func face(_ item: KeptItem) -> some View {
     let isPicture = still.hasPicture(item)
     return ZStack(alignment: .bottomLeading) {
+      // A picture that is not here yet lets through what lies behind it.
+      Color.surface.opacity(0.92)
       if isPicture {
         KeptPicture(kept: .shared, item: item)
         LinearGradient(
           colors: [.clear, .black.opacity(0.7)], startPoint: .center, endPoint: .bottom)
-      } else {
-        Color.surface.opacity(0.92)
       }
       VStack(alignment: .leading, spacing: 2) {
         Text(item.title).font(.subheadline.weight(.semibold)).lineLimit(isPicture ? 2 : 3)
