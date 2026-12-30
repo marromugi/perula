@@ -1142,7 +1142,8 @@ private struct Bento: View {
             .modifier(Sheeted(isOn: isOnPicture)).id(answer).transition(.opacity)
         }
         if let notice = still.bag.notice {
-          Text(notice).font(.footnote.weight(.semibold)).foregroundStyle(.secondary)
+          Text(notice).font(.footnote.weight(.semibold))
+            .foregroundStyle(isOnPicture ? AnyShapeStyle(.primary) : AnyShapeStyle(.secondary))
             .padding(.horizontal, isOnPicture ? 0 : 10).modifier(Sheeted(isOn: isOnPicture))
         }
         if let pocket = still.pocket, still.shown == nil,
