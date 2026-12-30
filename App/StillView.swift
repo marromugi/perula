@@ -791,7 +791,8 @@ struct StillView<Conversation: View>: View {
         ).padding(.top, 6).padding(.leading, 18).padding(.trailing, 8).transition(.opacity)
       }
       WordField(
-        title: .talkField, prompt: prompt, words: $words, isWriting: $isAsking, send: ask
+        title: .talkField, prompt: prompt, words: $words, isWriting: $isAsking, isSmall: isListing,
+        send: ask
       ) {
         Menu(.talkPicture, systemImage: "plus") {
           if Camera.isThere {
@@ -816,7 +817,13 @@ struct StillView<Conversation: View>: View {
     }
     .glassEffect(.regular, in: .rect(cornerRadius: 28, style: .continuous))
   }
+  /// The list of the pockets is looked at, and nothing is being written.
+  private var isListing: Bool {
+    pull == 1 && !chat.isOpen && !isAsking && words.isEmpty && chat.about == nil
+      && still.asked == nil && still.place == .all
+  }
   private var prompt: String {
+    if isListing { return String(localized: .talkFieldShort) }
     if chat.isOpen { return String(localized: .talkGoOn) }
     if chat.about != nil { return String(localized: .talkWhatNow) }
     return still.asked
@@ -1049,56 +1056,14 @@ private struct Bento<More: View>: View {
   @ViewBuilder let more: More
   @State private var over = 0.0
   @State private var isLaying = false
+  /// Whether the pockets beyond the few opened last are out.
+  @State private var showsOthers = false
 
   var body: some View {
     let inside = still.inside(date), all = inside == nil ? still.tiles(date) : []
     return ScrollView {
       VStack(alignment: .leading, spacing: 12) {
-        HStack(spacing: 4) {
-          if still.place != .all {
-            Button(.actionBack, systemImage: "chevron.left") {
-              withAnimation(.spring(duration: 0.6, bounce: 0.16)) { still.back() }
-            }.labelStyle(.iconOnly).frame(width: 44, height: 44).padding(.leading, -12)
-          }
-          if still.name(of: still.place) != nil {
-            Menu {
-              Button(.stayRename, systemImage: "pencil") { rename(still.place) }
-              if let pocket = still.pocket {
-                Button(.pocketLook, systemImage: "paintpalette") { paint(pocket) }
-              }
-              if let inside, !inside.having.isEmpty {
-                Button(.pocketLay, systemImage: "square.stack.3d.up") { isLaying = true }
-              }
-              if still.shown == nil, case .project(let id) = still.place { within(id) }
-            } label: {
-              HStack(spacing: 8) {
-                if let pocket = still.pocket {
-                  let look = Pockets.shared.look(pocket)
-                  Image(systemName: look.icon.symbol).foregroundStyle(look.ink)
-                }
-                Text(still.title).font(.headline).contentTransition(.opacity).lineLimit(1);
-                Image(systemName: "chevron.down.circle.fill").font(.footnote).foregroundStyle(
-                  .secondary)
-              }.frame(minHeight: 44).contentShape(.rect)
-            }.accessibilityLabel(.talkRename(still.title)).accessibilityIdentifier("name")
-          } else {
-            Text(still.title).font(.headline).contentTransition(.opacity)
-          }
-          Spacer()
-          if still.place == .all { RoomsButton() }
-          if still.place == .all, all.contains(where: { $0.pocket != nil }) {
-            Button(.pocketMake, systemImage: "plus") { act(.open(.project(Project(name: "")))) }
-              .labelStyle(.iconOnly).font(.body.weight(.semibold)).frame(width: 44, height: 44)
-          }
-          if still.place == .all {
-            Menu(.menuTitle, systemImage: "ellipsis") { more }.labelStyle(.iconOnly)
-              .font(.title3).frame(width: 44, height: 44).foregroundStyle(.secondary)
-          }
-          Button(.talkPutAway, systemImage: "chevron.down", action: close).labelStyle(.iconOnly)
-            .frame(
-              width: 44, height: 44
-            ).foregroundStyle(.secondary)
-        }.frame(height: 44).padding(.horizontal, 10)
+        if still.place == .all { top(all) } else { bar(inside) }
         if let whose = still.whose {
           Text(whose).font(.subheadline).foregroundStyle(.secondary).padding(.horizontal, 10)
             .padding(.top, -12)
@@ -1120,23 +1085,7 @@ private struct Bento<More: View>: View {
             inside: inside, pocket: pocket, still: still, isLaying: $isLaying, act: act
           ).id(pocket.id)
         }
-        PocketGrid(gap: 8) {
-          ForEach(all.filter { $0.pocket != nil }) { tile in
-            if let pocket = tile.pocket, let does = tile.act {
-              PocketCell(
-                pocket: pocket, people: tile.people, note: [tile.big, tile.note, tile.badge].dotted
-              ) { act(does) }
-              .layoutValue(key: PocketGrid.Grow.self, value: Double(max(3, pocket.name.count)))
-              .contextMenu {
-                if case .go(let place) = does, still.name(of: place) != nil {
-                  Button(.stayRename, systemImage: "pencil") { rename(place) }
-                }
-                Button(.pocketLook, systemImage: "paintpalette") { paint(pocket) }
-              }
-              .transition(.scale(0.6).combined(with: .opacity))
-            }
-          }
-        }
+        pockets(all.filter { $0.pocket != nil })
         BentoLayout(gap: 9, row: 66) {
           ForEach(Array(all.filter { $0.pocket == nil }.enumerated()), id: \.element.id) {
             index, tile in
@@ -1156,6 +1105,7 @@ private struct Bento<More: View>: View {
       .padding(.bottom, 24)
     }
     .onChange(of: still.place) { isLaying = false }
+    .onChange(of: pull == 0) { if $1 { showsOthers = false } }
     .scrollIndicators(.hidden)
     .scrollDismissesKeyboard(.immediately)
     .scrollBounceBehavior(.always)
@@ -1171,6 +1121,112 @@ private struct Bento<More: View>: View {
         over = 0; close()
       }
     }
+  }
+
+  /// The name of the list, and one button for all that is not a pocket.
+  private func top(_ all: [Still.Tile]) -> some View {
+    VStack(alignment: .leading, spacing: 20) {
+      HStack {
+        Button(.talkPutAway, systemImage: "chevron.left", action: close).labelStyle(.iconOnly)
+          .font(.body.weight(.medium)).frame(width: 44, height: 44)
+          .glassEffect(.regular.interactive(), in: .circle)
+        Spacer()
+        Menu {
+          if all.contains(where: { $0.pocket != nil }) {
+            Button(.pocketMake, systemImage: "plus") { act(.open(.project(Project(name: "")))) }
+          }
+          ForEach(still.besides(date), id: \.self) { place in
+            Button(still.title(of: place), systemImage: sign(of: place)) { act(.go(place)) }
+          }
+          RoomsMenu()
+          Divider()
+          more
+        } label: {
+          Image(systemName: "ellipsis").font(.body.weight(.medium)).frame(width: 44, height: 44)
+            .contentShape(.circle)
+        }.accessibilityLabel(.menuTitle).glassEffect(.regular, in: .circle)
+      }
+      Text(still.title).font(.title.bold()).padding(.horizontal, 14)
+        .accessibilityAddTraits(.isHeader)
+    }.padding(.horizontal, 2)
+  }
+  private func sign(of place: Still.Place) -> String {
+    switch place {
+    case .plans: "calendar.day.timeline.left"
+    case .todos: "checklist"
+    default: "archivebox"
+    }
+  }
+  @ViewBuilder private func pockets(_ tiles: [Still.Tile]) -> some View {
+    let (few, others) = Pockets.shared.split(tiles.compactMap(\.pocket?.id))
+    if !few.isEmpty {
+      let shown = few + (showsOthers ? others : [])
+      LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 2), spacing: 8)
+      {
+        ForEach(shown.compactMap { id in tiles.first { $0.pocket?.id == id } }) { cell($0) }
+      }
+      if !others.isEmpty {
+        Button {
+          withAnimation(.spring(duration: 0.5, bounce: 0.12)) { showsOthers.toggle() }
+        } label: {
+          HStack(spacing: 8) {
+            Text(showsOthers ? .pocketFewer(few.count) : .pocketOthers(others.count))
+            Image(systemName: "chevron.down").font(.footnote.weight(.semibold))
+              .rotationEffect(.degrees(showsOthers ? 180 : 0)).accessibilityHidden(true)
+          }.font(.callout.weight(.semibold)).frame(minHeight: 48).padding(.horizontal, 16)
+            .contentShape(.rect)
+        }.buttonStyle(Sinks())
+      }
+    }
+  }
+  @ViewBuilder private func cell(_ tile: Still.Tile) -> some View {
+    if let pocket = tile.pocket, let does = tile.act {
+      PocketCell(pocket: pocket, note: [tile.big, tile.note, tile.badge].dotted) { act(does) }
+        .contextMenu {
+          if case .go(let place) = does, still.name(of: place) != nil {
+            Button(.stayRename, systemImage: "pencil") { rename(place) }
+          }
+          Button(.pocketLook, systemImage: "paintpalette") { paint(pocket) }
+        }
+        .transition(.scale(0.6).combined(with: .opacity))
+    }
+  }
+  /// The name of the place that is open, with what can be done to it.
+  private func bar(_ inside: Still.Inside?) -> some View {
+    HStack(spacing: 4) {
+      Button(.actionBack, systemImage: "chevron.left") {
+        withAnimation(.spring(duration: 0.6, bounce: 0.16)) { still.back() }
+      }.labelStyle(.iconOnly).frame(width: 44, height: 44).padding(.leading, -12)
+      if still.name(of: still.place) != nil {
+        Menu {
+          Button(.stayRename, systemImage: "pencil") { rename(still.place) }
+          if let pocket = still.pocket {
+            Button(.pocketLook, systemImage: "paintpalette") { paint(pocket) }
+          }
+          if let inside, !inside.having.isEmpty {
+            Button(.pocketLay, systemImage: "square.stack.3d.up") { isLaying = true }
+          }
+          if still.shown == nil, case .project(let id) = still.place { within(id) }
+        } label: {
+          HStack(spacing: 8) {
+            if let pocket = still.pocket {
+              let look = Pockets.shared.look(pocket)
+              Image(systemName: look.icon.symbol).foregroundStyle(look.ink)
+            }
+            Text(still.title).font(.headline).contentTransition(.opacity).lineLimit(1);
+            Image(systemName: "chevron.down.circle.fill").font(.footnote).foregroundStyle(
+              .secondary)
+          }.frame(minHeight: 44).contentShape(.rect)
+        }.accessibilityLabel(.talkRename(still.title)).accessibilityIdentifier("name")
+      } else {
+        Text(still.title).font(.headline).contentTransition(.opacity)
+      }
+      Spacer()
+      Button(.talkPutAway, systemImage: "chevron.down", action: close).labelStyle(.iconOnly)
+        .frame(
+          width: 44, height: 44
+        ).foregroundStyle(.secondary)
+    }.frame(height: 44).padding(.horizontal, 10)
   }
 
   /// The rest there is to a project, when it is wanted.

@@ -23,6 +23,8 @@ import SwiftUI
   func set(_ look: PocketLook, for pocket: Pocket) { kept.looks[pocket.id] = look; store() }
   func follow(_ old: String, to new: String) { kept.follow(old, to: new); store() }
   func forget(_ id: String) { kept.forget(id); store() }
+  func open(_ pocket: Pocket) { kept.opened[pocket.id] = .now; store() }
+  func split(_ ids: [String]) -> (few: [String], others: [String]) { kept.split(ids) }
 
   func lay(_ pocket: Pocket) -> PocketLay { kept.lays[pocket.id] ?? PocketLay() }
   func set(_ lay: PocketLay, for pocket: Pocket) { kept.lays[pocket.id] = lay; store() }
@@ -123,63 +125,25 @@ extension PocketLook.Icon {
   }
 }
 
-/// Lays the cells in rows that reach both sides.
-struct PocketGrid: Layout {
-  nonisolated struct Grow: LayoutValueKey { nonisolated static let defaultValue = 1.0 }
-  let gap: Double
-
-  func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-    let width = proposal.width ?? 350
-    return CGSize(width: width, height: frames(subviews, width).last?.maxY ?? 0)
-  }
-  func placeSubviews(
-    in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()
-  ) {
-    for (view, frame) in zip(subviews, frames(subviews, bounds.width)) {
-      view.place(
-        at: CGPoint(x: bounds.minX + frame.minX, y: bounds.minY + frame.minY),
-        proposal: .init(frame.size))
-    }
-  }
-  private func frames(_ subviews: Subviews, _ width: Double) -> [CGRect] {
-    let sizes = subviews.map { $0.sizeThatFits(.unspecified) }
-    let tall = sizes.map(\.height).max() ?? 0
-    let rows = PocketRows.widths(
-      zip(subviews, sizes).map { ($1.width, $0[Grow.self]) }, in: width, gap: gap)
-    return rows.enumerated().flatMap { index, row in
-      var x = 0.0
-      return row.map { width in
-        defer { x += width + gap }
-        return CGRect(x: x, y: Double(index) * (tall + gap), width: width, height: tall)
-      }
-    }
-  }
-}
-
 struct PocketCell: View {
   let pocket: Pocket
-  /// Those it is shared with.
-  let people: [String]
-  /// What is in it, for those who listen.
+  /// What is in it and who sees it, for those who listen.
   let note: String
   let press: () -> Void
   @State private var pockets = Pockets.shared
   var body: some View {
     let look = pockets.look(pocket)
-    Button(action: press) {
+    Button {
+      pockets.open(pocket)
+      press()
+    } label: {
       VStack(alignment: .leading, spacing: 0) {
-        HStack(spacing: 3) {
-          Image(systemName: look.icon.symbol).font(.title2).foregroundStyle(look.ink)
-          Spacer(minLength: 8)
-          ForEach(people.prefix(2), id: \.self) { Initial(name: $0, size: 24) }
-          if people.count > 2 {
-            Text(verbatim: "+\(people.count - 2)").font(.caption2.weight(.semibold))
-          }
-        }.frame(minHeight: 26)
+        Image(systemName: look.icon.symbol).font(.title2).foregroundStyle(look.ink)
         Spacer(minLength: 16)
-        Text(pocket.name).font(.footnote.weight(.semibold)).lineLimit(1)
+        Text(pocket.name).font(.callout.weight(.semibold)).lineLimit(2)
+          .multilineTextAlignment(.leading)
       }
-      .padding(16).frame(minWidth: 104, maxWidth: .infinity, minHeight: 104, alignment: .leading)
+      .padding(16).frame(maxWidth: .infinity, minHeight: 128, alignment: .leading)
       .contentShape(.rect(cornerRadius: 28))
       .glassEffect(.regular.interactive(), in: .rect(cornerRadius: 28, style: .continuous))
     }

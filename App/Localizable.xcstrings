@@ -5084,6 +5084,13 @@
         "ja" : { "stringUnit" : { "state" : "translated", "value" : "まだ何も入っていません。下の欄から渡すと、ここに入ります。" } }
       }
     },
+    "pocket.fewer" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Only %lld" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "%lldつだけにする" } }
+      }
+    },
     "pocket.laid" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -5110,6 +5117,13 @@
       "localizations" : {
         "en" : { "stringUnit" : { "state" : "translated", "value" : "Make a Pocket" } },
         "ja" : { "stringUnit" : { "state" : "translated", "value" : "ポケットを作る" } }
+      }
+    },
+    "pocket.others" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "%lld more" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "ほか%lldつ" } }
       }
     },
     "pocket.partOff" : {
@@ -5453,6 +5467,13 @@
       "localizations" : {
         "en" : { "stringUnit" : { "state" : "translated", "value" : "Who do you want to invite?" } },
         "ja" : { "stringUnit" : { "state" : "translated", "value" : "だれを招きますか" } }
+      }
+    },
+    "rooms.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Talks with people" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "人との会話" } }
       }
     },
     "screen.all" : {
@@ -6414,6 +6435,13 @@
         "ja" : { "stringUnit" : { "state" : "translated", "value" : "これについて話す、渡す" } }
       }
     },
+    "talk.fieldShort" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Find, hand over, or ask" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "さがす、渡す、話す" } }
+      }
+    },
     "talk.goOn" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -6713,13 +6741,6 @@
       "localizations" : {
         "en" : { "stringUnit" : { "state" : "translated", "value" : "Tap when done" } },
         "ja" : { "stringUnit" : { "state" : "translated", "value" : "押すと済み" } }
-      }
-    },
-    "tile.todos" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "To-dos: %lld" } },
-        "ja" : { "stringUnit" : { "state" : "translated", "value" : "頼みごと %lld" } }
       }
     },
     "tile.together" : {

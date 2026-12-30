@@ -61,13 +61,26 @@ struct PocketTests {
     #expect(file.screens["shelf:本"] == nil)
   }
 
-  @Test func fillsEveryRowButTheLast() {
-    let rows = PocketRows.widths(
-      [(100, 1), (100, 3), (150, 1), (500, 1), (90, 1)], in: 300, gap: 10)
-    #expect(rows == [[122.5, 167.5], [300], [300], [90]])
+  @Test func showsTheFourOpenedLastInTheOrderTheyStandIn() {
+    let ids = ["a", "b", "c", "d", "e", "f"]
+    var file = PocketsFile()
+    #expect(file.split(ids) == (["a", "b", "c", "d"], ["e", "f"]))
+    file.opened = ["f": Date(timeIntervalSince1970: 2), "c": Date(timeIntervalSince1970: 1)]
+    #expect(file.split(ids) == (["a", "b", "c", "f"], ["d", "e"]))
   }
-  @Test func hasNoRowsForNoCells() {
-    #expect(PocketRows.widths([], in: 300, gap: 10).isEmpty)
+  @Test func hidesNothingWhenOnlyOneWouldBeHidden() {
+    let ids = ["a", "b", "c", "d", "e"]
+    #expect(PocketsFile().split(ids) == (ids, []))
+    #expect(PocketsFile().split([]) == ([], []))
+  }
+  @Test func keepsWhenAPocketWasOpenedUntilItIsGone() throws {
+    let day = Date(timeIntervalSince1970: 1)
+    var file = PocketsFile(opened: ["shelf:本": day])
+    #expect(try JSONDecoder().decode(PocketsFile.self, from: JSONEncoder().encode(file)) == file)
+    file.follow("shelf:本", to: "shelf:小説")
+    #expect(file.opened == ["shelf:小説": day])
+    file.forget("shelf:小説")
+    #expect(file == PocketsFile())
   }
 
   @Test func thePartsStandAsThePersonLaidThem() {
