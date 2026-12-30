@@ -827,6 +827,7 @@ import XCTest
     say("1")
     shows("ポケットを作った")
     shows("ものを足した")
+    sleep(2)
     shot("ja-pocket-made")
     say("2")
     shows("2月3日")
