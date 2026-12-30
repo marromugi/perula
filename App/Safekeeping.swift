@@ -2,6 +2,7 @@ import Foundation
 import Kept
 
 #if TESTFLIGHT
+  import Assistant
   import PhoneLog
 #endif
 
