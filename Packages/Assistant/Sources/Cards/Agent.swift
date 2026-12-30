@@ -26,7 +26,7 @@ extension Book {
     }.map { Words.byAgent(of: me, $0, $1, basis: basis) }
     var next = self
     let told = Dictionary(uniqueKeysWithValues: fields.map { ($0.0, Optional($0.1)) })
-    guard let change = next.replica.set(card, told, at: at) else { return [] }
+    guard let change = next.say(card, told, at: at) else { return [] }
     let then = next.reading()
     let seenBy = now.others(card).union(then.others(card))
     guard read.allSatisfy({ seenBy.isSubset(of: now.others($0)) }),
