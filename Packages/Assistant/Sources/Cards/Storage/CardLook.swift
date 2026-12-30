@@ -3,9 +3,12 @@ import Foundation
 /// How a card is shown. A template has one, and a card may have its own over it. It is no value of the card, so nothing
 /// that looks for, counts or adds up what cards hold finds it.
 public struct CardLook: Equatable, Sendable {
-  /// The form it takes. The names are the app's, and one of a newer version stays as it is.
+  /// How it stands among others in a pocket. Written down, so the names stay as they are.
+  public enum Form: String, CaseIterable, Sendable { case row, picture, figure, text, map, check }
+
+  /// The name of its form. One of a newer version stays as it is.
   public var form: String?
-  /// The label that comes first and largest.
+  /// The label that comes first and largest when the card is opened.
   public var top: CardLabel.ID?
   /// The labels from the top. Those not named here come after.
   public var order: [CardLabel.ID]
@@ -18,6 +21,9 @@ public struct CardLook: Equatable, Sendable {
   ) {
     (self.form, self.top, self.order, self.shown) = (form, top, order, shown)
   }
+
+  /// Nothing where none is said, or one that this version can't draw. The kinds of its values tell it then.
+  public var drawn: Form? { form.flatMap(Form.init) }
 
   /// This one, and `base` wherever this one says nothing.
   public func over(_ base: CardLook) -> CardLook {

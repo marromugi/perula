@@ -45,7 +45,18 @@ enum OwnTemplate: String, CaseIterable {
       fields: paths.enumerated().map { index, path in
         CardField(
           path, order: .init(index), rules: FieldRules(isRequired: index < needed.count))
-      })
+      }, look: look)
+  }
+  private var look: CardLook {
+    let (form, top): (CardLook.Form, AppLabel) =
+      switch self {
+      case .receipt: (.row, .money)
+      case .shop, .link: (.picture, .picture)
+      case .plan: (.row, .starts)
+      case .article: (.picture, .body)
+      case .todo: (.check, .done)
+      }
+    return CardLook(form: form.rawValue, top: top.id)
   }
 
   /// The template of something kept, by what is in it.

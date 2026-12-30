@@ -75,10 +75,32 @@ struct ReshapeTests {
     _ = try cupboard.reshape()
     #expect(cupboard.contents.book.own(other.id.uuidString)?[slot] == .card(item.id.uuidString))
   }
+  @Test func whatHasAnArticleHasItsTemplate() throws {
+    let item = KeptItem(text: "見本")
+    var cupboard = try Cupboard(try Self.before(KeptFiles(items: [item])), group: Self.group)
+    let card = { (cupboard: Cupboard) in
+      try #require(cupboard.contents.book.own(item.id.uuidString))
+    }
+    let article = Article([.init(.words("文"))])
+    let edits = try article.edits(on: card(cupboard)).map { edit in
+      // As it was written before there were templates.
+      guard case .set(let id, var values) = edit else { return edit }
+      values[.template] = nil
+      return .set(id, values)
+    }
+    _ = try cupboard.apply(edits)
+    #expect(try card(cupboard)[.template] == nil)
+    _ = try cupboard.reshape()
+    #expect(try card(cupboard)[.template] == OwnTemplate.article.value)
+    _ = try cupboard.apply(Article().edits(on: card(cupboard)))
+    #expect(try card(cupboard)[.template] == nil)
+    _ = try cupboard.apply(article.edits(on: card(cupboard)))
+    #expect(try card(cupboard)[.template] == OwnTemplate.article.value)
+  }
   @Test func everyLabelOfATemplateIsThere() throws {
     let listed = try KeptFiles().moved(me: "a") { Self.group($0, [:]) }.catalog.reading()
     for own in OwnTemplate.allCases {
-      #expect(listed.templates[own.id] == own.template)
+      #expect(listed.templates[own.id] == own.template && own.template.look.drawn != nil)
       for path in own.template.fields.map(\.path) {
         #expect(listed.label(path.label) != nil && path.column.map(listed.label) != .some(nil))
       }

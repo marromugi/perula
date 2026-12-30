@@ -138,6 +138,10 @@ public struct Cupboard {
         if case .card(let to) = value, let home = homes[to] { .some(.card(home)) } else { nil }
       }
       if !moved.isEmpty { changes.cards += after.book.set(id, moved, at: at) }
+      // The files know nothing of what is written on a card.
+      if let card = after.book.own(id), card[.template] == nil, !Article(on: card).pieces.isEmpty {
+        changes.cards += after.book.set(id, [.template: OwnTemplate.article.value], at: at)
+      }
     }
 
     changes.listed = after.catalog.follow(old.catalog, to: next.catalog, at: at)
