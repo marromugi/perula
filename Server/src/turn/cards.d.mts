@@ -62,6 +62,11 @@ export type CardChange =
       away?: boolean;
       fields?: Record<string, Value | null>;
     }
+  | {
+      does: "write";
+      id: string;
+      body: { id?: string; heading?: string; text?: string; card?: string }[];
+    }
   | { does: "lay"; id: string; parts: LaidPart[] }
   | { does: "remove"; kind: "やること" | "予定" | "もの" | "記録"; id: string }
   | {

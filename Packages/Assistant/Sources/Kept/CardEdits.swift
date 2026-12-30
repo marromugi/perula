@@ -7,7 +7,7 @@ public nonisolated struct CardEdits: Equatable, Sendable {
   /// One thing a script did, as `cards.mjs` tells it.
   public enum Edit: Equatable, Sendable {
     case change(Change), add(Addition), arrange(Arrangement), thing(Thing), rework(Rework),
-      lay(Laying)
+      lay(Laying), write(Writing)
   }
   public struct Change: Equatable, Sendable {
     public enum Home: Equatable, Sendable { case note(Card.ID), outside }
@@ -48,13 +48,15 @@ public nonisolated struct CardEdits: Equatable, Sendable {
   public private(set) var reworks: [Rework] = []
   /// The last one for each pocket.
   public private(set) var layings: [Laying] = []
+  /// The last one for each card.
+  public private(set) var writings: [Writing] = []
   /// The ids that new cards get, by what the script calls them.
   public private(set) var made: [Card.ID: UUID] = [:]
   public init() {}
 
   public var isEmpty: Bool {
     changes.isEmpty && additions.isEmpty && arrangements.isEmpty && things.isEmpty
-      && reworks.isEmpty && layings.isEmpty
+      && reworks.isEmpty && layings.isEmpty && writings.isEmpty
   }
   /// What is put into a pocket may go into one that is made with it.
   private func home(_ id: Card.ID?) -> Card.ID? { id.map { made[$0]?.uuidString ?? $0 } }
@@ -76,6 +78,12 @@ public nonisolated struct CardEdits: Equatable, Sendable {
       case .lay(let new):
         layings.removeAll { $0.id == new.id }
         layings.append(new)
+      case .write(var new):
+        // It may be on a card that is new as well, or show one.
+        new.id = home(new.id) ?? new.id
+        for index in new.body.indices { new.body[index].card = home(new.body[index].card) }
+        writings.removeAll { $0.id == new.id }
+        writings.append(new)
       case .arrange(let new):
         if let index = arrangements.firstIndex(where: { $0.id == new.id }) {
           arrangements[index].take(new)
@@ -104,7 +112,8 @@ public nonisolated struct CardEdits: Equatable, Sendable {
 
 nonisolated extension CardEdits.Edit: Decodable {
   private enum Key: String, CodingKey {
-    case does, id, kind, name, `in`, about, at, fields, link, done, date, away, parts
+    case does, id, kind, name, `in`, about, at, fields, link, done, date, away, parts,
+      body
   }
 
   public init(from decoder: any Decoder) throws {
@@ -125,6 +134,11 @@ nonisolated extension CardEdits.Edit: Decodable {
     if does == "lay" {
       self = .lay(
         .init(id: id, parts: try box.decode([CardEdits.Laying.Part].self, forKey: .parts)))
+      return
+    }
+    if does == "write" {
+      self = .write(
+        .init(id: id, body: try box.decode([CardEdits.Writing.Piece].self, forKey: .body)))
       return
     }
     let starts = KeptItem.day(try box.decodeIfPresent(String.self, forKey: .at))

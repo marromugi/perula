@@ -410,6 +410,8 @@ struct ChangesView: View {
     case Block.Changes.thing:
       added(String(localized: changes.state == .done ? .changeThingDone : .changeThing), row)
     case Block.Changes.laid: Text(.changeLaid).font(.subheadline)
+    case Block.Changes.article:
+      Text(changes.state == .done ? .changeArticleDone : .changeArticle).font(.subheadline)
     case Block.Changes.done: Text(.todoDone).font(.subheadline)
     case Block.Changes.plan:
       added(

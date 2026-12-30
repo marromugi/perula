@@ -1,10 +1,11 @@
 import Cards
 import Foundation
+import Vault
 
 /// The cards as an agent is told them: only of the kinds the person let go, and of each only what is named here.
 /// Claude's scripts can reach all that is in it, so what must stay on the iPhone is left out rather than marked.
 public struct Telling {
-  public let cards: [Told]
+  public private(set) var cards: [Told]
   public let memories: [Memory]
   public let spots: Spots
   public private(set) var layouts: [Layout] = []
@@ -107,6 +108,28 @@ public struct Telling {
             id: part.id, part: part.part, size: part.drawn.rawValue,
             card: isTold ? part.card : nil, label: isTold ? part.label.flatMap(nameOf) : nil)
         }, more: more.map(\.rawValue)))
+  }
+
+  /// Tells of what is written on the cards that are told of. The files they are carried from know nothing of it.
+  public mutating func tell(articlesIn contents: Vault.Contents) {
+    let book = contents.book.reading(), told = Set(cards.map(\.id))
+    for index in cards.indices {
+      guard let card = book.card(cards[index].id) else { continue }
+      let pieces = Article(on: card).pieces
+      guard !pieces.isEmpty else { continue }
+      cards[index].fields["記事"] = .list(
+        pieces.map { piece in
+          var parts: [String: Worth] = ["id": .words(piece.id)]
+          switch piece.what {
+          case .heading(let words): parts["見出し"] = .words(words)
+          case .words(let words): parts["文章"] = .words(words)
+          case .picture: parts["写真"] = .flag(true)
+          case .card(let id): if told.contains(id) { parts["見せるもの"] = .card(id) }
+          case .unknown: break
+          }
+          return .parts(parts)
+        })
+    }
   }
 
   /// Where the cards are, which is not told. Only how far apart they are can be asked.

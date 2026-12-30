@@ -74,6 +74,7 @@ final class Desk: CardWork {
     }
     var telling = Telling(
       carried, Memories.shared.kept.memories, calendar: calendar, permits: permits, among: seen)
+    if let contents = Safekeeping.shared.keeper?.contents { telling.tell(articlesIn: contents) }
     // How the person laid their pockets is no one else's.
     if company == nil { tellPages(&telling) }
     return telling

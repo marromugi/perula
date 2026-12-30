@@ -23,7 +23,7 @@ const ADDED = "added ";
 const KINDS = new Set(["ノート", "記録", "もの", "店", "予定", "やること", "カレンダーの予定"]);
 // What the iPhone made or read by itself, or keeps in a way of its own. Any other name is the person's to give.
 const FIXED = new Set(
-  "名前 ノート 予定 やること 作った時 日付 しまった お金 リンク 本文 要約 始まり 終わり 営業時間 行った 行った時 地域 住所 駅 位置 確か 写真 写真の文字 頼んだ言葉 明細 分担 始まる時 について 答え 答えた時".split(
+  "名前 ノート 予定 やること 作った時 日付 しまった お金 リンク 本文 要約 始まり 終わり 営業時間 行った 行った時 地域 住所 駅 位置 確か 写真 写真の文字 頼んだ言葉 明細 分担 記事 始まる時 について 答え 答えた時".split(
     " ",
   ),
 );
@@ -391,6 +391,49 @@ export function open(given, distanceOf, screens) {
     return layout.parts.map(toldPart);
   };
 
+  /** An article: what is written on a thing, piece by piece from the top. */
+  const PIECE =
+    "body は [{heading} か {text} か {card: id}] の配列です。今ある物は {id} だけで残ります";
+  const writeOn = (changes, card, body) => {
+    if (!Array.isArray(body) || body.length > 100) no(PIECE);
+    const old = new Map((card.fields.記事 ?? []).map((piece) => [piece.id, piece]));
+    const seen = new Set();
+    const pieces = body.map((piece) => {
+      if (!isObject(piece)) no(PIECE);
+      const { id, heading, text, card: other, ...rest } = piece;
+      const said = [heading, text, other].filter((one) => one !== undefined).length;
+      if (Object.keys(rest).length > 0 || said > 1 || (id === undefined && said === 0)) no(PIECE);
+      if (id !== undefined && (!old.has(id) || seen.has(id)))
+        no(`${JSON.stringify(id)} は、この記事に 1 つだけある物の id ではありません`);
+      seen.add(id);
+      if (heading !== undefined) checkWords("heading", heading);
+      if (text !== undefined && (!isWords(text) || text.length > 2000))
+        no("text は 2000 文字までの言葉です。長い時は分けてください");
+      if (other !== undefined && get(other).kind === "カレンダーの予定")
+        no(`${other} は記事に出せません`);
+      return piece;
+    });
+    write(changes, {
+      does: "write",
+      id: long.get(card.id),
+      body: pieces.map(({ card: other, ...piece }) => ({
+        ...piece,
+        ...(other !== undefined && { card: long.get(other) }),
+      })),
+    });
+    card.fields.記事 = pieces.map(({ id, heading, text, card: other }) => {
+      if (heading === undefined && text === undefined && other === undefined) return old.get(id);
+      return {
+        ...(id !== undefined && { id }),
+        ...(heading !== undefined && { 見出し: heading }),
+        ...(text !== undefined && { 文章: text }),
+        ...(other !== undefined && { 見せるもの: { カード: other } }),
+      };
+    });
+    if (card.fields.記事.length === 0) delete card.fields.記事;
+    else known.add("記事");
+  };
+
   /** What one script can use. It puts what it changes in `changes`, until it is done. */
   const perulaFor = (changes, isDone) => ({
     find({ kind, in: note, text, ...where } = {}) {
@@ -435,6 +478,13 @@ export function open(given, distanceOf, screens) {
     lay(id, parts) {
       if (isDone()) no(LATE);
       return copy(lay(changes, id, parts));
+    },
+    write(id, body) {
+      if (isDone()) no(LATE);
+      const card = get(id);
+      if (card.kind !== "もの") no(`記事を書けるのは「もの」です。${id} は「${card.kind}」です`);
+      writeOn(changes, card, body);
+      return copy(card);
     },
     distance: (one, other) =>
       distanceOf(...[one, other].map((id) => long.get(get(id).id))) ??

@@ -509,6 +509,65 @@ describe("changing cards", () => {
     expect((await todo.run(`perula.change("c1", {name: "x"})`)).output).toContain("済んで");
   });
 
+  describe("an article", () => {
+    const WRITTEN: Given = {
+      cards: [
+        { id: "TRIP", kind: "ノート", name: "金沢", fields: {}, takes: all },
+        {
+          id: "DAY",
+          kind: "もの",
+          name: "一日目",
+          in: "TRIP",
+          fields: {
+            記事: [
+              { id: "a", 見出し: "朝" },
+              { id: "b", 写真: true },
+              { id: "c", 見せるもの: { カード: "TRIP" } },
+            ],
+          },
+        },
+      ],
+    };
+
+    it("is written on a new thing, and put right piece by piece", async () => {
+      const desk = open(WRITTEN);
+      const { changes, failed } = await desk.run(`
+        const it = perula.add({kind: "もの", name: "二日目", in: "c1"});
+        perula.write(it.id, [{heading: "昼"}, {card: "c2"}]);
+        perula.write("c2", [{id: "b"}, {id: "a", heading: "早朝"}, {text: "晴れ"}])`);
+      expect(failed).toBe(false);
+      expect(changes.slice(1)).toEqual([
+        { does: "write", id: "added 3", body: [{ heading: "昼" }, { card: "DAY" }] },
+        {
+          does: "write",
+          id: "DAY",
+          body: [{ id: "b" }, { id: "a", heading: "早朝" }, { text: "晴れ" }],
+        },
+      ]);
+      expect(await run(`return perula.get("c2").fields.記事`, desk)).toEqual([
+        { id: "b", 写真: true },
+        { id: "a", 見出し: "早朝" },
+        { 文章: "晴れ" },
+      ]);
+      expect(await run(`return perula.find({text: "早朝"}).length`, desk)).toBe(1);
+    });
+
+    it.each([
+      ["a note", `write("c1", [{text: "x"}])`, "「もの」"],
+      ["no pieces", `write("c2")`, "配列"],
+      ["two in one", `write("c2", [{text: "x", heading: "y"}])`, "配列"],
+      ["a piece that is not there", `write("c2", [{id: "z"}])`, "id ではありません"],
+      ["one twice", `write("c2", [{id: "a"}, {id: "a"}])`, "id ではありません"],
+      ["words that are too long", `write("c2", [{text: "x".repeat(2001)}])`, "2000"],
+      ["a card that is none", `write("c2", [{card: "c9"}])`, "ありません"],
+      ["it as a field", `change("c2", {fields: {記事: "x"}})`, "変えられません"],
+    ])("refuses %s", async (_, call, why) => {
+      const { changes, failed, output } = await open(WRITTEN).run(`perula.${call}`);
+      expect([changes, failed]).toEqual([[], true]);
+      expect(output).toContain(why);
+    });
+  });
+
   describe("the page of a pocket", () => {
     const SCREEN = "11111111-1111-4111-8111-111111111111";
     const LAID: Given = {

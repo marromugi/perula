@@ -41,6 +41,15 @@ struct Changing {
       return parts.isEmpty || parts == page ? nil : (pocket, parts)
     }
   }
+  /// The articles that come out otherwise than they are.
+  private var articles: [(id: UUID, article: Article)] {
+    edits.writings.compactMap { writing in
+      guard let id = UUID(uuidString: writing.id), kept(writing.id) != nil,
+        let article = Articles.shared.article(writing), article != Articles.shared.article(on: id)
+      else { return nil }
+      return (id, article)
+    }
+  }
   /// What is done to the cards themselves, as they are now.
   private var reworking: Reworking? {
     Safekeeping.shared.keeper.map { Reworking(edits, in: $0) }
@@ -69,6 +78,15 @@ struct Changing {
       }
       + pages.map { pocket, _ in
         .init(card: pocket.id, name: pocket.name, what: Block.Changes.laid)
+      }
+      + edits.writings.compactMap { writing in
+        let new = things.first { edits.made[$0.id]?.uuidString == writing.id }
+        guard new != nil || articles.contains(where: { $0.id.uuidString == writing.id }) else {
+          return nil
+        }
+        return .init(
+          card: writing.id, name: kept(writing.id)?.title ?? new?.name ?? "",
+          what: Block.Changes.article)
       }
       + additions.map { new in
         .init(
@@ -173,11 +191,13 @@ struct Changing {
   private func rework() -> (() -> Bool)? {
     guard !edits.reworks.isEmpty else { return { true } }
     guard let keeper = Safekeeping.shared.keeper, let reworking else { return nil }
-    let before = keeper.files
+    let before = keeper.files, drawn = Articles.shared.pictures(on: before.items.map(\.id))
     guard let done = try? keeper.apply(reworking.edits()) else { return nil }
     Safekeeping.reread()
     let gone = before.items.filter { old in !bag.items.contains { $0.id == old.id } }
-    Safekeeping.leave(gone.flatMap(\.pictures), of: .things)
+    let left = Set(Articles.shared.pictures(on: bag.items.map(\.id)))
+    Safekeeping.leave(
+      gone.flatMap(\.pictures) + drawn.filter { !left.contains($0) }, of: .things)
     gone.forEach { projects.forget($0.id) }
     Safekeeping.leave(
       before.notebooks.entries.filter { notebooks.entry($0.id) == nil }.compactMap(\.picture),
@@ -226,6 +246,8 @@ struct Changing {
       }
       bag.alter(item.id) { $0.take(change) }
     }
+    var unwrite = Articles.shared.write(articles)
+    let isWritten = unwrite != nil
     let relaid = pages.map { pockets.lay($0.parts, in: $0.pocket) }
     let wrote = bag.items
     let todos = additions.filter { $0.starts == nil }.map { new in
@@ -236,7 +258,7 @@ struct Changing {
     for todo in todos { Task { await now.put(todo) } }
     let deeds = planned.compactMap(now.tell)
     var left = (planned: planned, backs: backs)
-    return { [bag, now, projects] in
+    let back = { [bag, now, projects] in
       // As the calendar has them by now.
       now.follow()
       // First what the calendar may refuse. The rest waits until all of that is gone.
@@ -247,6 +269,10 @@ struct Changing {
       // What went back once is not put back again.
       left.backs.removeAll { $0() }
       guard left.planned.isEmpty, left.backs.isEmpty else { return false }
+      if let undo = unwrite {
+        guard undo() else { return false }
+        unwrite = nil
+      }
       projects.takeBack(Set(deeds))
       // One the person laid since is theirs.
       relaid.forEach { _ = $0() }
@@ -269,6 +295,11 @@ struct Changing {
       Task { await bag.lookUp() }
       return true
     }
+    guard isWritten else {
+      _ = back()
+      return nil
+    }
+    return back
   }
 }
 

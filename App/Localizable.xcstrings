@@ -386,6 +386,76 @@
         "ja" : { "stringUnit" : { "state" : "translated", "value" : "いつかは決めていない" } }
       }
     },
+    "article.heading" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Heading" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "見出し" } }
+      }
+    },
+    "article.text" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Text" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "文章" } }
+      }
+    },
+    "article.picture" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Photo" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "写真" } }
+      }
+    },
+    "article.add" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Write here" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "記事を書く" } }
+      }
+    },
+    "article.addMore" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Add more" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "続きを足す" } }
+      }
+    },
+    "article.gone" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "No longer there" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "もう無いもの" } }
+      }
+    },
+    "article.up" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Move Up" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "上へ" } }
+      }
+    },
+    "article.down" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Move Down" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "下へ" } }
+      }
+    },
+    "article.onlyMine" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Only you can see what is written here." } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "ここに書いたことは、自分にだけ見えるよ" } }
+      }
+    },
+    "article.notSaved" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Couldn’t save what you wrote. Try again." } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "書いたことを保存できなかった。もう一度試してみて" } }
+      }
+    },
     "ask.alsoCalendar" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1462,6 +1532,20 @@
       "localizations" : {
         "en" : { "stringUnit" : { "state" : "translated", "value" : "Yes" } },
         "ja" : { "stringUnit" : { "state" : "translated", "value" : "はい" } }
+      }
+    },
+    "change.article" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Write in it" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "記事を書く" } }
+      }
+    },
+    "change.articleDone" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Wrote in it" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "記事を書いたよ" } }
       }
     },
     "change.do" : {

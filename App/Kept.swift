@@ -120,7 +120,9 @@ import Vision
       (items, called) = (files.items, files.called)
       if Safekeeping.shared.isLost { trouble = String(localized: .bagNotLoaded) }
       isLoaded = true
-      Safekeeping.clear(.things, in: Self.folder(), but: Set(items.flatMap(\.pictures)))
+      Safekeeping.clear(
+        .things, in: Self.folder(),
+        but: Set(items.flatMap(\.pictures) + Articles.shared.pictures(on: items.map(\.id))))
       return
     case .inFile: break
     }
@@ -179,9 +181,14 @@ import Vision
     values.isExcludedFromBackup = true
     try? url.setResourceValues(values)
   }
-  private func keep(_ picture: Data, in item: inout KeptItem) throws {
+  /// Puts a picture beside the others, and gives its name.
+  func lay(_ picture: Data) throws -> String {
     let name = "\(UUID()).jpg"
     try lay(picture, as: name)
+    return name
+  }
+  private func keep(_ picture: Data, in item: inout KeptItem) throws {
+    let name = try lay(picture)
     if item.pictures.isEmpty, let size = UIImage(data: picture)?.size, size.width > 0 {
       item.shape = size.height / size.width
     }
@@ -189,7 +196,9 @@ import Vision
   }
 
   func picture(_ item: KeptItem, wide: Bool = false) -> UIImage? {
-    guard let name = item.pictures.first else { return nil }
+    item.pictures.first.flatMap { picture(named: $0, wide: wide) }
+  }
+  func picture(named name: String, wide: Bool) -> UIImage? {
     let key = "\(name) \(wide)" as NSString
     if let known = thumbs.object(forKey: key) { return known }
     guard let data = try? Data(contentsOf: Self.folder().appending(path: name)),
@@ -517,6 +526,7 @@ import Vision
     await lookUp()
   }
   func remove(_ item: KeptItem) {
+    Safekeeping.leave(Articles.shared.pictures(on: [item.id]), of: .things)
     Projects.shared.forget(item.id)
     for name in item.pictures {
       try? FileManager.default.removeItem(at: Self.folder().appending(path: name))
