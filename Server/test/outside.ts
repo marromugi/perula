@@ -380,7 +380,10 @@ function block(part: Part, index: number): Record<string, unknown>[] {
   const pieces =
     "text" in part
       ? (part.text.match(/.{1,4}/gsu) ?? []).map((text) => ({ type: "text_delta", text }))
-      : [{ type: "input_json_delta", partial_json: JSON.stringify(part.input) }];
+      : (JSON.stringify(part.input).match(/.{1,7}/gsu) ?? []).map((partial_json) => ({
+          type: "input_json_delta",
+          partial_json,
+        }));
   const start =
     "text" in part
       ? { type: "text", text: "" }

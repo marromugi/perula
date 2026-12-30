@@ -104,6 +104,29 @@ struct TurnsTests {
     #expect(try await answer() == "見るね\nあったよ")
   }
 
+  private static func doing(_ kind: String, _ words: String) -> String {
+    #"{"type":"doing","kind":"\#(kind)","words":"\#(words)"}"#
+  }
+
+  @Test func tellsWhatIsDoneWhileNoWordsCome() async throws {
+    await server.line(
+      "takeTurn", .events([Self.doing("sum", "割っているよ"), Self.run("a"), Self.end("1")]),
+      .events([Self.run("b"), Self.end("2")]),
+      .events([#"{"type":"doing","kind":"lay"}"#, Self.show("c"), Self.end("3")]))
+    var told: [Doing] = []
+    try await reader.answer(
+      .init(said: "x", about: "全部", overview: "c1"), with: work, doing: { told.append($0) }
+    ) { _ in }
+    #expect(told == [Doing(.sum, "割っているよ"), Doing(.look), Doing(.lay)])
+    #expect(try await bodies().allSatisfy { $0["hearsDoing"] as? Bool == true })
+  }
+
+  @Test func asksToBeToldNothingWhereNobodyHears() async throws {
+    await server.line("takeTurn", .events([Self.words("海"), Self.end("1")]))
+    _ = try await answer()
+    #expect(try await bodies().allSatisfy { $0["hearsDoing"] == nil })
+  }
+
   @Test func isOverOnceThePiecesAreShown() async throws {
     await server.line("takeTurn", .events([Self.show("a"), Self.end("1")]))
     #expect(try await answer().isEmpty)

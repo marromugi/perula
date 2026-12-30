@@ -5,7 +5,7 @@ import Together
 import Vault
 
 /// Every file that the one database is to take the place of, as they are at one moment.
-public struct KeptFiles {
+public struct KeptFiles: Equatable {
   public var items: [KeptItem]
   public var projects: ProjectsFile
   public var notebooks: NotebooksFile
@@ -150,33 +150,62 @@ extension KeptFiles {
   /// All of it in the new form. `group` is what the app calls the group that a thing in no project is in.
   public func moved(me: String = freshID(), group: (KeptItem) -> String) throws -> Vault.Contents {
     var moving = Moving(me: me)
-    try moving.move(self, group)
+    try moving.move(self, books: notebooks.books, group)
+    try moving.shelve(pockets)
+    try moving.shelve(projects.deeds)
+    try moving.shelve(days)
+    try moving.shelve(remembered)
+    if let (other, own) = Moving.otherOfMe(moving.catalog) {
+      moving.catalog.merge(other, into: own)
+    }
+    moving.joinSames(notebooks.books)
     return moving.contents
   }
 }
 
-private struct Moving {
+struct Moving {
   private let me: String
-  private var book: Book
-  private var catalog: Catalog
-  private var shelves: [Vault.Shelf: [Vault.Record]] = [:]
+  private(set) var book: Book
+  fileprivate(set) var catalog: Catalog
+  private(set) var shelves: [Vault.Shelf: [Vault.Record]] = [:]
   private var people: [String: Person.ID] = [:]
-  private var groups: [String: Card.ID] = [:]
-  /// The labels that go by one name and hold one kind, by the pocket each is from.
-  private var alike: [AlikeKey: [(id: CardLabel.ID, from: String)]] = [:]
-  private struct AlikeKey: Hashable {
-    var name: String
-    var kind: ValueKind
-  }
+  private(set) var groups: [String: Card.ID] = [:]
+  /// Where each stands among those of its file. Where nothing is said, it is as they come.
+  private let orders: [Card.ID: Decimal]
+  /// What is kept already, whose cards of days and groups go on being used.
+  private let before: Book?
+  private let mine: Person
 
   var contents: Vault.Contents { .init(book: book, catalog: catalog, shelves: shelves) }
 
-  init(me: String) { (self.me, book, catalog) = (me, Book(me: me), Catalog(me: me)) }
+  // What the person is called where a receipt was split, in either language.
+  private static let ownNames = ["自分", "Me"]
 
-  mutating func move(_ files: KeptFiles, _ group: (KeptItem) -> String) throws {
-    for label in AppLabel.allCases { list(label.label, from: "app") }
-    // What the person is called where a receipt was split, in either language.
-    let mine = Person(name: "自分", isMe: true)
+  init(me: String) {
+    (self.me, book, catalog) = (me, Book(me: me), Catalog(me: me))
+    (orders, before, mine) = ([:], nil, Person(name: Self.ownNames[0], isMe: true))
+  }
+  /// For some of what is kept already, under the ids it goes by there.
+  init(_ kept: Vault.Contents, _ groups: [String: Card.ID], _ orders: [Card.ID: Decimal]) {
+    self.init(me: kept.book.replica.me, kept, groups, orders)
+  }
+  private init(
+    me: String, _ kept: Vault.Contents, _ groups: [String: Card.ID], _ orders: [Card.ID: Decimal]
+  ) {
+    (self.me, book, catalog) = (me, Book(me: me), Catalog(me: me))
+    (self.groups, self.orders, before) = (groups, orders, kept.book)
+    let listed = kept.catalog.reading()
+    for (id, name) in listed.everyone.sorted(by: { $0.key > $1.key }) { people[name] = id }
+    let own = listed.everyone.keys.sorted().first {
+      listed.everyone[$0] == Self.ownNames[0] && listed.person($0)?.isMe == true
+    }
+    mine = Person(id: own ?? UUID().uuidString, name: Self.ownNames[0], isMe: true)
+  }
+
+  mutating func move(
+    _ files: KeptFiles, books: [Notebook], _ group: (KeptItem) -> String
+  ) throws {
+    for label in AppLabel.allCases { catalog.set(label.label) }
     catalog.set(mine)
     people[mine.name] = mine.id
 
@@ -188,31 +217,65 @@ private struct Moving {
       book.set(pocket(ofGroup: name), [OwnSlot.gathers(usual): .flag(true)])
     }
     let books = Dictionary(
-      files.notebooks.books.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+      books.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
     for (index, entry) in files.notebooks.entries.enumerated() {
       move(entry, index, in: books[entry.notebook])
     }
     for (index, arrival) in files.arrivals.enumerated() { try move(arrival, index) }
-    try move(files.pockets)
-    for deed in files.projects.deeds { try put(deed, deed.id.uuidString, on: .deed) }
-    for page in files.days.pages { try put(page, page.day, on: .day) }
-    for memory in files.remembered.memories { try put(memory, memory.id, on: .memory) }
+  }
+  mutating func shelve(_ pockets: PocketsFile) throws { try move(pockets) }
+  mutating func shelve(_ deeds: [Deed]) throws {
+    for deed in deeds { try put(deed, deed.id.uuidString, on: .deed) }
+  }
+  mutating func shelve(_ days: DaysFile) throws {
+    for page in days.pages { try put(page, page.day, on: .day) }
+  }
+  mutating func shelve(_ remembered: Remembered) throws {
+    for memory in remembered.memories { try put(memory, memory.id, on: .memory) }
+  }
+  mutating func joinSames(_ books: [Notebook]) {
+    for (from, to) in Self.sames(books, catalog).sorted(by: { $0.key < $1.key }) {
+      catalog.merge(from, into: to)
+    }
+  }
+  /// The person under the name they have in the other language. Nothing where nobody goes by it.
+  static func otherOfMe(_ catalog: Catalog) -> (Person.ID, Person.ID)? {
+    let listed = catalog.reading()
+    let ids = ownNames.compactMap { name in
+      listed.everyone.keys.sorted().first { listed.everyone[$0] == name }
+    }
+    return ids.count == 2 && listed.person(ids[1])?.isMe != true ? (ids[1], ids[0]) : nil
+  }
 
-    if let other = people["Me"] { catalog.merge(other, into: mine.id) }
-    for (_, labels) in alike.sorted(by: { $0.value[0].id < $1.value[0].id }) {
+  /// The labels that go by one name and hold one kind, and which of them stands for the others.
+  static func sames(_ books: [Notebook], _ catalog: Catalog) -> [CardLabel.ID: CardLabel.ID] {
+    var all: [(label: CardLabel, from: String)] = AppLabel.allCases.map { ($0.label, "app") }
+    for book in books {
+      all += book.fields.map {
+        (CardLabel(id: $0.id.uuidString, name: $0.name, kind: $0.type.kind), book.id.uuidString)
+      }
+    }
+    all += catalog.replica.items.keys.sorted().compactMap { id in
+      ofFact(id).map { ($0, "facts") }
+    }
+    struct Key: Hashable {
+      var name: String
+      var kind: ValueKind
+    }
+    var sames: [CardLabel.ID: CardLabel.ID] = [:]
+    for labels in Dictionary(grouping: all, by: { Key(name: $0.label.name, kind: $0.label.kind) })
+      .values
+    {
       // Two under one name in one pocket were made apart on purpose.
       let once = Dictionary(grouping: labels, by: \.from).filter { $0.value.count == 1 }
       let same = labels.filter { once[$0.from] != nil }
-      for label in same.dropFirst() { catalog.merge(label.id, into: same[0].id) }
+      for one in same.dropFirst() { sames[one.label.id] = same[0].label.id }
     }
+    return sames
   }
 
   // MARK: What cards point to
 
-  private mutating func list(_ label: CardLabel, from: String) {
-    catalog.set(label)
-    alike[.init(name: label.name, kind: label.kind), default: []].append((label.id, from))
-  }
   private mutating func person(_ name: String) -> Cards.Value {
     guard !name.isEmpty else { return .text("") }
     if let id = people[name] { return .person(id) }
@@ -228,10 +291,15 @@ private struct Moving {
       id,
       [
         .name: .text(name), .pocket: .flag(true), OwnSlot.was: Was.shelf.value,
-        .order: place(groups.count),
+        .order: .number(Decimal(groups.count), unit: nil),
       ])
     groups[name] = id
     return id
+  }
+  /// The groups that are kept already have to be named here too, or a new name would not be heard of.
+  mutating func name(_ group: String, _ id: Card.ID) {
+    groups[group] = id
+    book.set(id, [.name: .text(group), .pocket: .flag(true), OwnSlot.was: Was.shelf.value])
   }
   private mutating func put(_ thing: some Encodable, _ id: String, on shelf: Vault.Shelf) throws {
     let encoder = JSONEncoder()
@@ -247,10 +315,10 @@ private struct Moving {
     var values: [Slot: Cards.Value?] = [
       .name: .text(project.name), .pocket: .flag(true), OwnSlot.was: Was.project.value,
       OwnSlot.at: .instant(project.at),
-      .order: place(index), OwnSlot.away: .flag(project.isPutAway),
+      .order: place(index, id), OwnSlot.away: .flag(project.isPutAway),
     ]
     if let day = project.day {
-      let card = UUID().uuidString
+      let card = dayCard(id)
       values[.date] = .card(card)
       book.set(
         card,
@@ -262,13 +330,17 @@ private struct Moving {
     book.set(id, values)
   }
 
+  private func dayCard(_ project: Card.ID) -> Card.ID {
+    if case .card(let card) = before?.own(project)?[.date] { card } else { UUID().uuidString }
+  }
+
   private mutating func move(_ notebook: Notebook, _ index: Int) {
     let id = notebook.id.uuidString
     book.set(
       id,
       [
         .name: .text(notebook.name), .pocket: .flag(true), OwnSlot.was: Was.notebook.value,
-        OwnSlot.at: .instant(notebook.at), .order: place(index),
+        OwnSlot.at: .instant(notebook.at), .order: place(index, id),
         OwnSlot.isMoney: .flag(notebook.isMoney), OwnSlot.template(id): .number(0, unit: nil),
       ])
     var fields = notebook.fields.enumerated().map { index, field in
@@ -276,7 +348,7 @@ private struct Moving {
         .init(field.id.uuidString), order: Decimal(index), isHidden: field.isHidden)
     }
     for field in notebook.fields {
-      list(CardLabel(id: field.id.uuidString, name: field.name, kind: field.type.kind), from: id)
+      catalog.set(CardLabel(id: field.id.uuidString, name: field.name, kind: field.type.kind))
     }
     if notebook.isMoney {
       let paths: [CardField.Path] =
@@ -308,7 +380,7 @@ private struct Moving {
     book.set(
       id,
       [
-        .name: .text(place.name), OwnSlot.was: Was.place.value, .order: self.place(index),
+        .name: .text(place.name), OwnSlot.was: Was.place.value, .order: self.place(index, id),
         AppLabel.place.slot: .place(latitude: place.latitude, longitude: place.longitude),
       ])
     try put(InsideRecord(inside: place.inside), id, on: .place)
@@ -321,7 +393,7 @@ private struct Moving {
     let home = item.filed?.project.uuidString ?? pocket(ofGroup: group(item))
     var values: [Slot: Cards.Value?] = [
       .name: item.name.map { .text($0) }, .home: .card(home), OwnSlot.was: Was.item.value,
-      OwnSlot.at: .instant(item.at), .order: place(index),
+      OwnSlot.at: .instant(item.at), .order: place(index, id),
       AppLabel.sort.slot: item.filed?.kind.map { .text($0) },
       AppLabel.link.slot: item.link.map { .link($0) },
       AppLabel.text.slot: item.text.map { .text($0) },
@@ -382,7 +454,7 @@ private struct Moving {
     let home = entry.notebook.uuidString
     var values: [Slot: Cards.Value?] = [
       .home: .card(home), OwnSlot.was: Was.entry.value, .template: .text(home),
-      OwnSlot.at: .instant(entry.at), .order: place(index),
+      OwnSlot.at: .instant(entry.at), .order: place(index, entry.id.uuidString),
       AppLabel.picture.slot(Self.key(0)): entry.picture.map { .picture($0) },
       AppLabel.words.slot: entry.wordsInPicture.map { .text($0) },
       AppLabel.asked.slot: entry.request.map { .text($0) },
@@ -428,7 +500,7 @@ private struct Moving {
       id,
       [
         .name: .text(arrival.title), .home: arrival.project.map { .card($0.uuidString) },
-        OwnSlot.was: (isTodo ? Was.todo : .plan).value, .order: place(index),
+        OwnSlot.was: (isTodo ? Was.todo : .plan).value, .order: place(index, id),
         AppLabel.starts.slot: arrival.starts.map { .instant($0) },
         // The app takes a thing to do as done whichever way it was answered.
         AppLabel.done.slot: isTodo ? .flag(arrival.answer != nil) : nil,
@@ -446,7 +518,9 @@ private struct Moving {
 
   // MARK: One value
 
-  private func place(_ index: Int) -> Cards.Value { .number(Decimal(index), unit: nil) }
+  private func place(_ index: Int, _ id: Card.ID) -> Cards.Value {
+    .number(orders[id] ?? Decimal(index), unit: nil)
+  }
   /// Keys are put in order as words are.
   private static func key(_ index: Int) -> String { String(format: "%04d", index) }
   /// The ids of what was read off a receipt may be there twice.
@@ -457,9 +531,15 @@ private struct Moving {
   private mutating func label(ofFact name: String, _ kind: ValueKind) -> CardLabel.ID {
     let id = "fact/\(kind.rawValue)/\(name)"
     if catalog.replica.items[id] == nil {
-      list(CardLabel(id: id, name: name, kind: kind), from: "facts")
+      catalog.set(CardLabel(id: id, name: name, kind: kind))
     }
     return id
+  }
+  private static func ofFact(_ id: String) -> CardLabel? {
+    let parts = id.split(separator: "/", maxSplits: 2, omittingEmptySubsequences: false)
+    guard parts.count == 3, parts[0] == "fact", let kind = ValueKind(rawValue: String(parts[1]))
+    else { return nil }
+    return CardLabel(id: id, name: String(parts[2]), kind: kind)
   }
   private static func value(ofFact text: String) -> Cards.Value {
     [ValueKind.money, .when].lazy.map { value(text, $0) }.first { $0.kind != .text } ?? .text(text)

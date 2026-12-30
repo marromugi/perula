@@ -21,11 +21,11 @@ import SwiftUI
   }
   private(set) var isOpen = false
   private(set) var isThinking = false {
-    didSet { doing = isThinking ? .thinking : nil }
+    didSet { if isThinking { tell(Doing(.think)) } else { hush() } }
   }
   /// What goes on while no words come, as the person is told of it.
-  enum Doing { case thinking, looking, changing, remembering }
-  private(set) var doing: Doing?
+  private(set) var pace: Pace?
+  @ObservationIgnored private var pacing: Task<Void, Never>?
   private(set) var place = Still.Place.all
   /// The person took the place away, and talks about everything.
   private(set) var isWide = false
@@ -401,7 +401,7 @@ import SwiftUI
     }
     if receipt != nil { return makeTool(words, key, reader) }
     let desk = Desk(Sending.shared.permits) { [weak self] doing in
-      withAnimation(.smooth) { self?.doing = doing }
+      if self?.key == key { self?.tell(doing) }
     } show: { [weak self] in
       self?.show($0, key)
     }
@@ -414,7 +414,10 @@ import SwiftUI
           said: words, about: about, overview: overview, earlier: earlier,
           voice: Speaking.shared.choice.voice,
           name: Agent.shared.name == .usual ? nil : Agent.shared.name.words)
-        try await reader.answer(question, with: desk) { more in
+        try await reader.answer(
+          question, with: desk,
+          doing: { doing in if !Task.isCancelled, key == self.key { self.tell(doing) } }
+        ) { more in
           // A talk left while it was being answered hears no more of it.
           guard !Task.isCancelled, key == self.key else { return }
           hear(more)
@@ -438,9 +441,24 @@ import SwiftUI
     case .failed: fail(String(localized: .chatFailed), String(localized: .chatFailedNote))
     }
   }
+  private func tell(_ doing: Doing) {
+    if pace == nil { pace = Pace(doing, at: .now) } else { pace?.take(doing) }
+    pacing?.cancel()
+    pacing = Task {
+      while let due = pace?.due {
+        try? await Task.sleep(for: .seconds(max(0, due.timeIntervalSinceNow)))
+        guard !Task.isCancelled else { return }
+        withAnimation(.smooth(duration: 0.5)) { pace?.pass(to: .now) }
+      }
+    }
+  }
+  private func hush() {
+    pacing?.cancel()
+    (pace, pacing) = (nil, nil)
+  }
   private func hear(_ more: String) {
     withAnimation(.spring(duration: 0.55, bounce: 0.12)) {
-      doing = nil
+      hush()
       answer { bits in
         if case .words(let words)? = bits.last {
           bits[bits.count - 1] = .words(words + more)

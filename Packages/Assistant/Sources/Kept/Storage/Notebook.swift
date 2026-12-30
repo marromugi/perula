@@ -92,7 +92,7 @@ public struct Entry: Codable, Identifiable, Equatable {
 }
 
 /// `notebooks.json`.
-public struct NotebooksFile: Codable {
+public struct NotebooksFile: Codable, Equatable {
   public var books: [Notebook]
   public var entries: [Entry]
 

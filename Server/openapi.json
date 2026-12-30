@@ -2153,6 +2153,9 @@
             "$ref": "#/components/schemas/TurnedWords"
           },
           {
+            "$ref": "#/components/schemas/TurnedDoing"
+          },
+          {
             "$ref": "#/components/schemas/TurnedCall"
           },
           {
@@ -2163,6 +2166,7 @@
           "propertyName": "type",
           "mapping": {
             "words": "#/components/schemas/TurnedWords",
+            "doing": "#/components/schemas/TurnedDoing",
             "call": "#/components/schemas/TurnedCall",
             "end": "#/components/schemas/TurnedEnd"
           }
@@ -2187,6 +2191,39 @@
           "words"
         ],
         "description": "More of the answer's words, to go right after the last"
+      },
+      "TurnedDoing": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "doing"
+            ]
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "look",
+              "read",
+              "plan",
+              "place",
+              "sum",
+              "write",
+              "remember",
+              "lay"
+            ]
+          },
+          "words": {
+            "type": "string",
+            "description": "What is being done, for the person to read. Left out where Claude gave none"
+          }
+        },
+        "required": [
+          "type",
+          "kind"
+        ],
+        "description": "What a call is about to do, told while Claude still writes it"
       },
       "TurnedCall": {
         "type": "object",
@@ -2321,6 +2358,10 @@
           },
           "company": {
             "$ref": "#/components/schemas/Company"
+          },
+          "hearsDoing": {
+            "type": "boolean",
+            "description": "Whether TurnedDoing is understood. An iPhone that leaves it out is sent none"
           },
           "steps": {
             "type": "array",

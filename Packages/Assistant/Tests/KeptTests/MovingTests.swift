@@ -26,8 +26,8 @@ struct MovingTests {
     try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
     defer { try? FileManager.default.removeItem(at: folder) }
     let vault = try Vault(at: folder.appending(path: "vault.sqlite"))
-    try await vault.replace(with: files.moved(me: "a", group: Self.group))
-    let back = try KeptFiles(#require(try await vault.contents())).evened
+    try vault.replace(with: files.moved(me: "a", group: Self.group))
+    let back = try KeptFiles(#require(try vault.contents())).evened
     let old = files.evened
     #expect(back.items == old.items, note)
     #expect(back.projects.projects == old.projects.projects, note)
@@ -51,7 +51,7 @@ struct MovingTests {
       try await comesBack(Self.anything(&dice), "seed \(seed)")
     }
   }
-  private static func anything(_ dice: inout Seeded) -> KeptFiles {
+  static func anything(_ dice: inout Seeded) -> KeptFiles {
     let all = CarryingTests.anything(&dice)
     var files = KeptFiles(
       items: all.items, projects: all.projects, notebooks: all.notebooks, arrivals: all.arrivals,

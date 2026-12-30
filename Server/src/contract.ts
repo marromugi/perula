@@ -854,6 +854,12 @@ export const TurnInput = z
     company: Company.optional().openapi({
       description: "In a conversation with others, where the agent is asked only when it is called",
     }),
+    hearsDoing: z
+      .boolean()
+      .optional()
+      .openapi({
+        description: "Whether TurnedDoing is understood. An iPhone that leaves it out is sent none",
+      }),
     steps: z
       .array(Step)
       .max(MOST_STEPS)
@@ -862,10 +868,25 @@ export const TurnInput = z
   .openapi("TurnInput");
 export type TurnInput = z.infer<typeof TurnInput>;
 
+/** What a step can be doing, for the iPhone to draw. */
+export const DOINGS = ["look", "read", "plan", "place", "sum", "write", "remember", "lay"] as const;
+
 export const Turned = z
   .discriminatedUnion("type", [
     told("words", { words: z.string() }).openapi("TurnedWords", {
       description: "More of the answer's words, to go right after the last",
+    }),
+    told("doing", {
+      kind: z.enum(DOINGS),
+      words: z
+        .string()
+        .optional()
+        .openapi({
+          description:
+            "What is being done, for the person to read. Left out where Claude gave none",
+        }),
+    }).openapi("TurnedDoing", {
+      description: "What a call is about to do, told while Claude still writes it",
     }),
     told("call", {
       id: z.string(),
