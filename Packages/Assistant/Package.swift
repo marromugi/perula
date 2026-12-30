@@ -14,6 +14,7 @@ let package = Package(
     .library(name: "Together", targets: ["Together"]),
     .library(name: "Cards", targets: ["Cards"]),
     .library(name: "Kept", targets: ["Kept"]),
+    .library(name: "Posters", targets: ["Posters"]),
   ],
   dependencies: [
     .package(url: "https://github.com/apple/swift-openapi-runtime", exact: "1.13.4"),
@@ -43,6 +44,9 @@ let package = Package(
     .target(name: "Cards", dependencies: ["Together"], swiftSettings: concurrency),
     .testTarget(
       name: "CardsTests", dependencies: ["Cards", "Together"], swiftSettings: concurrency),
+    // The picture behind a pocket, as pixels. Nothing shows it yet.
+    .target(name: "Posters", swiftSettings: concurrency),
+    .testTarget(name: "PostersTests", dependencies: ["Posters"], swiftSettings: concurrency),
     // What the iPhone keeps, in the form it is written down.
     .target(
       name: "Kept", dependencies: ["Assistant", "Cards", "Together"], swiftSettings: mainActor),
