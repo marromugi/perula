@@ -21,7 +21,7 @@ actor Ear {
       try await missing.downloadAndInstall()
     }
     guard let format = await SpeechAnalyzer.bestAvailableAudioFormat(compatibleWith: [transcriber])
-    else { throw Trouble.unknownLanguage }
+    else { throw Trouble.noSound }
     let analyzer = SpeechAnalyzer(modules: [transcriber])
     self.analyzer = analyzer
     let (inputs, sound) = AsyncStream.makeStream(of: AnalyzerInput.self)
