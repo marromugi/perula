@@ -250,7 +250,7 @@ final class ConversationTests: XCTestCase {
   }
 
   private func expect(_ element: XCUIElement, line: UInt = #line) {
-    XCTAssertTrue(element.waitForExistence(timeout: 15), "\(element) never came", line: line)
+    XCTAssertTrue(element.comes(within: 15), "\(element) never came", line: line)
   }
 
   private func keep(_ name: String) {

@@ -72,7 +72,7 @@ import XCTest
     app.launchEnvironment["PERULA_AS"] = "\(run)-\(person)"
     app.launchEnvironment["PERULA_FILES"] = folder.appending(path: person).path
     app.launch()
-    XCTAssertTrue(app.wordField.waitForExistence(timeout: 20))
+    XCTAssertTrue(app.wordField.comes(within: 20))
     if !isHanding { press(language == "ja" ? "ポケット" : "Pocket") }
   }
   private func any(_ words: String) -> XCUIElement {
@@ -81,7 +81,7 @@ import XCTest
     ).firstMatch
   }
   private func shows(_ words: String, _ time: Double = 15) {
-    XCTAssertTrue(any(words).waitForExistence(timeout: time), words)
+    XCTAssertTrue(any(words).comes(within: time), words)
   }
   private func press(_ words: String) {
     let button = app.descendants(matching: .any).matching(
@@ -89,9 +89,9 @@ import XCTest
         format: "(label CONTAINS %@ OR value CONTAINS %@) AND elementType IN %@", words, words,
         [XCUIElement.ElementType.button.rawValue, XCUIElement.ElementType.switch.rawValue])
     ).firstMatch
-    XCTAssertTrue(button.waitForExistence(timeout: 15), words)
+    XCTAssertTrue(button.comes(within: 15), words)
     // A menu still opening closes when swiped.
-    _ = button.wait(for: \.isHittable, toEqual: true, timeout: 2)
+    _ = button.canBeHit(within: 2)
     for _ in 0..<5 where !button.isHittable { app.swipeUp(velocity: .slow) }
     button.tap()
   }
@@ -271,7 +271,7 @@ import XCTest
         format: "value == %@ AND elementType IN %@", old,
         [XCUIElement.ElementType.textField.rawValue, XCUIElement.ElementType.textView.rawValue]))
     let field = fields.firstMatch
-    XCTAssertTrue(field.waitForExistence(timeout: 10), old)
+    XCTAssertTrue(field.comes(within: 10), old)
     for _ in 0..<5 where !field.isHittable { app.swipeUp(velocity: .slow) }
     field.coordinate(withNormalizedOffset: CGVector(dx: 0.98, dy: 0.9)).tap()
     field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: old.count) + new)
@@ -623,7 +623,7 @@ import XCTest
     if !app.buttons["写真を選ぶ"].firstMatch.waitForNonExistence(timeout: 2) { press("写真を選ぶ") }
     let allow = XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.buttons.element(
       boundBy: 1)
-    if allow.waitForExistence(timeout: 3) { allow.tap() }
+    if allow.comes(within: 3) { allow.tap() }
   }
   private func read(_ shop: String, _ amount: String) {
     server.give(
@@ -689,7 +689,7 @@ import XCTest
     let notice = board.descendants(matching: .any).matching(
       NSPredicate(format: "label CONTAINS 'これで残す？'")
     ).firstMatch
-    XCTAssertTrue(notice.waitForExistence(timeout: 60))
+    XCTAssertTrue(notice.comes(within: 60))
     XCTAssertTrue(
       server.pictures.isEmpty, "a picture went before a yes, or one that is only the person's")
     let banner = XCTAttachment(screenshot: board.screenshot())
@@ -697,7 +697,7 @@ import XCTest
     add(banner)
     notice.press(forDuration: 1.5)
     let keep = board.buttons["残す"].firstMatch
-    XCTAssertTrue(keep.waitForExistence(timeout: 10))
+    XCTAssertTrue(keep.comes(within: 10))
     let shot = XCTAttachment(screenshot: board.screenshot())
     (shot.name, shot.lifetime) = ("ja-is-seen-notice", .keepAlways)
     add(shot)
@@ -712,7 +712,7 @@ import XCTest
     if !keep.waitForNonExistence(timeout: 3) { keep.tap() }
     server.delay = 0
     app.activate()
-    XCTAssertTrue(app.wordField.waitForExistence(timeout: 20))
+    XCTAssertTrue(app.wordField.comes(within: 20))
     XCTAssertFalse(any("これで残す？").exists)
     lies(1)
 
@@ -809,7 +809,7 @@ import XCTest
           format: "elementType IN %@ AND placeholderValue CONTAINS 'みんなに話す'",
           [XCUIElement.ElementType.textField.rawValue, XCUIElement.ElementType.textView.rawValue])
       ).firstMatch
-      XCTAssertTrue(field.waitForExistence(timeout: 10))
+      XCTAssertTrue(field.comes(within: 10))
       field.tap()
       field.typeText(words)
       self.app.buttons["送る"].firstMatch.tap()

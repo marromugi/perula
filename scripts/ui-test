@@ -27,8 +27,9 @@ RUNNER = "com.marromugi.perula.uitests.xctrunner"
 # What has to work before a build is worth trying by hand.
 BASICS = (
     "HomeTests/testStartsWithAlmostNothing",
-    "HomeTests/testOpensEverySheet",
+    "HomeTests/testShowsWhatTheBuildBeforeLeft",
     "HomeTests/testLooksThingsUpAndShowsThem",
+    "HomeTests/testChangesACardAndPutsItBack",
     "HandedTests/testAsksOneAtATimeInJapanese",
 )
 
@@ -129,7 +130,7 @@ def try_out(plan: Path, simulator: str, tests: list[str], bundle: Path) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser(usage=(__doc__ or "").split("usage: ")[1])
     parser.add_argument("--all", action="store_true")
-    parser.add_argument("--simulators", type=int, default=3)
+    parser.add_argument("--simulators", type=int, default=2)
     parser.add_argument("--device", default="iPhone 17")
     parser.add_argument("tests", nargs="*")
     asked = parser.parse_args()

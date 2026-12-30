@@ -31,7 +31,7 @@ import XCTest
         .path
       : ""
     app.launch()
-    XCTAssertTrue(app.wordField.waitForExistence(timeout: 20))
+    XCTAssertTrue(app.wordField.comes(within: 20))
   }
   private func any(_ words: String) -> XCUIElement {
     app.descendants(matching: .any).matching(
@@ -39,23 +39,23 @@ import XCTest
     ).firstMatch
   }
   private func shows(_ words: String, _ time: Double = 10) {
-    XCTAssertTrue(any(words).waitForExistence(timeout: time), words)
+    XCTAssertTrue(any(words).comes(within: time), words)
   }
   private func press(_ words: String) {
     let button = app.buttons.matching(
       NSPredicate(format: "label CONTAINS %@ OR value CONTAINS %@", words, words)
     ).firstMatch
-    XCTAssertTrue(button.waitForExistence(timeout: 10), words)
+    XCTAssertTrue(button.comes(within: 10), words)
     // A menu still opening closes when swiped.
-    _ = button.wait(for: \.isHittable, toEqual: true, timeout: 5)
+    _ = button.canBeHit(within: 5)
     for _ in 0..<5 where !button.isHittable { app.swipeUp(velocity: .slow) }
     button.tap()
   }
   /// A row of an open menu. While it opens, its rows are there and yet can't be hit.
   private func choose(_ words: String) {
     let row = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", words)).firstMatch
-    XCTAssertTrue(row.waitForExistence(timeout: 10), words)
-    _ = row.wait(for: \.isHittable, toEqual: true, timeout: 5)
+    XCTAssertTrue(row.comes(within: 10), words)
+    _ = row.canBeHit(within: 5)
     row.coordinate(withNormalizedOffset: .init(dx: 0.5, dy: 0.5)).tap()
   }
   private func say(_ words: String) {
@@ -98,7 +98,7 @@ import XCTest
     shot("ja-pocket-blue")
     app.buttons["name"].firstMatch.tap()
     choose("色とアイコンを変える")
-    XCTAssertTrue(app.buttons["音楽"].firstMatch.waitForExistence(timeout: 10))
+    XCTAssertTrue(app.buttons["音楽"].firstMatch.comes(within: 10))
     XCTAssertTrue(app.buttons["音楽"].firstMatch.isSelected)
     XCTAssertTrue(app.buttons["そら"].firstMatch.isSelected)
   }
@@ -193,7 +193,7 @@ import XCTest
   /// However much waits, the first screen has a face, one line and a field. The rest is told of when it is asked for.
   func testStartsWithAlmostNothing() throws {
     try begin(kept: true)
-    XCTAssertTrue(app.buttons["perulaの名前を変える"].waitForExistence(timeout: 10))
+    XCTAssertTrue(app.buttons["perulaの名前を変える"].comes(within: 10))
     shot("ja-top")
     XCTAssertFalse(app.buttons["わかった"].exists)
     XCTAssertFalse(app.buttons["メニュー"].exists)
@@ -204,7 +204,7 @@ import XCTest
     choose("お知らせ")
     shot("ja-notices")
     press("閉じる")
-    XCTAssertTrue(app.buttons["perulaの名前を変える"].waitForExistence(timeout: 10))
+    XCTAssertTrue(app.buttons["perulaの名前を変える"].comes(within: 10))
   }
 
   /// A page that is there is read without asking for anything.
@@ -233,7 +233,7 @@ import XCTest
     shows("1日の振り返り")
     shot("ja-diary-day")
     press("もどる")
-    XCTAssertTrue(app.buttons["perulaの名前を変える"].waitForExistence(timeout: 10))
+    XCTAssertTrue(app.buttons["perulaの名前を変える"].comes(within: 10))
     XCTAssertFalse(any("昨日の日記を書きました").exists)
     XCTAssertFalse(server.requests.contains { $0.contains("/v1/days") })
   }
@@ -475,7 +475,7 @@ import XCTest
         let open = app.buttons.matching(identifier: "maps").matching(
           NSPredicate(format: "label == %@", button)
         ).firstMatch
-        XCTAssertTrue(open.waitForExistence(timeout: 20), button)
+        XCTAssertTrue(open.comes(within: 20), button)
         // Its tiles and the road come from the network, which a test does not wait on.
         sleep(5)
         shot("\(language)-map-\(said)")
@@ -504,7 +504,7 @@ import XCTest
       try begin(kept: true)
       say("?")
       let field = app.textFields["own"]
-      XCTAssertTrue(field.waitForExistence(timeout: 10))
+      XCTAssertTrue(field.comes(within: 10))
       XCTAssertEqual(field.placeholderValue, own)
       shot("\(language)-own")
       field.tap()
@@ -563,14 +563,14 @@ import XCTest
       say(memory)
       shows(words)
       let kept = app.buttons[forget]
-      XCTAssertTrue(kept.waitForExistence(timeout: 10))
+      XCTAssertTrue(kept.comes(within: 10))
       shot("\(language)-remembered")
       kept.tap()
       shows(gone)
       XCTAssertFalse(kept.exists)
       shot("\(language)-forgotten")
       press(undo)
-      XCTAssertTrue(kept.waitForExistence(timeout: 5))
+      XCTAssertTrue(kept.comes(within: 5))
       say("?!")
       shows("OK")
       let sent = try XCTUnwrap(
@@ -602,12 +602,12 @@ import XCTest
       ])
     try begin(kept: false)
     say("辛いものは苦手")
-    XCTAssertTrue(app.buttons["忘れて"].waitForExistence(timeout: 10))
+    XCTAssertTrue(app.buttons["忘れて"].comes(within: 10))
     say("?!")
     shows("覚えていたことを忘れたよ")
     XCTAssertFalse(app.buttons["忘れて"].exists)
     press("元に戻す")
-    XCTAssertTrue(app.buttons["忘れて"].waitForExistence(timeout: 5))
+    XCTAssertTrue(app.buttons["忘れて"].comes(within: 5))
   }
 
   /// What the person alone sees is changed at once, shown as it was and as it is, and put back with one press.
@@ -682,7 +682,7 @@ import XCTest
     XCTAssertFalse(app.buttons["元に戻す"].exists)
     shot("ja-seen")
     app.buttons["change"].tap()
-    XCTAssertTrue(app.buttons["元に戻す"].waitForExistence(timeout: 5))
+    XCTAssertTrue(app.buttons["元に戻す"].comes(within: 5))
     XCTAssertFalse(app.buttons["change"].exists)
     press("元に戻す")
     shows("元に戻したよ")
@@ -694,13 +694,13 @@ import XCTest
     let calendar = board.buttons["kTCCServiceCalendar-allow-button"].firstMatch
     // A new simulator can take a good ten seconds to ask, and one that was asked goes on at once.
     let end = Date.now.addingTimeInterval(60)
-    while !calendar.waitForExistence(timeout: 1), !any(done).exists, .now < end {}
+    while !calendar.comes(within: 1), !any(done).exists, .now < end {}
     if calendar.exists {
       calendar.tap()
       XCTAssertTrue(calendar.waitForNonExistence(timeout: 5))
     }
     let notices = board.alerts.buttons.element(boundBy: 1)
-    if notices.waitForExistence(timeout: 4) { notices.tap() }
+    if notices.comes(within: 4) { notices.tap() }
   }
 
   /// A plan is changed where it is and taken away, each only once the person says so, and comes back.
@@ -720,13 +720,13 @@ import XCTest
     allowCalendar(until: "変えたよ")
     shows("予定に入れた")
     say("2")
-    XCTAssertTrue(app.buttons["change"].waitForExistence(timeout: 10))
+    XCTAssertTrue(app.buttons["change"].comes(within: 10))
     shows("https://example.com/a")
     shot("ja-plan-asked")
     app.buttons["change"].tap()
     XCTAssertTrue(app.buttons["change"].waitForNonExistence(timeout: 10))
     say("3")
-    XCTAssertTrue(app.buttons["change"].waitForExistence(timeout: 10))
+    XCTAssertTrue(app.buttons["change"].comes(within: 10))
     shows("予定から消す")
     shot("ja-plan-remove-asked")
     app.buttons["change"].tap()
@@ -756,7 +756,7 @@ import XCTest
         "/v1/turns", steps: [plan, { _ in Self.step("OK") }, plan, { _ in Self.step("OK!") }])
       try begin(kept: true)
       say("?")
-      XCTAssertTrue(app.buttons[yes].waitForExistence(timeout: 10))
+      XCTAssertTrue(app.buttons[yes].comes(within: 10))
       shows("ABC")
       shows("2031")
       shot("\(language)-asked")
@@ -764,7 +764,7 @@ import XCTest
       shows(dropped)
       XCTAssertFalse(app.buttons[yes].exists)
       say("?!")
-      XCTAssertTrue(app.buttons[yes].waitForExistence(timeout: 10))
+      XCTAssertTrue(app.buttons[yes].comes(within: 10))
       press(yes)
       allowCalendar(until: done)
       shows(done)
@@ -848,7 +848,7 @@ import XCTest
       to: folder.appending(path: "talks.json"))
     app.launchEnvironment["PERULA_FILES"] = folder.path
     app.launch()
-    XCTAssertTrue(app.wordField.waitForExistence(timeout: 20))
+    XCTAssertTrue(app.wordField.comes(within: 20))
     app.wordField.tap()
     press(app.launchArguments.contains("(ja)") ? "前の続きを話す" : "Go On Talking")
     shows("そうだね。")
@@ -962,7 +962,7 @@ import XCTest
     }
     for (view, asks) in [(card(text), false), (card(text, "tentative"), true), (card(deep), true)] {
       try leave(piece(view))
-      XCTAssertEqual(app.buttons["書く"].waitForExistence(timeout: 2), asks)
+      XCTAssertEqual(app.buttons["書く"].comes(within: 2), asks)
       app.terminate()
     }
   }
@@ -1021,7 +1021,7 @@ import XCTest
       try begin(kept: false)
       say("?!")
       let button = app.buttons[no].firstMatch
-      XCTAssertTrue(button.waitForExistence(timeout: 10) && button.isHittable)
+      XCTAssertTrue(button.comes(within: 10) && button.isHittable)
       shot("\(language)-\(size)-consent-top")
       let end = app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", last))
         .firstMatch

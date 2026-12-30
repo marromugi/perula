@@ -59,13 +59,15 @@ Swift の書式の違反は `xcrun swift-format format --in-place --recursive Ap
 
 サーバーの書式の違反は、`Server/` で `pnpm format` を走らせると、すべて直る。
 
-画面はシミュレータで、代役のサーバーを相手に確かめる(CI では走らない)。最初に、テストが予定を 1 件書けるようにする。
+画面はシミュレータで、代役のサーバーを相手に確かめる(CI では走らない)。アプリを 1 回だけビルドし、自分用のシミュレータを作ってテストを分け、終わったら消す。
 
 ```sh
-xcrun simctl privacy <UDID> grant calendar com.marromugi.perula.uitests.xctrunner
-xcodebuild test -project Perula.xcodeproj -scheme PerulaTestFlight -destination 'id=<UDID>' \
-  -derivedDataPath .build/xcode -collect-test-diagnostics never
+scripts/ui-test HomeTests/testOpensEverySheet  # 基本の 5 件と、名前を書いたテスト(クラスの名前だけでもよい)
+scripts/ui-test --all                          # 全部
+scripts/ui-test --simulators 1                 # 同時に使う台数(書かなければ 2)
 ```
+
+試作を TestFlight に出す前は、基本の 5 件と変えた画面のテストだけでよい。全部は、`main` に出す前にまとめて走らせる。
 
 本番用のビルドに記録のコードが入っていないことは、できたファイルを調べて確かめる。
 
