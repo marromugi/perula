@@ -7,7 +7,7 @@ import SwiftUI
   static let shared = Articles()
   /// Goes up with every change, as the cards tell no one.
   private var turn = 0
-  /// One is being written in right now.
+  /// One is being written in right now, or a value that is laid in a pocket.
   var isWriting = false
   private init() {}
 

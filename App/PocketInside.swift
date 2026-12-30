@@ -310,7 +310,7 @@ private struct ValueTile: View {
         } else {
           Button {
             if let held {
-              (draft, isChanging) = (held.value, true)
+              (draft, isChanging, Articles.shared.isWriting) = (held.value, true, true)
             } else if case .kept(let item)? = behind {
               open(item)
             }
@@ -346,7 +346,7 @@ private struct ValueTile: View {
   }
   private func finish(_ behind: Behind?, _ held: (field: Field, value: Kept.Value?)) {
     guard isChanging else { return }
-    isChanging = false
+    (isChanging, Articles.shared.isWriting) = (false, false)
     guard draft?.text != held.value?.text, let label = part.label else { return }
     switch behind {
     case .kept(let item)?:
