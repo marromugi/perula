@@ -1,0 +1,221 @@
+#!/usr/bin/env python3
+"""Builds the app once and runs its UI tests on several simulators side by side.
+
+usage: scripts/ui-test [--simulators N] [TEST]...    the basics, and the tests named
+       scripts/ui-test [--simulators N] --all        every test
+
+A TEST is a class, or a class and a test: HomeTests or HomeTests/testOpensEverySheet.
+The simulators are its own, and stay for the next run: a new one is slow for its first minutes.
+Runs in different worktrees never use the same one at once. How long each test took is kept
+beside the repository's own files, for every worktree, and shares out the next run.
+"""
+
+import argparse
+import fcntl
+import json
+import re
+import subprocess
+import sys
+import time
+from collections.abc import Iterable
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+from typing import Any, TextIO
+
+ROOT = Path(__file__).resolve().parent.parent
+OUT = ROOT / ".build" / "ui-test"
+RUNNER = "com.marromugi.perula.uitests.xctrunner"
+# What has to work before a build is worth trying by hand.
+BASICS = (
+    "HomeTests/testStartsWithAlmostNothing",
+    "HomeTests/testShowsWhatTheBuildBeforeLeft",
+    "HomeTests/testLooksThingsUpAndShowsThemInJapanese",
+    "HomeTests/testChangesACardAndPutsItBack",
+    "HandedTests/testReadsTheFirstOneOnceItMay",
+)
+
+
+def written(folder: Path) -> list[str]:
+    """Every test in the sources, as Class/test."""
+    found: list[str] = []
+    for path in sorted(folder.glob("*.swift")):
+        owner = ""
+        for line in path.read_text().splitlines():
+            if match := re.search(r"\bclass (\w+): XCTestCase\b", line):
+                owner = match[1]
+            elif match := re.match(r"\s*func (test\w*)\(\)", line):
+                found.append(f"{owner}/{match[1]}")
+    return found
+
+
+def chosen(every: list[str], names: Iterable[str]) -> list[str]:
+    """The tests that are named, each once. A name nothing answers to is an error."""
+    kept: set[str] = set()
+    for name in names:
+        hits = [test for test in every if name in (test, test.split("/")[0])]
+        if not hits:
+            raise ValueError(f"no test is called {name}")
+        kept.update(hits)
+    return [test for test in every if test in kept]
+
+
+def shared(tests: list[str], seconds: dict[str, float], count: int) -> list[list[str]]:
+    """Shares the tests out, the longest first, each to whoever has the least to do."""
+    known = [seconds[test] for test in tests if test in seconds]
+    guess = sum(known) / len(known) if known else 1.0
+    piles: list[list[str]] = [[] for _ in range(min(count, len(tests)))]
+    loads = [0.0] * len(piles)
+    for test in sorted(tests, key=lambda test: -seconds.get(test, guess)):
+        least = loads.index(min(loads))
+        piles[least].append(test)
+        loads[least] += seconds.get(test, guess)
+    return piles
+
+
+def results(node: dict[str, Any]) -> dict[str, tuple[str, float, list[str]]]:
+    """What xcresulttool says of each test: the result, the seconds, and why it failed."""
+    if node.get("nodeType") == "Test Case":
+        said = [
+            child["name"]
+            for child in node.get("children", [])
+            if child.get("nodeType") == "Failure Message"
+        ]
+        name = node["nodeIdentifier"].removesuffix("()")
+        return {name: (node["result"], float(node.get("durationInSeconds", 0)), said)}
+    found: dict[str, tuple[str, float, list[str]]] = {}
+    for child in node.get("testNodes", node.get("children", [])):
+        found |= results(child)
+    return found
+
+
+def run(*command: str | Path) -> str:
+    return subprocess.run(
+        command, cwd=ROOT, check=True, stdout=subprocess.PIPE, text=True
+    ).stdout.strip()
+
+
+def build() -> Path:
+    run("xcodegen", "generate", "--quiet")
+    derived = ROOT / ".build" / "xcode"
+    products = derived / "Build" / "Products"
+    for old in products.glob("*.xctestrun"):
+        old.unlink()
+    settings = ("-project", "Perula.xcodeproj", "-scheme", "PerulaTestFlight")
+    where = ("-destination", "generic/platform=iOS Simulator", "-derivedDataPath", derived)
+    command = ("xcodebuild", "build-for-testing", "-quiet", *settings, *where)
+    if subprocess.run(command, cwd=ROOT, check=False).returncode:
+        sys.exit("the app or its tests do not build")
+    [plan] = products.glob("*.xctestrun")
+    return plan
+
+
+def held(shelf: Path, device: str, count: int) -> list[tuple[str, TextIO]]:
+    """Names of simulators no other run is using. Each is held until its file is closed."""
+    shelf.mkdir(exist_ok=True)
+    taken: list[tuple[str, TextIO]] = []
+    index = 0
+    while len(taken) < count:
+        name = f"perula-ui-{device.replace(' ', '-')}-{index}"
+        index += 1
+        lock = (shelf / name).open("w")
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            lock.close()
+            continue
+        taken.append((name, lock))
+    return taken
+
+
+def simulator(name: str, device: str, app: Path) -> str:
+    listed = json.loads(run("xcrun", "simctl", "list", "--json", "devices", "available"))
+    for one in (one for devices in listed["devices"].values() for one in devices):
+        if one["name"] == name:
+            return one["udid"]
+    made = run("xcrun", "simctl", "create", name, device)
+    # Until it starts again with the app there, iOS drops the app's notifications.
+    run("xcrun", "simctl", "bootstatus", made, "-b")
+    run("xcrun", "simctl", "install", made, app)
+    run("xcrun", "simctl", "shutdown", made)
+    return made
+
+
+def try_out(plan: Path, simulator: str, tests: list[str], bundle: Path) -> None:
+    """Runs one share on a simulator. What failed is read from the bundle, not from here."""
+    run("xcrun", "simctl", "bootstatus", simulator, "-b")
+    run("xcrun", "simctl", "privacy", simulator, "grant", "calendar", RUNNER)
+    with bundle.with_suffix(".log").open("w") as log:
+        subprocess.run(
+            [
+                *("xcodebuild", "test-without-building", "-xctestrun", plan),
+                *("-destination", f"id={simulator}", "-resultBundlePath", bundle),
+                *("-collect-test-diagnostics", "never"),
+                *(f"-only-testing:PerulaUITests/{test}" for test in tests),
+            ],
+            cwd=ROOT,
+            check=False,
+            stdout=log,
+            stderr=subprocess.STDOUT,
+        )
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(usage=(__doc__ or "").split("usage: ")[1])
+    parser.add_argument("--all", action="store_true")
+    parser.add_argument("--simulators", type=int, default=2)
+    parser.add_argument("--device", default="iPhone 17")
+    parser.add_argument("tests", nargs="*")
+    asked = parser.parse_args()
+    if asked.simulators < 1 or (asked.all and asked.tests):
+        parser.error("give --all or names, and at least one simulator")
+    every = written(ROOT / "UITests")
+    try:
+        tests = every if asked.all else chosen(every, [*BASICS, *asked.tests])
+    except ValueError as error:
+        parser.error(str(error))
+
+    began = time.monotonic()
+    plan = build()
+    print(f"built in {time.monotonic() - began:.0f}s", flush=True)
+
+    record = Path(run("git", "rev-parse", "--path-format=absolute", "--git-common-dir"))
+    record /= "perula-ui-test-seconds.json"
+    seconds: dict[str, float] = json.loads(record.read_text()) if record.exists() else {}
+    piles = shared(tests, seconds, asked.simulators)
+    out = OUT / time.strftime("%Y%m%d-%H%M%S")
+    out.mkdir(parents=True)
+    bundles = [out / f"{index}.xcresult" for index in range(len(piles))]
+    locks = held(record.with_name("perula-ui-simulators"), asked.device, len(piles))
+    [app] = plan.parent.glob("*-iphonesimulator/PerulaTestFlight.app")
+    simulators = [simulator(name, asked.device, app) for name, _ in locks]
+    try:
+        with ThreadPoolExecutor(len(piles)) as pool:
+            list(pool.map(try_out, [plan] * len(piles), simulators, piles, bundles))
+    finally:
+        for one in simulators:
+            subprocess.run(["xcrun", "simctl", "shutdown", one], check=False)
+        for _, lock in locks:
+            lock.close()
+
+    found: dict[str, tuple[str, float, list[str]]] = {}
+    for bundle in bundles:
+        if bundle.exists():
+            read = ("xcrun", "xcresulttool", "get", "test-results", "tests", "--path", bundle)
+            found |= results(json.loads(run(*read)))
+    took = {name: length for name, (result, length, _) in found.items() if result == "Passed"}
+    record.write_text(json.dumps(seconds | took, indent=1, sort_keys=True))
+
+    bad = 0
+    for test in tests:
+        result, time_taken, said = found.get(test, ("Never ran", 0.0, []))
+        bad += result != "Passed"
+        print(f"{result:9} {time_taken:5.0f}s  {test}")
+        for words in said:
+            print(f"                  {words}")
+    print(f"{len(tests) - bad} of {len(tests)} passed in {time.monotonic() - began:.0f}s: {out}")
+    if bad:
+        sys.exit(1)
+
+
+if __name__ == "__main__":
+    main()

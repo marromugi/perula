@@ -28,7 +28,7 @@ import XCTest
       "-maySend-words", "<true/>",
     ]
     app.launch()
-    XCTAssertTrue(app.wordField.waitForExistence(timeout: 20))
+    XCTAssertTrue(app.wordField.comes(within: 20))
   }
   /// Opens where the person has been again, with what the app kept.
   private func reopen() {
@@ -37,16 +37,16 @@ import XCTest
     begin()
     press("メニュー")
     press("行った所")
-    XCTAssertTrue(app.buttons["前の日"].waitForExistence(timeout: 10))
+    XCTAssertTrue(app.buttons["前の日"].comes(within: 10))
   }
   /// The setting outlives a test, and one that was stopped may have left it either way.
   private func keepStays(_ isOn: Bool) {
     let off = any("いまは残していません")
-    guard off.waitForExistence(timeout: 2) == isOn else { return }
+    guard off.comes(within: 2) == isOn else { return }
     press("行った所の設定")
     press("行った所を残す")
     XCTAssertTrue(
-      isOn ? off.waitForNonExistence(timeout: 5) : off.waitForExistence(timeout: 5))
+      isOn ? off.waitForNonExistence(timeout: 5) : off.comes(within: 5))
   }
   private func any(_ words: String) -> XCUIElement {
     app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", words))
@@ -57,15 +57,15 @@ import XCTest
     let line = app.descendants(matching: .any).matching(
       NSPredicate(format: "label BEGINSWITH '最後に届いた知らせ' AND label CONTAINS %@", words)
     ).firstMatch
-    XCTAssertTrue(line.waitForExistence(timeout: 10), words)
+    XCTAssertTrue(line.comes(within: 10), words)
   }
   private func shows(_ words: String) {
-    XCTAssertTrue(any(words).waitForExistence(timeout: 10), words)
+    XCTAssertTrue(any(words).comes(within: 10), words)
   }
   private func press(_ words: String) {
     let button = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", words)).firstMatch
-    XCTAssertTrue(button.waitForExistence(timeout: 10), words)
-    _ = button.wait(for: \.isHittable, toEqual: true, timeout: 2)
+    XCTAssertTrue(button.comes(within: 10), words)
+    _ = button.canBeHit(within: 2)
     button.tap()
   }
   private func notice(_ words: String) -> XCUIElement {
@@ -75,7 +75,7 @@ import XCTest
   }
   /// On a busy Mac the banner may be gone before the tap that led to it returns, but Notification Center has it.
   private func hasCome(_ words: String) -> Bool {
-    if notice(words).waitForExistence(timeout: 45) { return true }
+    if notice(words).comes(within: 45) { return true }
     let top = springboard.coordinate(withNormalizedOffset: .init(dx: 0.3, dy: 0))
     top.press(
       forDuration: 0.1,
@@ -83,7 +83,7 @@ import XCTest
     defer { XCUIDevice.shared.press(.home) }
     return springboard.descendants(matching: .any).matching(
       NSPredicate(format: "label CONTAINS %@", words)
-    ).firstMatch.waitForExistence(timeout: 10)
+    ).firstMatch.comes(within: 10)
   }
   /// Asks for it as it is understood, and allows notifications.
   private func ask(_ words: String) {
@@ -91,7 +91,7 @@ import XCTest
     app.wordField.typeText(words + "\n")
     press("頼む")
     let allow = springboard.buttons["許可"].firstMatch
-    if allow.waitForExistence(timeout: 5) { allow.tap() }
+    if allow.comes(within: 5), allow.canBeHit(within: 5) { allow.tap() }
     XCTAssertTrue(app.buttons["頼む"].waitForNonExistence(timeout: 10))
   }
   private func shot(_ name: String) {
@@ -242,7 +242,7 @@ import XCTest
   /// The whole note is compared, so that nothing else is said with it.
   private func confirms(_ note: String, _ name: String, with delete: String) {
     let line = app.staticTexts.matching(NSPredicate(format: "label == %@", note)).firstMatch
-    XCTAssertTrue(line.waitForExistence(timeout: 10), note)
+    XCTAssertTrue(line.comes(within: 10), note)
     shot(name)
     app.buttons[delete].firstMatch.tap()
     XCTAssertTrue(line.waitForNonExistence(timeout: 10))
@@ -316,7 +316,7 @@ import XCTest
     XCTAssertTrue(notice.waitForNonExistence(timeout: 15))
     XCTAssertNotEqual(app.state, .runningForeground)
     run("運転を始めた")
-    XCTAssertFalse(notice.waitForExistence(timeout: 20))
+    XCTAssertFalse(notice.comes(within: 20))
     run("運転を終えた")
     XCTAssertTrue(hasCome(ticket))
 
@@ -362,18 +362,23 @@ import XCTest
     shortcuts.launchArguments = ["-AppleLanguages", "(ja)", "-AppleLocale", "ja_JP"]
     shortcuts.launch()
     let welcome = shortcuts.buttons["続ける"].firstMatch
-    if welcome.waitForExistence(timeout: 3) { welcome.tap() }
+    if welcome.comes(within: 3) { welcome.tap() }
     let new = shortcuts.buttons["main.button.newshortcut"].firstMatch
-    XCTAssertTrue(new.waitForExistence(timeout: 10))
+    XCTAssertTrue(new.comes(within: 10))
     new.tap()
     let editor = shortcuts.buttons["エディタ"].firstMatch
-    if editor.waitForExistence(timeout: 5) { editor.tap() }
+    if editor.comes(within: 5) { editor.tap() }
     let search = shortcuts.searchFields.firstMatch
-    XCTAssertTrue(search.waitForExistence(timeout: 10))
+    XCTAssertTrue(search.comes(within: 10))
     search.tap()
     search.typeText(action)
     let cell = shortcuts.cells[action].firstMatch
-    XCTAssertTrue(cell.waitForExistence(timeout: 10), action)
+    // On its first use Shortcuts is still gathering the actions, and a search made meanwhile stays empty.
+    for _ in 0..<5 where !cell.comes(within: 5) {
+      search.typeText(
+        String(repeating: XCUIKeyboardKey.delete.rawValue, count: action.count) + action)
+    }
+    XCTAssertTrue(cell.comes(within: 5), action)
     cell.tap()
     let play = shortcuts.buttons["再生"].firstMatch
     XCTAssertTrue(play.wait(for: \.isEnabled, toEqual: true, timeout: 10))
@@ -393,9 +398,9 @@ import XCTest
     app.launchArguments += ["-pretend", "家"]
     app.launch()
     XCUIDevice.shared.press(.home)
-    XCTAssertTrue(notice("傘").waitForExistence(timeout: 20))
+    XCTAssertTrue(notice("傘").comes(within: 20))
     XCTAssertTrue(notice("傘").waitForNonExistence(timeout: 15))
-    XCTAssertFalse(notice("家").waitForExistence(timeout: 5))
+    XCTAssertFalse(notice("家").comes(within: 5))
   }
 
   func testComingHomeBringsWhatWaited() throws {
@@ -410,8 +415,8 @@ import XCTest
     app.launchArguments += ["-pretend", "家"]
     app.launch()
     XCUIDevice.shared.press(.home)
-    XCTAssertTrue(notice("洗濯").waitForExistence(timeout: 20))
-    XCTAssertFalse(notice("傘").waitForExistence(timeout: 5))
+    XCTAssertTrue(notice("洗濯").comes(within: 20))
+    XCTAssertFalse(notice("傘").comes(within: 5))
   }
 
   func testChoosesTheCarAsThePlace() throws {
@@ -434,7 +439,7 @@ import XCTest
     let name = app.textFields.matching(
       NSPredicate(format: "placeholderValue CONTAINS '呼び名'")
     ).firstMatch
-    XCTAssertTrue(name.waitForExistence(timeout: 10))
+    XCTAssertTrue(name.comes(within: 10))
     name.tap()
     name.typeText("車")
     shows("同じ名前の場所があります")
