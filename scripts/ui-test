@@ -5,21 +5,22 @@ usage: scripts/ui-test [--simulators N] [TEST]...    the basics, and the tests n
        scripts/ui-test [--simulators N] --all        every test
 
 A TEST is a class, or a class and a test: HomeTests or HomeTests/testOpensEverySheet.
-The simulators are made for the run and deleted after it. How long each test took is kept
+The simulators are its own, and stay for the next run: a new one is slow for its first minutes.
+Runs in different worktrees never use the same one at once. How long each test took is kept
 beside the repository's own files, for every worktree, and shares out the next run.
 """
 
 import argparse
+import fcntl
 import json
 import re
 import subprocess
 import sys
 import time
-import uuid
 from collections.abc import Iterable
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
-from typing import Any
+from typing import Any, TextIO
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / ".build" / "ui-test"
@@ -108,6 +109,32 @@ def build() -> Path:
     return plan
 
 
+def held(shelf: Path, device: str, count: int) -> list[tuple[str, TextIO]]:
+    """Names of simulators no other run is using. Each is held until its file is closed."""
+    shelf.mkdir(exist_ok=True)
+    taken: list[tuple[str, TextIO]] = []
+    index = 0
+    while len(taken) < count:
+        name = f"perula-ui-{device.replace(' ', '-')}-{index}"
+        index += 1
+        lock = (shelf / name).open("w")
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            lock.close()
+            continue
+        taken.append((name, lock))
+    return taken
+
+
+def simulator(name: str, device: str) -> str:
+    listed = json.loads(run("xcrun", "simctl", "list", "--json", "devices", "available"))
+    for one in (one for devices in listed["devices"].values() for one in devices):
+        if one["name"] == name:
+            return one["udid"]
+    return run("xcrun", "simctl", "create", name, device)
+
+
 def try_out(plan: Path, simulator: str, tests: list[str], bundle: Path) -> None:
     """Runs one share on a simulator. What failed is read from the bundle, not from here."""
     run("xcrun", "simctl", "bootstatus", simulator, "-b")
@@ -153,18 +180,16 @@ def main() -> None:
     out = OUT / time.strftime("%Y%m%d-%H%M%S")
     out.mkdir(parents=True)
     bundles = [out / f"{index}.xcresult" for index in range(len(piles))]
-    label = uuid.uuid4().hex[:6]
-    simulators: list[str] = []
+    locks = held(record.with_name("perula-ui-simulators"), asked.device, len(piles))
+    simulators = [simulator(name, asked.device) for name, _ in locks]
     try:
-        for index in range(len(piles)):
-            name = f"perula-ui-{label}-{index}"
-            simulators.append(run("xcrun", "simctl", "create", name, asked.device))
         with ThreadPoolExecutor(len(piles)) as pool:
             list(pool.map(try_out, [plan] * len(piles), simulators, piles, bundles))
     finally:
-        for simulator in simulators:
-            subprocess.run(["xcrun", "simctl", "shutdown", simulator], check=False)
-            subprocess.run(["xcrun", "simctl", "delete", simulator], check=False)
+        for one in simulators:
+            subprocess.run(["xcrun", "simctl", "shutdown", one], check=False)
+        for _, lock in locks:
+            lock.close()
 
     found: dict[str, tuple[str, float, list[str]]] = {}
     for bundle in bundles:
