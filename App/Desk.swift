@@ -37,14 +37,14 @@ import Kept
 final class Desk: CardWork {
   let telling: Telling
   private let cards: CardDesk
-  private let does: (Chat.Doing) -> Void
+  private let does: (Doing) -> Void
   private let show: ([Block]) -> Void
   private var doings: Doings
   /// What is to become of the cards, which is done only once the answer is whole.
   private(set) var edits = CardEdits()
 
   init(
-    _ permits: Permits, does: @escaping (Chat.Doing) -> Void, show: @escaping ([Block]) -> Void
+    _ permits: Permits, does: @escaping (Doing) -> Void, show: @escaping ([Block]) -> Void
   ) {
     let telling = Self.telling(permits)
     doings = Doings(Memories.shared.kept)
@@ -79,14 +79,17 @@ final class Desk: CardWork {
   func overview() async -> String? { await cards.overview() }
 
   func run(_ code: String) async -> (output: String, isFailed: Bool) {
-    if !Task.isCancelled { does(.looking) }
     let ran = await cards.run(code)
     // What was asked is no longer wanted once the person left.
     if !Task.isCancelled {
       doings.take(ran.changes)
       edits.take(ran.edits)
       // Until Claude goes on, the person sees what the script turned out to do.
-      if !ran.edits.isEmpty { does(.changing) } else if !ran.changes.isEmpty { does(.remembering) }
+      if !ran.edits.isEmpty {
+        does(Doing(.write))
+      } else if !ran.changes.isEmpty {
+        does(Doing(.remember))
+      }
     }
     return (ran.output, ran.isFailed)
   }

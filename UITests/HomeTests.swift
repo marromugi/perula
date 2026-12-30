@@ -279,9 +279,11 @@ import XCTest
 
   /// One step of an answer, as the server tells it.
   private nonisolated static func step(
-    _ words: String? = nil, calls: [(name: String, input: [String: Any])] = []
+    _ words: String? = nil, doing: (kind: String, words: String)? = nil,
+    calls: [(name: String, input: [String: Any])] = []
   ) -> [String] {
     var events: [[String: Any]] = words.map { [["type": "words", "words": $0]] } ?? []
+    if let doing { events.append(["type": "doing", "kind": doing.kind, "words": doing.words]) }
     for (index, call) in calls.enumerated() {
       events.append([
         "type": "call", "id": "call\(index)", "name": call.name, "input": json(call.input),
@@ -569,6 +571,28 @@ import XCTest
       server.delay = 0
       app.terminate()
     }
+  }
+
+  /// The agent's own words for what it does stand beside the shape of it, until the next.
+  func testTellsWhatIsDoneInTheAgentsWords() throws {
+    let looking = "先週のレシートを探しているよ", summing = "3人で割っているよ"
+    server.give(
+      "/v1/turns",
+      steps: [
+        { _ in Self.step(doing: ("look", looking), calls: [("run", ["code": "return 1"])]) },
+        { _ in Self.step(doing: ("sum", summing), calls: [("run", ["code": "return 2"])]) },
+        { _ in Self.step("OK") },
+      ])
+    try begin(kept: true)
+    server.delay = 3
+    say("?")
+    shows("考えているよ")
+    shows(looking)
+    shot("ja-doing-look")
+    shows(summing)
+    shot("ja-doing-sum")
+    shows("OK")
+    XCTAssertFalse(any(summing).exists)
   }
 
   /// What the agent wrote down or over is shown even where it says nothing of it, and the person can take it back.

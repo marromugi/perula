@@ -2964,6 +2964,8 @@ extension Components {
         @frozen package enum Turned: Codable, Hashable, Sendable {
             /// - Remark: Generated from `#/components/schemas/Turned/TurnedCall`.
             case call(Components.Schemas.TurnedCall)
+            /// - Remark: Generated from `#/components/schemas/Turned/TurnedDoing`.
+            case doing(Components.Schemas.TurnedDoing)
             /// - Remark: Generated from `#/components/schemas/Turned/TurnedEnd`.
             case end(Components.Schemas.TurnedEnd)
             /// - Remark: Generated from `#/components/schemas/Turned/TurnedWords`.
@@ -2980,6 +2982,8 @@ extension Components {
                 switch discriminator {
                 case "call":
                     self = .call(try .init(from: decoder))
+                case "doing":
+                    self = .doing(try .init(from: decoder))
                 case "end":
                     self = .end(try .init(from: decoder))
                 case "words":
@@ -2995,6 +2999,8 @@ extension Components {
             package func encode(to encoder: any Swift.Encoder) throws {
                 switch self {
                 case let .call(value):
+                    try value.encode(to: encoder)
+                case let .doing(value):
                     try value.encode(to: encoder)
                 case let .end(value):
                     try value.encode(to: encoder)
@@ -3029,6 +3035,54 @@ extension Components {
             }
             package enum CodingKeys: String, CodingKey {
                 case _type = "type"
+                case words
+            }
+        }
+        /// What a call is about to do, told while Claude still writes it
+        ///
+        /// - Remark: Generated from `#/components/schemas/TurnedDoing`.
+        package struct TurnedDoing: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/TurnedDoing/type`.
+            @frozen package enum _TypePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case doing = "doing"
+            }
+            /// - Remark: Generated from `#/components/schemas/TurnedDoing/type`.
+            package var _type: Components.Schemas.TurnedDoing._TypePayload
+            /// - Remark: Generated from `#/components/schemas/TurnedDoing/kind`.
+            @frozen package enum KindPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case look = "look"
+                case read = "read"
+                case plan = "plan"
+                case place = "place"
+                case sum = "sum"
+                case write = "write"
+                case remember = "remember"
+                case lay = "lay"
+            }
+            /// - Remark: Generated from `#/components/schemas/TurnedDoing/kind`.
+            package var kind: Components.Schemas.TurnedDoing.KindPayload
+            /// What is being done, for the person to read. Left out where Claude gave none
+            ///
+            /// - Remark: Generated from `#/components/schemas/TurnedDoing/words`.
+            package var words: Swift.String?
+            /// Creates a new `TurnedDoing`.
+            ///
+            /// - Parameters:
+            ///   - _type:
+            ///   - kind:
+            ///   - words: What is being done, for the person to read. Left out where Claude gave none
+            package init(
+                _type: Components.Schemas.TurnedDoing._TypePayload,
+                kind: Components.Schemas.TurnedDoing.KindPayload,
+                words: Swift.String? = nil
+            ) {
+                self._type = _type
+                self.kind = kind
+                self.words = words
+            }
+            package enum CodingKeys: String, CodingKey {
+                case _type = "type"
+                case kind
                 case words
             }
         }
@@ -3207,6 +3261,10 @@ extension Components {
             package var name: Swift.String?
             /// - Remark: Generated from `#/components/schemas/TurnInput/company`.
             package var company: Components.Schemas.Company?
+            /// Whether TurnedDoing is understood. An iPhone that leaves it out is sent none
+            ///
+            /// - Remark: Generated from `#/components/schemas/TurnInput/hearsDoing`.
+            package var hearsDoing: Swift.Bool?
             /// - Remark: Generated from `#/components/schemas/TurnInput/StepsPayload`.
             package struct StepsPayloadPayload: Codable, Hashable, Sendable {
                 /// What the step before ended with, as it came
@@ -3285,6 +3343,7 @@ extension Components {
             ///   - voice:
             ///   - name: What the person calls the agent. perula when left out
             ///   - company:
+            ///   - hearsDoing: Whether TurnedDoing is understood. An iPhone that leaves it out is sent none
             ///   - steps: What was made and done for this question so far, oldest first
             package init(
                 id: Components.Schemas.TurnInput.IdPayload,
@@ -3298,6 +3357,7 @@ extension Components {
                 voice: Components.Schemas.Voice? = nil,
                 name: Swift.String? = nil,
                 company: Components.Schemas.Company? = nil,
+                hearsDoing: Swift.Bool? = nil,
                 steps: Components.Schemas.TurnInput.StepsPayload
             ) {
                 self.id = id
@@ -3311,6 +3371,7 @@ extension Components {
                 self.voice = voice
                 self.name = name
                 self.company = company
+                self.hearsDoing = hearsDoing
                 self.steps = steps
             }
             package enum CodingKeys: String, CodingKey {
@@ -3325,6 +3386,7 @@ extension Components {
                 case voice
                 case name
                 case company
+                case hearsDoing
                 case steps
             }
         }

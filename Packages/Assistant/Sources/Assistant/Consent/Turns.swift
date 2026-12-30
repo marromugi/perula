@@ -52,8 +52,11 @@ public struct Question: Sendable {
 extension SharedReader {
   /// Answers step by step: Claude writes scripts, `work` carries them out here, and what came of it goes back. The
   /// server keeps none of it, so all the steps so far go along each time, just as they were.
+  ///
+  /// `doing` hears what goes on until there are words. Without it, the server is not asked to tell.
   public func answer(
-    _ question: Question, with work: some CardWork, words: (String) -> Void
+    _ question: Question, with work: some CardWork, doing: ((Doing) -> Void)? = nil,
+    words: (String) -> Void
   ) async throws(SharedRefusal) {
     var input = Components.Schemas.TurnInput(
       id: .init(value1: question.id.uuidString.lowercased(), value2: nil),
@@ -65,14 +68,19 @@ extension SharedReader {
         .init(said: $0.said.cut(toUTF16: 2000), answer: $0.answer.cut(toUTF16: 20_000))
       },
       said: question.said.cut(toUTF16: 2000), voice: question.voice.sent,
-      name: question.name?.sent(toUTF16: 60), company: question.company?.sent, steps: [])
+      name: question.name?.sent(toUTF16: 60), company: question.company?.sent,
+      hearsDoing: doing == nil ? nil : true, steps: [])
     var hasBrokenOff = false, hasSpoken = false
     while true {
       // What is said after a look is a paragraph of its own.
       var isFirst = true
+      var hasTold = false
       let step = try await turn(input) { more in
         words(isFirst && hasSpoken ? "\n\(more)" : more)
         isFirst = false
+      } doing: {
+        hasTold = true
+        doing?($0)
       }
       if step.hasWords { hasSpoken = true }
       guard !Task.isCancelled else { throw .failed }
@@ -87,6 +95,7 @@ extension SharedReader {
       for call in step.calls {
         switch call.name {
         case .run:
+          if !hasTold { doing?(Doing(.look)) }
           let ran = await work.run(call.code)
           results.append((call.id, ran.output, ran.isFailed))
         case .show:
@@ -111,7 +120,7 @@ extension SharedReader {
     var hasWords = false
   }
   private func turn(
-    _ input: Components.Schemas.TurnInput, _ words: (String) -> Void
+    _ input: Components.Schemas.TurnInput, _ words: (String) -> Void, doing: (Doing) -> Void
   ) async throws(SharedRefusal) -> Step {
     var step = Step()
     do {
@@ -121,6 +130,7 @@ extension SharedReader {
         case .words(let it):
           step.hasWords = true
           words(it.words)
+        case .doing(let it): doing(Doing(it))
         case .call(let it): step.calls.append(it)
         case .end(let it): step.made = it.made
         }

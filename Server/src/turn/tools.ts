@@ -1,4 +1,5 @@
 import type Anthropic from "@anthropic-ai/sdk";
+import { DOINGS } from "../contract";
 import { ICONS } from "./screens.mjs";
 
 const block = (type: string, properties: Record<string, unknown>, ...required: string[]) => ({
@@ -38,13 +39,25 @@ export const TOOLS: Anthropic.Tool[] = [
       "JavaScript を動かして、調べる、比べる、計算する、変えるをまとめて行う。return した値と console.log が返る。途中で誤りが出たら、その回に変えたことは 1 つも残らない。",
     input_schema: {
       type: "object",
+      // Written in this order, so that the person reads what goes on before the script is done.
       properties: {
+        kind: {
+          type: "string",
+          enum: DOINGS.filter((kind) => kind !== "lay"),
+          description:
+            "この run ですること。look: 探す、read: 中身を読む、plan: 予定を見る、place: 場所や行った所を見る、sum: 計算する、write: 足す・直す・消す、remember: 覚える・忘れる。いくつもあれば、いちばん大事なもの 1 つ",
+        },
+        doing: {
+          type: "string",
+          description:
+            "いま何をしているかを、code を書く間に本人へ見せる短い文。本人の言葉で、何についてかが分かるように 20 文字くらいで書く。「先週のレシートを探しているよ」「土曜の予定を見ているよ」「3人で割っているよ」。英語なら Looking for last week's receipts のように書く。まだ分からない結果や、道具、カード、id のことは書かない",
+        },
         code: {
           type: "string",
           description: "async 関数の中身。使えるのは perula と標準の JavaScript だけ",
         },
       },
-      required: ["code"],
+      required: ["kind", "doing", "code"],
     },
   },
   {
