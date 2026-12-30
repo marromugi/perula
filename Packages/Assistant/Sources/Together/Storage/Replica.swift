@@ -26,6 +26,9 @@ public struct Replica: Codable, Equatable, Sendable {
     public var text: String?
     public var stamp: Stamp
     public var at: Date
+    public init(text: String?, stamp: Stamp, at: Date) {
+      (self.text, self.stamp, self.at) = (text, stamp, at)
+    }
   }
   public static let gone = "gone"
   /// What `gone` says when the thing is still there and only kept from the other.
@@ -39,6 +42,13 @@ public struct Replica: Codable, Equatable, Sendable {
   /// Words the other may have and this iPhone took back unsent, to be told again, empty or not.
   private var unsaid: [String: Set<String>]?
   public init(me: String = freshID()) { self.me = me }
+  /// As it was written down in another form.
+  public init(me: String, items: [String: [String: Word]], unsaid: [String: Set<String>]) {
+    (self.me, self.items) = (me, items)
+    self.unsaid = unsaid.isEmpty ? nil : unsaid
+    // No word has a stamp above the clock, and the last one of all is never written over by an earlier.
+    clock = items.values.lazy.flatMap(\.values).map(\.stamp.count).max() ?? 0
+  }
 
   public func unsaid(_ item: String) -> Set<String> { unsaid?[item] ?? [] }
 
