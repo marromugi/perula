@@ -623,7 +623,7 @@ import XCTest
     if !app.buttons["写真を選ぶ"].firstMatch.waitForNonExistence(timeout: 2) { press("写真を選ぶ") }
     let allow = XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.buttons.element(
       boundBy: 1)
-    if allow.comes(within: 3) { allow.tap() }
+    if allow.comes(within: 3), allow.canBeHit(within: 5) { allow.tap() }
   }
   private func read(_ shop: String, _ amount: String) {
     server.give(

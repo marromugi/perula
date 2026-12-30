@@ -81,10 +81,19 @@ import XCTest
     _ = button.canBeHit(within: 3)
     button.tap()
   }
+  private func write(_ text: String, in place: String) {
+    let field = app.textFields.matching(NSPredicate(format: "placeholderValue == %@", place))
+      .firstMatch
+    XCTAssertTrue(field.comes(within: 5), place)
+    XCTAssertTrue(field.canBeHit(within: 5), place)
+    field.tap()
+    XCTAssertTrue(field.hasKeyboard(within: 5), place)
+    field.typeText(text)
+  }
   /// What was handed over is told of in one line, which opens.
   private func openLine() {
     let line = app.buttons["handed line"].firstMatch
-    if line.exists { line.tap() }
+    if line.exists, line.canBeHit(within: 5) { line.tap() }
   }
   private func shot(_ name: String) {
     let shot = XCTAttachment(screenshot: app.screenshot())
@@ -102,7 +111,7 @@ import XCTest
   private func letNotify(within time: Double = 3) {
     let allow = XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.buttons.element(
       boundBy: 1)
-    if allow.comes(within: time) { allow.tap() }
+    if allow.comes(within: time), allow.canBeHit(within: 5) { allow.tap() }
   }
   private func reads(
     _ does: String, _ amount: String? = "2480 JPY", _ day: String = "2026-12-21T12:31",
@@ -152,11 +161,7 @@ import XCTest
     shows(say("合計は、いくらだった？", "How much was the total?"))
     shot("\(language)-amount")
     press(say("金額を打つ", "Enter it"))
-    // The first screen's own field is still there beneath.
-    XCTAssertTrue(app.textFields.firstMatch.comes(within: 5))
-    let field = try XCTUnwrap(app.textFields.allElementsBoundByIndex.last { $0.isHittable })
-    field.tap()
-    field.typeText("900")
+    write("900", in: say("金額", "Amount"))
     shot("\(language)-enter")
     press(say("これで残す", "Keep This"))
     shows("¥900")
@@ -379,9 +384,7 @@ import XCTest
     XCTAssertEqual(readings, 0)
     press("手で書く")
     XCTAssertTrue(app.staticTexts["店"].comes(within: 5))
-    let amount = try XCTUnwrap(app.textFields.allElementsBoundByIndex.last { $0.isHittable })
-    amount.tap()
-    amount.typeText("1200")
+    write("1200", in: "金額")
     shot("ja-by-hand")
     press("これで残す")
     shows("会計ノートに残したよ")

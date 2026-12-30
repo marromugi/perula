@@ -440,6 +440,8 @@ import XCTest
       let before = (next["earlier"] as? [[String: Any]])?.last?["answer"] as? String ?? ""
       XCTAssertTrue(before.contains("川辺のホール") && before.contains("\(bring)(済み)"), before)
       let card = app.buttons.matching(identifier: "card").firstMatch
+      // The answer scrolls the talk as it comes.
+      _ = card.rests(within: 5)
       for _ in 0..<5 where !card.isHittable { app.swipeDown(velocity: .slow) }
       card.tap()
       shows("庭がある")

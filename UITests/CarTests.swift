@@ -92,7 +92,7 @@ import XCTest
     app.wordField.typeText(words + "\n")
     press("頼む")
     let allow = springboard.buttons["許可"].firstMatch
-    if allow.comes(within: 5) { allow.tap() }
+    if allow.comes(within: 5), allow.canBeHit(within: 5) { allow.tap() }
     XCTAssertTrue(app.buttons["頼む"].waitForNonExistence(timeout: 10))
   }
   private func shot(_ name: String) {
@@ -381,7 +381,12 @@ import XCTest
     search.tap()
     search.typeText(action)
     let cell = shortcuts.cells[action].firstMatch
-    XCTAssertTrue(cell.comes(within: 10), action)
+    // On its first use Shortcuts is still gathering the actions, and a search made meanwhile stays empty.
+    for _ in 0..<5 where !cell.comes(within: 5) {
+      search.typeText(
+        String(repeating: XCUIKeyboardKey.delete.rawValue, count: action.count) + action)
+    }
+    XCTAssertTrue(cell.comes(within: 5), action)
     cell.tap()
     let play = shortcuts.buttons["再生"].firstMatch
     XCTAssertTrue(play.wait(for: \.isEnabled, toEqual: true, timeout: 10))
