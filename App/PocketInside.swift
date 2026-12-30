@@ -14,6 +14,8 @@ struct PocketInside: View {
   let say: (String) -> Void
   /// Takes back the last change of how it is laid.
   @State private var before: (() -> Bool)?
+  /// The words that a notebook is searched for are being written.
+  @FocusState private var isSeeking: Bool
   private var pockets: Pockets { .shared }
 
   var body: some View {
@@ -185,7 +187,9 @@ struct PocketInside: View {
     HStack(spacing: 8) {
       Image(systemName: "magnifyingglass").foregroundStyle(.secondary).accessibilityHidden(true)
       TextField(.actionSearch, text: $still.sought).submitLabel(.search).autocorrectionDisabled()
-        .frame(minHeight: 44)
+        .focused($isSeeking).frame(minHeight: 44)
+        .onChange(of: isSeeking) { Articles.shared.isWriting = isSeeking }
+        .onDisappear { if isSeeking { Articles.shared.isWriting = false } }
       Button(.actionWrite, systemImage: "plus") {
         act(.open(.entry(Entry(notebook: book.id))))
       }.labelStyle(.iconOnly).font(.body.weight(.semibold)).frame(width: 44, height: 44)
