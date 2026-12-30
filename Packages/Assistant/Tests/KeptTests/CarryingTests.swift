@@ -144,12 +144,13 @@ private struct Back {
         place: call.place.map(place), at: call.at, event: call.event, starts: date(card["始まる時"]),
         answer: words(card["答え"]).flatMap(Arrival.Answer.init), answered: date(card["答えた時"]),
         kept: id(card["について"]), wish: call.wish, wishAt: call.wishAt,
-        project: id(card[.home]))
+        project: id(card[.home]),
+        link: { if case .link(let link) = $0 { link } else { nil } }(card["リンク"]))
     }
   }
 }
 
-private struct Everything {
+struct Everything {
   var items: [KeptItem] = []
   var projects = ProjectsFile()
   var notebooks = NotebooksFile()
@@ -322,13 +323,13 @@ struct CarryingTests {
     "", " ", "あ", "a|b", "#", "%23", "text|x", "2480 JPY", "007 JPY", "2.50 USD", "2026-12-24",
     "2026-12-24T18:00", "2026-1", "T", "card|", "\n", "60 名で 380 万円から", "🍜", "null",
   ]
-  private static func maybe<T>(_ dice: inout Seeded, _ make: (inout Seeded) -> T) -> T? {
+  static func maybe<T>(_ dice: inout Seeded, _ make: (inout Seeded) -> T) -> T? {
     Bool.random(using: &dice) ? make(&dice) : nil
   }
-  private static func words(_ dice: inout Seeded) -> String {
+  static func words(_ dice: inout Seeded) -> String {
     odd.randomElement(using: &dice) ?? ""
   }
-  private static func date(_ dice: inout Seeded) -> Date {
+  static func date(_ dice: inout Seeded) -> Date {
     Date(timeIntervalSinceReferenceDate: Double.random(in: -1e9...1e9, using: &dice))
   }
   private static func id(_ dice: inout Seeded) -> UUID {
@@ -338,13 +339,13 @@ struct CarryingTests {
   private static func decimal(_ dice: inout Seeded) -> Decimal {
     Decimal(Int.random(in: -99999...99999, using: &dice)) / 100
   }
-  private static func some<T>(_ dice: inout Seeded, _ make: (inout Seeded) -> T) -> [T] {
+  static func some<T>(_ dice: inout Seeded, _ make: (inout Seeded) -> T) -> [T] {
     (0..<Int.random(in: 0..<4, using: &dice)).map { _ in make(&dice) }
   }
   private static func one<T: CaseIterable>(_ dice: inout Seeded, _ type: T.Type) -> T
   where T.AllCases.Index == Int { T.allCases[Int.random(in: 0..<T.allCases.count, using: &dice)] }
 
-  private static func anything(_ dice: inout Seeded) -> Everything {
+  static func anything(_ dice: inout Seeded) -> Everything {
     var all = Everything()
     let projects = some(&dice) { dice in
       Project(
@@ -379,7 +380,8 @@ struct CarryingTests {
         starts: maybe(&dice, date), answer: maybe(&dice) { Bool.random(using: &$0) ? .yes : .no },
         answered: maybe(&dice, date),
         kept: maybe(&dice) { kept.randomElement(using: &$0) ?? kept[0] },
-        wish: maybe(&dice, words), wishAt: maybe(&dice, date), project: maybe(&dice, home))
+        wish: maybe(&dice, words), wishAt: maybe(&dice, date), project: maybe(&dice, home),
+        link: maybe(&dice) { _ in URL(string: "https://example.com/b") } ?? nil)
     }
     all.places = some(&dice) { dice in
       Place(

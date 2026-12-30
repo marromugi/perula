@@ -17,6 +17,8 @@ public enum Value: Equatable, Hashable, Sendable {
   /// From one day or moment to another, both known in the same detail and both in it.
   case span(from: String, to: String, zone: String?)
   case place(latitude: Double, longitude: Double)
+  /// One known only by what it is called.
+  case spot(String)
   case link(URL)
   /// The name of a picture's file.
   case picture(String)
@@ -40,6 +42,7 @@ public enum Value: Equatable, Hashable, Sendable {
     case .clock(let time): "clock|\(time)"
     case .span(let from, let to, let zone): "span|\(from)|\(to)|\(zone ?? "")"
     case .place(let latitude, let longitude): "place|\(latitude)|\(longitude)"
+    case .spot(let name): "spot|\(name)"
     case .link(let link): "link|\(link.absoluteString)"
     case .picture(let file): "picture|\(file)"
     case .flag(let isOn): "flag|\(isOn ? 1 : 0)"
@@ -84,6 +87,7 @@ public enum Value: Equatable, Hashable, Sendable {
         latitude.isFinite, longitude.isFinite
       else { return nil }
       return .place(latitude: latitude, longitude: longitude)
+    case "spot": return text.isEmpty ? nil : .spot(text)
     case "link": return URL(string: text).map { .link($0) }
     case "picture": return text.isEmpty ? nil : .picture(text)
     case "flag": return text == "1" ? .flag(true) : text == "0" ? .flag(false) : nil

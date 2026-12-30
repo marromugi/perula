@@ -235,7 +235,7 @@ public struct Telling {
     case .flag(let isOn): .flag(isOn)
     case .card(let to): book.card(to).flatMap { ids.contains($0.id) ? .card($0.id) : nil }
     // Nothing kept is written as these yet, so the agent has not been told of them.
-    case .clock, .span, .person, .place, .picture, .unknown: nil
+    case .clock, .span, .spot, .person, .place, .picture, .unknown: nil
     }
   }
 }

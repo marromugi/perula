@@ -25,15 +25,17 @@ public struct Person: Equatable, Identifiable, Sendable {
   public var otherNames: Set<String>
   /// The number they go by on every iPhone, once they use the app.
   public var user: String?
+  /// The one whose iPhone this is. It is not told to others, for whom it is someone else.
+  public var isMe: Bool
   /// Taken off the list. What points to them still shows their name.
   public var isHidden: Bool
 
   public init(
     id: ID = UUID().uuidString, name: String, otherNames: Set<String> = [], user: String? = nil,
-    isHidden: Bool = false
+    isMe: Bool = false, isHidden: Bool = false
   ) {
     (self.id, self.name, self.otherNames) = (id, name, otherNames)
-    (self.user, self.isHidden) = (user, isHidden)
+    (self.user, self.isMe, self.isHidden) = (user, isMe, isHidden)
   }
 }
 
@@ -55,6 +57,7 @@ extension Person: Listed {
   static let what = "person"
   var written: [Slot: Value] {
     var all: [Slot: Value] = [.name: .text(name), Slot("hidden"): .flag(isHidden)]
+    if isMe { all[Slot("me")] = .flag(true) }
     all[Slot("user")] = user.map { .text($0) }
     return all.merging(also(otherNames)) { a, _ in a }
   }
@@ -62,6 +65,7 @@ extension Person: Listed {
     guard let name = values[.name]?.words else { return nil }
     self.init(
       id: id, name: name, otherNames: Self.also(in: values), user: values[Slot("user")]?.words,
+      isMe: values[Slot("me")] == .flag(true),
       isHidden: values[Slot("hidden")] == .flag(true))
   }
 }

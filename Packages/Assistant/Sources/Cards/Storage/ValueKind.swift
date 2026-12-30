@@ -13,7 +13,7 @@ extension Value {
     case .number: .number
     case .money: .money
     case .day, .moment, .instant, .clock, .span: .when
-    case .place: .place
+    case .place, .spot: .place
     case .picture: .picture
     case .link: .link
     case .flag: .flag

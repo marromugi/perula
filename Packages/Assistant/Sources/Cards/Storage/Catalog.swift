@@ -65,6 +65,8 @@ public struct Catalog: Codable, Equatable, Sendable {
     public let people: [Person.ID: Person]
     public let templates: [CardTemplate.ID: CardTemplate]
     private let sames: [String: String]
+    /// What each is called by itself, those that were merged into another among them.
+    private let names: [String: String]
 
     fileprivate init(_ replica: Replica) {
       var (labels, people): ([CardLabel.ID: CardLabel], [Person.ID: Person]) = ([:], [:])
@@ -95,20 +97,25 @@ public struct Catalog: Codable, Equatable, Sendable {
         let end = way.last { labels[$0] != nil || people[$0] != nil }
         if let end, end != id { sames[id] = end }
       }
+      let names = labels.mapValues(\.name).merging(people.mapValues(\.name)) { a, _ in a }
       for (id, end) in sames.sorted(by: { $0.key < $1.key }) {
         if let old = labels[id] {
           labels[end]?.otherNames.formUnion(old.otherNames.union([old.name]))
         }
         if let old = people[id] {
           people[end]?.otherNames.formUnion(old.otherNames.union([old.name]))
+          if old.isMe { people[end]?.isMe = true }
           if people[end]?.user == nil { people[end]?.user = old.user }
         }
       }
       for id in sames.keys { (labels[id], people[id]) = (nil, nil) }
-      (self.labels, self.people, self.templates, self.sames) = (labels, people, templates, sames)
+      (self.labels, self.people, self.templates) = (labels, people, templates)
+      (self.sames, self.names) = (sames, names)
     }
 
     func id(of id: String) -> String { sames[id] ?? id }
+    /// What it was called before it was merged into another.
+    public func ownName(of id: String) -> String? { names[id] }
     public func label(_ id: CardLabel.ID) -> CardLabel? { labels[self.id(of: id)] }
     public func person(_ id: Person.ID) -> Person? { people[self.id(of: id)] }
 

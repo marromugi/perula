@@ -78,7 +78,7 @@ import SwiftUI
 struct Pocket: Identifiable, Equatable {
   let id: String
   let name: String
-  private static let mark = "shelf:"
+  private static let mark = PocketsFile.shelf
   static func shelf(_ name: String) -> Pocket { .init(id: mark + name, name: name) }
   static func shelf(in id: String) -> String? {
     id.hasPrefix(mark) ? String(id.dropFirst(mark.count)) : nil

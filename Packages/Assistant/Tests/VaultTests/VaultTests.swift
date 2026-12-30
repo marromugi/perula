@@ -81,7 +81,7 @@ struct VaultTests {
       "SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name")
     #expect(
       tables.compactMap { $0.first?.text }
-        == ["call", "day", "deed", "memory", "pocket", "reading", "side", "word"])
+        == ["call", "day", "deed", "memory", "place", "pocket", "reading", "side", "word"])
     #expect(try database.run("PRAGMA user_version") == [[.whole(1)]])
   }
 

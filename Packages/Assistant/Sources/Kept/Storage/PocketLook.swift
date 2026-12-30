@@ -114,6 +114,8 @@ public nonisolated enum Album {
 
 /// `pockets.json`. Only what the person picked, by the id of what the pocket holds.
 public struct PocketsFile: Codable, Equatable {
+  /// What goes before the name of a group of things in no project, which has no id.
+  public static let shelf = "shelf:"
   public var looks: [String: PocketLook]
   public var screens: [String: [PocketScreen]]
   public var lays: [String: PocketLay]

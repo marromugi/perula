@@ -19,6 +19,8 @@ public actor Vault {
     case reading
     /// What brings a card up.
     case call
+    /// Whether the person was at a place last.
+    case place
   }
   /// One thing on a shelf, in a form its owner knows how to read.
   public struct Record: Equatable, Sendable {
@@ -49,7 +51,7 @@ public actor Vault {
         PRIMARY KEY (side, item, field)) WITHOUT ROWID
       """,
     ]
-      + ["memory", "day", "deed", "pocket", "reading", "call"].map {
+      + ["memory", "day", "deed", "pocket", "reading", "call", "place"].map {
         "CREATE TABLE \($0) (id TEXT PRIMARY KEY, place INTEGER NOT NULL, body TEXT NOT NULL) WITHOUT ROWID"
       }
   ]
