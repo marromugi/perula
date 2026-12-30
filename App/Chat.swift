@@ -957,7 +957,8 @@ extension KeptItem {
   static let groups: [SharedFinding.Kind: String] = [
     .place: "行きたい所", .event: "行きたい所", .product: "欲しいもの", .article: "読みたいもの",
   ]
-  var group: String { shelf ?? Bag.shared.called[usual] ?? Self.title(usual) }
+  var group: String { group(called: Bag.shared.called) }
+  func group(called: [String: String]) -> String { shelf ?? called[usual] ?? Self.title(usual) }
   static let others = "気になったもの"
   /// Where it goes as long as the person has said nothing. The name is a key of what is kept, and never changes with the language.
   var usual: String { finding.flatMap { Self.groups[$0.kind] } ?? Self.others }

@@ -33,7 +33,8 @@ struct PerulaApp: App {
           // A file that can't be read, as after a disk that went wrong.
           defer {
             if let broken = ProcessInfo.processInfo.environment["PERULA_BREAK"] {
-              try? Data("{".utf8).write(to: kept.appending(path: "\(broken).json"))
+              let name = broken == "cards" ? "cards/kept.sqlite" : "\(broken).json"
+              try? Data(repeating: 0x7b, count: 5000).write(to: kept.appending(path: name))
             }
           }
           if last == name { return }
