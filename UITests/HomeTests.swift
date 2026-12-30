@@ -779,6 +779,11 @@ import XCTest
       .last?.tap()
     shows("元に戻したよ")
     say("4")
+    // The answers before said "OK" too, so that it shows says nothing of this one.
+    let asked = Date.now
+    while server.sent(to: "/v1/turns").count < 8, asked.timeIntervalSinceNow > -20 {
+      usleep(100_000)
+    }
     shows("OK")
     XCTAssertTrue(try Self.output(XCTUnwrap(server.sent(to: "/v1/turns").last)).contains("DEF"))
   }
