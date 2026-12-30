@@ -93,7 +93,7 @@ import XCTest
     press("春の結婚式")
     shows("川辺のホール")
     shot("ja-pocket")
-    app.buttons["name"].firstMatch.tap()
+    press("このポケットのメニュー")
     choose("色とアイコンを変える")
     press("そら")
     press("音楽")
@@ -101,11 +101,41 @@ import XCTest
     shot("ja-pocket-look")
     press("これでよい")
     shot("ja-pocket-blue")
-    app.buttons["name"].firstMatch.tap()
+    press("このポケットのメニュー")
     choose("色とアイコンを変える")
     XCTAssertTrue(app.buttons["音楽"].firstMatch.comes(within: 10))
     XCTAssertTrue(app.buttons["音楽"].firstMatch.isSelected)
     XCTAssertTrue(app.buttons["そら"].firstMatch.isSelected)
+  }
+
+  /// The name and the day of a pocket are changed where they stand, and the picture melts away on the way up.
+  func testChangesAPocketWhereItStands() throws {
+    try begin(kept: true)
+    list()
+    press("春の結婚式")
+    shows("川辺のホール")
+    app.buttons["name"].firstMatch.tap()
+    let name = app.textFields["name"].firstMatch
+    XCTAssertTrue(name.comes(within: 5))
+    XCTAssertTrue(name.hasKeyboard(within: 5))
+    name.typeText("と旅")
+    shot("ja-pocket-name")
+    press("できた")
+    shows("春の結婚式と旅")
+    app.buttons["day"].firstMatch.tap()
+    shows("日にちをなくす")
+    shot("ja-pocket-day")
+    press("日にちをなくす")
+    XCTAssertTrue(app.buttons["day"].waitForNonExistence(timeout: 5))
+    shot("ja-pocket-no-day")
+    press("このポケットのメニュー")
+    choose("日にちを決める")
+    XCTAssertTrue(app.buttons["day"].firstMatch.comes(within: 5))
+    press("できた")
+    app.swipeUp(velocity: .slow)
+    shot("ja-pocket-up")
+    app.swipeUp()
+    shot("ja-pocket-far-up")
   }
 
   /// Every sheet the menu opens, with nothing kept, in both languages.

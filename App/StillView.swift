@@ -2,6 +2,7 @@ import Assistant
 import Kept
 import MapKit
 import PhotosUI
+import Posters
 import SwiftUI
 import Together
 
@@ -37,6 +38,7 @@ struct StillView<Conversation: View>: View {
   /// The list of all pockets is only there when it was asked for in the menu.
   @State private var isListed = false
   @State private var telling: Still.Telling?
+  @State private var scroll = PosterScroll()
   @Namespace private var glass
   @FocusState private var isAsking: Bool
   @Environment(\.openURL) private var openURL
@@ -328,8 +330,13 @@ struct StillView<Conversation: View>: View {
     GeometryReader { screen in
       let high = screen.size.height
       ZStack(alignment: .top) {
-        LivingGround(pools(date), isResting: scenePhase != .active || still.sheet != nil).animation(
-          .spring(duration: 1.6, bounce: 0.1), value: pools(date))
+        LivingGround(
+          pools(date),
+          isResting: scenePhase != .active || still.sheet != nil || pull == 1 && poster != nil
+        ).animation(.spring(duration: 1.6, bounce: 0.1), value: pools(date))
+        if let poster {
+          PosterGround(poster: poster, scroll: scroll).opacity(pull).transition(.opacity)
+        }
         if !chat.isOpen {
           quiet(date)
             .offset(y: -pull * high * 0.3)
@@ -338,7 +345,11 @@ struct StillView<Conversation: View>: View {
             .accessibilityHidden(pull > 0)
             .transition(.opacity)
           Bento(
-            still: still, date: date, pull: pull, act: act, rename: beginNaming,
+            still: still, date: date, pull: pull, high: high, scroll: scroll, act: act,
+            rename: beginNaming,
+            renamed: {
+              newName = $1; rename($0)
+            },
             paint: { looking = $0 }, say: ask, back: back, close: close
           )
           .offset(y: (1 - pull) * high * 0.8)
@@ -392,6 +403,8 @@ struct StillView<Conversation: View>: View {
     }
     .ignoresSafeArea(.keyboard)
   }
+
+  private var poster: Poster? { chat.isOpen ? nil : still.poster }
 
   /// Where the colour lies: by whatever is being looked at.
   @Environment(\.colorScheme) private var scheme
@@ -758,15 +771,7 @@ struct StillView<Conversation: View>: View {
     .background { fade.opacity(isAsking || pull == 0 && !chat.isOpen ? 0 : 1) }
     .animation(.smooth, value: isAsking)
   }
-  /// Pictures fade out under what is at the bottom, or the words there cannot be read.
-  private var fade: some View {
-    Color.ground.mask(
-      LinearGradient(
-        stops: [
-          .init(color: .clear, location: 0), .init(color: .black.opacity(0.9), location: 0.55),
-        ], startPoint: .top, endPoint: .bottom)
-    ).ignoresSafeArea().allowsHitTesting(false)
-  }
+  private var fade: some View { Fade(poster: poster, scroll: scroll) }
 
   /// Its glass does not follow the finger, or it would take the presses meant for the menu that opens over it.
   private var field: some View {
@@ -1070,13 +1075,38 @@ struct Choice: ButtonStyle {
   }
 }
 
+/// Pictures fade out under what is at the bottom, or the words there cannot be read.
+private struct Fade: View {
+  let poster: Poster?
+  let scroll: PosterScroll
+  @Environment(\.colorScheme) private var scheme
+  /// Over a poster there is nothing to hide until it has melted into its sky.
+  private var color: Color {
+    guard let poster else { return .ground }
+    return Color(poster.sky(isDark: scheme == .dark)).opacity(scroll.part)
+  }
+  var body: some View {
+    color.mask(
+      LinearGradient(
+        stops: [
+          .init(color: .clear, location: 0), .init(color: .black.opacity(0.9), location: 0.55),
+        ], startPoint: .top, endPoint: .bottom)
+    ).ignoresSafeArea().allowsHitTesting(false)
+  }
+}
+
 /// The same tiles stay as the place or the question changes, so they move and grow instead of being swapped.
 private struct Bento: View {
   let still: Still
   let date: Date
   let pull: Double
+  /// How high the screen is.
+  let high: Double
+  let scroll: PosterScroll
   let act: (Still.Tile.Act) -> Void
+  /// Asks for another name, or takes the one that was written.
   let rename: (Still.Place) -> Void
+  let renamed: (Still.Place, String) -> Void
   /// Picks another colour and sign.
   let paint: (Pocket) -> Void
   /// Says what a button of a laid screen says.
@@ -1088,24 +1118,37 @@ private struct Bento: View {
 
   var body: some View {
     let inside = still.inside(date), all = inside == nil ? still.tiles(date) : []
+    let isOnPicture = still.poster != nil
     return ScrollView {
       VStack(alignment: .leading, spacing: 12) {
-        if still.place == .all { top(all) } else { bar(inside) }
-        if let whose = still.whose {
+        if let inside, let pocket = still.pocket, let poster = still.poster {
+          PocketHead(
+            pocket: pocket, poster: poster, still: still, inside: inside, isLaying: $isLaying,
+            act: act, rename: renamed, paint: paint, back: back, close: close
+          ).id(pocket.id).frame(minHeight: isLaying ? nil : high * 0.56, alignment: .top)
+        } else if still.place == .all {
+          top(all)
+        } else {
+          bar
+        }
+        if let whose = still.whose, !isOnPicture {
           Text(whose).font(.subheadline).foregroundStyle(.secondary).padding(.horizontal, 10)
             .padding(.top, -12)
         }
         if let answer = still.answer {
-          Text(answer).font(.title3.bold()).padding(.horizontal, 10).id(answer).transition(.opacity)
+          Text(answer).font(.title3.bold()).padding(.horizontal, isOnPicture ? 0 : 10)
+            .modifier(Sheeted(isOn: isOnPicture)).id(answer).transition(.opacity)
         }
         if let notice = still.bag.notice {
-          Text(notice).font(.footnote.weight(.semibold)).foregroundStyle(.secondary).padding(
-            .horizontal, 10)
+          Text(notice).font(.footnote.weight(.semibold)).foregroundStyle(.secondary)
+            .padding(.horizontal, isOnPicture ? 0 : 10).modifier(Sheeted(isOn: isOnPicture))
         }
-        if let pocket = still.pocket, still.shown == nil, still.name(of: still.place) == pocket.name
+        if let pocket = still.pocket, still.shown == nil,
+          still.name(of: still.place) == pocket.name,
+          !Pockets.shared.screens(pocket).isEmpty
         {
           PocketScreens(pocket: pocket, turn: still.sheet == nil ? 0 : 1, say: say)
-            .padding(.horizontal, 10).padding(.top, 12)
+            .modifier(Sheeted(isOn: isOnPicture))
         }
         if let inside, let pocket = still.pocket {
           PocketInside(
@@ -1139,6 +1182,7 @@ private struct Bento: View {
       -($0.contentOffset.y + $0.contentInsets.top)
     } action: {
       over = max(over, $1)
+      scroll.move(to: -$1)
     }
     .onScrollPhaseChange { _, new in
       if new == .tracking || new == .interacting {
@@ -1185,7 +1229,7 @@ private struct Bento: View {
     }
   }
   /// The name of the place that is open, with what can be done to it.
-  private func bar(_ inside: Still.Inside?) -> some View {
+  private var bar: some View {
     HStack(spacing: 4) {
       Button(.actionBack, systemImage: "chevron.left", action: back).labelStyle(.iconOnly).frame(
         width: 44, height: 44
@@ -1196,10 +1240,6 @@ private struct Bento: View {
           if let pocket = still.pocket {
             Button(.pocketLook, systemImage: "paintpalette") { paint(pocket) }
           }
-          if let inside, !inside.having.isEmpty {
-            Button(.pocketLay, systemImage: "square.stack.3d.up") { isLaying = true }
-          }
-          if still.shown == nil, case .project(let id) = still.place { within(id) }
         } label: {
           HStack(spacing: 8) {
             if let pocket = still.pocket {
@@ -1220,28 +1260,6 @@ private struct Bento: View {
           width: 44, height: 44
         ).foregroundStyle(.secondary)
     }.frame(height: 44).padding(.horizontal, 10)
-  }
-
-  /// The rest there is to a project, when it is wanted.
-  @ViewBuilder private func within(_ id: UUID) -> some View {
-    if let project = still.projects.project(id) {
-      Button(.projectDay, systemImage: "calendar") { act(.open(.project(project))) }
-    }
-    let kinds = still.projects.kinds(id).filter { $0.items.count > 1 && $0.name != Filed.memo }
-    if !kinds.isEmpty {
-      Section {
-        ForEach(kinds, id: \.name) { kind in
-          Button([Filed.title(kind.name), kind.items.count.formatted()].dotted) {
-            act(.go(.kind(id, kind.name)))
-          }
-        }
-      } header: {
-        Text(.pocketByKind)
-      }
-    }
-    if !still.projects.deeds(id).isEmpty {
-      Button(.tileDeeds, systemImage: "clock.arrow.circlepath") { act(.go(.deeds(id))) }
-    }
   }
 }
 

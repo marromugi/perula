@@ -1,102 +1,105 @@
 import Kept
+import Posters
 import SwiftUI
 
-/// Its name and its day. Everything else is gathered later.
+/// What a new pocket is called, and its day if it has one. Everything else is gathered later.
 struct ProjectView: View {
+  let project: Project
   let done: (Project) -> Void
-  /// As it was when this came up.
-  @State private var opened: Project
-  @State private var isNew: Bool
   @State private var name: String
-  @State private var hasDay: Bool
-  @State private var day: Date
-  @State private var isDeleting = false
+  @State private var day: Date?
+  @State private var isPicking = false
+  @State private var dictation = Dictation()
   @FocusState private var isTyping: Bool
+  @Environment(\.colorScheme) private var scheme
   @Environment(\.dismiss) private var dismiss
 
   init(project: Project, done: @escaping (Project) -> Void) {
-    self.done = done
-    opened = project
-    isNew = Projects.shared.project(project.id) == nil
-    name = project.name
-    hasDay = project.day != nil
-    day = project.day ?? .now
+    (self.project, self.done) = (project, done)
+    (name, day) = (project.name, project.day)
   }
-  /// As it is by now. None once it is gone.
-  private var current: Project? { isNew ? opened : Projects.shared.project(opened.id) }
+  private var poster: Poster { .usual(project.id.uuidString) }
   private var plain: String { name.trimmingCharacters(in: .whitespacesAndNewlines) }
 
   var body: some View {
-    NavigationStack {
-      ScrollView {
-        VStack(alignment: .leading, spacing: 26) {
-          Text(isNew ? String(localized: .projectWhat) : String(localized: .projectNameAndDay))
-            .font(.system(size: 30, weight: .bold))
-          TextField(.projectWedding, text: $name).font(.title2.bold()).focused($isTyping)
-            .submitLabel(.done)
-            .padding(.horizontal, 20).frame(height: 58).overlay {
-              Capsule().stroke(.ink, lineWidth: 1.5)
+    ScrollView {
+      VStack(alignment: .leading, spacing: 22) {
+        Button(.actionCancel, systemImage: "xmark") { dismiss() }.labelStyle(.iconOnly)
+          .font(.body.weight(.medium)).frame(width: 44, height: 44).contentShape(.circle)
+          .glassEffect(.regular.interactive(), in: .circle).buttonStyle(.plain)
+        VStack(alignment: .leading, spacing: 4) {
+          Text(.projectWhat).font(.subheadline.weight(.semibold))
+          HStack(spacing: 4) {
+            TextField(
+              .projectWedding, text: $name,
+              prompt: Text(.projectWedding).foregroundStyle(ink.opacity(0.45))
+            ).font(.largeTitle.bold()).focused($isTyping).submitLabel(.done)
+            DictationButton(dictation: dictation, words: $name).font(.title3.weight(.medium))
+          }
+        }
+        if plain.isEmpty {
+          Flow(gap: 8) {
+            ForEach(
+              [
+                String(localized: .projectWedding), String(localized: .projectTrip),
+                String(localized: .projectMove),
+              ], id: \.self
+            ) { example in
+              Button(example) { name = example }.buttonStyle(Choice(isSmall: true))
             }
-          if isNew, plain.isEmpty {
-            HStack(spacing: 8) {
-              ForEach(
-                [
-                  String(localized: .projectWedding), String(localized: .projectTrip),
-                  String(localized: .projectMove),
-                ], id: \.self
-              ) { example in
-                Button(example) { name = example }.font(.subheadline).padding(.horizontal, 16)
-                  .frame(height: 44).background(.ink.opacity(0.08), in: .capsule)
-              }
-            }
           }
-          Toggle(.projectHasDay, isOn: $hasDay).tint(.green)
-          if hasDay {
-            DatePicker(String(localized: .projectDay), selection: $day, displayedComponents: .date)
+        }
+        if let day {
+          DayFigure(day: day) {
+            isTyping = false
+            isPicking.toggle()
           }
-          if isNew {
-            Text(.projectNote).font(.subheadline).foregroundStyle(
-              .secondary)
-          } else {
-            Button(
-              (current ?? opened).isPutAway
-                ? String(localized: .projectResume) : String(localized: .projectPutAway)
-            ) {
-              if var new = current { new.isPutAway.toggle(); Projects.shared.put(new) }
-              dismiss()
-            }.frame(minHeight: 44)
-            Button(.actionDelete, role: .destructive) { isDeleting = true }.frame(minHeight: 44)
+          if isPicking {
+            VStack(alignment: .leading, spacing: 0) {
+              DatePicker(
+                String(localized: .projectDay),
+                selection: Binding {
+                  day
+                } set: {
+                  self.day = $0
+                },
+                displayedComponents: .date
+              ).datePickerStyle(.graphical)
+              Button(.pocketNoDay) { self.day = nil }.font(.body.weight(.semibold))
+                .frame(minHeight: 44)
+            }.foregroundStyle(.ink).tint(.ink).modifier(Sheeted())
           }
-        }.padding(26)
-      }
-      .safeAreaInset(edge: .bottom) {
-        Button(isNew ? String(localized: .projectStart) : String(localized: .actionChange)) {
-          var edited = opened
-          if name != opened.name { edited.name = String(plain.prefix(30)) }
-          edited.day = hasDay ? day : nil
-          let new = current?.taking(edited, since: opened)
-          if let new { Projects.shared.put(new) }
-          dismiss()
-          if isNew, let new { done(new) }
-        }.buttonStyle(Pill(isFilled: true)).disabled(plain.isEmpty).opacity(plain.isEmpty ? 0.3 : 1)
-          .padding(.horizontal, 26).padding(.vertical, 10)
-      }
-      .background(.ground)
-      .toolbar {
-        ToolbarItem(placement: .cancellationAction) { Button(.actionCancel) { dismiss() } }
-      }
+        } else {
+          Button(.pocketAddDay, systemImage: "calendar") {
+            isTyping = false
+            (day, isPicking) = (Calendar.current.startOfDay(for: .now), true)
+          }.buttonStyle(Choice(isSmall: true))
+        }
+      }.padding(26)
     }
-    .foregroundStyle(.ink).tint(.ink)
-    .onAppear { isTyping = isNew && plain.isEmpty }
-    .confirmationDialog(
-      .deleteAsk((current ?? opened).name), isPresented: $isDeleting, titleVisibility: .visible
-    ) {
-      Button(.actionDelete, role: .destructive) {
-        Projects.shared.remove(opened); dismiss()
-      }
-    } message: {
-      Text(.projectDeleteNote)
+    .scrollBounceBehavior(.basedOnSize)
+    .safeAreaInset(edge: .bottom) {
+      VStack(spacing: 12) {
+        Text(.projectNote).font(.subheadline).foregroundStyle(.ink)
+          .frame(maxWidth: .infinity, alignment: .leading).modifier(Sheeted())
+        Button(.projectStart, action: start).buttonStyle(Pill(isFilled: true))
+          .disabled(plain.isEmpty).opacity(plain.isEmpty ? 0.5 : 1)
+      }.padding(.horizontal, 20).padding(.vertical, 10)
     }
+    .foregroundStyle(ink).tint(ink)
+    .background { PosterGround(poster: poster) }
+    .animation(.smooth(duration: 0.3), value: day == nil)
+    .animation(.smooth(duration: 0.3), value: isPicking)
+    .onAppear { isTyping = plain.isEmpty }
+  }
+  private var ink: Color { Color(poster.ink(isDark: scheme == .dark)) }
+
+  private func start() {
+    var new = project
+    (new.name, new.day) = (String(plain.prefix(30)), day)
+    Projects.shared.put(new)
+    dismiss()
+    done(new)
   }
 }
 

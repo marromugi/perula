@@ -5112,6 +5112,13 @@
         "ja" : { "stringUnit" : { "state" : "translated", "value" : "%1$@、%2$@。予定に入れたよ" } }
       }
     },
+    "pocket.addDay" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Set a Day" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "日にちを決める" } }
+      }
+    },
     "pocket.all" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -5124,6 +5131,13 @@
       "localizations" : {
         "en" : { "stringUnit" : { "state" : "translated", "value" : "By kind" } },
         "ja" : { "stringUnit" : { "state" : "translated", "value" : "分類で見る" } }
+      }
+    },
+    "pocket.changed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Done" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "できた" } }
       }
     },
     "pocket.done" : {
@@ -5168,6 +5182,20 @@
         "ja" : { "stringUnit" : { "state" : "translated", "value" : "ポケットを作る" } }
       }
     },
+    "pocket.more" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "More about this pocket" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "このポケットのメニュー" } }
+      }
+    },
+    "pocket.noDay" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Remove the Day" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "日にちをなくす" } }
+      }
+    },
     "pocket.none" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -5210,25 +5238,11 @@
         "ja" : { "stringUnit" : { "state" : "translated", "value" : "中の店やリンクは消えず、ためたものにもどります。" } }
       }
     },
-    "project.hasDay" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "The date is set" } },
-        "ja" : { "stringUnit" : { "state" : "translated", "value" : "日にちが決まっている" } }
-      }
-    },
     "project.move" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : { "stringUnit" : { "state" : "translated", "value" : "Move" } },
         "ja" : { "stringUnit" : { "state" : "translated", "value" : "引っ越し" } }
-      }
-    },
-    "project.nameAndDay" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "Name and date" } },
-        "ja" : { "stringUnit" : { "state" : "translated", "value" : "名前と日にち" } }
       }
     },
     "project.notLoaded" : {

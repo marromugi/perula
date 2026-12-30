@@ -701,7 +701,7 @@ extension Still {
     var who: Tile?
     var having: Set<PocketPart> {
       let parts: [(PocketPart, Bool)] = [
-        (.date, day != nil || !plans.isEmpty), (.check, !todos.isEmpty),
+        (.date, !plans.isEmpty), (.check, !todos.isEmpty),
         (.total, !entries.isEmpty), (.album, !things.isEmpty), (.notes, !notes.isEmpty),
         (.map, !stops.isEmpty),
       ]

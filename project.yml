@@ -50,6 +50,8 @@ targetTemplates:
         product: Kept
       - package: Assistant
         product: Together
+      - package: Assistant
+        product: Posters
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.marromugi.perula
