@@ -1163,7 +1163,7 @@ private struct Bento: View {
             .glassEffect(.regular.interactive(), in: .circle)
         }
       }
-      Text(still.title).font(.title.bold()).padding(.horizontal, 14)
+      Text(still.title).font(.title.bold()).padding(.horizontal, 8)
         .accessibilityAddTraits(.isHeader)
     }.padding(.horizontal, 2)
   }
