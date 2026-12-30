@@ -8,13 +8,16 @@ struct WordField<Adding: View>: View {
   let isWriting: FocusState<Bool>.Binding
   let send: (String) -> Void
   @ViewBuilder let adding: Adding
+  @State private var dictation = Dictation()
 
   private var isEmpty: Bool { words.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
 
   var body: some View {
     VStack(spacing: 0) {
       TextField(
-        title, text: $words, prompt: Text(prompt).foregroundStyle(Color.ink.opacity(0.6)),
+        title, text: $words,
+        prompt: (dictation.state == .listening ? Text(.dictationListening) : Text(prompt))
+          .foregroundStyle(Color.ink.opacity(0.6)),
         axis: .vertical
       )
       .lineLimit(1...6).focused(isWriting).submitLabel(.send)
@@ -32,12 +35,15 @@ struct WordField<Adding: View>: View {
       HStack(spacing: 4) {
         adding.labelStyle(.iconOnly).font(.title3.weight(.medium))
         Spacer(minLength: 0)
-        Button(.actionSend, systemImage: "arrow.up") { send(words) }.labelStyle(.iconOnly)
-          .font(.headline).foregroundStyle(.ground).frame(width: 36, height: 36)
-          .background(.ink, in: .circle).frame(width: 44, height: 44).contentShape(.circle)
-          .disabled(isEmpty).opacity(isEmpty ? 0.3 : 1)
+        DictationButton(dictation: dictation, words: $words).font(.title3.weight(.medium))
+        if !isEmpty {
+          Button(.actionSend, systemImage: "arrow.up") { send(words) }.labelStyle(.iconOnly)
+            .font(.headline).foregroundStyle(.ground).frame(width: 36, height: 36)
+            .background(.ink, in: .circle).frame(width: 44, height: 44).contentShape(.circle)
+            .transition(.scale.combined(with: .opacity))
+        }
       }
     }
-    .padding(6)
+    .padding(6).animation(.snappy, value: isEmpty)
   }
 }
