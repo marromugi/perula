@@ -28,6 +28,11 @@ import SwiftUI
   /// Takes up what could not be read while the iPhone was locked.
   func load() {
     guard !isLoaded else { return }
+    switch Safekeeping.shared.read(\.days) {
+    case .notYet: return
+    case .kept(let file): (kept, isLoaded) = (file, true); return
+    case .inFile: break
+    }
     let url = file("days")
     guard FileManager.default.fileExists(atPath: url.path) else { isLoaded = true; return }
     guard (try? Data(contentsOf: url)) != nil else { return }
@@ -40,7 +45,7 @@ import SwiftUI
   func read(_ day: String) {
     guard isLoaded, page(day)?.isRead == false else { return }
     kept.read(day)
-    save(kept, "days")
+    Safekeeping.shared.save(kept, \.days, "days")
   }
 
   /// What came about on a day that is over, as far as it may be sent.
@@ -88,7 +93,7 @@ import SwiftUI
           page = gathered.page(try await reader.write(day, gathered.all.map(\.happened)))
         }
         kept.put(page)
-        save(kept, "days")
+        Safekeeping.shared.save(kept, \.days, "days")
       } catch {
         switch error {
         case .signedOut: troubles[day] = .signedOut

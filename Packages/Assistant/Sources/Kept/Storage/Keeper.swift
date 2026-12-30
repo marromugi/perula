@@ -7,7 +7,7 @@ import Vault
 public final class Keeper {
   public enum Opened {
     case ready(Keeper)
-    /// The iPhone was not unlocked yet, or there is no room. To be tried again.
+    /// As before the iPhone was unlocked. To be tried again.
     case notNow
     /// The files stay what is kept, and nothing was changed. What it says tells nothing of what is in them.
     case stays(String)
@@ -19,6 +19,8 @@ public final class Keeper {
 
   private let vault: Vault
   private var cupboard: Cupboard
+  /// The files were taken over just now.
+  public private(set) var isTakenOver = false
   public var files: KeptFiles { cupboard.files }
   public var contents: Vault.Contents { cupboard.contents }
 
@@ -45,17 +47,28 @@ public final class Keeper {
     in folder: URL, now: Date = .now, group: @escaping Cupboard.Group
   ) -> Opened {
     let place = Shelter(folder)
-    do {
-      try place.make()
-      if !place.isThere(place.vault) {
-        let old: OldFiles
-        do { old = try OldFiles(folder) } catch let error as OldFiles.Unread {
-          return .stays("\(error.name) can't be read")
-        }
+    let isNew = !place.isThere(place.vault)
+    if isNew {
+      let old: OldFiles
+      do { old = try OldFiles(folder) } catch let error as OldFiles.Unread {
+        return .stays("\(error.name) can't be read")
+      } catch { return .notNow }
+      do {
+        try place.make()
         if let trouble = try take(old, into: place, group) { return .stays(trouble) }
+      } catch let error as VaultError {
+        return .stays(error.description)
+      } catch {
+        // Its words may name the folder.
+        return .stays("\((error as NSError).domain) \((error as NSError).code)")
       }
-      try place.tidy(folder, now: now, days: days)
-      return .ready(try opened(place, group))
+    }
+    do {
+      let keeper = try opened(place, group)
+      keeper.isTakenOver = isNew
+      // What can't be cleared away now is the next time.
+      try? place.tidy(folder, now: now, days: days)
+      return .ready(keeper)
     } catch let error as VaultError {
       switch error.kind {
       case .failed: return .notNow

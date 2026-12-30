@@ -2,7 +2,7 @@ import Assistant
 import Foundation
 import Kept
 
-/// What the agent was told to remember, kept on this iPhone in `remembered.json`.
+/// What the agent was told to remember, kept on this iPhone.
 @Observable final class Memories {
   static let shared = Memories()
   private(set) var kept = Remembered()
@@ -12,6 +12,11 @@ import Kept
   /// The iPhone may be locked still. Then nothing is written either, so that what is kept is not lost.
   func load() {
     guard !isLoaded else { return }
+    switch Safekeeping.shared.read(\.remembered) {
+    case .notYet: return
+    case .kept(let file): (kept, isLoaded) = (file, true); return
+    case .inFile: break
+    }
     guard FileManager.default.fileExists(atPath: file("remembered").path) else {
       isLoaded = true; return
     }
@@ -24,7 +29,7 @@ import Kept
   var isReady: Bool { isLoaded }
   func change(_ change: (inout Remembered) -> Void) {
     guard isLoaded else { return }
-    change(&kept); save(kept, "remembered")
+    change(&kept); Safekeeping.shared.save(kept, \.remembered, "remembered")
   }
 }
 

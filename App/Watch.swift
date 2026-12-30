@@ -30,15 +30,21 @@ final class Watch: NSObject, CLLocationManagerDelegate {
 
   /// Before the first unlock after a restart the files are there but can't be read, and must not be written over.
   private func load() {
-    guard !isLoaded, isOpen("entries"), isOpen("places") else { return }
+    guard !isLoaded, isOpen("entries") else { return }
+    switch Safekeeping.shared.read(\.places) {
+    case .notYet: return
+    case .kept(let all): places = all
+    case .inFile:
+      guard isOpen("places") else { return }
+      places = stored("places") ?? []
+    }
     entries += stored("entries") ?? []
-    places = stored("places") ?? []
     isLoaded = true
   }
   private func store() {
     guard isLoaded else { return }
     save(entries, "entries")
-    save(places, "places")
+    Safekeeping.shared.save(places, \.places, "places")
   }
   /// The app is on the screen, so whatever was locked can be read.
   func opened() {

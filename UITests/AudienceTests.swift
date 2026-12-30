@@ -216,8 +216,8 @@ import XCTest
     shows("川辺のホール")
     shows("式場の下見")
 
-    for broken in ["kept", "projects", "arrivals"] {
-      app.launchEnvironment["PERULA_BREAK"] = broken
+    for _ in 0..<2 {
+      app.launchEnvironment["PERULA_BREAK"] = "cards"
       be("sora", "ソラ")
       app.launchEnvironment["PERULA_BREAK"] = nil
       press("春の結婚式")
@@ -592,7 +592,7 @@ import XCTest
     shows("見るだけの人: あお")
     shot("ja-notebook-theirs")
 
-    app.launchEnvironment["PERULA_BREAK"] = "notebooks"
+    app.launchEnvironment["PERULA_BREAK"] = "cards"
     be("sora", "ソラ")
     app.launchEnvironment["PERULA_BREAK"] = nil
     shows("2,480")

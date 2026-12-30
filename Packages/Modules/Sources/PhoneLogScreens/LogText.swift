@@ -38,6 +38,7 @@ nonisolated enum LogText {
     case .signIn(.done): String(localized: .logSignInDone)
     case .signIn(.canceled): String(localized: .logSignInCanceled)
     case .signIn(.failed(let error)): String(localized: .logSignInFailed(name(of: error)))
+    case .kept(let words): String(localized: .logKept(words))
     }
   }
 
@@ -51,7 +52,8 @@ nonisolated enum LogText {
     case .conversationRead(_, let question, let answer):
       return [question, answer.map { summary(of: .answer($0)) }].compactMap(\.self)
         + (answer?.plans ?? []).map(line)
-    case .asked, .conversationDeleted, .requestStarted, .requestEnded, .signIn: return []
+    case .asked, .conversationDeleted, .requestStarted, .requestEnded, .signIn, .kept:
+      return []
     }
   }
 

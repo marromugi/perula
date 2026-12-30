@@ -22,6 +22,8 @@ public enum Event: Codable, Equatable, Sendable {
   case requestStarted(operation: String, isRetry: Bool)
   case requestEnded(operation: String, end: RequestEnd, seconds: Double)
   case signIn(SignIn)
+  /// How the taking over of what is kept went. It says nothing of what that is.
+  case kept(String)
 
   public enum Found: Codable, Equatable, Sendable {
     case denied
@@ -59,7 +61,7 @@ public enum Event: Codable, Equatable, Sendable {
   var holdsConversation: Bool {
     switch self {
     case .asked, .calendarRead, .answer, .conversationRead: true
-    case .conversationDeleted, .requestStarted, .requestEnded, .signIn: false
+    case .conversationDeleted, .requestStarted, .requestEnded, .signIn, .kept: false
     }
   }
 }

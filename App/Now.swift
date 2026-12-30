@@ -50,6 +50,11 @@ struct Picture: Equatable {
 
   private func load() {
     guard !isLoaded else { return }
+    switch Safekeeping.shared.read(\.arrivals) {
+    case .notYet: return
+    case .kept(let all): (arrivals, isLoaded) = (all, true); return
+    case .inFile: break
+    }
     let url = file("arrivals")
     guard FileManager.default.fileExists(atPath: url.path) else { isLoaded = true; return }
     guard let data = try? Data(contentsOf: url) else { return }
@@ -64,7 +69,7 @@ struct Picture: Equatable {
   private func store() {
     guard isLoaded else { return }
     arrivals.removeAll { $0.isOver(.now) }
-    save(arrivals, "arrivals")
+    Safekeeping.shared.save(arrivals, \.arrivals, "arrivals")
   }
 
   func waiting(_ now: Date) -> [Arrival] {

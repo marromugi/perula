@@ -78,6 +78,7 @@ final class PhoneLogTests {
         "\(isRetry ? "retry" : "start") \(operation)"
       case .requestEnded(let operation, let end, _): "\(name(of: end)) \(operation)"
       case .signIn: "sign-in"
+      case .kept(let words): "kept \(words)"
       }
     }
   }

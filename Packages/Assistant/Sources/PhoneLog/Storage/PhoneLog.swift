@@ -58,6 +58,7 @@ public final class PhoneLog: Sendable {
   }
 
   public func signInEnded(_ end: Event.SignIn) { add(.signIn(end)) }
+  public func kept(_ words: String) { add(.kept(words)) }
 
   var talk: Talk { state.withLock { $0.talk } }
 
