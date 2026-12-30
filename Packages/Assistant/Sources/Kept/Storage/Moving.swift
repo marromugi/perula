@@ -89,6 +89,8 @@ enum OwnSlot {
   static let at = Slot("at"), away = Slot("away"), isMoney = Slot("money")
   /// Which file it came from. It is here only until nothing is made from the old files any more.
   static let was = Slot("was")
+  /// Those that the app may write for an agent, once it has made sure of what they say.
+  static let written: Set<String> = [at.field, away.field, was.field]
   /// Where things of a sort go by themselves.
   static func gathers(_ usual: String) -> Slot { Slot("gathers", usual) }
   /// Which templates are used in a pocket.
@@ -545,7 +547,7 @@ struct Moving {
     [ValueKind.money, .when].lazy.map { value(text, $0) }.first { $0.kind != .text } ?? .text(text)
   }
   /// Words that are not of the kind stay as they are, for the person to look at.
-  private static func value(_ text: String, _ kind: ValueKind) -> Cards.Value {
+  static func value(_ text: String, _ kind: ValueKind) -> Cards.Value {
     switch kind {
     case .money:
       if let money = Money(text) { return .money(money.amount, currency: money.currency) }

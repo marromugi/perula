@@ -47,17 +47,30 @@ export type CardChange =
       at?: string;
       about?: string | null;
       link?: string | null;
+      done?: true;
     }
-  | { does: "remove"; kind: "やること" | "予定"; id: string }
+  | {
+      does: "change";
+      kind: "ノート" | "記録";
+      id: string;
+      name?: string;
+      date?: string | null;
+      away?: boolean;
+      fields?: Record<string, Value | null>;
+    }
+  | { does: "remove"; kind: "やること" | "予定" | "もの" | "記録"; id: string }
   | {
       does: "add";
       id: string;
-      kind: "やること" | "予定";
-      name: string;
+      kind: "やること" | "予定" | "もの" | "記録" | "ノート";
+      /** Left out for a record, and for a thing that the iPhone reads. */
+      name?: string;
       in?: string;
       about?: string;
       at?: string;
       link?: string;
+      date?: string;
+      fields?: Record<string, Value>;
     };
 export class Unusable extends Error {}
 export function open(

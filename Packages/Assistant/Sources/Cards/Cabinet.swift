@@ -60,22 +60,23 @@ public struct Cabinet: Equatable, Sendable {
   /// All of it, or none.
   /// - `shown` is what the person saw when they said yes.
   /// - `isPlan` tells whether a card stands in the calendar.
+  /// - `own` are the fields that the app itself writes under no label. An agent's own words never name them.
   @discardableResult
   public mutating func apply(
     _ edits: [CardEdit], shown: Plan? = nil, zone: TimeZone = .current, at: Date = .now,
-    isPlan: (Card) -> Bool = { _ in false }
+    own: Set<String> = [], isPlan: (Card) -> Bool = { _ in false }
   ) throws(Refusal) -> (done: Done, marks: [CardProblem]) {
-    let plan = try plan(edits, zone: zone, at: at, isPlan: isPlan)
+    let plan = try plan(edits, zone: zone, at: at, own: own, isPlan: isPlan)
     guard plan.asks.isEmpty || shown.map(plan.isAsShown) ?? false else { throw .asks(plan) }
     self = plan.after
     return (plan.done, plan.marks)
   }
 
   public func plan(
-    _ edits: [CardEdit], zone: TimeZone = .current, at: Date = .now,
+    _ edits: [CardEdit], zone: TimeZone = .current, at: Date = .now, own: Set<String> = [],
     isPlan: (Card) -> Bool = { _ in false }
   ) throws(Refusal) -> Plan {
-    var work = Work(self, at)
+    var work = Work(self, at, own)
     for edit in edits { work.take(edit) }
     guard work.problems.isEmpty else { throw .refused(work.problems) }
     let after = work.now
@@ -165,9 +166,10 @@ public struct Cabinet: Equatable, Sendable {
     var problems: [CardProblem] = []
     private var listed: Catalog.Reading
     private let at: Date
+    private let own: Set<String>
 
-    init(_ now: Cabinet, _ at: Date) {
-      (self.now, listed, self.at) = (now, now.catalog.reading(), at)
+    init(_ now: Cabinet, _ at: Date, _ own: Set<String>) {
+      (self.now, listed, self.at, self.own) = (now, now.catalog.reading(), at, own)
     }
 
     private mutating func refuse(
@@ -304,7 +306,9 @@ public struct Cabinet: Equatable, Sendable {
       let before = problems.count
       for (slot, value) in values.sorted(by: { $0.key.written < $1.key.written }) {
         guard let label = listed.label(slot.field) else {
-          if let reason = Self.isOwn(slot, value) { refuse(id, reason, slot) }
+          if !own.contains(slot.field), let reason = Self.isOwn(slot, value) {
+            refuse(id, reason, slot)
+          }
           continue
         }
         guard let value else { continue }

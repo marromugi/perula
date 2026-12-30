@@ -5,7 +5,7 @@ import SwiftUI
 struct Changing {
   let edits: CardEdits
   private let bag = Bag.shared, projects = Projects.shared, now = Now.shared,
-    sharing = Sharing.shared
+    sharing = Sharing.shared, notebooks = Notebooks.shared
 
   init(_ edits: CardEdits) { self.edits = edits }
 
@@ -28,18 +28,32 @@ struct Changing {
       return (old, new)
     }
   }
+  private var things: [CardEdits.Thing] {
+    edits.things.filter { $0.home == nil || project($0.home) != nil }
+  }
+  /// What is done to the cards themselves, as they are now.
+  private var reworking: Reworking? {
+    Safekeeping.shared.keeper.map { Reworking(edits, in: $0) }
+  }
   private func arrival(_ card: String) -> Arrival? {
     now.arrivals.first { $0.id.uuidString == card }
   }
   private func project(_ id: String?) -> Project? {
-    id.flatMap(UUID.init).flatMap(projects.project).flatMap { $0.isPutAway ? nil : $0 }
+    id.flatMap(UUID.init).flatMap { projects.project($0) ?? reworking?.made($0) }
+      .flatMap { $0.isPutAway ? nil : $0 }
   }
 
   /// What it comes to by now.
   var rows: [Block.Changes.Row] {
-    changes.flatMap { item, change in
-      item.rows(change, called: item.title) { projects.project($0)?.name }
-    }
+    (reworking?.rows(\.title) ?? [])
+      + things.map { new in
+        .init(
+          card: new.id, name: new.name ?? new.link?.host() ?? "", what: Block.Changes.thing,
+          home: project(new.home)?.name, link: new.link?.absoluteString)
+      }
+      + changes.flatMap { item, change in
+        item.rows(change, called: item.title) { project($0.uuidString)?.name }
+      }
       + arranged.flatMap { old, new in
         old.rows(new) { kept($0.uuidString)?.title }
       }
@@ -64,8 +78,11 @@ struct Changing {
     return names.isEmpty ? nil : names.sorted().formatted(.list(type: .and))
   }
   private var audience: Set<UUID> {
-    let home = { [bag] (card: String) in
+    let home = { [bag, projects, notebooks] (card: String) in
       bag.items.first { $0.id.uuidString == card }?.filed?.project ?? arrival(card)?.project
+        ?? UUID(uuidString: card).flatMap { id in
+          notebooks.entry(id)?.notebook ?? projects.project(id)?.id ?? notebooks.book(id)?.id
+        }
     }
     return edits.seenIn(homeOf: home) { [sharing] card in
       UUID(uuidString: card).map { sharing.isHidden($0, in: home(card)) } ?? false
@@ -139,10 +156,43 @@ struct Changing {
     return backs
   }
 
+  /// Does to the cards themselves what is to be done to them, all of it or none, and gives the way back.
+  private func rework() -> (() -> Bool)? {
+    guard !edits.reworks.isEmpty else { return { true } }
+    guard let keeper = Safekeeping.shared.keeper, let reworking else { return nil }
+    let before = keeper.files
+    guard let done = try? keeper.apply(reworking.edits()) else { return nil }
+    Safekeeping.reread()
+    let gone = before.items.filter { old in !bag.items.contains { $0.id == old.id } }
+    Safekeeping.leave(gone.flatMap(\.pictures), of: .things)
+    gone.forEach { projects.forget($0.id) }
+    Safekeeping.leave(
+      before.notebooks.entries.filter { notebooks.entry($0.id) == nil }.compactMap(\.picture),
+      of: .records)
+    return { [projects, edits] in
+      // What the person put into a pocket that goes again is kept, as when they delete one.
+      for id in edits.made.values {
+        if let pocket = projects.project(id), !projects.items(id).isEmpty {
+          projects.remove(pocket)
+        }
+      }
+      guard (try? keeper.undo(done)) != nil else { return false }
+      Safekeeping.reread()
+      return true
+    }
+  }
+
   /// Does all the rest, and gives the way back, which tells whether all of it went back. Nothing when none was done.
   func apply(planned: [Arrival]) -> (() -> Bool)? {
-    guard let backs = arrange() else { return nil }
     let changed = changes
+    guard let backs = arrange() else { return nil }
+    guard let unwork = rework() else {
+      backs.reversed().forEach { _ = $0() }
+      return nil
+    }
+    let new = things.compactMap { thing in edits.made[thing.id].map { KeptItem(thing, id: $0) } }
+    new.forEach(bag.receive)
+    if new.contains(where: { $0.state == .waiting }) { Task { await bag.lookUp() } }
     for (item, change) in changed {
       switch change.home {
       case .note(let id)?:
@@ -184,6 +234,7 @@ struct Changing {
       left.backs.removeAll { $0() }
       guard left.planned.isEmpty, left.backs.isEmpty else { return false }
       projects.takeBack(Set(deeds))
+      for item in bag.items where new.map(\.id).contains(item.id) { bag.remove(item) }
       // One that has a time by now is the person's.
       for todo in now.arrivals where todos.map(\.id).contains(todo.id) && todo.event == nil {
         now.remove(todo, withPlan: false)
@@ -198,6 +249,7 @@ struct Changing {
         bag.alter(item.id) { $0.giveBack(change, from: item, wrote: wrote) }
         if let left, home(item.id) != left { projects.forget(item.id, in: left) }
       }
+      guard unwork() else { return false }
       Task { await bag.lookUp() }
       return true
     }

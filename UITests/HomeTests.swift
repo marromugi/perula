@@ -867,6 +867,39 @@ import XCTest
     XCTAssertTrue(try Self.output(XCTUnwrap(server.sent(to: "/v1/turns").last)).contains("DEF"))
   }
 
+  /// A pocket is made with something in it and gets another day, at once. What is in it goes only when the person says so.
+  func testMakesAPocketAndChangesItsDay() throws {
+    let steps = [
+      "const it = perula.add({kind: 'ノート', name: 'ABC', date: '2031-01-16'}); perula.add({kind: 'もの', name: 'DEF', in: it.id})",
+      "perula.change(perula.find({kind: 'ノート', name: 'ABC'})[0].id, {date: '2031-02-03'})",
+      "perula.remove(perula.find({kind: 'もの', name: 'DEF'})[0].id)",
+      "return [perula.find({kind: 'ノート', name: 'ABC'})[0].fields.日付, perula.find({name: 'DEF'}).length]",
+    ].flatMap { code -> [@Sendable (Data) -> [String]] in
+      [{ _ in Self.step(calls: [("run", ["code": code])]) }, { _ in Self.step("OK") }]
+    }
+    server.give("/v1/turns", steps: steps)
+    try begin(kept: true)
+    say("1")
+    shows("ポケットを作った")
+    shows("ものを足した")
+    sleep(2)
+    shot("ja-pocket-made")
+    say("2")
+    shows("2月3日")
+    say("3")
+    XCTAssertTrue(app.buttons["change"].comes(within: 10))
+    shot("ja-thing-remove-asked")
+    app.buttons["change"].tap()
+    shows("消したよ")
+    say("4")
+    let asked = Date.now
+    while server.sent(to: "/v1/turns").count < 8, asked.timeIntervalSinceNow > -20 {
+      usleep(100_000)
+    }
+    let told = try Self.output(XCTUnwrap(server.sent(to: "/v1/turns").last))
+    XCTAssertTrue(told.contains("2031-02-03") && told.contains("0"))
+  }
+
   /// Nothing goes to the calendar before the person says so.
   func testAsksBeforeAPlan() throws {
     let plan: @Sendable (Data) -> [String] = { _ in

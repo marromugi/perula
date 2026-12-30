@@ -120,6 +120,7 @@ import Vision
       (items, called) = (files.items, files.called)
       if Safekeeping.shared.isLost { trouble = String(localized: .bagNotLoaded) }
       isLoaded = true
+      Safekeeping.clear(.things, in: Self.folder(), but: Set(items.flatMap(\.pictures)))
       return
     case .inFile: break
     }
@@ -132,6 +133,11 @@ import Vision
     }
     called = stored("shelves") ?? [:]
     isLoaded = true
+  }
+  /// Takes in what was done to the cards themselves.
+  func reread() {
+    guard isLoaded, case .kept(let now) = Safekeeping.shared.read(\.items) else { return }
+    items = now
   }
   private func store() { if isLoaded { Safekeeping.shared.save(items, \.items, "kept") } }
   func alter(_ id: UUID, _ make: (inout KeptItem) -> Void) { change(id, make) }

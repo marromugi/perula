@@ -6,7 +6,7 @@ import Foundation
 public nonisolated struct CardEdits: Equatable, Sendable {
   /// One thing a script did, as `cards.mjs` tells it.
   public enum Edit: Equatable, Sendable {
-    case change(Change), add(Addition), arrange(Arrangement)
+    case change(Change), add(Addition), arrange(Arrangement), thing(Thing), rework(Rework)
   }
   public struct Change: Equatable, Sendable {
     public enum Home: Equatable, Sendable { case note(Card.ID), outside }
@@ -43,22 +43,41 @@ public nonisolated struct CardEdits: Equatable, Sendable {
   public private(set) var changes: [Change] = []
   public private(set) var additions: [Addition] = []
   public private(set) var arrangements: [Arrangement] = []
+  public private(set) var things: [Thing] = []
+  public private(set) var reworks: [Rework] = []
+  /// The ids that new cards get, by what the script calls them.
+  public private(set) var made: [Card.ID: UUID] = [:]
   public init() {}
 
-  public var isEmpty: Bool { changes.isEmpty && additions.isEmpty && arrangements.isEmpty }
+  public var isEmpty: Bool {
+    changes.isEmpty && additions.isEmpty && arrangements.isEmpty && things.isEmpty
+      && reworks.isEmpty
+  }
+  /// What is put into a pocket may go into one that is made with it.
+  private func home(_ id: Card.ID?) -> Card.ID? { id.map { made[$0]?.uuidString ?? $0 } }
 
   /// What comes later is written over what came before it.
   public mutating func take(_ edits: [Edit]) {
     for edit in edits {
       switch edit {
-      case .add(let addition): additions.append(addition)
+      case .add(var addition):
+        addition.home = home(addition.home)
+        additions.append(addition)
+      case .thing(var thing):
+        made[thing.id] = UUID()
+        thing.home = home(thing.home)
+        things.append(thing)
+      case .rework(let rework):
+        if rework.isNew { made[rework.id] = UUID() }
+        reworks.append(rework)
       case .arrange(let new):
         if let index = arrangements.firstIndex(where: { $0.id == new.id }) {
           arrangements[index].take(new)
         } else {
           arrangements.append(new)
         }
-      case .change(let new):
+      case .change(var new):
+        if case .note(let id)? = new.home { new.home = home(id).map { .note($0) } }
         guard let index = changes.firstIndex(where: { $0.id == new.id }) else {
           changes.append(new)
           continue
@@ -78,7 +97,9 @@ public nonisolated struct CardEdits: Equatable, Sendable {
 }
 
 nonisolated extension CardEdits.Edit: Decodable {
-  private enum Key: String, CodingKey { case does, id, kind, name, `in`, about, at, fields, link }
+  private enum Key: String, CodingKey {
+    case does, id, kind, name, `in`, about, at, fields, link, done, date, away
+  }
 
   public init(from decoder: any Decoder) throws {
     let box = try decoder.container(keyedBy: Key.self)
@@ -89,12 +110,18 @@ nonisolated extension CardEdits.Edit: Decodable {
     }
     let id = try box.decode(String.self, forKey: .id)
     let kind = try box.decodeIfPresent(String.self, forKey: .kind)
+    let fields = try box.decodeIfPresent([String: Worth].self, forKey: .fields) ?? [:]
+    let does = try box.decode(String.self, forKey: .does)
+    if let kind, let deed = try Self.rework(does, kind, name, home, fields, box) {
+      self = .rework(.init(id: id, kind: kind, deed: deed))
+      return
+    }
     let starts = KeptItem.day(try box.decodeIfPresent(String.self, forKey: .at))
     let link = try box.decodeIfPresent(String.self, forKey: .link).map { words in
       guard let link = Arrival.page(words) else { throw refuse(.link) }
       return link
     }
-    switch try box.decode(String.self, forKey: .does) {
+    switch does {
     case "change" where kind != nil:
       guard starts?.hasTime ?? !box.contains(.at) else { throw refuse(.at) }
       self = .arrange(
@@ -102,14 +129,18 @@ nonisolated extension CardEdits.Edit: Decodable {
           id: id, name: name, starts: starts?.date,
           about: box.contains(.about)
             ? .some(try box.decodeIfPresent(String.self, forKey: .about)) : nil,
-          link: box.contains(.link) ? .some(link) : nil))
+          link: box.contains(.link) ? .some(link) : nil,
+          isDone: try box.decodeIfPresent(Bool.self, forKey: .done) ?? false))
     case "remove": self = .arrange(.init(id: id, isRemoved: true))
     case "change":
       self = .change(
         .init(
           id: id, name: name,
           home: home.map { .note($0) } ?? (box.contains(.in) ? .outside : nil),
-          fields: try box.decodeIfPresent([String: Worth].self, forKey: .fields) ?? [:]))
+          fields: fields))
+    case "add" where kind == Rework.thing:
+      guard name != nil || link != nil else { throw refuse(.name) }
+      self = .thing(.init(id: id, name: name, home: home, link: link, fields: fields))
     case "add":
       guard let kind else { throw refuse(.kind) }
       guard (kind == Block.Changes.plan) == (starts?.hasTime == true) else { throw refuse(.at) }
@@ -119,6 +150,36 @@ nonisolated extension CardEdits.Edit: Decodable {
           about: try box.decodeIfPresent(String.self, forKey: .about), starts: starts?.date,
           link: link))
     default: throw refuse(.does)
+    }
+  }
+
+  private static func rework(
+    _ does: String, _ kind: String, _ name: String?, _ home: Card.ID?, _ fields: [String: Worth],
+    _ box: KeyedDecodingContainer<Key>
+  ) throws -> Rework.Deed? {
+    let day = try box.decodeIfPresent(String.self, forKey: .date)
+    if let day, KeptItem.day(day)?.hasTime != false || day.utf8.count != 10 {
+      throw DecodingError.dataCorruptedError(
+        forKey: .date, in: box, debugDescription: "Not a day")
+    }
+    switch (does, kind) {
+    case ("change", Rework.pocket):
+      return .changePocket(
+        name: name, day: box.contains(.date) ? .some(day) : nil,
+        isAway: try box.decodeIfPresent(Bool.self, forKey: .away))
+    case ("change", Rework.record): return .changeRecord(fields)
+    case ("remove", Rework.record), ("remove", Rework.thing): return .remove
+    case ("add", Rework.pocket): return .addPocket(name: name ?? "", day: day)
+    case ("add", Rework.record):
+      guard let home else {
+        throw DecodingError.dataCorruptedError(
+          forKey: .in, in: box, debugDescription: "In no pocket")
+      }
+      return .addRecord(home: home, fields)
+    case ("remove", Rework.pocket):
+      throw DecodingError.dataCorruptedError(
+        forKey: .kind, in: box, debugDescription: "A pocket is put away, and not taken away")
+    default: return nil
     }
   }
 }

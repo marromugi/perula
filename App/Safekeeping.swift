@@ -55,6 +55,32 @@ final class Safekeeping {
     }
   }
 
+  /// Does edits to the cards themselves, after which the stores have to read them again. Nothing as long as all is
+  /// still in the files.
+  var keeper: Keeper? { if case .open(let keeper) = state { keeper } else { nil } }
+  static func reread() {
+    Projects.shared.reread()
+    Notebooks.shared.reread()
+    Bag.shared.reread()
+  }
+
+  // MARK: Pictures of what was taken away
+
+  /// They stay until the app is started anew, so that what they are of can come back.
+  enum Pictures: String { case things = "leftPictures.things", records = "leftPictures.records" }
+  static func leave(_ names: [String], of what: Pictures) {
+    guard !names.isEmpty else { return }
+    let all = Set(UserDefaults.standard.stringArray(forKey: what.rawValue) ?? []).union(names)
+    UserDefaults.standard.set(all.sorted(), forKey: what.rawValue)
+  }
+  static func clear(_ what: Pictures, in folder: URL, but used: Set<String>) {
+    for name in UserDefaults.standard.stringArray(forKey: what.rawValue) ?? []
+    where !used.contains(name) {
+      try? FileManager.default.removeItem(at: folder.appending(path: name))
+    }
+    UserDefaults.standard.removeObject(forKey: what.rawValue)
+  }
+
   private func open() {
     guard case .closed = state else { return }
     switch Keeper.open(in: .applicationSupportDirectory, group: { $0.group(called: $1) }) {
