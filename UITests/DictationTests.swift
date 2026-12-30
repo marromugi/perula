@@ -23,19 +23,19 @@ import XCTest
       "-AppleLanguages", "(\(language))", "-AppleLocale", language == "ja" ? "ja_JP" : "en_US",
     ]
     app.launch()
-    XCTAssertTrue(app.wordField.waitForExistence(timeout: 20))
+    XCTAssertTrue(app.wordField.comes(within: 20))
     XCTAssertFalse(app.buttons[send].exists)
     shot("\(language)-dictation-empty")
     app.buttons[start].firstMatch.tap()
     // Nothing is sent before the person has read it.
-    XCTAssertTrue(app.buttons[send].waitForExistence(timeout: 5))
+    XCTAssertTrue(app.buttons[send].comes(within: 5))
     XCTAssertEqual(app.wordField.value as? String, "梅の庭は、いつすいてる。")
     shot("\(language)-dictation-said")
     app.buttons[send].tap()
     XCTAssertTrue(app.buttons[send].waitForNonExistence(timeout: 5))
     let said = NSPredicate(format: "label CONTAINS '梅の庭は、いつすいてる。'")
     XCTAssertTrue(
-      app.descendants(matching: .any).matching(said).firstMatch.waitForExistence(timeout: 10))
+      app.descendants(matching: .any).matching(said).firstMatch.comes(within: 10))
   }
   private func shot(_ name: String) {
     let shot = XCTAttachment(screenshot: app.screenshot())
