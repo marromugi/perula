@@ -89,7 +89,7 @@ struct MovingTests {
       .reading()
     let cards = now.cards(in: project.id.uuidString)
     #expect(cards.count == 1 && cards[0][AppLabel.day.slot] == .day("2027-01-03"))
-    #expect(now.card(project.id.uuidString)?[OwnSlot.date] == .card(cards[0].id))
+    #expect(now.card(project.id.uuidString)?[.date] == .card(cards[0].id))
   }
   @Test func aReceiptIsOneCardWithRowsOfPeopleAndAmounts() throws {
     let files = try stored()
@@ -106,7 +106,7 @@ struct MovingTests {
     }
     #expect(people.map(\.name) == ["自分", "ハル"] && people.map(\.isMe) == [true, false])
     #expect(receipt["AAAAAAAA-0000-4000-8000-000000000031"] == .spot("マルヤマ"))
-    guard case .text(let template)? = receipt[OwnSlot.template] else {
+    guard case .text(let template)? = receipt[.template] else {
       Issue.record("No template")
       return
     }
@@ -119,8 +119,7 @@ struct MovingTests {
     for seed in 0..<50 as Range<UInt64> {
       var dice = Seeded(state: seed)
       let now = try Self.anything(&dice).moved(group: Self.group).book.reading()
-      let pockets: Set<Cards.Value?> = [Was.project.value, Was.notebook.value, Was.shelf.value]
-      for card in now.cards.values where !pockets.contains(card[OwnSlot.was]) {
+      for card in now.cards.values where card[.pocket] != .flag(true) {
         #expect(now.cards(in: card.id).isEmpty, "seed \(seed)")
       }
     }

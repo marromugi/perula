@@ -19,12 +19,29 @@ public struct Card: Equatable, Identifiable, Sendable {
 
 /// All the cards, as this iPhone knows them. In whatever order changes come in, every iPhone ends up with the same.
 public struct Book: Codable, Equatable, Sendable {
-  public internal(set) var replica: Replica
+  public private(set) var replica: Replica
+  /// What the words of each card come to, those that are gone among them. To work it out again for all of them each
+  /// time takes too long once there are thousands.
+  private var known: [Card.ID: Words]
   var me: String { replica.me }
 
-  public init(me: String = freshID()) { replica = Replica(me: me) }
+  public init(me: String = freshID()) { self.init(Replica(me: me)) }
   /// As it was written down.
-  public init(_ replica: Replica) { self.replica = replica }
+  public init(_ replica: Replica) {
+    (self.replica, known) = (replica, replica.items.mapValues(Words.init))
+  }
+  private enum CodingKeys: CodingKey { case replica }
+  public init(from decoder: any Decoder) throws {
+    let box = try decoder.container(keyedBy: CodingKeys.self)
+    self.init(try box.decode(Replica.self, forKey: .replica))
+  }
+  public static func == (a: Book, b: Book) -> Bool { a.replica == b.replica }
+
+  mutating func say(_ id: Card.ID, _ fields: [String: String?], at: Date) -> Change? {
+    let change = replica.set(id, fields, at: at)
+    if change != nil { known[id] = replica.items[id].map(Words.init) }
+    return change
+  }
 
   // MARK: Changing
 
@@ -61,7 +78,7 @@ public struct Book: Codable, Equatable, Sendable {
   public mutating func remove(_ id: Card.ID, at: Date = .now) -> [Change] {
     let old = reading()
     let all = old.same(as: old.id(of: id))
-    let changes = all.compactMap { replica.set($0, [Replica.gone: "1"], at: at) }
+    let changes = all.compactMap { say($0, [Replica.gone: "1"], at: at) }
     return changes + settle(old, Set(all), at)
   }
   /// The one is the same as the other. What both say is taken from the other. Not when more people see one of them:
@@ -95,7 +112,7 @@ public struct Book: Codable, Equatable, Sendable {
       // To empty what an agent put in is to say something where nobody had.
       (slot.written, value?.written ?? (guesses[slot] == nil ? nil : Words.empty))
     }
-    let change = replica.set(id, Dictionary(uniqueKeysWithValues: fields), at: at)
+    let change = say(id, Dictionary(uniqueKeysWithValues: fields), at: at)
     return change.map { [$0] } ?? []
   }
   /// Tells the cards nobody touched to stay where they were.
@@ -109,13 +126,28 @@ public struct Book: Codable, Equatable, Sendable {
     return moved.flatMap { write($0, [.home: old.home(of: $0).map { .card($0) }], at) }
   }
 
-  public mutating func take(_ change: Change) { replica.take(change) }
+  public mutating func take(_ change: Change) {
+    replica.take(change)
+    known[change.item] = replica.items[change.item].map(Words.init)
+  }
   /// What was changed together is taken together, so that nobody sees half of it.
-  public mutating func take(_ changes: [Change]) { for change in changes { replica.take(change) } }
+  public mutating func take(_ changes: [Change]) { for change in changes { take(change) } }
+
+  /// Brings back what was removed.
+  @discardableResult
+  mutating func restore(_ id: Card.ID, _ fields: [String: String?], at: Date) -> [Change] {
+    say(id, fields, at: at).map { [$0] } ?? []
+  }
 
   // MARK: Reading
 
-  public func reading() -> Reading { Reading(replica) }
+  /// One card by itself, as its own words have it. Nothing when it is gone or never was.
+  func own(_ id: Card.ID) -> Card? {
+    guard !replica.isGone(id), let words = known[id] else { return nil }
+    return Card(id: id, values: words.values)
+  }
+
+  public func reading() -> Reading { Reading(replica, known) }
 
   /// The cards at one moment, with who is in whom worked out once.
   public struct Reading: Sendable {
@@ -126,16 +158,16 @@ public struct Book: Codable, Equatable, Sendable {
     /// Who else sees each card.
     let sight: [Card.ID: Set<String>]
 
-    init(_ replica: Replica) {
+    init(_ replica: Replica, _ known: [Card.ID: Words]) {
       var cards: [Card.ID: Card] = [:]
       var words: [Card.ID: Words] = [:]
       for id in replica.items.keys where !replica.isGone(id) {
-        words[id] = Words(replica.items[id] ?? [:])
-        cards[id] = Card(id: id, values: words[id]?.values ?? [:])
+        words[id] = known[id]
+        cards[id] = Card(id: id, values: known[id]?.values ?? [:])
       }
       // Those who saw a card that is gone are told so.
       var sight = Self.sight(cards, Self.forest(.home, words, cards) { $0 }, but: replica.me)
-      let gone = replica.items.filter { replica.isGone($0.key) }.mapValues(Words.init)
+      let gone = known.filter { replica.isGone($0.key) }
       if !gone.isEmpty {
         let all = words.merging(gone) { here, _ in here }
         let whole = Dictionary(

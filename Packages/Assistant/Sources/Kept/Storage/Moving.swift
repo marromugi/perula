@@ -86,11 +86,7 @@ enum AppLabel: String, CaseIterable {
 
 /// What the app says about a card or a pocket and shows under no label. Written down, so they stay as they are.
 enum OwnSlot {
-  static let at = Slot("at"), order = Slot("order"), away = Slot("away"), isMoney = Slot("money")
-  /// The template a card is filled in by.
-  static let template = Slot("template")
-  /// The card that says which day a pocket is about.
-  static let date = Slot("date")
+  static let at = Slot("at"), away = Slot("away"), isMoney = Slot("money")
   /// Which file it came from. It is here only until nothing is made from the old files any more.
   static let was = Slot("was")
   /// Where things of a sort go by themselves.
@@ -229,7 +225,11 @@ private struct Moving {
     if let id = groups[name] { return id }
     let id = UUID().uuidString
     book.set(
-      id, [.name: .text(name), OwnSlot.was: Was.shelf.value, OwnSlot.order: place(groups.count)])
+      id,
+      [
+        .name: .text(name), .pocket: .flag(true), OwnSlot.was: Was.shelf.value,
+        .order: place(groups.count),
+      ])
     groups[name] = id
     return id
   }
@@ -245,12 +245,13 @@ private struct Moving {
   private mutating func move(_ project: Project, _ index: Int) {
     let id = project.id.uuidString
     var values: [Slot: Cards.Value?] = [
-      .name: .text(project.name), OwnSlot.was: Was.project.value, OwnSlot.at: .instant(project.at),
-      OwnSlot.order: place(index), OwnSlot.away: .flag(project.isPutAway),
+      .name: .text(project.name), .pocket: .flag(true), OwnSlot.was: Was.project.value,
+      OwnSlot.at: .instant(project.at),
+      .order: place(index), OwnSlot.away: .flag(project.isPutAway),
     ]
     if let day = project.day {
       let card = UUID().uuidString
-      values[OwnSlot.date] = .card(card)
+      values[.date] = .card(card)
       book.set(
         card,
         [
@@ -266,8 +267,8 @@ private struct Moving {
     book.set(
       id,
       [
-        .name: .text(notebook.name), OwnSlot.was: Was.notebook.value,
-        OwnSlot.at: .instant(notebook.at), OwnSlot.order: place(index),
+        .name: .text(notebook.name), .pocket: .flag(true), OwnSlot.was: Was.notebook.value,
+        OwnSlot.at: .instant(notebook.at), .order: place(index),
         OwnSlot.isMoney: .flag(notebook.isMoney), OwnSlot.template(id): .number(0, unit: nil),
       ])
     var fields = notebook.fields.enumerated().map { index, field in
@@ -307,7 +308,7 @@ private struct Moving {
     book.set(
       id,
       [
-        .name: .text(place.name), OwnSlot.was: Was.place.value, OwnSlot.order: self.place(index),
+        .name: .text(place.name), OwnSlot.was: Was.place.value, .order: self.place(index),
         AppLabel.place.slot: .place(latitude: place.latitude, longitude: place.longitude),
       ])
     try put(InsideRecord(inside: place.inside), id, on: .place)
@@ -320,7 +321,7 @@ private struct Moving {
     let home = item.filed?.project.uuidString ?? pocket(ofGroup: group(item))
     var values: [Slot: Cards.Value?] = [
       .name: item.name.map { .text($0) }, .home: .card(home), OwnSlot.was: Was.item.value,
-      OwnSlot.at: .instant(item.at), OwnSlot.order: place(index),
+      OwnSlot.at: .instant(item.at), .order: place(index),
       AppLabel.sort.slot: item.filed?.kind.map { .text($0) },
       AppLabel.link.slot: item.link.map { .link($0) },
       AppLabel.text.slot: item.text.map { .text($0) },
@@ -380,8 +381,8 @@ private struct Moving {
   private mutating func move(_ entry: Entry, _ index: Int, in notebook: Notebook?) {
     let home = entry.notebook.uuidString
     var values: [Slot: Cards.Value?] = [
-      .home: .card(home), OwnSlot.was: Was.entry.value, OwnSlot.template: .text(home),
-      OwnSlot.at: .instant(entry.at), OwnSlot.order: place(index),
+      .home: .card(home), OwnSlot.was: Was.entry.value, .template: .text(home),
+      OwnSlot.at: .instant(entry.at), .order: place(index),
       AppLabel.picture.slot(Self.key(0)): entry.picture.map { .picture($0) },
       AppLabel.words.slot: entry.wordsInPicture.map { .text($0) },
       AppLabel.asked.slot: entry.request.map { .text($0) },
@@ -427,7 +428,7 @@ private struct Moving {
       id,
       [
         .name: .text(arrival.title), .home: arrival.project.map { .card($0.uuidString) },
-        OwnSlot.was: (isTodo ? Was.todo : .plan).value, OwnSlot.order: place(index),
+        OwnSlot.was: (isTodo ? Was.todo : .plan).value, .order: place(index),
         AppLabel.starts.slot: arrival.starts.map { .instant($0) },
         // The app takes a thing to do as done whichever way it was answered.
         AppLabel.done.slot: isTodo ? .flag(arrival.answer != nil) : nil,
