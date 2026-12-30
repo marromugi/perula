@@ -2,6 +2,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import { momentIn } from "../clock";
 import { type MadeStep, MOST_CALLS, MOST_STEPS, type Turned, type TurnInput } from "../contract";
 import { instructionsFor } from "./instructions";
+import { doingIn } from "./doing";
 import { TOOLS } from "./tools";
 
 /**
@@ -32,9 +33,25 @@ export async function* turn(
     },
     { signal },
   );
+  // What has come of the call that is being written, until it has told what it does.
+  let writing: string | undefined;
   for await (const event of stream) {
-    if (event.type === "content_block_delta" && event.delta.type === "text_delta")
-      yield { type: "words", words: event.delta.text };
+    if (event.type === "content_block_start") {
+      const { content_block: block } = event;
+      writing = block.type === "tool_use" && block.name === "run" ? "" : undefined;
+      if (input.hearsDoing && block.type === "tool_use" && block.name === "show")
+        yield { type: "doing", kind: "lay" };
+    }
+    if (event.type !== "content_block_delta") continue;
+    if (event.delta.type === "text_delta") yield { type: "words", words: event.delta.text };
+    if (event.delta.type === "input_json_delta" && writing !== undefined && input.hearsDoing) {
+      writing += event.delta.partial_json;
+      const doing = doingIn(writing);
+      if (doing) {
+        writing = undefined;
+        yield { type: "doing", ...doing };
+      }
+    }
   }
   const { content, usage, stop_reason: stopped, model: answered } = await stream.finalMessage();
   const made = content.flatMap(kept);
