@@ -65,7 +65,7 @@ private struct MovingBack {
     (shelves, me) = (contents.shelves, contents.book.replica.me)
     kinds = Dictionary(grouping: now.cards.values) { Self.words($0[OwnSlot.was]) ?? "" }
       .mapValues { cards in
-        cards.map { (Self.number($0[OwnSlot.order]) ?? 0, $0) }
+        cards.map { (Self.number($0[.order]) ?? 0, $0) }
           .sorted { ($0.0, $0.1.id) < ($1.0, $1.1.id) }.map(\.1)
       }
   }
@@ -81,7 +81,7 @@ private struct MovingBack {
       notebooks: NotebooksFile(
         books: of(.notebook).compactMap(notebook), entries: of(.entry).compactMap(entry)),
       arrivals: (of(.todo) + of(.plan)).sorted {
-        (Self.number($0[OwnSlot.order]) ?? 0) < (Self.number($1[OwnSlot.order]) ?? 0)
+        (Self.number($0[.order]) ?? 0) < (Self.number($1[.order]) ?? 0)
       }.compactMap { arrival($0, calls[$0.id]) },
       places: of(.place).compactMap { place($0, insides[$0.id]) },
       days: DaysFile(pages: try list(.day).map(\.1)),
@@ -115,7 +115,7 @@ private struct MovingBack {
     guard let id = UUID(uuidString: card.id), let at = date(card[OwnSlot.at]), let name = card.name,
       let isPutAway = flag(card[OwnSlot.away])
     else { return nil }
-    let day = pointed(card[OwnSlot.date]).flatMap(now.card).flatMap {
+    let day = pointed(card[.date]).flatMap(now.card).flatMap {
       words($0[AppLabel.day.slot])
     }
     return Project(

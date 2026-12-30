@@ -49,6 +49,10 @@ public struct Catalog: Codable, Equatable, Sendable {
     return replica.set(thing.id, fields, at: at).map { [$0] } ?? []
   }
 
+  mutating func restore(_ id: String, _ fields: [String: String?], at: Date) -> [Change] {
+    replica.set(id, fields, at: at).map { [$0] } ?? []
+  }
+
   private static let what = "what"
   private static func values(_ replica: Replica, _ id: String) -> [Slot: Value] {
     Dictionary(
