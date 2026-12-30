@@ -77,6 +77,8 @@ public nonisolated enum Block: Codable, Equatable, Sendable {
       (self.rows, self.state, self.seers) = (rows, state, seers)
     }
   }
+  /// Each by itself or by a loose thing in it, or nothing for all there are.
+  case pockets([Shown]?)
   case words(String), cards([Shown]), times([Time]), bars([Bar], unit: String?)
   /// Which of them the person ticked off is told by where they stand.
   case check([String], ticked: Set<Int>)
@@ -89,7 +91,8 @@ public nonisolated enum Block: Codable, Equatable, Sendable {
   case unknown
 
   private enum Key: String, CodingKey {
-    case type, text, cards, items, unit, ticked, options, memories, changes, stops, by, design,
+    case type, text, cards, pockets, items, unit, ticked, options, memories, changes, stops, by,
+      design,
       state
   }
 
@@ -99,6 +102,7 @@ public nonisolated enum Block: Codable, Equatable, Sendable {
       switch try box.decode(String.self, forKey: .type) {
       case "words": .words(try box.decode(String.self, forKey: .text))
       case "cards": .cards(try box.decode([Shown].self, forKey: .cards))
+      case "pockets": .pockets(try box.decodeIfPresent([Shown].self, forKey: .pockets))
       case "times": .times(try box.decode([Time].self, forKey: .items))
       case "bars":
         .bars(
@@ -132,6 +136,9 @@ public nonisolated enum Block: Codable, Equatable, Sendable {
     switch self {
     case .words(let text): try put("words", .text, text)
     case .cards(let cards): try put("cards", .cards, cards)
+    case .pockets(let pockets):
+      try box.encode("pockets", forKey: .type)
+      try box.encodeIfPresent(pockets, forKey: .pockets)
     case .times(let items): try put("times", .items, items)
     case .bars(let items, let unit):
       try put("bars", .items, items)
@@ -157,6 +164,8 @@ public nonisolated enum Block: Codable, Equatable, Sendable {
     switch self {
     case .words(let text): text
     case .cards(let cards): "[見せたカード: \(cards.map(\.name).joined(separator: "、"))]"
+    case .pockets(let pockets):
+      "[見せたポケット: \(pockets?.map(\.name).joined(separator: "、") ?? "全部")]"
     case .times(let items):
       "[見せた流れ: \(items.map { "\($0.at) \($0.label)" }.joined(separator: "、"))]"
     case .bars(let items, let unit):

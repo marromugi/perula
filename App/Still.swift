@@ -174,6 +174,8 @@ import Together
     if place == .all { path = [] } else if self.place != place { path.append(place) }
     clear()
   }
+  /// Whether a step back leaves the place for the first of all.
+  var isOutermost: Bool { asked == nil && path.count < 2 }
   /// One step back: first what was asked, then the place.
   func back() { if asked == nil { _ = path.popLast() }; clear() }
   private func clear() { (shown, answer, asked, done) = (nil, nil, nil, nil) }
@@ -523,8 +525,6 @@ extension Still {
     var act: Act?
     /// What it stands for on the first screen, where it shows its own colour and sign.
     var pocket: Pocket?
-    /// Those it is shared with.
-    var people: [String] = []
   }
 
   /// The pocket that is open, whichever part of it.
@@ -533,7 +533,8 @@ extension Still {
     return project.map { Pocket(id: $0.id.uuidString, name: $0.name) }
   }
 
-  var title: String {
+  var title: String { title(of: place) }
+  func title(of place: Place) -> String {
     switch place {
     case .all: String(localized: .pocketTitle)
     case .project(let id): projects.project(id)?.name ?? ""
@@ -623,14 +624,13 @@ extension Still {
           note,
         ].compactMap(\.self).joined(separator: "\n"), badge: project.day.flatMap { left($0, date) },
         act: .go(.project(project.id)),
-        pocket: Pocket(id: project.id.uuidString, name: project.name),
-        people: sharing.faces(of: project.id))
+        pocket: Pocket(id: project.id.uuidString, name: project.name))
     }
     all += sharing.fromOthers.map { one in
       Tile(
         id: one.id, look: .tint(.sage), title: one.project.name,
         note: String(localized: .seenBy(owner(one))), act: .go(.seen(one.id)),
-        pocket: Pocket(id: one.id, name: one.project.name), people: [owner(one)])
+        pocket: Pocket(id: one.id, name: one.project.name))
     }
     for group in bag.groups {
       all.append(
@@ -656,46 +656,28 @@ extension Still {
               ? sharing.person(of: book.id).map { String(localized: .tileWith($0.name)) }
               : sharing.isFree(book.id) ? nil : sharing.said(book.id).title,
           ].compactMap(\.self).joined(separator: "\n"),
-          act: .open(.notebook(book)), pocket: Pocket(id: book.id.uuidString, name: book.name),
-          people: sharing.faces(of: book.id)))
-    }
-    let hasPockets = !all.isEmpty
-    let coming = now.coming(date)
-    if let first = coming.first {
-      all.append(
-        Tile(
-          id: "plans", rows: 1, look: .tint(.navy), title: Self.day(first.at), note: first.title,
-          act: .go(.plans)))
-    }
-    let todos = now.ahead(date).filter { $0.event == nil }
-    if !todos.isEmpty {
-      all.append(
-        Tile(
-          id: "todos", rows: todos.count > 1 ? 2 : 1,
-          title: String(localized: .tileTodos(todos.count)),
-          note: todos.prefix(3).map(\.title).joined(separator: "\n"), act: .go(.todos)))
+          act: .open(.notebook(book)), pocket: Pocket(id: book.id.uuidString, name: book.name)))
     }
     // With pockets, a button above them makes another.
-    if !hasPockets {
-      all.append(
+    if all.isEmpty {
+      all = [
         Tile(
           id: "new", wide: true, rows: 1, title: String(localized: .tileNew),
-          note: String(localized: .tileNewNote), act: .open(.project(Project(name: "")))))
-    }
-    if !hasPockets, all.count == 1 {
-      all.append(
+          note: String(localized: .tileNewNote), act: .open(.project(Project(name: "")))),
         Tile(
           id: "hint", wide: true, rows: 1, title: String(localized: .tileHint),
-          note: String(localized: .tileHintNote)))
-    }
-    if !projects.away.isEmpty {
-      all.append(
-        Tile(
-          id: "away", wide: true, rows: 1, title: String(localized: .tileAway),
-          note: String(localized: .countItems(projects.away.count)),
-          act: .go(.away)))
+          note: String(localized: .tileHintNote)),
+      ]
     }
     return all
+  }
+  /// What there is besides the pockets. It stays in the menu until it is wanted.
+  func besides(_ date: Date) -> [Place] {
+    [
+      now.coming(date).isEmpty ? nil : .plans,
+      now.ahead(date).contains { $0.event == nil } ? .todos : nil,
+      projects.away.isEmpty ? nil : .away,
+    ].compactMap(\.self)
   }
 
   private func kept(_ items: [KeptItem]) -> [Tile] {

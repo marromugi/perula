@@ -53,8 +53,6 @@ import XCTest
     XCTAssertTrue(app.wordField.comes(within: 20))
   }
   private func open(_ words: Words) {
-    let pocket = app.buttons[words.language == "ja" ? "ポケット" : "Pocket"].firstMatch
-    if pocket.exists, pocket.isHittable { pocket.tap() }
     let menu = app.buttons[words.menu].firstMatch
     _ = menu.canBeHit(within: 5)
     menu.tap()

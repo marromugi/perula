@@ -127,12 +127,17 @@ def held(shelf: Path, device: str, count: int) -> list[tuple[str, TextIO]]:
     return taken
 
 
-def simulator(name: str, device: str) -> str:
+def simulator(name: str, device: str, app: Path) -> str:
     listed = json.loads(run("xcrun", "simctl", "list", "--json", "devices", "available"))
     for one in (one for devices in listed["devices"].values() for one in devices):
         if one["name"] == name:
             return one["udid"]
-    return run("xcrun", "simctl", "create", name, device)
+    made = run("xcrun", "simctl", "create", name, device)
+    # Until it starts again with the app there, iOS drops the app's notifications.
+    run("xcrun", "simctl", "bootstatus", made, "-b")
+    run("xcrun", "simctl", "install", made, app)
+    run("xcrun", "simctl", "shutdown", made)
+    return made
 
 
 def try_out(plan: Path, simulator: str, tests: list[str], bundle: Path) -> None:
@@ -181,7 +186,8 @@ def main() -> None:
     out.mkdir(parents=True)
     bundles = [out / f"{index}.xcresult" for index in range(len(piles))]
     locks = held(record.with_name("perula-ui-simulators"), asked.device, len(piles))
-    simulators = [simulator(name, asked.device) for name, _ in locks]
+    [app] = plan.parent.glob("*-iphonesimulator/PerulaTestFlight.app")
+    simulators = [simulator(name, asked.device, app) for name, _ in locks]
     try:
         with ThreadPoolExecutor(len(piles)) as pool:
             list(pool.map(try_out, [plan] * len(piles), simulators, piles, bundles))

@@ -674,6 +674,38 @@ describe("showing", () => {
     });
   });
 
+  it("shows the pocket that each card is in, once", () => {
+    expect(show({ type: "pockets", ids: ["c4", "c2", "c7"] })).toEqual({
+      blocks: [
+        {
+          type: "pockets",
+          pockets: [
+            { id: "TRIP", name: "金沢", facts: [] },
+            { id: "BOOK", name: "家計簿", facts: [] },
+          ],
+        },
+      ],
+    });
+  });
+  it("leaves it to the iPhone what all the pockets are, and what a loose thing is in", () => {
+    expect(show({ type: "pockets" })).toEqual({ blocks: [{ type: "pockets" }] });
+    const cards = [{ id: "LAMP", kind: "もの", name: "灯り", fields: {} }];
+    expect(open({ cards }).show({ blocks: [{ type: "pockets", ids: ["c1"] }] })).toEqual({
+      blocks: [{ type: "pockets", pockets: [{ id: "LAMP", name: "灯り", facts: [] }] }],
+    });
+  });
+  it("comes to an end with notes that are in each other", () => {
+    const cards = ["A", "B"].map((id, index) => ({
+      id,
+      kind: "ノート",
+      in: "BA"[index] ?? "",
+      fields: {},
+    }));
+    expect(open({ cards }).show({ blocks: [{ type: "pockets", ids: ["c1"] }] })).toMatchObject({
+      blocks: [{ type: "pockets", pockets: [{ facts: [] }] }],
+    });
+  });
+
   it("draws the others as they are, with what is remembered about whom", () => {
     const parts = [
       { type: "times", items: [{ at: "9:05", label: "駅", note: "東口" }] },
@@ -704,6 +736,9 @@ describe("showing", () => {
     ["a field every object has", [{ type: "cards", ids: ["c4"], fields: ["toString"] }]],
     ["no cards at all", [{ type: "cards" }]],
     ["fields that are no list", [{ type: "cards", ids: ["c4"], fields: null }]],
+    ["a pocket that isn't there", [{ type: "pockets", ids: ["c99"] }]],
+    ["the pocket of what is in none", [{ type: "pockets", ids: ["c10"] }]],
+    ["pockets of nothing", [{ type: "pockets", ids: [] }]],
     ["no memories at all", [{ type: "memories" }]],
     ["a memory that isn't there", [{ type: "memories", ids: ["m9"] }]],
     ["an empty list", [{ type: "check", items: [] }]],

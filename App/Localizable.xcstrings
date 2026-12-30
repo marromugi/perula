@@ -1040,8 +1040,8 @@
     "bag.needsSignIn" : {
       "extractionState" : "manual",
       "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "Looking things up needs you to sign in. Sign in under “…” → “Conversation” on the list of pockets." } },
-        "ja" : { "stringUnit" : { "state" : "translated", "value" : "調べるにはサインインが要ります。ポケットの一覧の右上の「…」→「会話」でサインインしてください。" } }
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Looking things up needs you to sign in. Sign in under “…” → “Conversation” on the first screen." } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "調べるにはサインインが要ります。最初の画面の右上の「…」→「会話」でサインインしてください。" } }
       }
     },
     "bag.notLoaded" : {
@@ -1061,8 +1061,8 @@
     "bag.off" : {
       "extractionState" : "manual",
       "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "Looking things up is off. You can change that in “…” on the list of pockets." } },
-        "ja" : { "stringUnit" : { "state" : "translated", "value" : "調べるのは切ってあります。ポケットの一覧の右上の「…」で変えられます。" } }
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Looking things up is off. You can change that in “…” on the first screen." } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "調べるのは切ってあります。最初の画面の右上の「…」で変えられます。" } }
       }
     },
     "bag.pictureNotSaved" : {
@@ -1698,8 +1698,8 @@
     "chat.needsSignIn.note" : {
       "extractionState" : "manual",
       "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "You can sign in under “…” → “Conversation” in Pocket" } },
-        "ja" : { "stringUnit" : { "state" : "translated", "value" : "ポケットの右上の「…」→「会話」でサインインできる" } }
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "You can sign in under “…” → “Conversation” on the first screen" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "最初の画面の右上の「…」→「会話」でサインインできる" } }
       }
     },
     "chat.new" : {
@@ -1733,8 +1733,8 @@
     "chat.off.note" : {
       "extractionState" : "manual",
       "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "To talk, turn on %@ under “…” → “What goes to Claude” in Pocket" } },
-        "ja" : { "stringUnit" : { "state" : "translated", "value" : "ポケットの右上の「…」→「Claude に送るもの」で、%@を入れると話せる" } }
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "To talk, turn on %@ under “…” → “What goes to Claude” on the first screen" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "最初の画面の右上の「…」→「Claude に送るもの」で、%@を入れると話せる" } }
       }
     },
     "chat.ownAnswer" : {
@@ -2818,8 +2818,8 @@
     "handed.needsSignIn" : {
       "extractionState" : "manual",
       "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "Reading needs you to sign in. Sign in under “…” → “Conversation” in Pocket." } },
-        "ja" : { "stringUnit" : { "state" : "translated", "value" : "読むにはサインインが要ります。ポケットの右上の「…」→「会話」でサインインしてください。" } }
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Reading needs you to sign in. Sign in under “…” → “Conversation” on the first screen." } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "読むにはサインインが要ります。最初の画面の右上の「…」→「会話」でサインインしてください。" } }
       }
     },
     "handed.noNotebook" : {
@@ -3092,8 +3092,8 @@
     "handed.signedOut" : {
       "extractionState" : "manual",
       "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "You've been signed out. Sign in again under “…” → “Conversation” in Pocket." } },
-        "ja" : { "stringUnit" : { "state" : "translated", "value" : "サインインが切れました。ポケットの右上の「…」→「会話」で、もう一度サインインしてください。" } }
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "You've been signed out. Sign in again under “…” → “Conversation” on the first screen." } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "サインインが切れました。最初の画面の右上の「…」→「会話」で、もう一度サインインしてください。" } }
       }
     },
     "handed.silent" : {
@@ -5063,6 +5063,13 @@
         "ja" : { "stringUnit" : { "state" : "translated", "value" : "%1$@、%2$@。予定に入れたよ" } }
       }
     },
+    "pocket.all" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "All Pockets" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "すべてのポケット" } }
+      }
+    },
     "pocket.byKind" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -5110,6 +5117,13 @@
       "localizations" : {
         "en" : { "stringUnit" : { "state" : "translated", "value" : "Make a Pocket" } },
         "ja" : { "stringUnit" : { "state" : "translated", "value" : "ポケットを作る" } }
+      }
+    },
+    "pocket.none" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "There are no pockets to show." } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "見せられるポケットはありません。" } }
       }
     },
     "pocket.partOff" : {
@@ -5455,6 +5469,13 @@
         "ja" : { "stringUnit" : { "state" : "translated", "value" : "だれを招きますか" } }
       }
     },
+    "rooms.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Talks with people" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "人との会話" } }
+      }
+    },
     "screen.all" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -5612,8 +5633,8 @@
     "sending.later" : {
       "extractionState" : "manual",
       "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "You can turn this off anytime under “…” → “What goes to Claude” in Pocket." } },
-        "ja" : { "stringUnit" : { "state" : "translated", "value" : "あとから、ポケットの右上の「…」→「Claude に送るもの」でいつでも切れます。" } }
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "You can turn this off anytime under “…” → “What goes to Claude” on the first screen." } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "あとから、最初の画面の右上の「…」→「Claude に送るもの」でいつでも切れます。" } }
       }
     },
     "sending.never" : {
@@ -6713,13 +6734,6 @@
       "localizations" : {
         "en" : { "stringUnit" : { "state" : "translated", "value" : "Tap when done" } },
         "ja" : { "stringUnit" : { "state" : "translated", "value" : "押すと済み" } }
-      }
-    },
-    "tile.todos" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "To-dos: %lld" } },
-        "ja" : { "stringUnit" : { "state" : "translated", "value" : "頼みごと %lld" } }
       }
     },
     "tile.together" : {

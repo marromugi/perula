@@ -295,23 +295,19 @@ struct InviteView: View {
   }
 }
 
-/// Leads to the conversations there are. Nothing while there is none.
-struct RoomsButton: View {
+/// Leads to the conversations there are, from a menu. Nothing while there is none.
+struct RoomsMenu: View {
   private let rooms = Rooms.shared
   var body: some View {
     let shown = rooms.shown
-    if shown.count == 1 {
-      Button(.roomTitle, systemImage: symbol) { rooms.opened = .init(id: shown[0].id) }
-        .labelStyle(.iconOnly).frame(width: 44, height: 44)
-    } else if !shown.isEmpty {
-      Menu(.roomTitle, systemImage: symbol) {
+    if !shown.isEmpty {
+      Menu(.roomsTitle, systemImage: "bubble.left.and.bubble.right.fill") {
         ForEach(shown) { room in
           Button(rooms.title(room)) { rooms.opened = .init(id: room.id) }
         }
-      }.labelStyle(.iconOnly).frame(width: 44, height: 44)
+      }
     }
   }
-  private var symbol: String { "bubble.left.and.bubble.right.fill" }
 }
 
 /// The screens of the conversations, over whatever they were opened from.

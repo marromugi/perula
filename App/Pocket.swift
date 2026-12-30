@@ -46,13 +46,43 @@ import SwiftUI
       + Bag.shared.groups.map { .shelf($0.name) }
       + Notebooks.shared.books.map { Pocket(id: $0.id.uuidString, name: $0.name) }
   }
+  /// With those that others show the person.
+  var seen: [Pocket] {
+    all + Sharing.shared.fromOthers.map { Pocket(id: $0.id, name: $0.project.name) }
+  }
+  /// What an answer shows, as it is now. What was removed since is left out.
+  func shown(_ cards: [Block.Shown]?) -> [Pocket] {
+    guard let cards else { return seen }
+    return cards.compactMap { Self.holding($0.id) }.reduce(into: []) { all, pocket in
+      if !all.contains(pocket) { all.append(pocket) }
+    }
+  }
+  private static func holding(_ card: String) -> Pocket? {
+    switch Behind(card) {
+    case .project(let project)?: Pocket(id: project.id.uuidString, name: project.name)
+    case .book(let book)?, .entry(_, let book)?: Pocket(id: book.id.uuidString, name: book.name)
+    case .kept(let item)?:
+      if let filed = item.filed {
+        Projects.shared.project(filed.project).map {
+          Pocket(id: $0.id.uuidString, name: $0.name)
+        }
+      } else {
+        .shelf(item.group)
+      }
+    case .arrival?, nil: nil
+    }
+  }
 }
 
 /// What things are kept in: a project, a group, or a notebook.
 struct Pocket: Identifiable, Equatable {
   let id: String
   let name: String
-  static func shelf(_ name: String) -> Pocket { .init(id: "shelf:\(name)", name: name) }
+  private static let mark = "shelf:"
+  static func shelf(_ name: String) -> Pocket { .init(id: mark + name, name: name) }
+  static func shelf(in id: String) -> String? {
+    id.hasPrefix(mark) ? String(id.dropFirst(mark.count)) : nil
+  }
 }
 
 extension PocketLook {
@@ -123,65 +153,23 @@ extension PocketLook.Icon {
   }
 }
 
-/// Lays the cells in rows that reach both sides.
-struct PocketGrid: Layout {
-  nonisolated struct Grow: LayoutValueKey { nonisolated static let defaultValue = 1.0 }
-  let gap: Double
-
-  func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-    let width = proposal.width ?? 350
-    return CGSize(width: width, height: frames(subviews, width).last?.maxY ?? 0)
-  }
-  func placeSubviews(
-    in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()
-  ) {
-    for (view, frame) in zip(subviews, frames(subviews, bounds.width)) {
-      view.place(
-        at: CGPoint(x: bounds.minX + frame.minX, y: bounds.minY + frame.minY),
-        proposal: .init(frame.size))
-    }
-  }
-  private func frames(_ subviews: Subviews, _ width: Double) -> [CGRect] {
-    let sizes = subviews.map { $0.sizeThatFits(.unspecified) }
-    let tall = sizes.map(\.height).max() ?? 0
-    let rows = PocketRows.widths(
-      zip(subviews, sizes).map { ($1.width, $0[Grow.self]) }, in: width, gap: gap)
-    return rows.enumerated().flatMap { index, row in
-      var x = 0.0
-      return row.map { width in
-        defer { x += width + gap }
-        return CGRect(x: x, y: Double(index) * (tall + gap), width: width, height: tall)
-      }
-    }
-  }
-}
-
-struct PocketCell: View {
+/// A pocket by its name alone.
+struct PocketRow: View {
   let pocket: Pocket
-  /// Those it is shared with.
-  let people: [String]
-  /// What is in it, for those who listen.
-  let note: String
+  /// What is in it and who sees it, for those who listen.
+  var note = ""
   let press: () -> Void
   @State private var pockets = Pockets.shared
   var body: some View {
     let look = pockets.look(pocket)
     Button(action: press) {
-      VStack(alignment: .leading, spacing: 0) {
-        HStack(spacing: 3) {
-          Image(systemName: look.icon.symbol).font(.title2).foregroundStyle(look.ink)
-          Spacer(minLength: 8)
-          ForEach(people.prefix(2), id: \.self) { Initial(name: $0, size: 24) }
-          if people.count > 2 {
-            Text(verbatim: "+\(people.count - 2)").font(.caption2.weight(.semibold))
-          }
-        }.frame(minHeight: 26)
-        Spacer(minLength: 16)
-        Text(pocket.name).font(.footnote.weight(.semibold)).lineLimit(1)
-      }
-      .padding(16).frame(minWidth: 104, maxWidth: .infinity, minHeight: 104, alignment: .leading)
-      .contentShape(.rect(cornerRadius: 28))
-      .glassEffect(.regular.interactive(), in: .rect(cornerRadius: 28, style: .continuous))
+      HStack(spacing: 16) {
+        Image(systemName: look.icon.symbol).font(.title3).foregroundStyle(look.ink)
+          .frame(width: 28)
+        Text(pocket.name).font(.body.weight(.semibold)).lineLimit(2)
+          .multilineTextAlignment(.leading)
+        Spacer(minLength: 0)
+      }.padding(.horizontal, 18).padding(.vertical, 8).frame(minHeight: 56).contentShape(.rect)
     }
     .buttonStyle(Sinks()).accessibilityElement(children: .ignore)
     .accessibilityLabel(pocket.name).accessibilityValue(note).accessibilityAddTraits(.isButton)

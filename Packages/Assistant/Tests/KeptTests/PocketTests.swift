@@ -61,15 +61,6 @@ struct PocketTests {
     #expect(file.screens["shelf:本"] == nil)
   }
 
-  @Test func fillsEveryRowButTheLast() {
-    let rows = PocketRows.widths(
-      [(100, 1), (100, 3), (150, 1), (500, 1), (90, 1)], in: 300, gap: 10)
-    #expect(rows == [[122.5, 167.5], [300], [300], [90]])
-  }
-  @Test func hasNoRowsForNoCells() {
-    #expect(PocketRows.widths([], in: 300, gap: 10).isEmpty)
-  }
-
   @Test func thePartsStandAsThePersonLaidThem() {
     var lay = PocketLay()
     let some: Set<PocketPart> = [.date, .album, .map]
