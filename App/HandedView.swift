@@ -110,9 +110,7 @@ struct HandedView: View {
       if !request.isEmpty { Text(request).foregroundStyle(.secondary) }
       Text(words).font(.title2.bold()).lineSpacing(6).textSelection(.enabled)
       if isQuestion {
-        TextField(.handedAnswer, text: $reply, axis: .vertical).padding(.horizontal, 20).padding(
-          .vertical, 14
-        ).overlay { RoundedRectangle(cornerRadius: 24).stroke(.ink, lineWidth: 1.5) }
+        ReplyField(words: $reply)
       }
     case .stuck(let why): Text(why).font(.title3.weight(.semibold)).lineSpacing(6)
     }

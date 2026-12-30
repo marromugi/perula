@@ -63,6 +63,7 @@ targetTemplates:
         INFOPLIST_KEY_NSLocationWhenInUseUsageDescription: perula writes down, only on this iPhone, when you come to and leave the places you added, and where you have been. It reminds you of things as you leave or arrive. A position, or the area a map shows, is sent to Apple Maps only to show the map and to look up places.
         INFOPLIST_KEY_NSLocationAlwaysAndWhenInUseUsageDescription: Even while the app is closed, perula writes down, only on this iPhone, when you come to and leave the places you added, and where you have been. It reminds you of things as you leave or arrive. A position, or the area a map shows, is sent to Apple Maps only to show the map and to look up places.
         INFOPLIST_KEY_NSCameraUsageDescription: perula uses the camera to take a picture of a receipt, a book or the like that you hand over.
+        INFOPLIST_KEY_NSMicrophoneUsageDescription: perula listens while you speak into a field, to write down what you say. The sound is turned into words on this iPhone, and is neither kept nor sent.
         INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription: perula looks at your calendar to answer what you ask about your plans and to show the next ones, and adds, changes or deletes the plans you ask it to. Only the plans an answer needs are sent to Claude, an AI service.
         INFOPLIST_KEY_ITSAppUsesNonExemptEncryption: NO
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
