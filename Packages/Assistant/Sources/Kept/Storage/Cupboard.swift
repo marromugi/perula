@@ -107,6 +107,55 @@ public struct Cupboard {
     return changes
   }
 
+  /// Puts the only shop of a thing on the thing itself, and gives the cards their templates. Nothing when that was done.
+  /// The files are the same after it as before.
+  mutating func reshape(at: Date = .now) throws -> Vault.Changes? {
+    guard !contents.isShaped else { return nil }
+    var orders = Orders(contents.book)
+    let me = contents.book.replica.me
+    for ids in [
+      files.projects.projects.map(\.id.uuidString), files.notebooks.books.map(\.id.uuidString),
+      files.items.map(\.id.uuidString), files.notebooks.entries.map(\.id.uuidString),
+      files.arrivals.map(\.id.uuidString),
+      files.places.map { Carried.card(ofPlace: $0.id, of: me) },
+    ] { orders.put(ids, ids) }
+    let (known, _) = groups(called: files.called)
+    var old = Moving(contents, known, orders.before, isShaped: false)
+    var next = Moving(contents, known, orders.before, isShaped: true)
+    let called = files.called
+    try old.move(files, books: files.notebooks.books) { [group] in group($0, called) }
+    try next.move(files, books: files.notebooks.books) { [group] in group($0, called) }
+
+    var (after, changes) = (contents, Vault.Changes())
+    changes.cards = after.book.follow(old.book, to: next.book, keeping: Self.isGroup, at: at)
+    // What pointed to a shop points to the thing it is on now.
+    let homes = Dictionary(
+      files.items.filter { $0.shops.count == 1 }.map {
+        ($0.shops[0].id.uuidString, $0.id.uuidString)
+      }, uniquingKeysWith: { a, _ in a })
+    for id in after.book.replica.items.keys.sorted() {
+      let moved = (after.book.own(id)?.values ?? [:]).compactMapValues { value -> Cards.Value?? in
+        if case .card(let to) = value, let home = homes[to] { .some(.card(home)) } else { nil }
+      }
+      if !moved.isEmpty { changes.cards += after.book.set(id, moved, at: at) }
+    }
+
+    changes.listed = after.catalog.follow(old.catalog, to: next.catalog, at: at)
+    // Only the labels that are new can have made any others one.
+    let new = Set(AppLabel.ofTemplates.map(\.id))
+    let sames = Moving.sames(files.notebooks.books, after.catalog).filter { new.contains($0.value) }
+    for (from, to) in sames.sorted(by: { $0.key < $1.key }) {
+      changes.listed += after.catalog.separate(from, at: at)
+      changes.listed += after.catalog.merge(from, into: to, at: at)
+    }
+    let seen = try KeptFiles(after)
+    let other = seen.evened.different(from: files.evened)
+    guard other.isEmpty else { throw Unlike(names: other) }
+    (contents, files) = (after, seen)
+    return changes
+  }
+  struct Unlike: Error { var names: [String] }
+
   /// Does edits to the cards themselves, and sees the files anew. All of them, or none.
   public mutating func apply(
     _ edits: [CardEdit], at: Date = .now
@@ -240,4 +289,9 @@ private struct Orders {
       if number != before[id] { moved.insert(id) }
     }
   }
+}
+
+extension Vault.Contents {
+  /// The only shop of a thing is on the thing itself, and there are templates.
+  var isShaped: Bool { catalog.replica.items[OwnTemplate.shop.id] != nil }
 }

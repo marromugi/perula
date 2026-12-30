@@ -87,6 +87,7 @@ final class Safekeeping {
     case .ready(let keeper):
       state = .open(keeper)
       if keeper.isTakenOver { log("taken over") }
+      if let trouble = keeper.trouble { log("stays unshaped, \(trouble)") }
     case .stays(let why):
       state = .files
       log("stays in files, \(why)")

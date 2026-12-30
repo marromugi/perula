@@ -31,13 +31,19 @@ extension Catalog.Reading {
     return self.label(column)?.kind == kind
   }
 
-  /// The labels a card has by its template, or by itself when it has none.
+  /// The labels a card has by its template, and those of its own after them. What the card says of one its template
+  /// has too is what counts.
   public func fields(of card: Card, by template: CardTemplate.ID?) -> [CardField] {
-    // Two labels of a template that were merged are one.
+    // Two labels that were merged are one.
+    let one = { (path: CardField.Path) in
+      CardField.Path(id(of: path.label), path.column.map { id(of: $0) })
+    }
+    let own = CardField.all(in: card.values)
+    let ownOnes = Dictionary(own.map { (one($0.path), $0) }, uniquingKeysWith: { a, _ in a })
+    let shared = template.flatMap { templates[$0] }?.fields ?? []
     var seen: Set<CardField.Path> = []
-    return (template.flatMap { templates[$0] }?.fields ?? CardField.all(in: card.values)).filter {
-      !$0.isHidden
-        && seen.insert(.init(id(of: $0.path.label), $0.path.column.map { id(of: $0) })).inserted
+    return (shared.map { ownOnes[one($0.path)] ?? $0 } + own).filter {
+      seen.insert(one($0.path)).inserted && !$0.isHidden
     }
   }
 

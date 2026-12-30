@@ -241,7 +241,9 @@ public struct Reworking {
         }
       case .remove:
         guard record(rework.id) != nil || item(rework.id) != nil else { continue }
-        for shop in item(rework.id)?.shops ?? [] {
+        // The only shop of a thing is on the thing itself.
+        for shop in item(rework.id)?.shops ?? []
+        where contents.book.own(shop.id.uuidString) != nil {
           all.append(.remove(shop.id.uuidString, withContents: false))
         }
         all.append(.remove(rework.id, withContents: false))

@@ -17,12 +17,15 @@ public struct LaidPart: Codable, Equatable, Identifiable, Sendable {
   public var label: CardLabel.ID?
   public var part: String
   public var size: String
+  /// The form its card takes here. As the card says, or its template, when nothing.
+  public var form: String?
 
   public init(
     id: String, card: Card.ID? = nil, label: CardLabel.ID? = nil, part: String,
-    size: String = Size.medium.rawValue
+    size: String = Size.medium.rawValue, form: String? = nil
   ) {
-    (self.id, self.card, self.label, self.part, self.size) = (id, card, label, part, size)
+    (self.id, self.card, self.label, self.part) = (id, card, label, part)
+    (self.size, self.form) = (size, form)
   }
   public init(_ part: PocketPart, _ size: Size = .medium) {
     self.init(id: part.rawValue, part: part.rawValue, size: size.rawValue)
