@@ -12,13 +12,17 @@ struct Written {
     .instant(Date(timeIntervalSinceReferenceDate: 788000000.123)),
     .place(latitude: 35.1, longitude: -139.25), .picture("a.jpg"), .flag(true), .flag(false),
     .card("x"), .unknown("tune|la la"),
+    .clock("18:00"), .span(from: "2026-12-28", to: "2026-12-30", zone: nil),
+    .span(from: "2026-12-28T10:00", to: "2026-12-28T12:00", zone: "Asia/Tokyo"), .person("p"),
     .link(URL(filePath: "/a|b")), .text("\u{3099}か"), .number(3, unit: "\u{301}"),
   ]) func comesBackTheSame(_ value: Value) { #expect(Value(written: value.written) == value) }
 
   @Test(arguments: [
     "", "text", "number|12abc|", "money|10|", "day|28.12.", "moment|2026-12-28|", "flag|2", "card|",
     "instant|nan", "place|35|", "picture|", "day|２０２６", "moment|２０２６-12-28T10:00|",
-    "number|123456789012345678901234567890123456789|",
+    "number|123456789012345678901234567890123456789|", "clock|24:00", "clock|9:00", "person|",
+    "span|2026-12-28|", "span|2026-12|2026-12|", "span|2026-12-30|2026-12-28|",
+    "span|2026-12-28|2026-12-28T10:00|",
   ]) func whatCannotBeReadIsKeptAsItIs(_ written: String) {
     #expect(Value(written: written) == .unknown(written))
     #expect(Value(written: written).written == written)
@@ -41,6 +45,11 @@ struct Written {
     (.place(latitude: 1.5, longitude: -2), "place|1.5|-2.0"),
     (.link(URL(filePath: "/a")), "link|file:///a"), (.picture("a.jpg"), "picture|a.jpg"),
     (.flag(true), "flag|1"), (.flag(false), "flag|0"), (.card("x"), "card|x"),
+    (.person("x"), "person|x"), (.clock("18:00"), "clock|18:00"),
+    (
+      .span(from: "2026-12-28", to: "2026-12-30", zone: "Asia/Tokyo"),
+      "span|2026-12-28|2026-12-30|Asia/Tokyo"
+    ),
   ]) func valuesAreWrittenAsBefore(_ value: Value, _ written: String) {
     #expect(value.written == written && Value(written: written) == value)
   }
