@@ -7,6 +7,8 @@ import SwiftUI
   static let shared = Articles()
   /// Goes up with every change, as the cards tell no one.
   private var turn = 0
+  /// One is being written in right now.
+  var isWriting = false
   private init() {}
 
   private var keeper: Keeper? { Safekeeping.shared.keeper }
@@ -91,8 +93,22 @@ struct ArticleView: View {
         Task { await take(new) }
       }
       // One that nothing was written in, or all was taken out of, goes.
-      .onChange(of: writing) { old, _ in if let old { clear([old]) } }
-      .onDisappear { clear(articles.article(on: item.id).pieces.map(\.id)) }
+      .onChange(of: writing) { old, new in
+        if let old { clear([old]) }
+        articles.isWriting = new != nil
+      }
+      .toolbar {
+        if writing != nil {
+          ToolbarItemGroup(placement: .keyboard) {
+            Spacer()
+            Button(.actionDone) { writing = nil }
+          }
+        }
+      }
+      .onDisappear {
+        articles.isWriting = false
+        clear(articles.article(on: item.id).pieces.map(\.id))
+      }
       .sheet(item: $opened) { KeptView(kept: bag, now: Now.shared, id: $0.id) }
     }
   }

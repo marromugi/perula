@@ -757,8 +757,10 @@ struct StillView<Conversation: View>: View {
           }.scrollIndicators(.hidden).scrollClipDisabled().transition(
             .opacity.combined(with: .offset(y: 10)))
         }
-        field.padding(.horizontal, 16)
-        if !chat.isOpen, pull == 1 {
+        // Nothing covers the line that is written in an article.
+        let isWriting = Articles.shared.isWriting && !chat.isOpen
+        if !isWriting { field.padding(.horizontal, 16) }
+        if !chat.isOpen, pull == 1, !isWriting {
           Button(action: close) {
             Capsule().fill(.ink.opacity(0.28)).frame(width: 42, height: 5).frame(
               maxWidth: .infinity, minHeight: 26

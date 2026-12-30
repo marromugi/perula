@@ -899,6 +899,8 @@ import XCTest
     words.tap()
     words.typeText("GHI")
     shot("ja-article-typed")
+    app.buttons["完了"].firstMatch.tap()
+    XCTAssertTrue(app.wordField.comes(within: 5))
     say("3")
     let asked = Date.now
     while server.sent(to: "/v1/turns").count < 6, asked.timeIntervalSinceNow > -20 {
