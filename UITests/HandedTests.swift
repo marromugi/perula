@@ -343,7 +343,8 @@ import XCTest
     XCTAssertTrue(yes.waitForNonExistence(timeout: 10))
     XCTAssertNotEqual(app.state, .runningForeground)
     app.activate()
-    press("ポケット")
+    press("メニュー")
+    press("すべてのポケット")
     // What comes up from below moves until it is there.
     sleep(2)
     any("会計").tap()
@@ -432,7 +433,6 @@ import XCTest
     press("取り消す")
     hand()
     shows("預かったよ")
-    press("ポケット")
     press("メニュー")
     press("Claude に送るもの")
     let pictures = app.switches.matching(NSPredicate(format: "label CONTAINS '写真'")).firstMatch
@@ -441,7 +441,6 @@ import XCTest
     sleep(1)
     XCTAssertEqual(pictures.value as? String, "0")
     app.buttons.matching(NSPredicate(format: "label IN {'もどる', '閉じる'}")).firstMatch.tap()
-    press("しまう")
     openLine()
     shows("送っていないので、まだ読めていません")
     sleep(40)
@@ -470,7 +469,8 @@ import XCTest
     XCTAssertTrue(any("この写真、どうする？").waitForNonExistence(timeout: 5))
     app.terminate()
     reopen()
-    press("ポケット")
+    press("メニュー")
+    press("すべてのポケット")
     // What comes up from below moves until it is there.
     sleep(2)
     app.buttons.matching(NSPredicate(format: "label BEGINSWITH '気になったもの'")).firstMatch.tap()
@@ -479,7 +479,8 @@ import XCTest
     shot("ja-copied")
     app.terminate()
     reopen()
-    press("ポケット")
+    press("メニュー")
+    press("すべてのポケット")
     sleep(2)
     any("会計").tap()
     shows("ビストロ ハル")
@@ -516,7 +517,8 @@ import XCTest
     try begin(on: folder)
     reads("write")
     server.delay = 5
-    press("ポケット")
+    press("メニュー")
+    press("すべてのポケット")
     // What comes up from below moves until it is there.
     sleep(2)
     app.buttons.matching(NSPredicate(format: "label BEGINSWITH '気になったもの'")).firstMatch.tap()

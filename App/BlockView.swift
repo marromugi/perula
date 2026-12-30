@@ -27,6 +27,13 @@ struct BlockView<Changed: View>: View {
           CardRow(card: card, open: open)
         }
       }
+    case .pockets(let cards):
+      let pockets = Pockets.shared.shown(cards)
+      if pockets.isEmpty {
+        Text(.pocketNone).font(.footnote).foregroundStyle(.primary.opacity(0.6))
+      } else {
+        sheet { ForEach(pockets) { pocket in PocketRow(pocket: pocket) { open(pocket.id) } } }
+      }
     case .times(let times):
       sheet {
         ForEach(times.indices, id: \.self) {

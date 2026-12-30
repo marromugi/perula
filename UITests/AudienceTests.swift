@@ -73,7 +73,10 @@ import XCTest
     app.launchEnvironment["PERULA_FILES"] = folder.appending(path: person).path
     app.launch()
     XCTAssertTrue(app.wordField.waitForExistence(timeout: 20))
-    if !isHanding { press(language == "ja" ? "ポケット" : "Pocket") }
+    if !isHanding {
+      press(language == "ja" ? "メニュー" : "Menu")
+      press(language == "ja" ? "すべてのポケット" : "All Pockets")
+    }
   }
   private func any(_ words: String) -> XCUIElement {
     app.descendants(matching: .any).matching(

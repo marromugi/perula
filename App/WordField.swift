@@ -6,23 +6,20 @@ struct WordField<Adding: View>: View {
   let prompt: String
   @Binding var words: String
   let isWriting: FocusState<Bool>.Binding
-  /// One line beside the button, until it is written in.
-  var isSmall = false
   let send: (String) -> Void
   @ViewBuilder let adding: Adding
 
   private var isEmpty: Bool { words.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
 
   var body: some View {
-    ZStack(alignment: .bottom) {
+    VStack(spacing: 0) {
       TextField(
         title, text: $words, prompt: Text(prompt).foregroundStyle(Color.ink.opacity(0.6)),
         axis: .vertical
       )
       .lineLimit(1...6).focused(isWriting).submitLabel(.send)
       .accessibilityIdentifier("wordField")
-      .padding(.leading, isSmall ? 50 : 12).padding(.trailing, 12)
-      .padding(.top, 10).padding(.bottom, isSmall ? 12 : 46)
+      .padding(.horizontal, 12).padding(.top, 10).padding(.bottom, 2)
       .onChange(of: words) { old, new in
         // The keyboard's Return sends, also when it corrects the last word on the way.
         // Lines that were pasted in stay as they are.
@@ -38,8 +35,7 @@ struct WordField<Adding: View>: View {
         Button(.actionSend, systemImage: "arrow.up") { send(words) }.labelStyle(.iconOnly)
           .font(.headline).foregroundStyle(.ground).frame(width: 36, height: 36)
           .background(.ink, in: .circle).frame(width: 44, height: 44).contentShape(.circle)
-          .disabled(isEmpty)
-          .opacity(isSmall ? 0 : isEmpty ? 0.3 : 1).accessibilityHidden(isSmall)
+          .disabled(isEmpty).opacity(isEmpty ? 0.3 : 1)
       }
     }
     .padding(6)

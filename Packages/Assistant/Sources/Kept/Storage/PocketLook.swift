@@ -117,20 +117,17 @@ public struct PocketsFile: Codable, Equatable {
   public var looks: [String: PocketLook]
   public var screens: [String: [PocketScreen]]
   public var lays: [String: PocketLay]
-  /// When each was last opened from the list.
-  public var opened: [String: Date]
   public init(
     looks: [String: PocketLook] = [:], screens: [String: [PocketScreen]] = [:],
-    lays: [String: PocketLay] = [:], opened: [String: Date] = [:]
+    lays: [String: PocketLay] = [:]
   ) {
-    (self.looks, self.screens, self.lays, self.opened) = (looks, screens, lays, opened)
+    (self.looks, self.screens, self.lays) = (looks, screens, lays)
   }
   public init(from decoder: any Decoder) throws {
     let box = try decoder.container(keyedBy: CodingKeys.self)
     looks = try box.decodeIfPresent([String: PocketLook].self, forKey: .looks) ?? [:]
     screens = try box.decodeIfPresent([String: [PocketScreen]].self, forKey: .screens) ?? [:]
     lays = try box.decodeIfPresent([String: PocketLay].self, forKey: .lays) ?? [:]
-    opened = try box.decodeIfPresent([String: Date].self, forKey: .opened) ?? [:]
   }
 
   /// The newest above the others. The same one is there once.
@@ -151,22 +148,7 @@ public struct PocketsFile: Codable, Equatable {
     if screens[id]?.isEmpty == true { screens[id] = nil }
   }
   /// Forgets a pocket that is gone.
-  public mutating func forget(_ id: String) {
-    (looks[id], screens[id], lays[id], opened[id]) = (nil, nil, nil, nil)
-  }
-
-  /// The few opened last, and the others. Both keep the order they came in, so that nothing moves about.
-  public func split(_ ids: [String]) -> (few: [String], others: [String]) {
-    // A button that brings out only one takes as much room as that one.
-    guard ids.count > Self.few + 1 else { return (ids, []) }
-    let latest = ids.enumerated().sorted {
-      let (one, other) = (opened[$0.element] ?? .distantPast, opened[$1.element] ?? .distantPast)
-      return one == other ? $0.offset < $1.offset : one > other
-    }
-    let few = Set(latest.prefix(Self.few).map(\.element))
-    return (ids.filter(few.contains), ids.filter { !few.contains($0) })
-  }
-  private static let few = 4
+  public mutating func forget(_ id: String) { (looks[id], screens[id], lays[id]) = (nil, nil, nil) }
 
   public func look(_ id: String, named name: String) -> PocketLook { looks[id] ?? .usual(name) }
   /// A pocket known by its name keeps what it has under the new one.
@@ -174,7 +156,6 @@ public struct PocketsFile: Codable, Equatable {
     guard old != new else { return }
     if let look = looks.removeValue(forKey: old) { looks[new] = look }
     if let lay = lays.removeValue(forKey: old) { lays[new] = lay }
-    if let last = opened.removeValue(forKey: old) { opened[new] = last }
     if let own = screens.removeValue(forKey: old) { screens[new] = own + (screens[new] ?? []) }
   }
 }

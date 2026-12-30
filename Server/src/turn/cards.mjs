@@ -494,6 +494,18 @@ export function open(given, distanceOf, screens) {
 
   const list = (value, each) => Array.isArray(value) && value.length > 0 && value.every(each);
   const whenOf = ({ fields }) => fields.始まる時 ?? fields.始まり ?? fields.日付 ?? "";
+  /** The note a card is in at last, or a thing that is in none, whose shelf the iPhone knows. */
+  function outermost(card) {
+    const seen = new Set();
+    let top = card;
+    while (byId.has(top.in) && !seen.has(top.id)) {
+      seen.add(top.id);
+      top = byId.get(top.in);
+    }
+    return top.kind === "ノート" || top.kind === "もの"
+      ? top
+      : no(`${card.id} はポケットに入っていません。cards で出してください`);
+  }
   const isClock = (it) => typeof it === "string" && /^([01]?\d|2[0-3]):[0-5]\d$/.test(it);
   const PARTS = {
     words: ({ text }) => isWords(text) && { text },
@@ -517,6 +529,19 @@ export function open(given, distanceOf, screens) {
           facts: fields.flatMap((field) =>
             values[field] === undefined ? [] : { name: field, value: named(values[field]) },
           ),
+        })),
+      };
+    },
+    // Without ids it is all of them, which only the iPhone knows.
+    pockets({ ids }) {
+      if (ids === undefined) return {};
+      if (!list(ids, isWords)) return false;
+      const all = new Set(ids.map((id) => outermost(get(id))));
+      return {
+        pockets: [...all].map(({ id, name }) => ({
+          id: long.get(id),
+          name: name ?? "",
+          facts: [],
         })),
       };
     },

@@ -23,8 +23,6 @@ import SwiftUI
   func set(_ look: PocketLook, for pocket: Pocket) { kept.looks[pocket.id] = look; store() }
   func follow(_ old: String, to new: String) { kept.follow(old, to: new); store() }
   func forget(_ id: String) { kept.forget(id); store() }
-  func open(_ pocket: Pocket) { kept.opened[pocket.id] = .now; store() }
-  func split(_ ids: [String]) -> (few: [String], others: [String]) { kept.split(ids) }
 
   func lay(_ pocket: Pocket) -> PocketLay { kept.lays[pocket.id] ?? PocketLay() }
   func set(_ lay: PocketLay, for pocket: Pocket) { kept.lays[pocket.id] = lay; store() }
@@ -48,13 +46,43 @@ import SwiftUI
       + Bag.shared.groups.map { .shelf($0.name) }
       + Notebooks.shared.books.map { Pocket(id: $0.id.uuidString, name: $0.name) }
   }
+  /// With those that others show the person.
+  var seen: [Pocket] {
+    all + Sharing.shared.fromOthers.map { Pocket(id: $0.id, name: $0.project.name) }
+  }
+  /// What an answer shows, as it is now. What was removed since is left out.
+  func shown(_ cards: [Block.Shown]?) -> [Pocket] {
+    guard let cards else { return seen }
+    return cards.compactMap { Self.holding($0.id) }.reduce(into: []) { all, pocket in
+      if !all.contains(pocket) { all.append(pocket) }
+    }
+  }
+  private static func holding(_ card: String) -> Pocket? {
+    switch Behind(card) {
+    case .project(let project)?: Pocket(id: project.id.uuidString, name: project.name)
+    case .book(let book)?, .entry(_, let book)?: Pocket(id: book.id.uuidString, name: book.name)
+    case .kept(let item)?:
+      if let filed = item.filed {
+        Projects.shared.project(filed.project).map {
+          Pocket(id: $0.id.uuidString, name: $0.name)
+        }
+      } else {
+        .shelf(item.group)
+      }
+    case .arrival?, nil: nil
+    }
+  }
 }
 
 /// What things are kept in: a project, a group, or a notebook.
 struct Pocket: Identifiable, Equatable {
   let id: String
   let name: String
-  static func shelf(_ name: String) -> Pocket { .init(id: "shelf:\(name)", name: name) }
+  private static let mark = "shelf:"
+  static func shelf(_ name: String) -> Pocket { .init(id: mark + name, name: name) }
+  static func shelf(in id: String) -> String? {
+    id.hasPrefix(mark) ? String(id.dropFirst(mark.count)) : nil
+  }
 }
 
 extension PocketLook {
@@ -125,27 +153,23 @@ extension PocketLook.Icon {
   }
 }
 
-struct PocketCell: View {
+/// A pocket by its name alone.
+struct PocketRow: View {
   let pocket: Pocket
   /// What is in it and who sees it, for those who listen.
-  let note: String
+  var note = ""
   let press: () -> Void
   @State private var pockets = Pockets.shared
   var body: some View {
     let look = pockets.look(pocket)
-    Button {
-      pockets.open(pocket)
-      press()
-    } label: {
-      VStack(alignment: .leading, spacing: 0) {
-        Image(systemName: look.icon.symbol).font(.title2).foregroundStyle(look.ink)
-        Spacer(minLength: 16)
-        Text(pocket.name).font(.callout.weight(.semibold)).lineLimit(2)
+    Button(action: press) {
+      HStack(spacing: 16) {
+        Image(systemName: look.icon.symbol).font(.title3).foregroundStyle(look.ink)
+          .frame(width: 28)
+        Text(pocket.name).font(.body.weight(.semibold)).lineLimit(2)
           .multilineTextAlignment(.leading)
-      }
-      .padding(16).frame(maxWidth: .infinity, minHeight: 128, alignment: .leading)
-      .contentShape(.rect(cornerRadius: 28))
-      .glassEffect(.regular.interactive(), in: .rect(cornerRadius: 28, style: .continuous))
+        Spacer(minLength: 0)
+      }.padding(.horizontal, 18).padding(.vertical, 8).frame(minHeight: 56).contentShape(.rect)
     }
     .buttonStyle(Sinks()).accessibilityElement(children: .ignore)
     .accessibilityLabel(pocket.name).accessibilityValue(note).accessibilityAddTraits(.isButton)

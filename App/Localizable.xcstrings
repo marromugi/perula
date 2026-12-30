@@ -5063,6 +5063,13 @@
         "ja" : { "stringUnit" : { "state" : "translated", "value" : "%1$@、%2$@。予定に入れたよ" } }
       }
     },
+    "pocket.all" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "All Pockets" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "すべてのポケット" } }
+      }
+    },
     "pocket.byKind" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -5082,13 +5089,6 @@
       "localizations" : {
         "en" : { "stringUnit" : { "state" : "translated", "value" : "Nothing in here yet. What you hand over in the field below goes here." } },
         "ja" : { "stringUnit" : { "state" : "translated", "value" : "まだ何も入っていません。下の欄から渡すと、ここに入ります。" } }
-      }
-    },
-    "pocket.fewer" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "Only %lld" } },
-        "ja" : { "stringUnit" : { "state" : "translated", "value" : "%lldつだけにする" } }
       }
     },
     "pocket.laid" : {
@@ -5119,11 +5119,11 @@
         "ja" : { "stringUnit" : { "state" : "translated", "value" : "ポケットを作る" } }
       }
     },
-    "pocket.others" : {
+    "pocket.none" : {
       "extractionState" : "manual",
       "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "%lld more" } },
-        "ja" : { "stringUnit" : { "state" : "translated", "value" : "ほか%lldつ" } }
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "There are no pockets to show." } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "見せられるポケットはありません。" } }
       }
     },
     "pocket.partOff" : {
@@ -6433,13 +6433,6 @@
       "localizations" : {
         "en" : { "stringUnit" : { "state" : "translated", "value" : "Talk about this, or hand something over" } },
         "ja" : { "stringUnit" : { "state" : "translated", "value" : "これについて話す、渡す" } }
-      }
-    },
-    "talk.fieldShort" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "Find, hand over, or ask" } },
-        "ja" : { "stringUnit" : { "state" : "translated", "value" : "さがす、渡す、話す" } }
       }
     },
     "talk.goOn" : {

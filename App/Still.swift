@@ -174,6 +174,8 @@ import Together
     if place == .all { path = [] } else if self.place != place { path.append(place) }
     clear()
   }
+  /// Whether a step back leaves the place for the first of all.
+  var isOutermost: Bool { asked == nil && path.count < 2 }
   /// One step back: first what was asked, then the place.
   func back() { if asked == nil { _ = path.popLast() }; clear() }
   private func clear() { (shown, answer, asked, done) = (nil, nil, nil, nil) }
@@ -656,7 +658,7 @@ extension Still {
           ].compactMap(\.self).joined(separator: "\n"),
           act: .open(.notebook(book)), pocket: Pocket(id: book.id.uuidString, name: book.name)))
     }
-    // With pockets, the menu makes another.
+    // With pockets, a button above them makes another.
     if all.isEmpty {
       all = [
         Tile(
