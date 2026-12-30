@@ -50,17 +50,17 @@ import XCTest
       app.launchEnvironment["PERULA_FILES"] = nil
     }
     app.launch()
-    XCTAssertTrue(app.wordField.waitForExistence(timeout: 20))
+    XCTAssertTrue(app.wordField.comes(within: 20))
   }
   private func open(_ words: Words) {
     let menu = app.buttons[words.menu].firstMatch
-    _ = menu.wait(for: \.isHittable, toEqual: true, timeout: 5)
+    _ = menu.canBeHit(within: 5)
     menu.tap()
     let item = app.buttons[words.title]
-    XCTAssertTrue(item.waitForExistence(timeout: 5))
-    _ = item.wait(for: \.isHittable, toEqual: true, timeout: 2)
+    XCTAssertTrue(item.comes(within: 5))
+    _ = item.canBeHit(within: 2)
     item.tap()
-    XCTAssertTrue(app.buttons[words.usual].waitForExistence(timeout: 5))
+    XCTAssertTrue(app.buttons[words.usual].comes(within: 5))
   }
   private func write(_ text: String, _ words: Words) {
     // A second tap can land on the keyboard that the first brings up.
@@ -68,9 +68,9 @@ import XCTest
     let field = app.descendants(matching: .any).matching(
       NSPredicate(format: "label == %@", words.field)
     ).firstMatch
-    XCTAssertTrue(field.waitForExistence(timeout: 5))
+    XCTAssertTrue(field.comes(within: 5))
     // The keyboard comes up by itself over an empty field, and a tap meanwhile can land on it.
-    _ = app.keyboards.firstMatch.waitForExistence(timeout: 3)
+    _ = app.keyboards.firstMatch.comes(within: 3)
     Thread.sleep(forTimeInterval: 1.2)
     field.tap()
     field.typeText(text)
@@ -80,14 +80,14 @@ import XCTest
     let sample = app.descendants(matching: .any).matching(
       NSPredicate(format: "label == %@ AND value CONTAINS %@", words.sample, text)
     ).firstMatch
-    XCTAssertTrue(sample.waitForExistence(timeout: 15), text)
+    XCTAssertTrue(sample.comes(within: 15), text)
   }
   private func any(_ text: String) -> XCUIElement {
     app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", text))
       .firstMatch
   }
   private func shows(_ text: String) {
-    XCTAssertTrue(any(text).waitForExistence(timeout: 15), text)
+    XCTAssertTrue(any(text).comes(within: 15), text)
   }
   private func holds(_ text: String) {
     let field = app.descendants(matching: .any).matching(NSPredicate(format: "value == %@", text))
@@ -142,7 +142,7 @@ import XCTest
     XCTAssertTrue(server.sent(to: "/v1/talks").isEmpty)
     app.buttons[words.attempt].tap()
     let yes = app.buttons[words.yes]
-    XCTAssertTrue(yes.waitForExistence(timeout: 5))
+    XCTAssertTrue(yes.comes(within: 5))
     shot("\(words.language)-4-asked")
     XCTAssertTrue(server.sent(to: "/v1/talks").isEmpty)
     yes.tap()
@@ -151,7 +151,7 @@ import XCTest
     app.buttons[words.back].tap()
     say(words.asked)
     // What the talk needs is asked first. A no to what it can do without leaves the talk.
-    XCTAssertTrue(yes.waitForExistence(timeout: 5))
+    XCTAssertTrue(yes.comes(within: 5))
     XCTAssertFalse(any(words.records).exists)
     shot("\(words.language)-6-needed")
     yes.tap()
@@ -188,7 +188,7 @@ import XCTest
     XCTAssertFalse(app.buttons[words.attempt].isEnabled)
     write(words.example, words)
     app.buttons[words.attempt].tap()
-    XCTAssertTrue(app.buttons[words.yes].waitForExistence(timeout: 5))
+    XCTAssertTrue(app.buttons[words.yes].comes(within: 5))
     app.buttons[words.yes].tap()
     shows(words.unreached)
     shot("\(words.language)-7-unreached")
@@ -246,7 +246,7 @@ import XCTest
     let sample = app.descendants(matching: .any).matching(
       NSPredicate(format: "label == %@ AND value CONTAINS %@", words.sample, words.usually)
     ).firstMatch
-    XCTAssertTrue(sample.waitForExistence(timeout: 2))
+    XCTAssertTrue(sample.comes(within: 2))
     Thread.sleep(forTimeInterval: 4)
     app.buttons[words.own].tap()
     samples(words.untried, words)
@@ -281,7 +281,7 @@ import XCTest
       open(words)
       write(words.example, words)
       app.buttons[words.attempt].tap()
-      XCTAssertTrue(app.buttons[words.no].waitForExistence(timeout: 5))
+      XCTAssertTrue(app.buttons[words.no].comes(within: 5))
       app.buttons[words.no].tap()
       shows(words.off)
       shot("\(words.language)-9-off")

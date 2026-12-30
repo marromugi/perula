@@ -49,7 +49,7 @@ import XCTest
     }
     app.launchEnvironment["PERULA_FILES"] = try (folder ?? oneNotebook()).path
     app.launch()
-    XCTAssertTrue(app.wordField.waitForExistence(timeout: 20))
+    XCTAssertTrue(app.wordField.comes(within: 20))
   }
   /// Only the notebooks of the sample files, whose handed pictures are asked about too.
   private func oneNotebook() throws -> URL {
@@ -65,7 +65,7 @@ import XCTest
   private func reopen() {
     app.launchEnvironment["PERULA_FILES"] = nil
     app.launch()
-    XCTAssertTrue(app.wordField.waitForExistence(timeout: 20))
+    XCTAssertTrue(app.wordField.comes(within: 20))
   }
   private func any(_ words: String) -> XCUIElement {
     app.descendants(matching: .any).matching(
@@ -73,18 +73,27 @@ import XCTest
     ).firstMatch
   }
   private func shows(_ words: String, _ time: Double = 15) {
-    XCTAssertTrue(any(words).waitForExistence(timeout: time), words)
+    XCTAssertTrue(any(words).comes(within: time), words)
   }
   private func press(_ words: String) {
     let button = app.buttons.matching(NSPredicate(format: "label == %@", words)).firstMatch
-    XCTAssertTrue(button.waitForExistence(timeout: 10), words)
-    _ = button.wait(for: \.isHittable, toEqual: true, timeout: 3)
+    XCTAssertTrue(button.comes(within: 10), words)
+    _ = button.canBeHit(within: 3)
     button.tap()
+  }
+  private func write(_ text: String, in place: String) {
+    let field = app.textFields.matching(NSPredicate(format: "placeholderValue == %@", place))
+      .firstMatch
+    XCTAssertTrue(field.comes(within: 5), place)
+    XCTAssertTrue(field.canBeHit(within: 5), place)
+    field.tap()
+    XCTAssertTrue(field.hasKeyboard(within: 5), place)
+    field.typeText(text)
   }
   /// What was handed over is told of in one line, which opens.
   private func openLine() {
     let line = app.buttons["handed line"].firstMatch
-    if line.exists { line.tap() }
+    if line.exists, line.canBeHit(within: 5) { line.tap() }
   }
   private func shot(_ name: String) {
     let shot = XCTAttachment(screenshot: app.screenshot())
@@ -102,7 +111,7 @@ import XCTest
   private func letNotify(within time: Double = 3) {
     let allow = XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.buttons.element(
       boundBy: 1)
-    if allow.waitForExistence(timeout: time) { allow.tap() }
+    if allow.comes(within: time), allow.canBeHit(within: 5) { allow.tap() }
   }
   private func reads(
     _ does: String, _ amount: String? = "2480 JPY", _ day: String = "2026-12-21T12:31",
@@ -140,7 +149,7 @@ import XCTest
     hand(language)
     letNotify()
     shows(say("合計は 2,840", "Is the total"))
-    XCTAssertTrue(app.images["spot"].waitForExistence(timeout: 15))
+    XCTAssertTrue(app.images["spot"].comes(within: 15))
     shot("\(language)-is-amount")
     press(say("合ってる", "Yes"))
     shows(say("会計ノートに残したよ", "Added to 会計"))
@@ -152,11 +161,7 @@ import XCTest
     shows(say("合計は、いくらだった？", "How much was the total?"))
     shot("\(language)-amount")
     press(say("金額を打つ", "Enter it"))
-    // The first screen's own field is still there beneath.
-    XCTAssertTrue(app.textFields.firstMatch.waitForExistence(timeout: 5))
-    let field = try XCTUnwrap(app.textFields.allElementsBoundByIndex.last { $0.isHittable })
-    field.tap()
-    field.typeText("900")
+    write("900", in: say("金額", "Amount"))
     shot("\(language)-enter")
     press(say("これで残す", "Keep This"))
     shows("¥900")
@@ -191,7 +196,7 @@ import XCTest
     shows(say("読書ノートを作る？", "Make a 読書 notebook?"))
     shows("こころ")
     press(say("項目を変える", "Change fields"))
-    XCTAssertTrue(app.staticTexts["著者"].waitForExistence(timeout: 5))
+    XCTAssertTrue(app.staticTexts["著者"].comes(within: 5))
     shot("\(language)-fields")
     press(say("もどる", "Back"))
     hand(language)
@@ -214,7 +219,7 @@ import XCTest
       return
     }
     press("書いて答える")
-    XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5))
+    XCTAssertTrue(app.keyboards.firstMatch.comes(within: 5))
     app.typeText("ノートに")
     reads("write")
     press("送る")
@@ -251,7 +256,7 @@ import XCTest
     let day = app.buttons.matching(
       NSPredicate(format: "label CONTAINS %@", say("11月15日", "November 15"))
     ).firstMatch
-    XCTAssertTrue(day.waitForExistence(timeout: 5))
+    XCTAssertTrue(day.comes(within: 5))
     day.tap()
     shot("\(language)-day-chosen")
     // The calendar takes the first press outside of it, and those while it closes.
@@ -285,7 +290,7 @@ import XCTest
     hand(language)
     press(say("項目を変える", "Change fields"))
     let author = app.switches.matching(NSPredicate(format: "label CONTAINS '著者'")).firstMatch
-    XCTAssertTrue(author.waitForExistence(timeout: 5))
+    XCTAssertTrue(author.comes(within: 5))
     author.switches.firstMatch.tap()
     // The question beneath has a button of the same name.
     let make = app.buttons.matching(NSPredicate(format: "label == %@", say("作る", "Make it")))
@@ -329,11 +334,11 @@ import XCTest
     let notice = board.descendants(matching: .any).matching(
       NSPredicate(format: "label CONTAINS '合計は 2,840'")
     ).firstMatch
-    XCTAssertTrue(notice.waitForExistence(timeout: 60))
+    XCTAssertTrue(notice.comes(within: 60))
     add(XCTAttachment(screenshot: board.screenshot()))
     notice.press(forDuration: 1.5)
     let yes = board.buttons["合ってる"].firstMatch
-    XCTAssertTrue(yes.waitForExistence(timeout: 10))
+    XCTAssertTrue(yes.comes(within: 10))
     let shot = XCTAttachment(screenshot: board.screenshot())
     (shot.name, shot.lifetime) = ("ja-notice", .keepAlways)
     add(shot)
@@ -379,10 +384,8 @@ import XCTest
     XCTAssertFalse(any("預かったよ").exists)
     XCTAssertEqual(readings, 0)
     press("手で書く")
-    XCTAssertTrue(app.staticTexts["店"].waitForExistence(timeout: 5))
-    let amount = try XCTUnwrap(app.textFields.allElementsBoundByIndex.last { $0.isHittable })
-    amount.tap()
-    amount.typeText("1200")
+    XCTAssertTrue(app.staticTexts["店"].comes(within: 5))
+    write("1200", in: "金額")
     shot("ja-by-hand")
     press("これで残す")
     shows("会計ノートに残したよ")
@@ -436,7 +439,7 @@ import XCTest
     press("メニュー")
     press("Claude に送るもの")
     let pictures = app.switches.matching(NSPredicate(format: "label CONTAINS '写真'")).firstMatch
-    XCTAssertTrue(pictures.waitForExistence(timeout: 5))
+    XCTAssertTrue(pictures.comes(within: 5))
     pictures.switches.firstMatch.tap()
     sleep(1)
     XCTAssertEqual(pictures.value as? String, "0")
