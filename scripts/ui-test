@@ -29,9 +29,9 @@ RUNNER = "com.marromugi.perula.uitests.xctrunner"
 BASICS = (
     "HomeTests/testStartsWithAlmostNothing",
     "HomeTests/testShowsWhatTheBuildBeforeLeft",
-    "HomeTests/testLooksThingsUpAndShowsThem",
+    "HomeTests/testLooksThingsUpAndShowsThemInJapanese",
     "HomeTests/testChangesACardAndPutsItBack",
-    "HandedTests/testAsksOneAtATimeInJapanese",
+    "HandedTests/testReadsTheFirstOneOnceItMay",
 )
 
 

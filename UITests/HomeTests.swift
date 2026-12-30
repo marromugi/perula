@@ -406,82 +406,89 @@ import XCTest
     }
   }
 
-  func testLooksThingsUpAndShowsThem() throws {
-    for (language, asked, look, bring, map, option, answer) in [
-      ("ja", "式場はどこ？", "ここだよ。", "靴", "地図", "もっと見る", "これで全部だよ"),
-      ("en", "Which hall was it?", "Here it is.", "Shoes", "Map", "Show more", "That's all"),
-    ] {
-      speak(language)
-      server.give(
-        "/v1/turns",
-        steps: [
-          { _ in
-            Self.step(calls: [
-              ("run", ["code": "return perula.find({text: '川辺', kind: 'もの'})[0].id"])
-            ])
-          },
-          { body in
-            let id = Self.output(body).trimmingCharacters(in: ["\""])
-            return Self.step(calls: [
-              (
-                "show",
-                [
-                  "blocks": [
-                    ["type": "words", "text": look],
-                    ["type": "cards", "ids": [id], "fields": ["費用", "ひとこと"]],
-                    [
-                      "type": "times",
-                      "items": [
-                        ["at": "9:30", "label": bring, "note": map],
-                        ["at": "13:00", "label": option],
-                      ],
+  func testLooksThingsUpAndShowsThemInJapanese() throws {
+    try looksThingsUp(
+      in: "ja", asked: "式場はどこ？", look: "ここだよ。", bring: "靴", map: "地図", option: "もっと見る",
+      answer: "これで全部だよ")
+  }
+  func testLooksThingsUpAndShowsThemInEnglish() throws {
+    try looksThingsUp(
+      in: "en", asked: "Which hall was it?", look: "Here it is.", bring: "Shoes", map: "Map",
+      option: "Show more", answer: "That's all")
+  }
+  private func looksThingsUp(
+    in language: String, asked: String, look: String, bring: String, map: String, option: String,
+    answer: String
+  ) throws {
+    speak(language)
+    server.give(
+      "/v1/turns",
+      steps: [
+        { _ in
+          Self.step(calls: [
+            ("run", ["code": "return perula.find({text: '川辺', kind: 'もの'})[0].id"])
+          ])
+        },
+        { body in
+          let id = Self.output(body).trimmingCharacters(in: ["\""])
+          return Self.step(calls: [
+            (
+              "show",
+              [
+                "blocks": [
+                  ["type": "words", "text": look],
+                  ["type": "cards", "ids": [id], "fields": ["費用", "ひとこと"]],
+                  [
+                    "type": "times",
+                    "items": [
+                      ["at": "9:30", "label": bring, "note": map],
+                      ["at": "13:00", "label": option],
                     ],
-                    [
-                      "type": "bars",
-                      "items": [["label": bring, "value": 12], ["label": map, "value": 3]],
-                    ],
-                    ["type": "check", "items": [bring, map]],
-                    ["type": "choice", "options": [option, map]],
-                  ]
+                  ],
+                  [
+                    "type": "bars",
+                    "items": [["label": bring, "value": 12], ["label": map, "value": 3]],
+                  ],
+                  ["type": "check", "items": [bring, map]],
+                  ["type": "choice", "options": [option, map]],
                 ]
-              )
-            ])
-          },
-          { _ in Self.step(answer) },
-        ])
-      try begin(kept: true)
-      say(asked)
-      shows(look)
-      shows("川辺のホール")
-      shot("\(language)-shown")
-      let sent = try server.sent(to: "/v1/turns").suffix(2).map {
-        try XCTUnwrap(JSONSerialization.jsonObject(with: $0) as? [String: Any])
-      }
-      XCTAssertTrue((sent[0]["overview"] as? String ?? "").contains("春の結婚式"))
-      XCTAssertNotNil(
-        Self.output(try XCTUnwrap(server.sent(to: "/v1/turns").last)).firstMatch(of: /^"c[0-9]+"$/))
-      let tick = app.buttons[bring].firstMatch
-      for _ in 0..<5 where !tick.isHittable { app.swipeUp(velocity: .slow) }
-      tick.tap()
-      XCTAssertTrue(tick.isSelected)
-      shot("\(language)-shown-below")
-      app.buttons.matching(identifier: "option").firstMatch.tap()
-      shows(answer)
-      let next = try XCTUnwrap(
-        JSONSerialization.jsonObject(with: try XCTUnwrap(server.sent(to: "/v1/turns").last))
-          as? [String: Any])
-      XCTAssertEqual(next["said"] as? String, option)
-      let before = (next["earlier"] as? [[String: Any]])?.last?["answer"] as? String ?? ""
-      XCTAssertTrue(before.contains("川辺のホール") && before.contains("\(bring)(済み)"), before)
-      let card = app.buttons.matching(identifier: "card").firstMatch
-      // The answer scrolls the talk as it comes.
-      _ = card.rests(within: 5)
-      for _ in 0..<5 where !card.isHittable { app.swipeDown(velocity: .slow) }
-      card.tap()
-      shows("庭がある")
-      shot("\(language)-opened")
-      app.terminate()
+              ]
+            )
+          ])
+        },
+        { _ in Self.step(answer) },
+      ])
+    try begin(kept: true)
+    say(asked)
+    shows(look)
+    shows("川辺のホール")
+    shot("\(language)-shown")
+    let sent = try server.sent(to: "/v1/turns").suffix(2).map {
+      try XCTUnwrap(JSONSerialization.jsonObject(with: $0) as? [String: Any])
     }
+    XCTAssertTrue((sent[0]["overview"] as? String ?? "").contains("春の結婚式"))
+    XCTAssertNotNil(
+      Self.output(try XCTUnwrap(server.sent(to: "/v1/turns").last)).firstMatch(of: /^"c[0-9]+"$/))
+    let tick = app.buttons[bring].firstMatch
+    for _ in 0..<5 where !tick.isHittable { app.swipeUp(velocity: .slow) }
+    tick.tap()
+    XCTAssertTrue(tick.isSelected)
+    shot("\(language)-shown-below")
+    app.buttons.matching(identifier: "option").firstMatch.tap()
+    shows(answer)
+    let next = try XCTUnwrap(
+      JSONSerialization.jsonObject(with: try XCTUnwrap(server.sent(to: "/v1/turns").last))
+        as? [String: Any])
+    XCTAssertEqual(next["said"] as? String, option)
+    let before = (next["earlier"] as? [[String: Any]])?.last?["answer"] as? String ?? ""
+    XCTAssertTrue(before.contains("川辺のホール") && before.contains("\(bring)(済み)"), before)
+    let card = app.buttons.matching(identifier: "card").firstMatch
+    // The answer scrolls the talk as it comes.
+    _ = card.rests(within: 5)
+    for _ in 0..<5 where !card.isHittable { app.swipeDown(velocity: .slow) }
+    card.tap()
+    shows("庭がある")
+    shot("\(language)-opened")
   }
 
   /// Places come up on a map in the talk, and with a way to go, the way there can be opened.
