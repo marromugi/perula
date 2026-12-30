@@ -826,7 +826,9 @@ struct StillView<Conversation: View>: View {
         }
       }
     }
-    .glassEffect(.regular, in: .rect(cornerRadius: 28, style: .continuous))
+    .glassEffect(
+      poster == nil ? .regular : .regular.tint(.surface.opacity(0.6)),
+      in: .rect(cornerRadius: 28, style: .continuous))
   }
   private var prompt: String {
     if chat.isOpen { return String(localized: .talkGoOn) }

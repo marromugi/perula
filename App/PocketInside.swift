@@ -56,15 +56,18 @@ struct PocketInside: View {
       } label: {
         HStack(spacing: 8) {
           let faces = still.project.map { Sharing.shared.faces(of: $0.id) } ?? []
-          HStack(spacing: -6) {
-            ForEach(faces.prefix(3), id: \.self) { Initial(name: $0, size: 26) }
+          if !faces.isEmpty {
+            HStack(spacing: -6) {
+              ForEach(faces.prefix(3), id: \.self) { Initial(name: $0, size: 26) }
+            }
           }
           VStack(alignment: .leading, spacing: 1) {
             Text(who.title).font(.subheadline.weight(.semibold))
-            if !faces.isEmpty { Text(who.note).font(.caption).foregroundStyle(.secondary) }
+            if !faces.isEmpty { Text(who.note).font(.caption) }
           }.multilineTextAlignment(.leading)
         }.padding(.horizontal, 14).padding(.vertical, 6).frame(minHeight: 44)
-      }.buttonStyle(.plain).glassEffect(.regular.interactive(), in: .capsule)
+      }.buttonStyle(.plain)
+        .glassEffect(.regular.tint(.surface.opacity(0.72)).interactive(), in: .capsule)
       ForEach(who.late, id: \.self) {
         Label($0, systemImage: "clock").font(.footnote.weight(.semibold))
           .foregroundStyle(.deepOrange).padding(.horizontal, 12).padding(.vertical, 6)
@@ -233,7 +236,7 @@ private struct AlbumView: View {
         LinearGradient(
           colors: [.clear, .black.opacity(0.7)], startPoint: .center, endPoint: .bottom)
       } else {
-        Color.surface.opacity(0.72)
+        Color.surface.opacity(0.92)
       }
       VStack(alignment: .leading, spacing: 2) {
         Text(item.title).font(.subheadline.weight(.semibold)).lineLimit(isPicture ? 2 : 3)

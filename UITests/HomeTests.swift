@@ -145,8 +145,8 @@ import XCTest
     app.buttons["day"].firstMatch.tap()
     shows("日にちをなくす")
     shotAtRest("ja-pocket-day")
-    // What was said of the new name lies over it for a while.
-    XCTAssertTrue(app.buttons["取り消す"].waitForNonExistence(timeout: 15))
+    // What was said of the new name has made way for it.
+    XCTAssertTrue(app.buttons["取り消す"].waitForNonExistence(timeout: 2))
     press("日にちをなくす")
     XCTAssertTrue(app.buttons["day"].waitForNonExistence(timeout: 5))
     shotAtRest("ja-pocket-no-day")

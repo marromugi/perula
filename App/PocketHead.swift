@@ -182,7 +182,10 @@ struct PocketHead: View {
   private func turn(to new: Changing) {
     let isSame = changing == new
     finish()
-    if !isSame { changing = new }
+    guard !isSame else { return }
+    // What was just said would lie over what opens.
+    still.forget()
+    changing = new
   }
   private func finish() {
     let was = changing
