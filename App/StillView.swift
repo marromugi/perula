@@ -757,8 +757,10 @@ struct StillView<Conversation: View>: View {
           }.scrollIndicators(.hidden).scrollClipDisabled().transition(
             .opacity.combined(with: .offset(y: 10)))
         }
-        field.padding(.horizontal, 16)
-        if !chat.isOpen, pull == 1 {
+        // Nothing covers the line that is written in an article.
+        let isWriting = Articles.shared.isWriting && !chat.isOpen
+        if !isWriting { field.padding(.horizontal, 16) }
+        if !chat.isOpen, pull == 1, !isWriting {
           Button(action: close) {
             Capsule().fill(.ink.opacity(0.28)).frame(width: 42, height: 5).frame(
               maxWidth: .infinity, minHeight: 26
@@ -1146,16 +1148,10 @@ private struct Bento: View {
             .foregroundStyle(isOnPicture ? AnyShapeStyle(.primary) : AnyShapeStyle(.secondary))
             .padding(.horizontal, isOnPicture ? 0 : 10).modifier(Sheeted(isOn: isOnPicture))
         }
-        if let pocket = still.pocket, still.shown == nil,
-          still.name(of: still.place) == pocket.name,
-          !Pockets.shared.screens(pocket).isEmpty
-        {
-          PocketScreens(pocket: pocket, turn: still.sheet == nil ? 0 : 1, say: say)
-            .modifier(Sheeted(isOn: isOnPicture))
-        }
         if let inside, let pocket = still.pocket {
           PocketInside(
-            inside: inside, pocket: pocket, still: still, isLaying: $isLaying, act: act
+            inside: inside, pocket: pocket, still: still, isLaying: $isLaying, act: act,
+            turn: still.sheet == nil ? 0 : 1, say: say
           ).id(pocket.id)
         }
         pockets(all.filter { $0.pocket != nil })
@@ -1172,6 +1168,10 @@ private struct Bento: View {
               .offset(y: (1 - pull) * Double(index) * 34)
               .transition(.scale(0.6).combined(with: .opacity))
           }
+        }
+        if case .item(let id) = still.place, let item = still.item(id) {
+          ArticleView(item: item).padding(.top, 8).padding(.horizontal, isOnPicture ? 0 : 10)
+            .modifier(Sheeted(isOn: isOnPicture)).id(id)
         }
       }
       .padding(.horizontal, 14)

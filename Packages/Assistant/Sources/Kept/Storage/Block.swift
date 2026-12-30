@@ -45,6 +45,10 @@ public nonisolated enum Block: Codable, Equatable, Sendable {
     /// The same for something kept and for a record. A record has no name of its own, and goes by what is in it.
     public static let removedThing = "ものを消す", removedRecord = "記録を消す"
     public static let done = "済み"
+    /// Something was written on a card, which is read there.
+    public static let article = "記事"
+    /// How a pocket is laid out. What it comes to is seen there.
+    public static let laid = "並べ方"
     /// For one that is new. What is in it comes in rows of its own.
     public static let pocket = "ポケットを作る", record = "記録を足す", thing = "ものを足す"
     public struct Row: Codable, Equatable, Sendable, Identifiable {

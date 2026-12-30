@@ -68,6 +68,11 @@ struct MovingTests {
         [.init(design: "{}", state: CarryingTests.maybe(&$0, CarryingTests.words))]
       }
     }
+    for pocket in Set(pockets).sorted() where Bool.random(using: &dice) {
+      files.pockets.laid[pocket] = [
+        LaidPart(.album, .large), LaidPart(id: "1", card: "c", label: "l", part: LaidPart.value),
+      ]
+    }
     files.called = Bool.random(using: &dice) ? ["行きたい所": "そのほか", "欲しいもの": "買う"] : [:]
     files.projects.deeds = CarryingTests.some(&dice) {
       Deed(at: CarryingTests.date(&$0), project: things[0], words: CarryingTests.words(&$0))

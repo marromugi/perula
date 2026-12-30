@@ -162,6 +162,7 @@ struct KeptView: View {
               }
             }.font(.subheadline.weight(.semibold)).frame(minHeight: 44)
           }
+          ArticleView(item: item)
           rows(item)
           ForEach(item.shops) { shop in
             if let center = shop.center { place(shop, center, of: item) }

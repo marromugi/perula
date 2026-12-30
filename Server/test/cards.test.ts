@@ -509,6 +509,139 @@ describe("changing cards", () => {
     expect((await todo.run(`perula.change("c1", {name: "x"})`)).output).toContain("済んで");
   });
 
+  describe("an article", () => {
+    const WRITTEN: Given = {
+      cards: [
+        { id: "TRIP", kind: "ノート", name: "金沢", fields: {}, takes: all },
+        {
+          id: "DAY",
+          kind: "もの",
+          name: "一日目",
+          in: "TRIP",
+          fields: {
+            記事: [
+              { id: "a", 見出し: "朝" },
+              { id: "b", 写真: true },
+              { id: "c", 見せるもの: { カード: "TRIP" } },
+            ],
+          },
+        },
+      ],
+    };
+
+    it("is written on a new thing, and put right piece by piece", async () => {
+      const desk = open(WRITTEN);
+      const { changes, failed } = await desk.run(`
+        const it = perula.add({kind: "もの", name: "二日目", in: "c1"});
+        perula.write(it.id, [{heading: "昼"}, {card: "c2"}]);
+        perula.write("c2", [{id: "b"}, {id: "a", heading: "早朝"}, {text: "晴れ"}])`);
+      expect(failed).toBe(false);
+      expect(changes.slice(1)).toEqual([
+        { does: "write", id: "added 3", body: [{ heading: "昼" }, { card: "DAY" }] },
+        {
+          does: "write",
+          id: "DAY",
+          body: [{ id: "b" }, { id: "a", heading: "早朝" }, { text: "晴れ" }],
+        },
+      ]);
+      expect(await run(`return perula.get("c2").fields.記事`, desk)).toEqual([
+        { id: "b", 写真: true },
+        { id: "a", 見出し: "早朝" },
+        { 文章: "晴れ" },
+      ]);
+      expect(await run(`return perula.find({text: "早朝"}).length`, desk)).toBe(1);
+    });
+
+    it.each([
+      ["a note", `write("c1", [{text: "x"}])`, "「もの」"],
+      ["no pieces", `write("c2")`, "配列"],
+      ["two in one", `write("c2", [{text: "x", heading: "y"}])`, "配列"],
+      ["a piece that is not there", `write("c2", [{id: "z"}])`, "id ではありません"],
+      ["one twice", `write("c2", [{id: "a"}, {id: "a"}])`, "id ではありません"],
+      ["words that are too long", `write("c2", [{text: "x".repeat(2001)}])`, "2000"],
+      ["a card that is none", `write("c2", [{card: "c9"}])`, "ありません"],
+      ["it as a field", `change("c2", {fields: {記事: "x"}})`, "変えられません"],
+    ])("refuses %s", async (_, call, why) => {
+      const { changes, failed, output } = await open(WRITTEN).run(`perula.${call}`);
+      expect([changes, failed]).toEqual([[], true]);
+      expect(output).toContain(why);
+    });
+  });
+
+  describe("the page of a pocket", () => {
+    const SCREEN = "11111111-1111-4111-8111-111111111111";
+    const LAID: Given = {
+      ...HOME,
+      layouts: [
+        {
+          ids: ["TRIP"],
+          parts: [
+            { id: SCREEN, part: "screen", size: "medium" },
+            { id: "date", part: "date", size: "medium" },
+            { id: "album", part: "album", size: "small" },
+          ],
+          more: ["map"],
+        },
+        { ids: ["LAMP"], parts: [{ id: "album", part: "album", size: "medium" }], more: [] },
+      ],
+    };
+
+    it("is told and laid anew, by the note or by what is in it", async () => {
+      const desk = open(LAID);
+      const { changes, failed } = await desk.run(`
+        const { parts } = perula.layout("c4");
+        perula.lay("c1", [{part: "album", size: "large"}, {part: "value", card: "c4", label: "費用"}, parts[0], {part: "map"}]);
+        perula.lay("c5", [{id: "album", size: "small"}])`);
+      expect(failed).toBe(false);
+      expect(changes).toEqual([
+        {
+          does: "lay",
+          id: "TRIP",
+          parts: [
+            { id: "album", part: "album", size: "large" },
+            { part: "value", card: "SOBA", label: "費用", size: "medium" },
+            { id: SCREEN, part: "screen", size: "medium" },
+            { id: "map", part: "map", size: "medium" },
+          ],
+        },
+        { does: "lay", id: "LAMP", parts: [{ id: "album", part: "album", size: "small" }] },
+      ]);
+      const now = JSON.parse((await desk.run(`return perula.layout("c1")`)).output);
+      expect(now.parts.map(({ part }: { part: string }) => part)).toEqual([
+        "album",
+        "value",
+        "screen",
+        "map",
+      ]);
+      expect([now.parts[1].card, now.more]).toEqual(["c4", ["date"]]);
+      const again = await desk.run(`return perula.lay("c1", perula.layout("c1").parts).length`);
+      expect(again.output).toBe("4");
+    });
+
+    it("stays as it was when the script fails on the way", async () => {
+      const desk = open(LAID);
+      const { changes } = await desk.run(`perula.lay("c1", [{part: "map"}]); throw new Error("x")`);
+      expect(changes).toEqual([]);
+      expect((await desk.run(`return perula.layout("c1").more`)).output).toBe(`["map"]`);
+    });
+
+    it.each([
+      ["no parts", `lay("c1", [])`, "1 つ以上"],
+      ["a part there is nothing for", `lay("c1", [{part: "check"}])`, "やること"],
+      ["a part that is none", `lay("c1", [{part: "wall"}])`, "part は"],
+      ["one that is not there", `lay("c1", [{id: "x"}])`, "ありません"],
+      ["one twice", `lay("c1", [{part: "album"}, {id: "album"}])`, "2 つ"],
+      ["a size that is none", `lay("c1", [{part: "album", size: "huge"}])`, "size"],
+      ["a value there is none of", `lay("c1", [{part: "value", card: "c4", label: "色"}])`, "項目"],
+      ["what it does not know", `lay("c1", [{part: "album", color: "red"}])`, "形です"],
+      ["a pocket that has no page here", `layout("c2")`, "ここでは"],
+    ])("refuses %s", async (_, call, why) => {
+      const { changes, failed, output } = await open(LAID).run(`perula.${call}`);
+      expect([changes, failed]).toEqual([[], true]);
+      expect(output).toContain(why);
+    });
+  });
+
   it("leaves everything as it was when the script fails on the way", async () => {
     const desk = open(HOME);
     await desk.run(`perula.change("c4", {name: "一"})`);

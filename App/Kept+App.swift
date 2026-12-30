@@ -100,7 +100,8 @@ extension KeptItem {
     return [shop.name, shop.address].compactMap(\.self).joined(separator: " ")
   }
   var symbol: String {
-    switch finding?.kind {
+    if filed?.kind == Filed.memo { return "note.text" }
+    return switch finding?.kind {
     case .place: "fork.knife"
     case .event: "ticket"
     case .product: "bag"

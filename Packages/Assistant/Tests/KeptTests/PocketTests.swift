@@ -61,27 +61,49 @@ struct PocketTests {
     #expect(file.screens["shelf:本"] == nil)
   }
 
-  @Test func thePartsStandAsThePersonLaidThem() {
-    var lay = PocketLay()
-    let some: Set<PocketPart> = [.date, .album, .map]
-    #expect(lay.parts(having: some) == [.date, .album])
-    lay.raise(.album, having: some)
-    #expect(lay.parts(having: some) == [.album, .date])
-    // What came to be since is seen, and what was taken off is not.
-    lay.takeOff(.date)
-    #expect(lay.parts(having: some.union([.notes])) == [.album, .notes])
-    lay.add(.map, having: some)
-    lay.add(.date, having: some)
-    #expect(lay.parts(having: some) == [.album, .map, .date])
+  @Test func smallOnesShareARow() {
+    let sizes: [LaidPart.Size] = [.small, .medium, .small, .small, .small, .large]
+    let parts = sizes.enumerated().map { LaidPart(id: "\($0)", part: "album", size: $1.rawValue) }
+    #expect(parts.rows.map { $0.map(\.id) } == [["0"], ["1"], ["2", "3"], ["4"], ["5"]])
   }
 
-  @Test func aPartOfANewerVersionStays() {
-    var lay = PocketLay(order: ["wall", "album"])
-    lay.raise(.album, having: [.album, .date])
-    #expect(lay.order.contains("wall") && lay.parts(having: [.album]) == [.album])
+  @Test func thePageIsOneListOfPartsAndScreens() throws {
+    let having: Set<PocketPart> = [.date, .album, .map]
+    var file = PocketsFile(lays: ["x": PocketLay(order: ["album"])])
+    file.lay("a", nil, in: "x")
+    let screen = try #require(file.screens["x"]?.first?.id.uuidString)
+    #expect(file.page("x", having: having).map(\.id) == [screen, "album", "date"])
+    #expect(file.more("x", having: having) == [.map])
+
+    let before = file.picked("x")
+    let value = LaidPart(id: "v", card: "c", label: "l", part: LaidPart.value, size: "large")
+    let wall = LaidPart(id: "w", part: "wall")
+    file.lay(
+      [LaidPart(.album, .large), value, wall, LaidPart(.album)], in: "x", having: having)
+    #expect(file.page("x", having: having).map(\.id) == ["album", "v"])
+    #expect(file.page("x", having: having).first?.drawn == .large)
+    #expect(file.screens["x"] == nil && file.more("x", having: having) == [.date, .map])
+    // What came to be since is seen below, a new screen above, and what was taken off is not.
+    #expect(file.page("x", having: having.union([.notes])).map(\.id) == ["album", "v", "notes"])
+    let wrote = file.picked("x")
+    file.lay("b", nil, in: "x")
+    #expect(file.page("x", having: having).first?.part == LaidPart.screen)
+    let later = file
+    let isBack = file.putBack(before, in: "x", wrote: wrote)
+    #expect(!isBack && file == later)
+    let now = file.picked("x"), isBackNow = file.putBack(before, in: "x", wrote: now)
+    #expect(isBackNow)
+    #expect(file.page("x", having: having).map(\.id) == [screen, "album", "date"])
+  }
+  @Test func whatIsNotThereNowKeepsItsPlace() {
+    var file = PocketsFile()
+    file.lay([LaidPart(.notes), LaidPart(.album)], in: "x", having: [.notes, .album])
+    file.lay([LaidPart(.album, .small)], in: "x", having: [.album])
+    #expect(file.page("x", having: [.notes, .album]).map(\.id) == ["album", "notes"])
   }
 
   @Test func theAlbumFillsTheShorterColumn() {
     #expect(Album.columns([3, 1, 1, 2]) == [[0], [1, 2, 3]] && Album.columns([]) == [[], []])
+    #expect(Album.columns([1, 2], 1) == [[0, 1]])
   }
 }

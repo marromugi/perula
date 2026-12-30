@@ -62,7 +62,7 @@ public enum PocketPart: String, CaseIterable, Sendable {
   case date, check, total, album, notes, map
 }
 
-/// The parts of one pocket as the person laid them. By their names, so that one of a newer version stays.
+/// The parts of a pocket as they were laid before `LaidPart`, and what was taken off. By their names, so that one of a newer version stays.
 public struct PocketLay: Codable, Equatable, Sendable {
   public var order: [String]
   /// Taken off, and so not back by itself.
@@ -78,33 +78,14 @@ public struct PocketLay: Codable, Equatable, Sendable {
     }
     return (own + new).filter(having.contains)
   }
-  public mutating func raise(_ part: PocketPart, having: Set<PocketPart>) {
-    var shown = parts(having: having)
-    guard let index = shown.firstIndex(of: part), index > 0 else { return }
-    shown.swapAt(index, index - 1)
-    settle(shown)
-  }
-  public mutating func takeOff(_ part: PocketPart) {
-    order.removeAll { $0 == part.rawValue }
-    if !off.contains(part.rawValue) { off.append(part.rawValue) }
-  }
-  public mutating func add(_ part: PocketPart, having: Set<PocketPart>) {
-    let shown = parts(having: having)
-    off.removeAll { $0 == part.rawValue }
-    settle(shown.filter { $0 != part } + [part])
-  }
-  private mutating func settle(_ shown: [PocketPart]) {
-    let names = shown.map(\.rawValue)
-    order = names + order.filter { !names.contains($0) }
-  }
 }
 
-/// Things of different heights in two columns, each put where there is more room.
+/// Things of different heights in columns, each put where there is more room.
 public nonisolated enum Album {
-  public static func columns(_ heights: [Double]) -> [[Int]] {
-    var columns: [[Int]] = [[], []], tall = [0.0, 0.0]
+  public static func columns(_ heights: [Double], _ count: Int = 2) -> [[Int]] {
+    var columns = [[Int]](repeating: [], count: max(count, 1)), tall = columns.map { _ in 0.0 }
     for (index, height) in heights.enumerated() {
-      let column = tall[0] <= tall[1] ? 0 : 1
+      let column = tall.indices.min { tall[$0] < tall[$1] } ?? 0
       columns[column].append(index)
       tall[column] += height
     }
@@ -119,17 +100,24 @@ public struct PocketsFile: Codable, Equatable {
   public var looks: [String: PocketLook]
   public var screens: [String: [PocketScreen]]
   public var lays: [String: PocketLay]
+  /// The one list of what a pocket shows, from the top, once anything of it was changed.
+  public var laid: [String: [LaidPart]]
   public init(
     looks: [String: PocketLook] = [:], screens: [String: [PocketScreen]] = [:],
-    lays: [String: PocketLay] = [:]
+    lays: [String: PocketLay] = [:], laid: [String: [LaidPart]] = [:]
   ) {
-    (self.looks, self.screens, self.lays) = (looks, screens, lays)
+    (self.looks, self.screens, self.lays, self.laid) = (looks, screens, lays, laid)
+  }
+  /// Every pocket that something was picked for.
+  var pockets: Set<String> {
+    Set(looks.keys).union(lays.keys).union(screens.keys).union(laid.keys)
   }
   public init(from decoder: any Decoder) throws {
     let box = try decoder.container(keyedBy: CodingKeys.self)
     looks = try box.decodeIfPresent([String: PocketLook].self, forKey: .looks) ?? [:]
     screens = try box.decodeIfPresent([String: [PocketScreen]].self, forKey: .screens) ?? [:]
     lays = try box.decodeIfPresent([String: PocketLay].self, forKey: .lays) ?? [:]
+    laid = try box.decodeIfPresent([String: [LaidPart]].self, forKey: .laid) ?? [:]
   }
 
   /// The newest above the others. The same one is there once.
@@ -150,7 +138,9 @@ public struct PocketsFile: Codable, Equatable {
     if screens[id]?.isEmpty == true { screens[id] = nil }
   }
   /// Forgets a pocket that is gone.
-  public mutating func forget(_ id: String) { (looks[id], screens[id], lays[id]) = (nil, nil, nil) }
+  public mutating func forget(_ id: String) {
+    (looks[id], screens[id], lays[id], laid[id]) = (nil, nil, nil, nil)
+  }
 
   public func look(_ id: String, named name: String) -> PocketLook { looks[id] ?? .usual(name) }
   /// A pocket known by its name keeps what it has under the new one.
@@ -158,6 +148,7 @@ public struct PocketsFile: Codable, Equatable {
     guard old != new else { return }
     if let look = looks.removeValue(forKey: old) { looks[new] = look }
     if let lay = lays.removeValue(forKey: old) { lays[new] = lay }
+    if let parts = laid.removeValue(forKey: old) { laid[new] = parts }
     if let own = screens.removeValue(forKey: old) { screens[new] = own + (screens[new] ?? []) }
   }
 }

@@ -111,17 +111,6 @@ struct PocketRecord: Codable, Equatable {
   /// What the page shows, from the top. Nothing as long as the app lays it out by itself.
   var parts: [LaidPart]?
 }
-/// One value on the page of a pocket: which card's, under which label, and what draws it. The card has no say in how it
-/// is shown. The names are those of the parts and sizes the app has, and one of a newer version stays as it is.
-struct LaidPart: Codable, Equatable {
-  var id: String
-  /// Every card of the pocket when nothing.
-  var card: Card.ID?
-  /// The whole card when nothing.
-  var label: CardLabel.ID?
-  var part: String
-  var size: String
-}
 /// How far the reading of something shared is, and what was read. What was read is here as it came: what the card says
 /// may have been put right since.
 struct ReadingRecord: Codable, Equatable {
@@ -364,13 +353,14 @@ struct Moving {
   }
 
   private mutating func move(_ pockets: PocketsFile) throws {
-    let ids = Set(pockets.looks.keys).union(pockets.lays.keys).union(pockets.screens.keys)
+    let ids = pockets.pockets
     for old in ids.sorted() {
       let group =
         old.hasPrefix(PocketsFile.shelf) ? String(old.dropFirst(PocketsFile.shelf.count)) : nil
       try put(
         PocketRecord(
-          look: pockets.looks[old], lay: pockets.lays[old], screens: pockets.screens[old]),
+          look: pockets.looks[old], lay: pockets.lays[old], screens: pockets.screens[old],
+          parts: pockets.laid[old]),
         group.flatMap { groups[$0] } ?? old, on: .pocket)
     }
   }
