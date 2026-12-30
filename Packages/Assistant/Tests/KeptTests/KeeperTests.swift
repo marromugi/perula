@@ -56,6 +56,17 @@ struct KeeperTests {
     #expect(try ready(now: .now + 31 * 86400).files.evened == files.evened)
     #expect(!isThere("cards/before"))
   }
+  @Test func whatWasTakenAwayComesBackUntilItIsOpenedAgain() throws {
+    let item = KeptItem(text: "見本")
+    try put([item], "kept")
+    let keeper = try ready()
+    let gone = CardEdit.remove(item.id.uuidString, withContents: false)
+    try keeper.undo(try keeper.apply([gone]))
+    #expect(try ready().files.items.map(\.id) == [item.id])
+    _ = try keeper.apply([gone])
+    #expect(try ready().contents.shelves[.reading]?.isEmpty != false)
+    #expect(try ready().files.items.isEmpty)
+  }
   @Test func aFileThatCantBeReadLeavesAllAsItWas() throws {
     var dice = Seeded(state: 4)
     try put(MovingTests.anything(&dice))

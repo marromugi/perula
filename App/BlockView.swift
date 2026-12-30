@@ -338,7 +338,23 @@ struct ChangesView: View {
   let decide: (Bool) -> Void
   let undo: () -> Void
 
-  private var isRemoval: Bool { changes.rows.allSatisfy { $0.what == Block.Changes.removed } }
+  private var isRemoval: Bool {
+    changes.rows.allSatisfy {
+      [Block.Changes.removed, Block.Changes.removedThing, Block.Changes.removedRecord]
+        .contains($0.what)
+    }
+  }
+  /// Whether it is new, so that there is nothing it was before.
+  private func isNew(_ card: String) -> Bool {
+    let new = [Block.Changes.pocket, Block.Changes.record, Block.Changes.thing]
+    return changes.rows.contains { $0.card == card && new.contains($0.what) }
+  }
+  /// The calendar is what most often refuses, and else it is what is kept on the iPhone.
+  private var isOfCalendar: Bool {
+    changes.rows.contains {
+      [Block.Changes.plan, Block.Changes.removed, "始まる時"].contains($0.what)
+    }
+  }
 
   var body: some View {
     VStack(alignment: .leading, spacing: 12) {
@@ -381,6 +397,19 @@ struct ChangesView: View {
       } else {
         Text(isDone ? .changeRemoveTodoDone : .changeRemoveTodo).font(.subheadline)
       }
+    case Block.Changes.removedThing, Block.Changes.removedRecord:
+      Text(changes.state == .done ? .changeRemoved : .changeRemove).font(.subheadline)
+      if let home = row.home { Text(.changeInPocket(home)).font(.subheadline) }
+      if row.was != nil { Text(said(row.was, row)).font(.subheadline) }
+    case Block.Changes.pocket:
+      added(
+        String(localized: changes.state == .done ? .changePocketDone : .changePocket), row)
+    case Block.Changes.record:
+      added(
+        String(localized: changes.state == .done ? .changeRecordDone : .changeRecord), row)
+    case Block.Changes.thing:
+      added(String(localized: changes.state == .done ? .changeThingDone : .changeThing), row)
+    case Block.Changes.done: Text(.todoDone).font(.subheadline)
     case Block.Changes.plan:
       added(
         String(localized: changes.state == .done ? .changePlanDone(now) : .changePlan(now)), row)
@@ -388,7 +417,7 @@ struct ChangesView: View {
       VStack(alignment: .leading, spacing: 1) {
         Text(title(row.what)).font(.footnote).foregroundStyle(.primary.opacity(0.6))
         Text(now).fontWeight(.medium)
-        was(row)
+        if !isNew(row.card) { was(row) }
       }
     }
   }
@@ -397,7 +426,7 @@ struct ChangesView: View {
   }
   @ViewBuilder private func added(_ words: String, _ row: Block.Changes.Row) -> some View {
     Text(words).font(.subheadline)
-    if let home = row.home { Text(.changeInProject(home)).font(.subheadline) }
+    if let home = row.home { Text(.changeInPocket(home)).font(.subheadline) }
     if let about = row.about {
       Text(.talkAbout(about)).font(.footnote).foregroundStyle(.primary.opacity(0.6))
     }
@@ -430,7 +459,7 @@ struct ChangesView: View {
     case .done: String(localized: isRemoval ? .changeRemoved : .changeDone)
     case .undone: String(localized: .undoDone)
     case .dropped: String(localized: .changeDropped)
-    case .failed: String(localized: .chatCalendarFailedNote)
+    case .failed: String(localized: isOfCalendar ? .chatCalendarFailedNote : .changeFailed)
     case .gone: String(localized: .changeGone)
     }
   }

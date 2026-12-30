@@ -357,7 +357,19 @@ describe("changing cards", () => {
     cards: [
       { id: "TRIP", kind: "ノート", name: "金沢", fields: {}, takes: all },
       { id: "WED", kind: "ノート", name: "結婚式", fields: {}, takes: all },
-      { id: "BOOK", kind: "ノート", name: "家計簿", fields: {}, takes: ["記録"] },
+      {
+        id: "BOOK",
+        kind: "ノート",
+        name: "家計簿",
+        fields: { お金: true },
+        takes: ["記録"],
+        columns: [
+          { name: "店", type: "place" },
+          { name: "合計", type: "money" },
+          { name: "日時", type: "moment" },
+          { name: "人数", type: "number" },
+        ],
+      },
       { id: "SOBA", kind: "もの", name: "そば処", in: "TRIP", fields: { 費用: yen(900) } },
       { id: "LAMP", kind: "もの", name: "灯り", fields: { 棚: "欲しいもの" } },
       { id: "R1", kind: "記録", in: "BOOK", fields: {} },
@@ -430,6 +442,73 @@ describe("changing cards", () => {
     expect([kept.failed, kept.changes]).toEqual([true, []]);
   });
 
+  it("changes notes and records, and goes on from it", async () => {
+    const desk = open(HOME);
+    const { changes, output, failed } = await desk.run(`
+      perula.change("c1", {name: " 能登 ", date: "2027-01-05"});
+      perula.change("c2", {away: true, date: null});
+      perula.change("c6", {fields: {合計: {額: 80, 通貨: "JPY"}, 日時: "2027-01-05T12:30", 店: null}});
+      return [perula.get("c1").fields.日付, perula.get("c6").fields.合計.額]`);
+    expect([failed, output]).toEqual([false, `["2027-01-05",80]`]);
+    expect(changes).toEqual([
+      { does: "change", kind: "ノート", id: "TRIP", name: "能登", date: "2027-01-05" },
+      { does: "change", kind: "ノート", id: "WED", date: null, away: true },
+      {
+        does: "change",
+        kind: "記録",
+        id: "R1",
+        fields: { 合計: yen(80), 日時: "2027-01-05T12:30", 店: null },
+      },
+    ]);
+  });
+
+  it("adds a note with things in it, and a record", async () => {
+    const desk = open(HOME);
+    const { changes, failed } = await desk.run(`
+      const note = perula.add({kind: "ノート", name: "引っ越し", date: "2027-03-01"});
+      perula.add({kind: "もの", name: "灯り", in: note.id, fields: {費用: 4, メモ: null}});
+      perula.add({kind: "もの", link: "https://example.com/a"});
+      perula.add({kind: "記録", in: "c3", fields: {店: "見本", 合計: {額: 80, 通貨: "JPY"}}})`);
+    expect(failed).toBe(false);
+    expect(changes).toEqual([
+      { does: "add", id: "added 7", kind: "ノート", name: "引っ越し", date: "2027-03-01" },
+      {
+        does: "add",
+        id: "added 8",
+        kind: "もの",
+        name: "灯り",
+        in: "added 7",
+        fields: { 費用: 4 },
+      },
+      { does: "add", id: "added 9", kind: "もの", link: "https://example.com/a" },
+      {
+        does: "add",
+        id: "added 10",
+        kind: "記録",
+        in: "BOOK",
+        fields: { 店: "見本", 合計: yen(80) },
+      },
+    ]);
+    expect((await desk.run(`perula.change("c8", {name: "x"})`)).output).toContain("足したばかり");
+  });
+
+  it("takes away things and records, and has a thing to do done", async () => {
+    const desk = open(HOME);
+    await desk.run(`perula.add({kind: "やること", name: "電話"})`);
+    const { changes } = await desk.run(`perula.remove("c4"); perula.remove("c6")`);
+    expect(changes).toEqual([
+      { does: "remove", kind: "もの", id: "SOBA" },
+      { does: "remove", kind: "記録", id: "R1" },
+    ]);
+    const todo = open({ cards: [{ id: "CALL", kind: "やること", name: "電話", fields: {} }] });
+    const done = await todo.run(`return perula.change("c1", {done: true}).fields.答え`);
+    expect([done.output, done.changes]).toEqual([
+      `"yes"`,
+      [{ does: "change", kind: "やること", id: "CALL", done: true }],
+    ]);
+    expect((await todo.run(`perula.change("c1", {name: "x"})`)).output).toContain("済んで");
+  });
+
   it("leaves everything as it was when the script fails on the way", async () => {
     const desk = open(HOME);
     await desk.run(`perula.change("c4", {name: "一"})`);
@@ -452,7 +531,26 @@ describe("changing cards", () => {
 
   it.each([
     ["a card that isn't there", `change("c9", {name: "x"})`, "ありません"],
-    ["a kind that can't be changed", `change("c6", {name: "x"})`, "直せるのは"],
+    ["a name for a record", `change("c6", {name: "x"})`, "記録の change"],
+    ["a column there is none of", `change("c6", {fields: {色: "x"}})`, "欄は 店、合計"],
+    ["an amount in no currency", `change("c6", {fields: {合計: 5}})`, "{額, 通貨}"],
+    ["words for a number", `change("c6", {fields: {人数: "二人"}})`, "数"],
+    ["a day that is none", `change("c6", {fields: {日時: "2027-02-30"}})`, "2026-07-15"],
+    ["no fields of a record", `change("c6", {fields: {}})`, "記録の change"],
+    ["fields for a note", `change("c1", {fields: {日付: "x"}})`, "ノートの change"],
+    ["a note's day that is none", `change("c1", {date: "来週"})`, "date"],
+    ["nothing of a note", `change("c1", {})`, "1 つもありません"],
+    ["a day for a note of records", `change("c3", {date: "2027-01-05"})`, "name だけ"],
+    ["taking away a note", `remove("c1")`, "片付け"],
+    ["a record in no note", `add({kind: "記録", fields: {店: "x"}})`, "in"],
+    [
+      "a record in a note of things",
+      `add({kind: "記録", in: "c1", fields: {店: "x"}})`,
+      "入れられません",
+    ],
+    ["a record without a word", `add({kind: "記録", in: "c3"})`, "fields"],
+    ["a thing without a name or a link", `add({kind: "もの"})`, "name"],
+    ["a time for a thing", `add({kind: "もの", name: "x", at: "2027-01-16T12:00"})`, "渡せるのは"],
     ["nothing to change", `change("c4", {})`, "1 つもありません"],
     ["what it does not know", `change("c4", {note: "x"})`, "渡してください"],
     ["fields that are none", `change("c4", {fields: null})`, "渡してください"],
@@ -494,9 +592,9 @@ describe("changing cards", () => {
     ["a plan at no words", `add({kind: "予定", name: "x", at: 20270116})`, "at が要ります"],
     ["words that say nothing", `change("c4", {fields: {席: ""}})`, "入れられるのは"],
     ["words that are too long", `change("c4", {fields: {席: "x".repeat(1001)}})`, "入れられるのは"],
-    ["a kind that can't be added", `add({kind: "記録", name: "x"})`, "だけです"],
+    ["a kind that can't be added", `add({kind: "店", name: "x"})`, "足せるのは"],
     ["an addition without a name", `add({kind: "やること"})`, "name"],
-    ["an addition with more", `add({kind: "やること", name: "x", fields: {}})`, "渡してください"],
+    ["an addition with more", `add({kind: "やること", name: "x", fields: {席: 4}})`, "渡せるのは"],
     ["one where it isn't taken", `add({kind: "やること", name: "x", in: "c3"})`, "入れられません"],
     ["one about a note", `add({kind: "やること", name: "x", about: "c1"})`, "about"],
     [
@@ -1002,7 +1100,6 @@ describe("arranging plans and things to do", () => {
     ],
     ["one that is done", `change("c4", {name: "x"})`, "済んでいる"],
     ["taking away one that is done", `remove("c4")`, "済んでいる"],
-    ["taking away a thing", `remove("c1")`, "消せるのは"],
     ["taking away what is not there", `remove("c9")`, "ありません"],
     [
       "one that was just added",

@@ -199,7 +199,9 @@ struct TellingTests {
     let takes = { (telling: Telling) in
       telling.cards.reduce(into: [:]) { $0[$1.name ?? $1.kind] = $1.takes }
     }
-    #expect(takes(telling(.collected, .records, .todos)) == ["旅行": ["もの", "やること", "予定"]])
+    #expect(
+      takes(telling(.collected, .records, .todos))
+        == ["旅行": ["もの", "やること", "予定"], "家計簿": ["記録"]])
     var over = trip
     over.isPutAway = true
     let away = Carried([], ProjectsFile(projects: [over]), NotebooksFile(), [], [], me: "a")

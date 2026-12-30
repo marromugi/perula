@@ -10,15 +10,17 @@ nonisolated extension CardEdits {
     public var starts: Date?
     /// Of these, nothing at all when it stays, and nothing inside when it is taken away.
     public var about: Card.ID??, link: URL??
+    /// Only for something to do.
+    public var isDone: Bool
     public init(
       id: Card.ID, isRemoved: Bool = false, name: String? = nil, starts: Date? = nil,
-      about: Card.ID?? = nil, link: URL?? = nil
+      about: Card.ID?? = nil, link: URL?? = nil, isDone: Bool = false
     ) {
       (self.id, self.isRemoved, self.name, self.starts) = (id, isRemoved, name, starts)
-      (self.about, self.link) = (about, link)
+      (self.about, self.link, self.isDone) = (about, link, isDone)
     }
     mutating func take(_ new: Self) {
-      isRemoved = isRemoved || new.isRemoved
+      (isRemoved, isDone) = (isRemoved || new.isRemoved, isDone || new.isDone)
       (name, starts) = (new.name ?? name, new.starts ?? starts)
       (about, link) = (new.about ?? about, new.link ?? link)
     }
@@ -32,6 +34,7 @@ extension Arrival {
     if let starts = new.starts, starts != self.starts { move(to: starts) }
     if let about = new.about { kept = about.flatMap(UUID.init) }
     if let link = new.link { self.link = link }
+    if new.isDone, starts == nil, answer == nil { (answer, answered) = (.yes, .now) }
   }
   /// It is told of as long before as it was.
   private mutating func move(to starts: Date) {
@@ -56,6 +59,9 @@ extension Arrival {
     }
     if new.about != nil, kept == wrote.kept { kept = old.kept }
     if new.link != nil, link == wrote.link { link = old.link }
+    if new.isDone, answer == wrote.answer, answered == wrote.answered {
+      (answer, answered) = (old.answer, old.answered)
+    }
   }
 
   /// What it comes to, for the person to see. `nameOf` tells what the thing it is about is called.
@@ -81,6 +87,7 @@ extension Arrival {
       "について", kept.flatMap(nameOf).map(Worth.words), after.kept.flatMap(nameOf).map(Worth.words))
     add(
       "リンク", link.map { .words($0.absoluteString) }, after.link.map { .words($0.absoluteString) })
+    if after.answer != answer { add(Block.Changes.done, nil, .flag(true)) }
     return rows
   }
 }
