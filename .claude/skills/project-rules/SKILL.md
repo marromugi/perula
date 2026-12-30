@@ -40,5 +40,5 @@ description: "perula's own rules for code, checks, and reviews. Read whenever wr
 
 ## シミュレータ
 
-- セッションごとに自分のものを `perula-<Issue 番号>` の名前で作り、終わったら消す。ほかのものには触らない。
-- 画面の操作は UI テスト(XCUITest)で確かめる。`xcodebuild test` には `-collect-test-diagnostics never` を付ける。
+- セッションごとに自分のものを `perula-<Issue 番号>` の名前で作り、終わったら消す。ほかのものには触らない。`scripts/ui-test` が使う `perula-ui-…` だけは、どのセッションも使い、消さない。
+- 画面の操作は UI テスト(XCUITest)で確かめ、`scripts/ui-test` で走らせる。`xcodebuild test` を直に使う時は `-collect-test-diagnostics never` を付ける。

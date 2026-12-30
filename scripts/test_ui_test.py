@@ -48,6 +48,21 @@ class Sharing(unittest.TestCase):
         self.assertEqual(ui.shared(["a"], {}, 3), [["a"]])
 
 
+class Holding(unittest.TestCase):
+    def test_two_runs_never_hold_the_same_simulator(self) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            shelf = Path(folder, "shelf")
+            first = ui.held(shelf, "iPhone 17", 2)
+            second = ui.held(shelf, "iPhone 17", 1)
+            first[0][1].close()
+            third = ui.held(shelf, "iPhone 17", 1)
+            names = [[name for name, _ in taken] for taken in (first, second, third)]
+            for _, lock in [*first, *second, *third]:
+                lock.close()
+        self.assertEqual(names[2], [names[0][0]])
+        self.assertEqual(len({*names[0], *names[1]}), 3)
+
+
 class Reading(unittest.TestCase):
     def test_reads_each_result(self) -> None:
         case = {
