@@ -36,6 +36,28 @@ public struct Catalog: Codable, Equatable, Sendable {
     return replica.set(from, [Slot.same.written: Value.text(to).written], at: at).map { [$0] } ?? []
   }
 
+  /// It is not the other after all.
+  @discardableResult
+  public mutating func separate(_ id: String, at: Date = .now) -> [Change] {
+    replica.set(id, [Slot.same.written: nil], at: at).map { [$0] } ?? []
+  }
+  /// Says here what became of the same things between two catalogs made in the same way. What is no longer spoken of
+  /// stays, for the cards that may still point to it, and so does what was merged.
+  public mutating func follow(_ old: Catalog, to new: Catalog, at: Date = .now) -> [Change] {
+    new.replica.items.keys.sorted().flatMap { id in
+      let (was, now) = (old.replica.fields(id), new.replica.fields(id))
+      // Known here and new only to the two: whatever was made of it since is not written over.
+      if was.isEmpty, replica.items[id] != nil { return [Change]() }
+      var fields: [String: String?] = [:]
+      for (field, text) in now where replica.items[id] == nil || was[field] != text {
+        fields[field] = text
+      }
+      for field in was.keys where now[field] == nil { fields[field] = .some(nil) }
+      fields[Slot.same.written] = nil
+      return replica.set(id, fields, at: at).map { [$0] } ?? []
+    }
+  }
+
   public mutating func take(_ changes: [Change]) { for change in changes { replica.take(change) } }
 
   private mutating func write<Thing: Listed>(_ thing: Thing, _ at: Date) -> [Change] {
@@ -101,7 +123,8 @@ public struct Catalog: Codable, Equatable, Sendable {
         let end = way.last { labels[$0] != nil || people[$0] != nil }
         if let end, end != id { sames[id] = end }
       }
-      let names = labels.mapValues(\.name).merging(people.mapValues(\.name)) { a, _ in a }
+      everyone = people.mapValues(\.name)
+      let names = labels.mapValues(\.name).merging(everyone) { a, _ in a }
       for (id, end) in sames.sorted(by: { $0.key < $1.key }) {
         if let old = labels[id] {
           labels[end]?.otherNames.formUnion(old.otherNames.union([old.name]))
@@ -116,6 +139,9 @@ public struct Catalog: Codable, Equatable, Sendable {
       (self.labels, self.people, self.templates) = (labels, people, templates)
       (self.sames, self.names) = (sames, names)
     }
+
+    /// What everyone is called by themselves, those who were merged into another among them.
+    public let everyone: [Person.ID: String]
 
     func id(of id: String) -> String { sames[id] ?? id }
     /// What it was called before it was merged into another.

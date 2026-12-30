@@ -1,0 +1,204 @@
+import Cards
+import Foundation
+import Together
+import Vault
+
+/// The one form that everything is kept in, seen as the files it was before. Of a file that changed, only what became
+/// different is said in the new form, and what the files know nothing of stays as it is.
+public struct Cupboard {
+  /// What the app calls the group that a thing in no project is in, with what the person calls the groups.
+  public typealias Group = (KeptItem, [String: String]) -> String
+
+  public private(set) var contents: Vault.Contents
+  public private(set) var files: KeptFiles
+  private let group: Group
+
+  public init(_ contents: Vault.Contents, group: @escaping Group) throws {
+    (self.contents, files, self.group) = (contents, try KeptFiles(contents), group)
+  }
+
+  /// Makes it so, and says what has to be written.
+  public mutating func change(to new: KeptFiles, at: Date = .now) throws -> Vault.Changes {
+    var changes = Vault.Changes()
+    guard new != files else { return changes }
+    let book = contents.book
+    let (known, renamed) = groups(called: new.called)
+    var orders = Orders(book)
+    orders.put(
+      new.projects.projects.map(\.id.uuidString), files.projects.projects.map(\.id.uuidString))
+    orders.put(new.notebooks.books.map(\.id.uuidString), files.notebooks.books.map(\.id.uuidString))
+    orders.put(new.items.map(\.id.uuidString), files.items.map(\.id.uuidString))
+    orders.put(
+      new.notebooks.entries.map(\.id.uuidString), files.notebooks.entries.map(\.id.uuidString))
+    orders.put(new.arrivals.map(\.id.uuidString), files.arrivals.map(\.id.uuidString))
+    let place = { (id: String) in Carried.card(ofPlace: id, of: book.replica.me) }
+    orders.put(new.places.map { place($0.id) }, files.places.map { place($0.id) })
+
+    var (was, now) = (KeptFiles(called: files.called), KeptFiles(called: new.called))
+    let moved = orders.moved
+    let isMoved = { (id: UUID) in moved.contains(id.uuidString) }
+    (was.projects.projects, now.projects.projects) = Self.different(
+      files.projects.projects, new.projects.projects
+    ) { isMoved($0.id) }
+    (was.notebooks.books, now.notebooks.books) = Self.different(
+      files.notebooks.books, new.notebooks.books
+    ) { isMoved($0.id) }
+    // What a value comes to depends on what its field holds.
+    let books = Set((was.notebooks.books + now.notebooks.books).map(\.id))
+    (was.notebooks.entries, now.notebooks.entries) = Self.different(
+      files.notebooks.entries, new.notebooks.entries
+    ) { isMoved($0.id) || books.contains($0.notebook) }
+    let isCalledAnew = files.called != new.called
+    (was.items, now.items) = Self.different(files.items, new.items) {
+      isMoved($0.id) || (isCalledAnew && $0.filed == nil)
+    }
+    (was.arrivals, now.arrivals) = Self.different(files.arrivals, new.arrivals) { isMoved($0.id) }
+    (was.places, now.places) = Self.different(files.places, new.places) {
+      moved.contains(place($0.id))
+    }
+
+    var old = Moving(contents, known, orders.before)
+    var next = Moving(contents, renamed, orders.after)
+    for (name, id) in renamed where known[name] != id {
+      if let before = known.first(where: { $0.value == id })?.key { old.name(before, id) }
+      next.name(name, id)
+    }
+    try old.move(was, books: files.notebooks.books) { [group, files] in group($0, files.called) }
+    try next.move(now, books: new.notebooks.books) { [group] in group($0, new.called) }
+
+    var after = contents
+    changes.cards = after.book.follow(old.book, to: next.book, keeping: Self.isGroup, at: at)
+    // A group stays when nothing is in it. Only what goes to it by itself is no longer said.
+    for (_, id) in known where next.book.own(id) == nil {
+      let gathers = (old.book.own(id)?.values ?? [:]).keys.filter {
+        $0.field == OwnSlot.gathers("").field
+      }
+      if !gathers.isEmpty {
+        changes.cards += after.book.set(
+          id, Dictionary(uniqueKeysWithValues: gathers.map { ($0, nil) }), at: at)
+      }
+    }
+    changes.listed = after.catalog.follow(old.catalog, to: next.catalog, at: at)
+    changes.listed += rejoin(&after.catalog, new.notebooks.books, at)
+
+    for shelf in [Vault.Shelf.reading, .call, .place] {
+      let before = Dictionary(
+        (old.shelves[shelf] ?? []).map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+      let there = next.shelves[shelf] ?? []
+      let put = there.filter { before[$0.id] != $0 }
+      let gone = Set(before.keys).subtracting(there.map(\.id))
+      if !put.isEmpty { changes.put[shelf] = put }
+      if !gone.isEmpty { changes.gone[shelf] = gone.sorted() }
+      after.shelves[shelf] = Self.shelf(after.shelves[shelf] ?? [], put, gone)
+    }
+    if files.pockets != new.pockets { try next.shelve(new.pockets) }
+    if files.projects.deeds != new.projects.deeds { try next.shelve(new.projects.deeds) }
+    if files.days != new.days { try next.shelve(new.days) }
+    if files.remembered != new.remembered { try next.shelve(new.remembered) }
+    for (shelf, isNew) in [
+      (Vault.Shelf.pocket, files.pockets != new.pockets),
+      (.deed, files.projects.deeds != new.projects.deeds), (.day, files.days != new.days),
+      (.memory, files.remembered != new.remembered),
+    ] where isNew {
+      changes.whole[shelf] = next.shelves[shelf] ?? []
+      after.shelves[shelf] = changes.whole[shelf]
+    }
+    (contents, files) = (after, new)
+    return changes
+  }
+
+  private static func shelf(
+    _ all: [Vault.Record], _ put: [Vault.Record], _ gone: Set<String>
+  ) -> [Vault.Record] {
+    guard !put.isEmpty || !gone.isEmpty else { return all }
+    var new = Dictionary(put.map { ($0.id, $0) }, uniquingKeysWith: { _, b in b })
+    let kept = all.filter { !gone.contains($0.id) }.map { new.removeValue(forKey: $0.id) ?? $0 }
+    return kept + put.filter { new[$0.id] != nil }
+  }
+
+  private static func isGroup(_ card: Card) -> Bool { card[OwnSlot.was] == Was.shelf.value }
+
+  /// The groups there are by name, as they were and with those that the person calls something else now.
+  private func groups(
+    called: [String: String]
+  ) -> (known: [String: Card.ID], renamed: [String: Card.ID]) {
+    var known: [String: Card.ID] = [:], gathers: [String: Card.ID] = [:]
+    for id in contents.book.replica.items.keys.sorted() {
+      guard let card = contents.book.own(id), Self.isGroup(card), let name = card.name else {
+        continue
+      }
+      known[name] = known[name] ?? id
+      for usual in card.all(OwnSlot.gathers("").field).keys { gathers[usual] = id }
+    }
+    var renamed = known
+    for usual in Set(called.keys).union(files.called.keys).sorted()
+    where files.called[usual] != called[usual] {
+      guard let to = called[usual], renamed[to] == nil, let id = gathers[usual],
+        let from = files.called[usual], renamed[from] == id,
+        // Others may go there still, by themselves or by the person's word.
+        !called.values.contains(from), !files.items.contains(where: { $0.shelf == from })
+      else { continue }
+      (renamed[from], renamed[to]) = (nil, id)
+    }
+    return (known, renamed)
+  }
+
+  /// Which labels are one follows from what they are called. Only where that came out otherwise than before is it said
+  /// again, since the person may have put some together themselves.
+  private func rejoin(_ catalog: inout Catalog, _ books: [Notebook], _ at: Date) -> [Change] {
+    let old = Moving.sames(files.notebooks.books, contents.catalog)
+    let new = Moving.sames(books, catalog)
+    let other = Set(old.keys).union(new.keys).filter { old[$0] != new[$0] }.sorted()
+    var changes: [Change] = []
+    for id in other where old[id] != nil { changes += catalog.separate(id, at: at) }
+    for id in other { if let to = new[id] { changes += catalog.merge(id, into: to, at: at) } }
+    if let (other, own) = Moving.otherOfMe(catalog) {
+      changes += catalog.merge(other, into: own, at: at)
+    }
+    return changes
+  }
+
+  private static func different<Thing: Equatable & Identifiable>(
+    _ old: [Thing], _ new: [Thing], _ isAnyway: (Thing) -> Bool
+  ) -> ([Thing], [Thing]) {
+    let before = Dictionary(old.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+    let now = new.filter { before[$0.id] != $0 || isAnyway($0) }
+    let there = Set(new.map(\.id)), touched = Set(now.map(\.id))
+    return (old.filter { touched.contains($0.id) || !there.contains($0.id) }, now)
+  }
+}
+
+/// Where the things of each file stand. Those that stay in their order keep their numbers, so that something put before
+/// all others does not write every one of them again.
+private struct Orders {
+  private let book: Book
+  private(set) var before: [Card.ID: Decimal] = [:]
+  private(set) var after: [Card.ID: Decimal] = [:]
+  private(set) var moved: Set<Card.ID> = []
+  init(_ book: Book) { self.book = book }
+
+  mutating func put(_ ids: [Card.ID], _ old: [Card.ID]) {
+    for id in old {
+      if case .number(let number, _) = book.own(id)?[.order] { before[id] = number }
+    }
+    let known = ids.map { before[$0] }
+    var numbers = known
+    if let last = known.lastIndex(where: { $0 != nil }), let end = known[last] {
+      for index in ids.indices where index > last { numbers[index] = end + Decimal(index - last) }
+      var (index, next) = (last, end)
+      while index > 0, let number = known[index - 1], number < next {
+        (index, next) = (index - 1, number)
+      }
+      while index > 0 {
+        (index, next) = (index - 1, next - 1)
+        numbers[index] = next
+      }
+    } else {
+      for index in ids.indices { numbers[index] = Decimal(index) }
+    }
+    for (id, number) in zip(ids, numbers) {
+      after[id] = number
+      if number != before[id] { moved.insert(id) }
+    }
+  }
+}
