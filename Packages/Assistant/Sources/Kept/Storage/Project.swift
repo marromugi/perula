@@ -119,7 +119,7 @@ public struct Deed: Codable, Identifiable, Equatable {
 }
 
 /// `projects.json`.
-public struct ProjectsFile: Codable {
+public struct ProjectsFile: Codable, Equatable {
   public var projects: [Project]
   public var deeds: [Deed]
 

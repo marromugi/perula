@@ -133,6 +133,34 @@ public struct Book: Codable, Equatable, Sendable {
   /// What was changed together is taken together, so that nobody sees half of it.
   public mutating func take(_ changes: [Change]) { for change in changes { take(change) } }
 
+  /// Says here what became of the same cards between two books made in the same way. What neither tells of stays as it
+  /// is. A card that is not in the new one is gone, but for those said to be kept as they are here.
+  public mutating func follow(
+    _ old: Book, to new: Book, keeping isKept: (Card) -> Bool = { _ in false }, at: Date = .now
+  ) -> [Change] {
+    var changes: [Change] = []
+    for id in new.replica.items.keys.sorted() {
+      let (was, now) = (old.replica.fields(id), new.replica.fields(id))
+      var fields: [String: String?] = [:]
+      if replica.items[id] == nil || replica.isGone(id) {
+        // One that comes back is as it is now, and not as it was before it went.
+        for field in replica.fields(id).keys { fields[field] = .some(nil) }
+        for (field, text) in now { fields[field] = text }
+      } else {
+        for (field, text) in now where was[field] != text { fields[field] = text }
+        for field in was.keys where now[field] == nil { fields[field] = .some(nil) }
+      }
+      if !fields.isEmpty, let change = say(id, fields, at: at) { changes.append(change) }
+    }
+    for id in old.replica.items.keys.sorted() where new.replica.items[id] == nil {
+      guard let card = own(id), !isKept(card),
+        let change = say(id, [Replica.gone: "1"], at: at)
+      else { continue }
+      changes.append(change)
+    }
+    return changes
+  }
+
   /// Brings back what was removed.
   @discardableResult
   mutating func restore(_ id: Card.ID, _ fields: [String: String?], at: Date) -> [Change] {
@@ -142,7 +170,7 @@ public struct Book: Codable, Equatable, Sendable {
   // MARK: Reading
 
   /// One card by itself, as its own words have it. Nothing when it is gone or never was.
-  func own(_ id: Card.ID) -> Card? {
+  public func own(_ id: Card.ID) -> Card? {
     guard !replica.isGone(id), let words = known[id] else { return nil }
     return Card(id: id, values: words.values)
   }

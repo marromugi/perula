@@ -18,6 +18,9 @@ public struct VaultError: Error, CustomStringConvertible {
   public var kind: Kind
   /// What SQLite said. It tells nothing of what is kept.
   public var description: String
+  public init(kind: Kind, description: String) {
+    (self.kind, self.description) = (kind, description)
+  }
 }
 
 /// One open file of SQLite. Everything goes in as a bound value and never as a part of the words of a statement.

@@ -14,7 +14,7 @@ struct VaultTests {
     try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
   }
 
-  @Test func whatIsPutInComesBackTheSame() async throws {
+  @Test func whatIsPutInComesBackTheSame() throws {
     var (book, catalog) = (Book(me: "a"), Catalog(me: "a"))
     book.set("1", [.name: .text("a'b\0\"か\u{3099}"), Slot("額"): .money(100, currency: "JPY")])
     book.set("2", [.name: .text(""), .home: .card("1")])
@@ -25,45 +25,45 @@ struct VaultTests {
       uniqueKeysWithValues: Vault.Shelf.allCases.map {
         ($0, [.init(id: "z", body: "{}"), .init(id: "a", body: $0.rawValue)])
       })
-    #expect(try await Vault(at: file).contents() == nil)
-    try await Vault(at: file).replace(with: .init(book: book, catalog: catalog, shelves: shelves))
-    let now = try #require(try await Vault(at: file).contents())
+    #expect(try Vault(at: file).contents() == nil)
+    try Vault(at: file).replace(with: .init(book: book, catalog: catalog, shelves: shelves))
+    let now = try #require(try Vault(at: file).contents())
     #expect(now.book == book && now.catalog == catalog && now.shelves == shelves)
   }
-  @Test func onlyWhatChangedIsWrittenAndItIsAsIfAllWere() async throws {
+  @Test func onlyWhatChangedIsWrittenAndItIsAsIfAllWere() throws {
     let vault = try Vault(at: file)
     var (book, catalog) = (Book(me: "a"), Catalog(me: "a"))
-    try await vault.replace(with: .init(book: book, catalog: catalog))
+    try vault.replace(with: .init(book: book, catalog: catalog))
     for round in 0..<20 {
       let cards = book.set("\(round % 7)", [.name: .text("\(round)"), Slot("x"): .flag(true)])
       let listed = catalog.set(CardLabel(id: "l", name: "\(round)", kind: .text))
-      try await vault.write(cards + book.set("0", [Slot("x"): nil]), in: book, listed, in: catalog)
+      try vault.write(cards + book.set("0", [Slot("x"): nil]), in: book, listed, in: catalog)
     }
     // One that comes late has no say.
     let late = Change(
       item: "1", fields: ["name": "text|x"], stamp: .init(count: 1, by: "0"), at: .now)
     book.take(late)
-    try await vault.write([late], in: book)
-    let now = try #require(try await Vault(at: file).contents())
+    try vault.write([late], in: book)
+    let now = try #require(try Vault(at: file).contents())
     #expect(now.book == book && now.catalog == catalog)
   }
-  @Test func aShelfIsKeptInOrder() async throws {
+  @Test func aShelfIsKeptInOrder() throws {
     let vault = try Vault(at: file)
-    try await vault.replace(with: .init(book: Book(), catalog: Catalog()))
-    try await vault.write([.init(id: "b", body: "1"), .init(id: "a", body: "2")], on: .memory)
-    try await vault.write([.init(id: "a", body: "3"), .init(id: "c", body: "4")], on: .memory)
+    try vault.replace(with: .init(book: Book(), catalog: Catalog()))
+    try vault.write([.init(id: "b", body: "1"), .init(id: "a", body: "2")], on: .memory)
+    try vault.write([.init(id: "a", body: "3"), .init(id: "c", body: "4")], on: .memory)
     #expect(
-      try await vault.contents()?.shelves[.memory]
+      try vault.contents()?.shelves[.memory]
         == [.init(id: "a", body: "3"), .init(id: "c", body: "4")])
   }
-  @Test func whatFailsHalfwayChangesNothing() async throws {
+  @Test func whatFailsHalfwayChangesNothing() throws {
     let vault = try Vault(at: file)
     let old = [Vault.Record(id: "a", body: "1")]
-    try await vault.replace(with: .init(book: Book(), catalog: Catalog(), shelves: [.day: old]))
-    await #expect(throws: VaultError.self) {
-      try await vault.write([.init(id: "b", body: "2"), .init(id: "b", body: "3")], on: .day)
+    try vault.replace(with: .init(book: Book(), catalog: Catalog(), shelves: [.day: old]))
+    #expect(throws: VaultError.self) {
+      try vault.write([.init(id: "b", body: "2"), .init(id: "b", body: "3")], on: .day)
     }
-    #expect(try await vault.contents()?.shelves[.day] == old)
+    #expect(try vault.contents()?.shelves[.day] == old)
   }
   @Test func oneOfANewerVersionIsNotTouched() throws {
     try Database(file.path()).run("PRAGMA user_version = 99")
@@ -86,7 +86,7 @@ struct VaultTests {
   }
 
   /// Prints how long thousands of cards take. The limits are wide, for a busy machine.
-  @Test func thousandsOfCardsAreQuick() async throws {
+  @Test func thousandsOfCardsAreQuick() throws {
     let clock = ContinuousClock()
     var (book, catalog) = (Book(me: "a"), Catalog(me: "a"))
     for name in ["額", "日", "店", "人", "品目"] {
@@ -108,13 +108,13 @@ struct VaultTests {
     }
     let vault = try Vault(at: file)
     let all = Vault.Contents(book: book, catalog: catalog)
-    let replace = try await clock.measure { try await vault.replace(with: all) }
+    let replace = try clock.measure { try vault.replace(with: all) }
     var read: Vault.Contents?
-    let load = try await clock.measure { read = try await vault.contents() }
+    let load = try clock.measure { read = try vault.contents() }
     #expect(read?.book == book)
     let work = clock.measure { _ = book.reading() }
     let change = book.set("c7", [Slot("額"): .money(1, currency: "JPY")])
-    let write = try await clock.measure { try await vault.write(change, in: book) }
+    let write = try clock.measure { try vault.write(change, in: book) }
     let size = try Data(contentsOf: file).count
     print(
       "5050 cards, 21 words each: all \(replace), read \(load), work out \(work), one \(write), \(size) bytes"

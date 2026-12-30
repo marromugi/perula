@@ -3,8 +3,8 @@ import Foundation
 import Together
 
 /// The one file that holds what the person keeps. Everything is read from it once, and after that only what changed is
-/// written.
-public actor Vault {
+/// written. Whoever opened it uses it alone, and has each write behind them when it returns, as with a file.
+public final class Vault {
   /// What is this iPhone's own and is told to nobody. The names are written down, so they stay as they are.
   public enum Shelf: String, CaseIterable, Sendable {
     /// What the person had the agent remember.
@@ -35,6 +35,20 @@ public actor Vault {
     public var shelves: [Shelf: [Record]]
     public init(book: Book, catalog: Catalog, shelves: [Shelf: [Record]] = [:]) {
       (self.book, self.catalog, self.shelves) = (book, catalog, shelves)
+    }
+  }
+  /// What changed, to be written together.
+  public struct Changes: Sendable {
+    public var cards: [Change] = []
+    public var listed: [Change] = []
+    /// Shelves that are written anew, in their order.
+    public var whole: [Shelf: [Record]] = [:]
+    /// What is put on a shelf whose order says nothing, in place of what goes by the same id.
+    public var put: [Shelf: [Record]] = [:]
+    public var gone: [Shelf: [String]] = [:]
+    public init() {}
+    public var isEmpty: Bool {
+      cards.isEmpty && listed.isEmpty && whole.isEmpty && put.isEmpty && gone.isEmpty
     }
   }
   private enum Side: String { case cards, catalog }
@@ -139,6 +153,28 @@ public actor Vault {
     try database.together {
       try write(.cards, book.replica, Self.touched(cards))
       if let catalog { try write(.catalog, catalog.replica, Self.touched(listed)) }
+    }
+  }
+  /// All of it or none. The contents are as they are with the changes made.
+  public func write(_ changes: Changes, in contents: Contents) throws {
+    try database.together {
+      try write(.cards, contents.book.replica, Self.touched(changes.cards))
+      try write(.catalog, contents.catalog.replica, Self.touched(changes.listed))
+      for (shelf, records) in changes.whole {
+        try database.run("DELETE FROM \(shelf.rawValue)")
+        try insert(records, on: shelf)
+      }
+      for (shelf, ids) in changes.gone {
+        try database.each("DELETE FROM \(shelf.rawValue) WHERE id = ?", ids.map { [.text($0)] })
+      }
+      for (shelf, records) in changes.put {
+        try database.each(
+          """
+          INSERT INTO \(shelf.rawValue)
+          VALUES (?, (SELECT COALESCE(MAX(place) + 1, 0) FROM \(shelf.rawValue)), ?)
+          ON CONFLICT (id) DO UPDATE SET body = excluded.body
+          """, records.map { [.text($0.id), .text($0.body)] })
+      }
     }
   }
   /// All of a shelf anew.
