@@ -32,6 +32,10 @@ struct StillView<Conversation: View>: View {
   @State private var joining: Still.Place?
   @State private var isNaming = false
   @State private var looking: Pocket?
+  /// The talk that led to what is open. Going back leads there.
+  @State private var talked: (place: Still.Place, isWide: Bool)?
+  /// The list of all pockets is only there when it was asked for in the menu.
+  @State private var isListed = false
   @State private var telling: Still.Telling?
   @Namespace private var glass
   @FocusState private var isAsking: Bool
@@ -335,8 +339,8 @@ struct StillView<Conversation: View>: View {
             .transition(.opacity)
           Bento(
             still: still, date: date, pull: pull, act: act, rename: beginNaming,
-            paint: { looking = $0 }, say: ask, close: close
-          ) { more(date) }
+            paint: { looking = $0 }, say: ask, back: back, close: close
+          )
           .offset(y: (1 - pull) * high * 0.8)
           .opacity(min(1, pull * 2.2))
           .allowsHitTesting(pull == 1)
@@ -376,22 +380,12 @@ struct StillView<Conversation: View>: View {
               chat: chat, act: perform, write: { reply(chat.subject ?? "", at: nil) }, find: show,
               open: show, say: ask
             ) { place in
-              leave(); open(place)
+              show(place)
             }
           }.transition(.opacity)
         }
       }
       .contentShape(.rect)
-      .gesture(
-        DragGesture(minimumDistance: 12)
-          .onChanged { if !isAsking { pull = min(1, max(0, -$0.translation.height / high * 1.7)) } }
-          .onEnded { drag in
-            withAnimation(.spring(duration: 0.55, bounce: 0.18)) {
-              pull = -drag.predictedEndTranslation.height > high * 0.25 ? 1 : 0
-            }
-          },
-        isEnabled: pull < 1 && !chat.isOpen
-      )
       // A button does its own; anywhere else only puts the keyboard away.
       .gesture(TapGesture().onEnded { isAsking = false }, isEnabled: isAsking)
       .sensoryFeedback(.impact(weight: .light), trigger: pull == 1)
@@ -422,11 +416,12 @@ struct StillView<Conversation: View>: View {
           .font(.body.weight(.medium)).frame(width: 44, height: 44)
           .glassEffect(.regular.interactive(), in: .circle)
         Spacer()
-        Button(.pocketTitle, systemImage: "square.grid.2x2.fill") {
-          isAsking = false
-          withAnimation(.spring(duration: 0.6, bounce: 0.15)) { pull = 1 }
-        }.labelStyle(.iconOnly).font(.body.weight(.medium)).frame(width: 44, height: 44)
-          .glassEffect(.regular.interactive(), in: .circle)
+        Menu {
+          more(date)
+        } label: {
+          Image(systemName: "ellipsis").font(.body.weight(.medium)).frame(width: 44, height: 44)
+            .contentShape(.circle)
+        }.accessibilityLabel(.menuTitle).glassEffect(.regular, in: .circle)
       }
       Spacer()
       Group {
@@ -489,14 +484,17 @@ struct StillView<Conversation: View>: View {
       Button(.diaryYesterday) { tool = .diary }
     }
   }
-  /// Everything that is not of the pockets themselves.
+  /// All that is not shown until it is wanted. The pockets are here too, for when nothing can be asked.
   @ViewBuilder private func more(_ date: Date) -> some View {
+    Button(.pocketAll, systemImage: "square.grid.2x2") { open(.all) }
+    ForEach(still.besides(date), id: \.self) { place in
+      Button(still.title(of: place), systemImage: sign(of: place)) { open(place) }
+    }
+    RoomsMenu()
+    Divider()
     let count = still.moments(date).count
     if count > 0 {
-      Button(.noticesTitle(count), systemImage: "bell") {
-        close()
-        tell(.all)
-      }
+      Button(.noticesTitle(count), systemImage: "bell") { tell(.all) }
     }
     Button(.peopleTitle, systemImage: "person.2") { tool = .people }
     Button(.staysTitle, systemImage: "point.topleft.down.to.point.bottomright.curvepath") {
@@ -508,6 +506,14 @@ struct StillView<Conversation: View>: View {
     Button(.sendingTitle, systemImage: "paperplane") { tool = .sending }
     Button(.menuConversation, systemImage: "bubble.left.and.bubble.right") {
       tool = .conversation
+    }
+  }
+
+  private func sign(of place: Still.Place) -> String {
+    switch place {
+    case .plans: "calendar.day.timeline.left"
+    case .todos: "checklist"
+    default: "archivebox"
     }
   }
 
@@ -663,6 +669,7 @@ struct StillView<Conversation: View>: View {
       pull = 0
       still.go(.all)
     }
+    (talked, isListed) = (nil, false)
   }
   private func act(on wish: HandedPicture.Wish) {
     guard wish.does == .retake else { still.sheet = .handed(wish); return }
@@ -893,21 +900,33 @@ struct StillView<Conversation: View>: View {
     case .kept(let item)?: show(.kept(item.id))
     case .entry(let entry, _)?: show(.entry(entry.id))
     case .arrival(let arrival)?: show(.arrival(arrival.id))
-    case .project(let project)?: leave(); open(.project(project.id))
+    case .project(let project)?: show(.project(project.id))
     case .book(let book)?: still.sheet = .notebook(book)
-    case nil: break
+    case nil:
+      if let shelf = Pocket.shelf(in: card) {
+        show(.shelf(shelf))
+      } else if still.sharing.fromOthers.contains(where: { $0.id == card }) {
+        show(.seen(card))
+      }
     }
+  }
+  /// Opens what an answer showed, from where one comes back to the answer.
+  private func show(_ place: Still.Place) {
+    let from = (place: chat.place, isWide: chat.isWide)
+    leave()
+    open(place)
+    talked = from
   }
   private func show(_ found: Found) {
     switch found {
     case .kept(let id):
-      if still.item(id)?.filed == nil { still.sheet = .item(id) } else { leave(); open(.item(id)) }
+      if still.item(id)?.filed == nil { still.sheet = .item(id) } else { show(.item(id)) }
     case .arrival(let id):
       if let arrival = still.now.arrivals.first(where: { $0.id == id }) {
         still.sheet = .ask(arrival, "")
       }
     case .entry(let id): if let entry = still.books.entry(id) { still.sheet = .entry(entry) }
-    case .event: leave(); open(.plans)
+    case .event: show(.plans)
     }
   }
   private static func moment(_ words: String) -> Date? {
@@ -972,10 +991,27 @@ struct StillView<Conversation: View>: View {
       still.go(.all); still.go(.project(project))
     }
     still.go(place)
+    talked = nil
+    if place == .all { isListed = true }
     withAnimation(.spring(duration: 0.6, bounce: 0.15)) { pull = 1 }
   }
 
+  /// One step back. The list only comes where one came from it.
+  private func back() {
+    guard still.isOutermost, !isListed else {
+      return withAnimation(.spring(duration: 0.6, bounce: 0.16)) { still.back() }
+    }
+    guard let talked else { return close() }
+    self.talked = nil
+    still.go(.all)
+    withAnimation(.spring(duration: 0.6, bounce: 0.14)) {
+      pull = 0
+      chat.open(at: talked.place)
+      if talked.isWide { chat.widen() }
+    }
+  }
   private func close() {
+    (talked, isListed) = (nil, false)
     withAnimation(.spring(duration: 0.5, bounce: 0.1)) {
       pull = 0
     } completion: {
@@ -1035,7 +1071,7 @@ struct Choice: ButtonStyle {
 }
 
 /// The same tiles stay as the place or the question changes, so they move and grow instead of being swapped.
-private struct Bento<More: View>: View {
+private struct Bento: View {
   let still: Still
   let date: Date
   let pull: Double
@@ -1045,8 +1081,8 @@ private struct Bento<More: View>: View {
   let paint: (Pocket) -> Void
   /// Says what a button of a laid screen says.
   let say: (String) -> Void
+  let back: () -> Void
   let close: () -> Void
-  @ViewBuilder let more: More
   @State private var over = 0.0
   @State private var isLaying = false
 
@@ -1054,51 +1090,7 @@ private struct Bento<More: View>: View {
     let inside = still.inside(date), all = inside == nil ? still.tiles(date) : []
     return ScrollView {
       VStack(alignment: .leading, spacing: 12) {
-        HStack(spacing: 4) {
-          if still.place != .all {
-            Button(.actionBack, systemImage: "chevron.left") {
-              withAnimation(.spring(duration: 0.6, bounce: 0.16)) { still.back() }
-            }.labelStyle(.iconOnly).frame(width: 44, height: 44).padding(.leading, -12)
-          }
-          if still.name(of: still.place) != nil {
-            Menu {
-              Button(.stayRename, systemImage: "pencil") { rename(still.place) }
-              if let pocket = still.pocket {
-                Button(.pocketLook, systemImage: "paintpalette") { paint(pocket) }
-              }
-              if let inside, !inside.having.isEmpty {
-                Button(.pocketLay, systemImage: "square.stack.3d.up") { isLaying = true }
-              }
-              if still.shown == nil, case .project(let id) = still.place { within(id) }
-            } label: {
-              HStack(spacing: 8) {
-                if let pocket = still.pocket {
-                  let look = Pockets.shared.look(pocket)
-                  Image(systemName: look.icon.symbol).foregroundStyle(look.ink)
-                }
-                Text(still.title).font(.headline).contentTransition(.opacity).lineLimit(1);
-                Image(systemName: "chevron.down.circle.fill").font(.footnote).foregroundStyle(
-                  .secondary)
-              }.frame(minHeight: 44).contentShape(.rect)
-            }.accessibilityLabel(.talkRename(still.title)).accessibilityIdentifier("name")
-          } else {
-            Text(still.title).font(.headline).contentTransition(.opacity)
-          }
-          Spacer()
-          if still.place == .all { RoomsButton() }
-          if still.place == .all, all.contains(where: { $0.pocket != nil }) {
-            Button(.pocketMake, systemImage: "plus") { act(.open(.project(Project(name: "")))) }
-              .labelStyle(.iconOnly).font(.body.weight(.semibold)).frame(width: 44, height: 44)
-          }
-          if still.place == .all {
-            Menu(.menuTitle, systemImage: "ellipsis") { more }.labelStyle(.iconOnly)
-              .font(.title3).frame(width: 44, height: 44).foregroundStyle(.secondary)
-          }
-          Button(.talkPutAway, systemImage: "chevron.down", action: close).labelStyle(.iconOnly)
-            .frame(
-              width: 44, height: 44
-            ).foregroundStyle(.secondary)
-        }.frame(height: 44).padding(.horizontal, 10)
+        if still.place == .all { top(all) } else { bar(inside) }
         if let whose = still.whose {
           Text(whose).font(.subheadline).foregroundStyle(.secondary).padding(.horizontal, 10)
             .padding(.top, -12)
@@ -1120,23 +1112,7 @@ private struct Bento<More: View>: View {
             inside: inside, pocket: pocket, still: still, isLaying: $isLaying, act: act
           ).id(pocket.id)
         }
-        PocketGrid(gap: 8) {
-          ForEach(all.filter { $0.pocket != nil }) { tile in
-            if let pocket = tile.pocket, let does = tile.act {
-              PocketCell(
-                pocket: pocket, people: tile.people, note: [tile.big, tile.note, tile.badge].dotted
-              ) { act(does) }
-              .layoutValue(key: PocketGrid.Grow.self, value: Double(max(3, pocket.name.count)))
-              .contextMenu {
-                if case .go(let place) = does, still.name(of: place) != nil {
-                  Button(.stayRename, systemImage: "pencil") { rename(place) }
-                }
-                Button(.pocketLook, systemImage: "paintpalette") { paint(pocket) }
-              }
-              .transition(.scale(0.6).combined(with: .opacity))
-            }
-          }
-        }
+        pockets(all.filter { $0.pocket != nil })
         BentoLayout(gap: 9, row: 66) {
           ForEach(Array(all.filter { $0.pocket == nil }.enumerated()), id: \.element.id) {
             index, tile in
@@ -1171,6 +1147,79 @@ private struct Bento<More: View>: View {
         over = 0; close()
       }
     }
+  }
+
+  /// The name of the list, and what makes another pocket.
+  private func top(_ all: [Still.Tile]) -> some View {
+    VStack(alignment: .leading, spacing: 20) {
+      HStack {
+        Button(.talkPutAway, systemImage: "chevron.left", action: close).labelStyle(.iconOnly)
+          .font(.body.weight(.medium)).frame(width: 44, height: 44)
+          .glassEffect(.regular.interactive(), in: .circle)
+        Spacer()
+        if all.contains(where: { $0.pocket != nil }) {
+          Button(.pocketMake, systemImage: "plus") { act(.open(.project(Project(name: "")))) }
+            .labelStyle(.iconOnly).font(.body.weight(.medium)).frame(width: 44, height: 44)
+            .glassEffect(.regular.interactive(), in: .circle)
+        }
+      }
+      Text(still.title).font(.title.bold()).padding(.horizontal, 8)
+        .accessibilityAddTraits(.isHeader)
+    }.padding(.horizontal, 2)
+  }
+  private func pockets(_ tiles: [Still.Tile]) -> some View {
+    VStack(alignment: .leading, spacing: 0) {
+      ForEach(tiles) { row($0) }
+    }
+  }
+  @ViewBuilder private func row(_ tile: Still.Tile) -> some View {
+    if let pocket = tile.pocket, let does = tile.act {
+      PocketRow(pocket: pocket, note: [tile.big, tile.note, tile.badge].dotted) { act(does) }
+        .contextMenu {
+          if case .go(let place) = does, still.name(of: place) != nil {
+            Button(.stayRename, systemImage: "pencil") { rename(place) }
+          }
+          Button(.pocketLook, systemImage: "paintpalette") { paint(pocket) }
+        }
+        .transition(.opacity)
+    }
+  }
+  /// The name of the place that is open, with what can be done to it.
+  private func bar(_ inside: Still.Inside?) -> some View {
+    HStack(spacing: 4) {
+      Button(.actionBack, systemImage: "chevron.left", action: back).labelStyle(.iconOnly).frame(
+        width: 44, height: 44
+      ).padding(.leading, -12)
+      if still.name(of: still.place) != nil {
+        Menu {
+          Button(.stayRename, systemImage: "pencil") { rename(still.place) }
+          if let pocket = still.pocket {
+            Button(.pocketLook, systemImage: "paintpalette") { paint(pocket) }
+          }
+          if let inside, !inside.having.isEmpty {
+            Button(.pocketLay, systemImage: "square.stack.3d.up") { isLaying = true }
+          }
+          if still.shown == nil, case .project(let id) = still.place { within(id) }
+        } label: {
+          HStack(spacing: 8) {
+            if let pocket = still.pocket {
+              let look = Pockets.shared.look(pocket)
+              Image(systemName: look.icon.symbol).foregroundStyle(look.ink)
+            }
+            Text(still.title).font(.headline).contentTransition(.opacity).lineLimit(1);
+            Image(systemName: "chevron.down.circle.fill").font(.footnote).foregroundStyle(
+              .secondary)
+          }.frame(minHeight: 44).contentShape(.rect)
+        }.accessibilityLabel(.talkRename(still.title)).accessibilityIdentifier("name")
+      } else {
+        Text(still.title).font(.headline).contentTransition(.opacity)
+      }
+      Spacer()
+      Button(.talkPutAway, systemImage: "chevron.down", action: close).labelStyle(.iconOnly)
+        .frame(
+          width: 44, height: 44
+        ).foregroundStyle(.secondary)
+    }.frame(height: 44).padding(.horizontal, 10)
   }
 
   /// The rest there is to a project, when it is wanted.

@@ -58,6 +58,11 @@ import XCTest
     _ = row.wait(for: \.isHittable, toEqual: true, timeout: 5)
     row.coordinate(withNormalizedOffset: .init(dx: 0.5, dy: 0.5)).tap()
   }
+  /// All the pockets, which are only in the menu.
+  private func list(_ language: String = "ja") {
+    press(language == "ja" ? "メニュー" : "Menu")
+    choose(language == "ja" ? "すべてのポケット" : "All Pockets")
+  }
   private func say(_ words: String) {
     let field = app.wordField
     field.tap()
@@ -71,7 +76,7 @@ import XCTest
 
   func testShowsWhatTheBuildBeforeLeft() throws {
     try begin(kept: true)
-    press("ポケット")
+    list()
     shows("春の結婚式")
     shot("ja-all")
     press("春の結婚式")
@@ -82,7 +87,7 @@ import XCTest
   /// A pocket keeps the colour and the sign it is given.
   func testGivesAPocketAColorAndASign() throws {
     try begin(kept: true)
-    app.buttons["ポケット"].firstMatch.tap()
+    list()
     shows("春の結婚式")
     shot("ja-pockets")
     press("春の結婚式")
@@ -128,7 +133,6 @@ import XCTest
       speak(language)
       try begin(kept: false)
       shot("\(language)-home")
-      press(language == "ja" ? "ポケット" : "Pocket")
       for (index, (name, inside)) in sheets.enumerated() {
         press(menu)
         choose(name)
@@ -196,10 +200,9 @@ import XCTest
     XCTAssertTrue(app.buttons["perulaの名前を変える"].waitForExistence(timeout: 10))
     shot("ja-top")
     XCTAssertFalse(app.buttons["わかった"].exists)
-    XCTAssertFalse(app.buttons["メニュー"].exists)
+    XCTAssertFalse(app.buttons["春の結婚式"].exists)
     XCTAssertLessThanOrEqual(
       app.buttons.allElementsBoundByIndex.filter { $0.isHittable && $0.isEnabled }.count, 5)
-    press("ポケット")
     press("メニュー")
     choose("お知らせ")
     shot("ja-notices")
@@ -260,7 +263,7 @@ import XCTest
     speak("en")
     try begin(kept: false)
     speaksNoJapanese()
-    press("Pocket")
+    list("en")
     press("Start gathering something")
     shot("en-new-project")
     speaksNoJapanese()
@@ -359,7 +362,7 @@ import XCTest
     app.buttons["春の結婚式"].firstMatch.tap()
     shows("「春の結婚式」に置いてある")
     app.buttons["会話を閉じる"].firstMatch.tap()
-    app.buttons["ポケット"].firstMatch.tap()
+    list()
     press("春の結婚式")
     shows("合わせて")
     shows("3人")
@@ -370,6 +373,37 @@ import XCTest
     press("この画面を変える")
     choose("外す")
     XCTAssertTrue(any("合わせて").waitForNonExistence(timeout: 10))
+  }
+
+  /// The pockets come in an answer by their names, and what is opened from there leads back to it.
+  func testShowsThePocketsWhenAsked() throws {
+    for (language, asked, back) in [("ja", "何が入ってる？", "もどる"), ("en", "What's in there?", "Back")] {
+      speak(language)
+      server.give(
+        "/v1/turns",
+        steps: [
+          { _ in
+            Self.step(calls: [
+              (
+                "show",
+                ["blocks": [["type": "words", "text": "OK"], ["type": "pockets"]]]
+              )
+            ])
+          }
+        ])
+      try begin(kept: true)
+      XCTAssertFalse(app.buttons["春の結婚式"].exists)
+      say(asked)
+      let pocket = app.buttons["春の結婚式"].firstMatch
+      XCTAssertTrue(pocket.waitForExistence(timeout: 20))
+      shot("\(language)-asked-pockets")
+      pocket.tap()
+      shows("川辺のホール")
+      app.buttons.matching(NSPredicate(format: "label == %@", back)).firstMatch.tap()
+      XCTAssertTrue(app.buttons["春の結婚式"].firstMatch.waitForExistence(timeout: 10))
+      XCTAssertTrue(any(asked).exists)
+      app.terminate()
+    }
   }
 
   func testLooksThingsUpAndShowsThem() throws {
@@ -1039,7 +1073,6 @@ import XCTest
   func testNamesWhatEndsAConnection() throws {
     speak("en")
     try begin(kept: true)
-    press("Pocket")
     press("Menu")
     press("Connected people")
     press("Disconnect")
@@ -1051,13 +1084,13 @@ import XCTest
 
   /// From the money kept to a record, and on to splitting it, in both languages.
   func testSplitsAReceiptAgain() throws {
-    for (language, all, split, how, one) in [
-      ("ja", "ポケット", "分け方を変える", "誰と、どう分ける", "川辺のホール"),
-      ("en", "Pocket", "Change the Split", "Who's splitting it", "川辺のホール"),
+    for (language, split, how, one) in [
+      ("ja", "分け方を変える", "誰と、どう分ける", "川辺のホール"),
+      ("en", "Change the Split", "Who's splitting it", "川辺のホール"),
     ] {
       speak(language)
       try begin(kept: true)
-      press(all)
+      list(language)
       press("2,480")
       shows("マルヤマ")
       shot("\(language)-notebook")
@@ -1069,7 +1102,7 @@ import XCTest
       shot("\(language)-split")
       app.terminate()
       try begin(kept: true)
-      press(all)
+      list(language)
       press("春の結婚式")
       press(one)
       shows("庭がある")

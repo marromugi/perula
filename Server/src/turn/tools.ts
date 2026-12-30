@@ -53,6 +53,7 @@ export const TOOLS: Anthropic.Tool[] = [
 blocks に並べた順に出る。題は付けない。
 words: 言葉。部品の前か後に、ひとこと
 cards: カードを並べる。名前、写真、日付の書き方、開く操作は iPhone が付ける。日時のあるカードは早い順に並ぶ。fields は一緒に見せる項目
+pockets: ポケットを名前だけで並べる。押すと中が開く。ids はノートか、その中のカード。ノートに入っていない「もの」の id なら、それが入っているポケットが出る。ids を付けなければ全部
 times: 1 日の流れ。at は 10:05 のような時刻だけ。何日もある予定は cards を使う
 bars: 量を比べる
 check: 印を付けられる一覧。印は残らない
@@ -69,6 +70,7 @@ ${SCREEN}`,
             anyOf: [
               block("words", { text: words }, "text"),
               block("cards", { ids: manyWords, fields: manyWords }, "ids"),
+              block("pockets", { ids: manyWords }),
               block(
                 "times",
                 { items: rows({ at: words, label: words, note: words }, "at", "label") },
