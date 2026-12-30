@@ -53,18 +53,23 @@ import XCTest
   }
   /// Something in the open pocket. What lies behind the field at the foot counts as one that can be hit, and yet the field takes the tap.
   private func pressInside(_ words: String) {
+    // A laid value has the name of its card in it, and is changed when pressed.
     let button = app.scrollViews.buttons.matching(
-      NSPredicate(format: "label CONTAINS %@", words)
+      NSPredicate(format: "label CONTAINS %@ AND identifier != 'value'", words)
     ).firstMatch
-    XCTAssertTrue(button.comes(within: 10), words)
+    raise(button, words)
+    button.tap()
+  }
+  /// Brings what is in the open pocket to rest above the field at its foot.
+  private func raise(_ element: XCUIElement, _ words: String) {
+    XCTAssertTrue(element.comes(within: 10), words)
     // The name of what is asked about stands above the field, on the same glass.
     let foot = app.wordField.frame.minY - 60
     for _ in 0..<5 {
-      XCTAssertTrue(button.rests(within: 5), words)
-      if button.frame.maxY < foot { break }
+      XCTAssertTrue(element.rests(within: 5), words)
+      if element.frame.maxY < foot { break }
       app.swipeUp(velocity: .slow)
     }
-    button.tap()
   }
   /// A row of an open menu. While it opens, its rows are there and yet can't be hit.
   private func choose(_ words: String) {
@@ -903,9 +908,9 @@ import XCTest
     let value = app.buttons.matching(
       NSPredicate(format: "identifier == 'value' AND label CONTAINS 'JKL'"))
     XCTAssertTrue(value.firstMatch.comes(within: 5))
-    press("川辺のホール")
+    pressInside("川辺のホール")
     let words = any("DEF")
-    for _ in 0..<5 where !words.isHittable { app.swipeUp(velocity: .slow) }
+    raise(words, "DEF")
     shot("ja-article")
     words.tap()
     words.typeText("GHI")
@@ -1282,8 +1287,12 @@ import XCTest
     search.typeText("マルヤマ")
     shows("¥2,480")
     shot("ja-notebook-search")
-    app.swipeDown()
-    press("このポケットのメニュー")
+    // With the keyboard up, the field lies in the middle, and pulled down it closes the pocket.
+    search.typeText("\n")
+    XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 5))
+    let menu = app.buttons["このポケットのメニュー"].firstMatch
+    for _ in 0..<3 where !menu.canBeHit(within: 2) { app.swipeDown(velocity: .slow) }
+    menu.tap()
     choose("項目を変える")
     shows("会計と旅ノートの項目")
     shotAtRest("ja-notebook-fields")

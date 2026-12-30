@@ -772,7 +772,7 @@ struct StillView<Conversation: View>: View {
           }.scrollIndicators(.hidden).scrollClipDisabled().transition(
             .opacity.combined(with: .offset(y: 10)))
         }
-        // Nothing covers the line that is written in an article.
+        // Nothing covers what is written in an article or a laid value.
         let isWriting = Articles.shared.isWriting && !chat.isOpen
         if !isWriting { field.padding(.horizontal, 16) }
         if !chat.isOpen, pull == 1, !isWriting {
