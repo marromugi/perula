@@ -867,7 +867,6 @@ import XCTest
     XCTAssertTrue(try Self.output(XCTUnwrap(server.sent(to: "/v1/turns").last)).contains("DEF"))
   }
 
-  /// A pocket is made with something in it and gets another day, at once. What is in it goes only when the person says so.
   /// What a talk wrote on a thing is read there and put right where it stands, and a pocket is laid as it was asked.
   func testWritesAnArticleAndLaysAPocket() throws {
     let find = "const it = perula.find({text: '川辺', kind: 'もの'})[0]; "
@@ -892,7 +891,7 @@ import XCTest
     list()
     press("春の結婚式")
     shows("60 名で 380 万円から")
-    shot("ja-pocket-laid-by-talk")
+    shotAtRest("ja-pocket-laid-by-talk")
     press("川辺のホール")
     let words = any("DEF")
     for _ in 0..<5 where !words.isHittable { app.swipeUp(velocity: .slow) }
@@ -909,6 +908,7 @@ import XCTest
     XCTAssertTrue(told.contains("ABC") && told.contains("GHI"), told)
   }
 
+  /// A pocket is made with something in it and gets another day, at once. What is in it goes only when the person says so.
   func testMakesAPocketAndChangesItsDay() throws {
     let steps = [
       "const it = perula.add({kind: 'ノート', name: 'ABC', date: '2031-01-16'}); perula.add({kind: 'もの', name: 'DEF', in: it.id})",

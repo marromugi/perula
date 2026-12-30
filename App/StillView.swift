@@ -1168,7 +1168,8 @@ private struct Bento: View {
           }
         }
         if case .item(let id) = still.place, let item = still.item(id) {
-          ArticleView(item: item).padding(.top, 8).modifier(Sheeted(isOn: isOnPicture)).id(id)
+          ArticleView(item: item).padding(.top, 8).padding(.horizontal, isOnPicture ? 0 : 10)
+            .modifier(Sheeted(isOn: isOnPicture)).id(id)
         }
       }
       .padding(.horizontal, 14)

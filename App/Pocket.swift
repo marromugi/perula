@@ -70,7 +70,8 @@ import SwiftUI
       things = items.filter { $0.filed?.kind != Filed.memo }
       if things.count < items.count { having.insert(.notes) }
       let ahead = Now.shared.arrivals.filter { $0.project == project.id }
-      if project.day != nil || ahead.contains(where: { $0.starts != nil && $0.answer == nil }) {
+      // The day of the pocket itself stands at its head.
+      if ahead.contains(where: { $0.answer == nil && ($0.starts ?? .distantPast) > .now }) {
         having.insert(.date)
       }
       if ahead.contains(where: { $0.event == nil && $0.starts == nil }) { having.insert(.check) }
