@@ -16,7 +16,8 @@ struct PocketInside: View {
     VStack(alignment: .leading, spacing: 20) {
       if let who = inside.who, !isLaying { audience(who) }
       if having.isEmpty {
-        Text(.pocketEmpty).foregroundStyle(.secondary).lineSpacing(4).padding(.horizontal, 10)
+        Text(.pocketEmpty).lineSpacing(4).frame(maxWidth: .infinity, alignment: .leading)
+          .modifier(Sheeted())
       }
       ForEach(parts, id: \.self) { part in
         VStack(alignment: .leading, spacing: 8) {
@@ -55,34 +56,27 @@ struct PocketInside: View {
       } label: {
         HStack(spacing: 8) {
           let faces = still.project.map { Sharing.shared.faces(of: $0.id) } ?? []
-          HStack(spacing: -6) {
-            ForEach(faces.prefix(3), id: \.self) { Initial(name: $0, size: 26) }
+          if !faces.isEmpty {
+            HStack(spacing: -6) {
+              ForEach(faces.prefix(3), id: \.self) { Initial(name: $0, size: 26) }
+            }
           }
           VStack(alignment: .leading, spacing: 1) {
             Text(who.title).font(.subheadline.weight(.semibold))
-            if !faces.isEmpty { Text(who.note).font(.caption).foregroundStyle(.secondary) }
+            if !faces.isEmpty { Text(who.note).font(.caption) }
           }.multilineTextAlignment(.leading)
         }.padding(.horizontal, 14).padding(.vertical, 6).frame(minHeight: 44)
-      }.buttonStyle(.plain).glassEffect(.regular.interactive(), in: .capsule)
+      }.buttonStyle(.plain)
+        .glassEffect(.regular.tint(.surface.opacity(0.72)).interactive(), in: .capsule)
       ForEach(who.late, id: \.self) {
         Label($0, systemImage: "clock").font(.footnote.weight(.semibold))
-          .foregroundStyle(.deepOrange).padding(.horizontal, 10)
+          .foregroundStyle(.deepOrange).padding(.horizontal, 12).padding(.vertical, 6)
+          .background(.surface.opacity(0.9), in: .capsule)
       }
     }
   }
   private var dates: some View {
     VStack(alignment: .leading, spacing: 12) {
-      if let day = inside.day {
-        Button {
-          if let project = still.project { act(.open(.project(project))) }
-        } label: {
-          HStack(alignment: .firstTextBaseline) {
-            Text(KeptItem.say(day.date, false)).font(.headline)
-            Spacer()
-            if let left = day.left { Text(left).font(.title2.bold()).monospacedDigit() }
-          }.frame(minHeight: 44).contentShape(.rect)
-        }.buttonStyle(.plain)
-      }
       ForEach(inside.plans) { plan in
         Button {
           if let does = plan.act { act(does) }
@@ -113,32 +107,29 @@ struct PocketInside: View {
     }.modifier(Sheeted())
   }
   private var entries: some View {
-    let total = Money.total(inside.entries.compactMap { $0.entry.money($0.book) })
-    return VStack(alignment: .leading, spacing: 12) {
-      if !total.isEmpty {
-        Text(total.map(\.said).formatted(.list(type: .and, width: .narrow)))
-          .font(.system(size: 38, weight: .bold)).monospacedDigit().minimumScaleFactor(0.5)
-          .lineLimit(1).padding(.horizontal, 10)
+    VStack(alignment: .leading, spacing: 0) {
+      // Without a day, the total is the large number above.
+      if inside.day != nil, let total = inside.total {
+        Text(total).font(.title.bold()).monospacedDigit().minimumScaleFactor(0.5).lineLimit(1)
+          .padding(.vertical, 6)
       }
-      VStack(spacing: 0) {
-        ForEach(inside.entries, id: \.entry.id) { entry, book in
-          Button {
-            act(.open(.entry(entry)))
-          } label: {
-            HStack(spacing: 12) {
-              VStack(alignment: .leading, spacing: 2) {
-                Text(entry.title(book)).font(.body.weight(.semibold))
-                Text(
-                  [KeptItem.say(entry.day(book), false), still.seers(of: entry, book)].dotted
-                ).font(.footnote).foregroundStyle(.secondary)
-              }.multilineTextAlignment(.leading)
-              Spacer(minLength: 0)
-              if let money = entry.money(book) { Text(money.said).monospacedDigit() }
-            }.frame(minHeight: 56).contentShape(.rect)
-          }.buttonStyle(.plain)
-        }
-      }.modifier(Sheeted())
-    }
+      ForEach(inside.entries, id: \.entry.id) { entry, book in
+        Button {
+          act(.open(.entry(entry)))
+        } label: {
+          HStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 2) {
+              Text(entry.title(book)).font(.body.weight(.semibold))
+              Text(
+                [KeptItem.say(entry.day(book), false), still.seers(of: entry, book)].dotted
+              ).font(.footnote).foregroundStyle(.secondary)
+            }.multilineTextAlignment(.leading)
+            Spacer(minLength: 0)
+            if let money = entry.money(book) { Text(money.said).monospacedDigit() }
+          }.frame(minHeight: 56).contentShape(.rect)
+        }.buttonStyle(.plain)
+      }
+    }.modifier(Sheeted())
   }
   private var notes: some View {
     VStack(spacing: 8) {
@@ -198,14 +189,6 @@ struct PocketInside: View {
   }
 }
 
-/// A sheet of glass under what is read.
-private struct Sheeted: ViewModifier {
-  func body(content: Content) -> some View {
-    content.padding(.horizontal, 16).padding(.vertical, 8)
-      .background(.surface.opacity(0.72), in: .rect(cornerRadius: 28))
-  }
-}
-
 extension PocketPart {
   var title: String {
     switch self {
@@ -248,12 +231,12 @@ private struct AlbumView: View {
   private func face(_ item: KeptItem) -> some View {
     let isPicture = still.hasPicture(item)
     return ZStack(alignment: .bottomLeading) {
+      // A picture that is not here yet lets through what lies behind it.
+      Color.surface.opacity(0.92)
       if isPicture {
         KeptPicture(kept: .shared, item: item)
         LinearGradient(
           colors: [.clear, .black.opacity(0.7)], startPoint: .center, endPoint: .bottom)
-      } else {
-        Color.surface.opacity(0.72)
       }
       VStack(alignment: .leading, spacing: 2) {
         Text(item.title).font(.subheadline.weight(.semibold)).lineLimit(isPicture ? 2 : 3)

@@ -51,6 +51,21 @@ import XCTest
     for _ in 0..<5 where !button.isHittable { app.swipeUp(velocity: .slow) }
     button.tap()
   }
+  /// Something in the open pocket. What lies behind the field at the foot counts as one that can be hit, and yet the field takes the tap.
+  private func pressInside(_ words: String) {
+    let button = app.scrollViews.buttons.matching(
+      NSPredicate(format: "label CONTAINS %@", words)
+    ).firstMatch
+    XCTAssertTrue(button.comes(within: 10), words)
+    // The name of what is asked about stands above the field, on the same glass.
+    let foot = app.wordField.frame.minY - 60
+    for _ in 0..<5 {
+      XCTAssertTrue(button.rests(within: 5), words)
+      if button.frame.maxY < foot { break }
+      app.swipeUp(velocity: .slow)
+    }
+    button.tap()
+  }
   /// A row of an open menu. While it opens, its rows are there and yet can't be hit.
   private func choose(_ words: String) {
     let row = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", words)).firstMatch
@@ -68,6 +83,11 @@ import XCTest
     field.tap()
     field.typeText(words + "\n")
   }
+  /// A picture behind a pocket takes a moment to be drawn, and what comes in to come to rest.
+  private func shotAtRest(_ name: String) {
+    sleep(3)
+    shot(name)
+  }
   private func shot(_ name: String) {
     let shot = XCTAttachment(screenshot: app.screenshot())
     (shot.name, shot.lifetime) = (name, .keepAlways)
@@ -81,7 +101,7 @@ import XCTest
     shot("ja-all")
     press("春の結婚式")
     shows("川辺のホール")
-    shot("ja-project")
+    shotAtRest("ja-project")
   }
 
   /// A pocket keeps the colour and the sign it is given.
@@ -92,8 +112,8 @@ import XCTest
     shot("ja-pockets")
     press("春の結婚式")
     shows("川辺のホール")
-    shot("ja-pocket")
-    app.buttons["name"].firstMatch.tap()
+    shotAtRest("ja-pocket")
+    press("このポケットのメニュー")
     choose("色とアイコンを変える")
     press("そら")
     press("音楽")
@@ -101,11 +121,43 @@ import XCTest
     shot("ja-pocket-look")
     press("これでよい")
     shot("ja-pocket-blue")
-    app.buttons["name"].firstMatch.tap()
+    press("このポケットのメニュー")
     choose("色とアイコンを変える")
     XCTAssertTrue(app.buttons["音楽"].firstMatch.comes(within: 10))
     XCTAssertTrue(app.buttons["音楽"].firstMatch.isSelected)
     XCTAssertTrue(app.buttons["そら"].firstMatch.isSelected)
+  }
+
+  /// The name and the day of a pocket are changed where they stand, and the picture melts away on the way up.
+  func testChangesAPocketWhereItStands() throws {
+    try begin(kept: true)
+    list()
+    press("春の結婚式")
+    shows("川辺のホール")
+    app.buttons["name"].firstMatch.tap()
+    let name = app.textFields["name"].firstMatch
+    XCTAssertTrue(name.comes(within: 5))
+    XCTAssertTrue(name.hasKeyboard(within: 5))
+    name.typeText("と旅")
+    shotAtRest("ja-pocket-name")
+    press("できた")
+    shows("春の結婚式と旅")
+    app.buttons["day"].firstMatch.tap()
+    shows("日にちをなくす")
+    shotAtRest("ja-pocket-day")
+    // What was said of the new name has made way for it.
+    XCTAssertTrue(app.buttons["取り消す"].waitForNonExistence(timeout: 2))
+    press("日にちをなくす")
+    XCTAssertTrue(app.buttons["day"].waitForNonExistence(timeout: 5))
+    shotAtRest("ja-pocket-no-day")
+    press("このポケットのメニュー")
+    choose("日にちを決める")
+    XCTAssertTrue(app.buttons["day"].firstMatch.comes(within: 5))
+    press("できた")
+    app.swipeUp(velocity: .slow)
+    shotAtRest("ja-pocket-up")
+    app.swipeUp()
+    shotAtRest("ja-pocket-far-up")
   }
 
   /// Every sheet the menu opens, with nothing kept, in both languages.
@@ -265,7 +317,7 @@ import XCTest
     speaksNoJapanese()
     list("en")
     press("Start gathering something")
-    shot("en-new-project")
+    shotAtRest("en-new-project")
     speaksNoJapanese()
     app.textFields.matching(
       NSPredicate(format: "value CONTAINS 'Wedding' OR placeholderValue CONTAINS 'Wedding'")
@@ -273,7 +325,7 @@ import XCTest
     app.typeText("Our wedding")
     press("Start Gathering")
     shows("Nothing in here yet")
-    shot("en-project")
+    shotAtRest("en-project")
     speaksNoJapanese()
   }
 
@@ -369,7 +421,7 @@ import XCTest
     shows("合わせて")
     shows("3人")
     shot("ja-pocket-screen")
-    press("これにする")
+    pressInside("これにする")
     shows("3人で決まり")
     app.buttons["会話を閉じる"].firstMatch.tap()
     press("この画面を変える")
@@ -401,7 +453,10 @@ import XCTest
       shot("\(language)-asked-pockets")
       pocket.tap()
       shows("川辺のホール")
-      app.buttons.matching(NSPredicate(format: "label == %@", back)).firstMatch.tap()
+      // The pocket is still on its way up, and its name comes to where the button was.
+      let way = app.buttons.matching(NSPredicate(format: "label == %@", back)).firstMatch
+      XCTAssertTrue(way.canBeHit(within: 10))
+      way.tap()
       XCTAssertTrue(app.buttons["春の結婚式"].firstMatch.comes(within: 10))
       XCTAssertTrue(any(asked).exists)
       app.terminate()
@@ -1175,7 +1230,7 @@ import XCTest
       try begin(kept: true)
       list(language)
       press("春の結婚式")
-      press(one)
+      pressInside(one)
       shows("庭がある")
       sleep(1)
       shot("\(language)-item")
