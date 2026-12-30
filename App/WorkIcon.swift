@@ -46,7 +46,8 @@ private struct WorkShape: View, Animatable {
   }
 
   private static let mass = Color.both(0x2F6279, 0xA9D0DE), deep = Color.both(0x1F4557, 0x5D93AA)
-  private static let point = Color.both(0xE0532F, 0xF58A63)
+  /// Cream in the dark, where the ground glows orange behind it.
+  private static let point = Color.both(0xE0532F, 0xFFF1DC)
 
   var body: some View {
     GeometryReader { space in

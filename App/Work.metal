@@ -89,8 +89,8 @@ static float2 writing(float2 p, float t, thread float3 &ball) {
   float back = (u - 0.8) * 5, f = is_writing ? u / 0.8 : 1 - eased(back);
   float2 tip = float2(-0.62 + 0.62 * f, -0.58 + (is_writing ? 0.07 * sin(f * 22) : 0.16 * sin(back * M_PI_F)));
   float2 q = (p - tip) * M_SQRT1_2_F; q = float2(q.x - q.y, q.x + q.y);
-  float d = max(box(q - float2(0, 0.72), float2(0.19, 0.66), 0.07), abs(q.x) * 0.9 - q.y * 0.45 - 0.02);
-  float cut = box(q - float2(0, 1.08), float2(0.3, 0.045), 0);
+  float d = max(box(q - float2(0, 0.66), float2(0.19, 0.6), 0.07), abs(q.x) * 0.9 - q.y * 0.45 - 0.02);
+  float cut = box(q - float2(0, 0.98), float2(0.3, 0.045), 0);
   d = min(d, line(p, float2(-0.72, -0.82), float2(is_writing ? tip.x : 0, -0.82), 0.075));
   ball = float3(tip, 0.14);
   return float2(d, cut);
