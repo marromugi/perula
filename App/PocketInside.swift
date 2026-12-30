@@ -3,6 +3,8 @@ import SwiftUI
 
 /// What lies in a pocket, each kind of it in its own form, in the order the person laid them.
 struct PocketInside: View {
+  /// Where the records of a notebook lie, to scroll to.
+  static let records = "records"
   let inside: Still.Inside
   let pocket: Pocket
   let still: Still
@@ -179,7 +181,7 @@ struct PocketInside: View {
           }.frame(minHeight: 56).contentShape(.rect)
         }.buttonStyle(.plain)
       }
-    }.modifier(Sheeted())
+    }.modifier(Sheeted()).id(Self.records)
   }
   /// What stands above the records of a notebook: a way to find one, and to write one.
   @ViewBuilder private func records(_ book: Notebook) -> some View {

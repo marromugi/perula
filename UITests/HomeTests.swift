@@ -1286,10 +1286,16 @@ import XCTest
     search.tap()
     search.typeText("マルヤマ")
     shows("¥2,480")
+    sleep(1)
     shot("ja-notebook-search")
+    let found = app.buttons.matching(NSPredicate(format: "label CONTAINS '¥2,480'")).firstMatch
+    XCTAssertLessThanOrEqual(found.frame.maxY, app.keyboards.firstMatch.frame.minY)
+    XCTAssertFalse(app.wordField.exists)
     // With the keyboard up, the field lies in the middle, and pulled down it closes the pocket.
     search.typeText("\n")
     XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 5))
+    XCTAssertTrue(app.wordField.comes(within: 5))
+    shot("ja-notebook-searched")
     let menu = app.buttons["このポケットのメニュー"].firstMatch
     for _ in 0..<3 where !menu.canBeHit(within: 2) { app.swipeDown(velocity: .slow) }
     menu.tap()

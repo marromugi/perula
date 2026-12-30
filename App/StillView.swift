@@ -1136,6 +1136,15 @@ private struct Bento: View {
   @State private var isLaying = false
 
   var body: some View {
+    ScrollViewReader { reader in
+      // The keyboard leaves room for the field alone, and what is found lies under it.
+      page.onChange(of: still.sought) {
+        guard Articles.shared.isWriting else { return }
+        withAnimation(.smooth) { reader.scrollTo(PocketInside.records, anchor: .top) }
+      }
+    }
+  }
+  private var page: some View {
     let inside = still.inside(date), all = inside == nil ? still.tiles(date) : []
     let isOnPicture = still.poster != nil
     return ScrollView {
