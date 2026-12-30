@@ -33,6 +33,10 @@ struct Spot {
     case .rings: rings(t)
     case .wall: wall(t)
     case .gate: gate(t)
+    case .steps: steps(t)
+    case .sail: sail(t)
+    case .water: water(t)
+    case .bridge: bridge(t)
     }
   }
 
@@ -101,5 +105,108 @@ struct Spot {
     let shadow = cover(out) * min(max(side, 0), 1)
     lay(t.deep, shadow * 0.92)
     shade(t.light, shadow, out / Golden.s1, 0.5)
+  }
+
+  /// The lone point, small and to the left, over what stands on the right.
+  private mutating func smallPoint(_ t: Palette.Tones, y cy: Float) {
+    lay(t.point, cover(disc(Golden.width / powf(Golden.ratio, 4), cy, Golden.s7)))
+  }
+  /// The nearest ground, whose edge is at `edge`.
+  private mutating func ground(_ t: Palette.Tones, from edge: Float, _ share: Float) {
+    plane(t.deep, cover(y - edge), t.mass, share - (y - edge) / Golden.s4, 0.6)
+  }
+
+  /// Each step is the last one divided by the ratio, in width and in rise.
+  private static let stairs: [(left: Float, top: Float, width: Float)] = {
+    var (left, top) = (Float(0), Golden.lower - Golden.s8)
+    var (width, rise) = (Golden.width / (Golden.ratio * Golden.ratio), Golden.s5)
+    return (0..<6).map { _ in
+      defer {
+        (left, top) = (left + width, top - rise)
+        (width, rise) = (width / Golden.ratio, rise / Golden.ratio)
+      }
+      return (left, top, width)
+    }
+  }()
+
+  private mutating func steps(_ t: Palette.Tones) {
+    let cx = Golden.width / powf(Golden.ratio, 3)
+    lay(t.point, cover(disc(cx, Golden.upper, Golden.s6 - 8)))
+    let paints = [
+      t.deep, t.mass + (t.deep - t.mass) * 0.45, t.mass, t.mass + (t.back - t.mass) * 0.55, t.back,
+      t.back + (t.far - t.back) * 0.5, t.far,
+    ]
+    for (index, step) in Self.stairs.enumerated().reversed() {
+      let (along, down) = (x - step.left, y - step.top)
+      plane(
+        paints[index + 1], (index == 0 ? 1 : cover(along)) * cover(down), paints[index],
+        0.6 - along / step.width * 0.8 + down / Golden.s1 * 0.5, 0.8)
+    }
+    ground(t, from: Golden.lower + Golden.s5 - across * Golden.s7, 0.3)
+  }
+
+  private mutating func sail(_ t: Palette.Tones) {
+    smallPoint(t, y: Golden.upper)
+    let base = Golden.lower - Golden.s6, mast = Golden.right
+    /// How far inside a sail that is `run` wide at its foot and `rise` high, `out` from its mast.
+    func inside(_ out: Float, run: Float, rise: Float) -> Float {
+      cover(((base - y) * -run + (run - out) * rise) / hypotf(run, rise)) * cover(out)
+        * cover(base - y)
+    }
+    let small = Golden.s4 + Golden.s6, reach = small / Golden.ratio
+    let out = mast - Golden.s8 / Golden.ratio - x
+    plane(
+      t.far, inside(out, run: reach, rise: small), t.back, (1 - out / reach) * 0.75 - 0.05, 0.8)
+    plane(
+      t.mass, inside(x - mast, run: Golden.s4, rise: Golden.s3), t.deep,
+      0.75 - (x - mast) / Golden.s4 * 0.9, 0.7)
+    let down = y - base - Golden.s8 / 2
+    lay(
+      t.deep,
+      cover(down) * cover(Golden.s7 - down) * cover(reach - out - down)
+        * cover(mast + Golden.s4 - down / Golden.ratio - x))
+    let sea = y - (base + Golden.s7 + 4 + 7 * sinf(across * .pi * 2.2))
+    plane(t.back, cover(sea), t.mass, sea / Golden.s4, 0.8)
+    ground(t, from: Golden.lower + Golden.s6 + 12 * sinf(across * .pi * 1.5 + 2), 0.4)
+  }
+
+  /// The light on the water: half of each band's width, how thick it is, and where it starts.
+  private static let bands: [(half: Float, thick: Float, top: Float)] = {
+    var top = Golden.lower - Golden.s5 + Golden.s8 / Golden.ratio
+    return zip([3, 4, 3, 5, 4], [5, 8, 8, 13, 13]).map { (power: Float, thick: Float) in
+      defer { top += thick * Golden.ratio }
+      return (Golden.width / powf(Golden.ratio, power), thick, top)
+    }
+  }()
+
+  private mutating func water(_ t: Palette.Tones) {
+    lay(t.point, cover(disc(Golden.right, Golden.upper + Golden.s7, Golden.s6)))
+    let down = y - (Golden.lower - Golden.s5)
+    plane(t.mass, cover(down), t.deep, down / Golden.s3 * 0.9 - 0.1, 0.8)
+    for (index, band) in Self.bands.enumerated() {
+      let aside = Golden.s8 / Golden.ratio * (index.isMultiple(of: 2) ? 1 : -1)
+      let half = band.thick / 2
+      let inside = min(
+        band.half - abs(x - Golden.right - aside), half - abs(y - band.top - half))
+      plane(t.far, cover(inside), t.back, abs(x - Golden.right) / band.half, 0.7)
+    }
+    ground(t, from: Golden.lower + Golden.s5 + 10 * sinf(across * .pi * 1.3), 0.3)
+  }
+
+  private mutating func bridge(_ t: Palette.Tones) {
+    smallPoint(t, y: Golden.upper - Golden.s8)
+    let pitch = Golden.width / powf(Golden.ratio, 3), half = pitch / Golden.ratio / 2
+    let depth = Golden.s8 / Golden.ratio, down = y - (Golden.upper + Golden.s7)
+    let spring = Golden.s7 + half
+    let along = x - Golden.right
+    let u = along - (along / pitch).rounded(.down) * pitch - pitch / 2
+    func arch(_ u: Float) -> Float {
+      cover(half - (down < spring ? hypotf(u, down - spring) : abs(u)))
+    }
+    let deck = cover(down), hole = arch(u)
+    plane(t.mass, deck * (1 - hole), t.deep, down / Golden.s3 * 0.8 - 0.05, 0.8)
+    lay(t.deep, deck * hole * (1 - arch(u - depth)))
+    lay(t.back, deck * cover(depth - down))
+    ground(t, from: Golden.lower - Golden.s8 + 18 * sinf(across * .pi * 1.4 + 0.6), 0.35)
   }
 }

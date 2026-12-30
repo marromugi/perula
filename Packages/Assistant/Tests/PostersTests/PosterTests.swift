@@ -55,7 +55,7 @@ struct Posters {
   }
 
   @Test func aNameAlwaysHasTheSamePoster() {
-    #expect(Poster.usual("旅行") == Poster(.gate, .ash, isFlipped: false))
+    #expect(Poster.usual("旅行") == Poster(.steps, .deepSea, isFlipped: true))
   }
   @Test func namesReachEveryShapeAndPalette() {
     let some = (0..<400).map { Poster.usual("箱\($0)") }

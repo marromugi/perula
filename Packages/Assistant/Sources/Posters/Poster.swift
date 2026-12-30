@@ -2,7 +2,9 @@ import Foundation
 
 /// The picture behind a pocket: a few large planes and one lone point, drawn from numbers.
 public struct Poster: Equatable, Sendable {
-  public enum Shape: String, CaseIterable, Sendable { case sunrise, hills, rings, wall, gate }
+  public enum Shape: String, CaseIterable, Sendable {
+    case sunrise, hills, rings, wall, gate, steps, sail, water, bridge
+  }
   public var shape: Shape
   public var palette: Palette
   public var isFlipped: Bool
