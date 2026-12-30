@@ -4,9 +4,11 @@ import Together
 /// What cards point to and are not cards themselves: the labels, the people and the templates. Changes to it come
 /// together on every iPhone as those of cards do.
 public struct Catalog: Codable, Equatable, Sendable {
-  private var replica: Replica
+  public private(set) var replica: Replica
 
   public init(me: String = freshID()) { replica = Replica(me: me) }
+  /// As it was written down.
+  public init(_ replica: Replica) { self.replica = replica }
 
   @discardableResult
   public mutating func set(_ label: CardLabel, at: Date = .now) -> [Change] { write(label, at) }
