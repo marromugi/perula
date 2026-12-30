@@ -62,7 +62,7 @@ public enum PocketPart: String, CaseIterable, Sendable {
   case date, check, total, album, notes, map
 }
 
-/// The parts of one pocket as the person laid them. By their names, so that one of a newer version stays.
+/// The parts of a pocket as they were laid before `LaidPart`, and what was taken off. By their names, so that one of a newer version stays.
 public struct PocketLay: Codable, Equatable, Sendable {
   public var order: [String]
   /// Taken off, and so not back by itself.
@@ -78,33 +78,14 @@ public struct PocketLay: Codable, Equatable, Sendable {
     }
     return (own + new).filter(having.contains)
   }
-  public mutating func raise(_ part: PocketPart, having: Set<PocketPart>) {
-    var shown = parts(having: having)
-    guard let index = shown.firstIndex(of: part), index > 0 else { return }
-    shown.swapAt(index, index - 1)
-    settle(shown)
-  }
-  public mutating func takeOff(_ part: PocketPart) {
-    order.removeAll { $0 == part.rawValue }
-    if !off.contains(part.rawValue) { off.append(part.rawValue) }
-  }
-  public mutating func add(_ part: PocketPart, having: Set<PocketPart>) {
-    let shown = parts(having: having)
-    off.removeAll { $0 == part.rawValue }
-    settle(shown.filter { $0 != part } + [part])
-  }
-  private mutating func settle(_ shown: [PocketPart]) {
-    let names = shown.map(\.rawValue)
-    order = names + order.filter { !names.contains($0) }
-  }
 }
 
-/// Things of different heights in two columns, each put where there is more room.
+/// Things of different heights in columns, each put where there is more room.
 public nonisolated enum Album {
-  public static func columns(_ heights: [Double]) -> [[Int]] {
-    var columns: [[Int]] = [[], []], tall = [0.0, 0.0]
+  public static func columns(_ heights: [Double], _ count: Int = 2) -> [[Int]] {
+    var columns = [[Int]](repeating: [], count: max(count, 1)), tall = columns.map { _ in 0.0 }
     for (index, height) in heights.enumerated() {
-      let column = tall[0] <= tall[1] ? 0 : 1
+      let column = tall.indices.min { tall[$0] < tall[$1] } ?? 0
       columns[column].append(index)
       tall[column] += height
     }

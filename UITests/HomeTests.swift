@@ -868,6 +868,47 @@ import XCTest
   }
 
   /// A pocket is made with something in it and gets another day, at once. What is in it goes only when the person says so.
+  /// What a talk wrote on a thing is read there and put right where it stands, and a pocket is laid as it was asked.
+  func testWritesAnArticleAndLaysAPocket() throws {
+    let find = "const it = perula.find({text: '川辺', kind: 'もの'})[0]; "
+    let steps = [
+      find
+        + "perula.write(it.id, [{heading: 'ABC'}, {text: 'DEF'}, {card: perula.find({text: '席順'})[0].id}])",
+      find
+        + "perula.lay(it.in, [{part: 'value', card: it.id, label: '費用', size: 'large'}, {part: 'notes', size: 'small'}, {part: 'album', size: 'small'}])",
+      "return JSON.stringify(perula.find({text: '川辺', kind: 'もの'})[0].fields.記事)",
+    ].flatMap { code -> [@Sendable (Data) -> [String]] in
+      [{ _ in Self.step(calls: [("run", ["code": code])]) }, { _ in Self.step("OK") }]
+    }
+    server.give("/v1/turns", steps: steps)
+    try begin(kept: true)
+    say("1")
+    shows("記事を書いたよ")
+    say("2")
+    shows("並べ方を変える")
+    sleep(2)
+    shot("ja-article-written")
+    app.buttons["会話を閉じる"].firstMatch.tap()
+    list()
+    press("春の結婚式")
+    shows("60 名で 380 万円から")
+    shot("ja-pocket-laid-by-talk")
+    press("川辺のホール")
+    let words = any("DEF")
+    for _ in 0..<5 where !words.isHittable { app.swipeUp(velocity: .slow) }
+    shot("ja-article")
+    words.tap()
+    words.typeText("GHI")
+    shot("ja-article-typed")
+    say("3")
+    let asked = Date.now
+    while server.sent(to: "/v1/turns").count < 6, asked.timeIntervalSinceNow > -20 {
+      usleep(100_000)
+    }
+    let told = try Self.output(XCTUnwrap(server.sent(to: "/v1/turns").last))
+    XCTAssertTrue(told.contains("ABC") && told.contains("GHI"), told)
+  }
+
   func testMakesAPocketAndChangesItsDay() throws {
     let steps = [
       "const it = perula.add({kind: 'ノート', name: 'ABC', date: '2031-01-16'}); perula.add({kind: 'もの', name: 'DEF', in: it.id})",

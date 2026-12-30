@@ -42,3 +42,30 @@ extension CardEdits.Laying {
     }
   }
 }
+
+extension LaidPart {
+  /// What one value of a card is called and what it is by now. Nothing when it is gone.
+  public func value(in contents: Vault.Contents) -> (name: String, worth: Worth)? {
+    guard case .value(let id, let label)? = kind else { return nil }
+    let book = contents.book.reading()
+    guard let card = book.card(id), let name = contents.catalog.reading().label(label)?.name,
+      let worth = card[Slot(label)].flatMap({
+        Telling.worth($0, book, Set(book.cards.keys), .current)
+      })
+    else { return nil }
+    return (name, worth)
+  }
+}
+
+extension [LaidPart] {
+  /// As they stand beside each other: two small ones that follow each other share a row.
+  public var rows: [[LaidPart]] {
+    reduce(into: []) { rows, part in
+      if part.drawn == .small, let last = rows.last, last.count == 1, last[0].drawn == .small {
+        rows[rows.count - 1].append(part)
+      } else {
+        rows.append([part])
+      }
+    }
+  }
+}

@@ -29,8 +29,6 @@ import SwiftUI
   func follow(_ old: String, to new: String) { kept.follow(old, to: new); store() }
   func forget(_ id: String) { kept.forget(id); store() }
 
-  func lay(_ pocket: Pocket) -> PocketLay { kept.lays[pocket.id] ?? PocketLay() }
-  func set(_ lay: PocketLay, for pocket: Pocket) { kept.lays[pocket.id] = lay; store() }
   func screens(_ pocket: Pocket) -> [PocketScreen] { kept.screens[pocket.id] ?? [] }
   func lay(_ design: String, _ state: String?, in pocket: Pocket) {
     kept.lay(design, state, in: pocket.id); store()
@@ -224,7 +222,7 @@ struct PocketRow: View {
   }
 }
 
-/// The screens laid in a pocket, drawn again whenever what they are drawn from may have changed.
+/// The screens laid in a notebook, drawn again whenever what they are drawn from may have changed.
 struct PocketScreens: View {
   let pocket: Pocket
   /// Changes when something was changed over it.
@@ -235,9 +233,7 @@ struct PocketScreens: View {
     let screens = pockets.screens(pocket)
     ForEach(screens) { screen in
       VStack(alignment: .leading, spacing: 0) {
-        ScreenView(
-          design: screen.design, state: screen.state, isLive: true, moment: moment, say: say
-        ) { pockets.hold($0, of: screen, in: pocket) }
+        LaidScreen(pocket: pocket, screen: screen, turn: turn, say: say)
         HStack {
           Spacer()
           Menu(.screenChange, systemImage: "ellipsis") {
@@ -253,6 +249,19 @@ struct PocketScreens: View {
         }
       }
     }
+  }
+}
+
+/// One of them, as it is now.
+struct LaidScreen: View {
+  let pocket: Pocket
+  let screen: PocketScreen
+  var turn = 0
+  let say: (String) -> Void
+  var body: some View {
+    ScreenView(
+      design: screen.design, state: screen.state, isLive: true, moment: moment, say: say
+    ) { Pockets.shared.hold($0, of: screen, in: pocket) }
   }
   private var moment: Int {
     var all = Hasher()

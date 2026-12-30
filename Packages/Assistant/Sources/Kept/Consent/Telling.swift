@@ -277,7 +277,7 @@ public struct Telling {
         ? nil : card["お金"] == nil ? ["もの", "やること", "予定"] : ["記録"])
   }
 
-  private static func worth(
+  static func worth(
     _ value: Cards.Value, _ book: Book.Reading, _ ids: Set<Card.ID>, _ zone: TimeZone
   ) -> Worth? {
     switch value {

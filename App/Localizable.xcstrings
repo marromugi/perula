@@ -4930,6 +4930,13 @@
         "ja" : { "stringUnit" : { "state" : "translated", "value" : "地図" } }
       }
     },
+    "part.screen" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Screen from a chat" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "会話で作った画面" } }
+      }
+    },
     "part.total" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -5376,6 +5383,13 @@
       "localizations" : {
         "en" : { "stringUnit" : { "state" : "translated", "value" : "Take %@ off" } },
         "ja" : { "stringUnit" : { "state" : "translated", "value" : "%@を外す" } }
+      }
+    },
+    "pocket.partSize" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Size of %@" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "%@の大きさ" } }
       }
     },
     "pocket.partUp" : {
@@ -6104,6 +6118,27 @@
       "localizations" : {
         "en" : { "stringUnit" : { "state" : "translated", "value" : "“%@” on the map" } },
         "ja" : { "stringUnit" : { "state" : "translated", "value" : "地図では「%@」" } }
+      }
+    },
+    "size.large" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Large" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "大" } }
+      }
+    },
+    "size.medium" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Medium" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "中" } }
+      }
+    },
+    "size.small" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Small" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "小" } }
       }
     },
     "sort.kind" : {

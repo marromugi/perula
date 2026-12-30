@@ -8,40 +8,87 @@ struct PocketInside: View {
   let still: Still
   @Binding var isLaying: Bool
   let act: (Still.Tile.Act) -> Void
-  @State private var before: PocketLay?
+  /// Changes when something was changed over it.
+  var turn = 0
+  /// Says what a button of a laid screen says.
+  let say: (String) -> Void
+  /// Takes back the last change of how it is laid.
+  @State private var before: (() -> Bool)?
   private var pockets: Pockets { .shared }
 
   var body: some View {
-    let having = inside.having, parts = pockets.lay(pocket).parts(having: having)
+    let page = pockets.page(pocket)
     VStack(alignment: .leading, spacing: 20) {
       if let who = inside.who, !isLaying { audience(who) }
-      if having.isEmpty {
+      if inside.having.isEmpty, page.isEmpty {
         Text(.pocketEmpty).lineSpacing(4).frame(maxWidth: .infinity, alignment: .leading)
           .modifier(Sheeted())
       }
-      ForEach(parts, id: \.self) { part in
-        VStack(alignment: .leading, spacing: 8) {
-          if isLaying { handles(part, isFirst: part == parts.first, having) }
-          show(part).disabled(isLaying)
-            .frame(maxHeight: isLaying ? 150 : nil, alignment: .top)
-            .clipShape(.rect(cornerRadius: isLaying ? 22 : 0))
+      if isLaying {
+        ForEach(page) { part in
+          VStack(alignment: .leading, spacing: 8) {
+            handles(part, page)
+            show(part).disabled(true).frame(maxHeight: 150, alignment: .top)
+              .clipShape(.rect(cornerRadius: 22))
+          }.padding(8).background(.surface.opacity(0.5), in: .rect(cornerRadius: 28))
         }
-        .padding(isLaying ? 8 : 0)
-        .background(.surface.opacity(isLaying ? 0.5 : 0), in: .rect(cornerRadius: 28))
+        laying
+      } else {
+        ForEach(page.rows.map(Row.init)) { row in
+          HStack(alignment: .top, spacing: 8) {
+            ForEach(row.parts) { show($0).frame(maxWidth: .infinity, alignment: .leading) }
+            if row.parts.count == 1, row.parts[0].drawn == .small {
+              Color.clear.frame(maxWidth: .infinity, maxHeight: 0)
+            }
+          }
+        }
       }
-      if isLaying { laying(parts, having) }
     }
-    .animation(.spring(duration: 0.45, bounce: 0.12), value: parts)
+    .animation(.spring(duration: 0.45, bounce: 0.12), value: page)
     .animation(.smooth, value: isLaying)
     .onChange(of: isLaying) { before = nil }
   }
+  private struct Row: Identifiable {
+    let parts: [LaidPart]
+    var id: String { parts.map(\.id).joined(separator: " ") }
+  }
 
-  @ViewBuilder private func show(_ part: PocketPart) -> some View {
+  @ViewBuilder private func show(_ part: LaidPart) -> some View {
+    switch part.kind {
+    case .all(let kind)?: show(kind, part.drawn)
+    case .screen(let id)?:
+      if let screen = pockets.screens(pocket).first(where: { $0.id == id }) {
+        VStack(alignment: .leading, spacing: 0) {
+          LaidScreen(pocket: pocket, screen: screen, turn: turn, say: say)
+          if !isLaying { change(screen, part) }
+        }.modifier(Sheeted())
+      }
+    case .value?: ValueTile(part: part) { act(still.opening($0)) }
+    case nil: EmptyView()
+    }
+  }
+  private func change(_ screen: PocketScreen, _ part: LaidPart) -> some View {
+    HStack {
+      Spacer()
+      Menu(.screenChange, systemImage: "ellipsis") {
+        if part.id != pockets.page(pocket).first?.id {
+          Button(.screenUp, systemImage: "arrow.up") { lay { $0.raise(part.id) } }
+        }
+        Button(.screenTakeOff, systemImage: "minus.circle", role: .destructive) {
+          lay { $0.removeAll { $0.id == part.id } }
+        }
+      }.labelStyle(.iconOnly).foregroundStyle(.secondary).frame(width: 44, height: 44)
+    }
+  }
+  @ViewBuilder private func show(_ part: PocketPart, _ size: LaidPart.Size) -> some View {
     switch part {
     case .date: dates
     case .check: todos
     case .total: entries
-    case .album: AlbumView(items: inside.things, still: still) { act(still.opening($0)) }
+    case .album:
+      AlbumView(items: inside.things, still: still, isOneColumn: size != .medium) {
+        act(still.opening($0))
+      }
     case .notes: notes
     case .map: StopsMap(stops: inside.stops, way: nil)
     }
@@ -149,42 +196,110 @@ struct PocketInside: View {
 
   // MARK: Laying them
 
-  private func change(_ make: (inout PocketLay) -> Void) {
-    var lay = pockets.lay(pocket)
-    before = lay
-    make(&lay)
-    pockets.set(lay, for: pocket)
+  private func lay(_ make: (inout [LaidPart]) -> Void) {
+    var page = pockets.page(pocket)
+    make(&page)
+    before = pockets.lay(page, in: pocket)
   }
-  private func handles(_ part: PocketPart, isFirst: Bool, _ having: Set<PocketPart>) -> some View {
-    HStack(spacing: 0) {
-      Text(part.title).font(.subheadline.weight(.semibold)).padding(.leading, 10)
+  private func handles(_ part: LaidPart, _ page: [LaidPart]) -> some View {
+    let title = part.title
+    return HStack(spacing: 0) {
+      Text(title).font(.subheadline.weight(.semibold)).padding(.leading, 10)
       Spacer()
-      if !isFirst {
-        Button(.pocketPartUp(part.title), systemImage: "arrow.up") {
-          change { $0.raise(part, having: having) }
-        }.labelStyle(.iconOnly).frame(width: 44, height: 44)
+      Menu(.pocketPartSize(title), systemImage: "arrow.up.left.and.arrow.down.right") {
+        Picker(
+          .pocketPartSize(title),
+          selection: Binding {
+            part.drawn
+          } set: { size in
+            lay { page in
+              if let index = page.firstIndex(where: { $0.id == part.id }) {
+                page[index].size = size.rawValue
+              }
+            }
+          }
+        ) {
+          Text(.sizeSmall).tag(LaidPart.Size.small)
+          Text(.sizeMedium).tag(LaidPart.Size.medium)
+          Text(.sizeLarge).tag(LaidPart.Size.large)
+        }
+      }.labelStyle(.iconOnly).frame(width: 44, height: 44)
+      if part.id != page.first?.id {
+        Button(.pocketPartUp(title), systemImage: "arrow.up") { lay { $0.raise(part.id) } }
+          .labelStyle(.iconOnly).frame(width: 44, height: 44)
       }
-      Button(.pocketPartOff(part.title), systemImage: "minus.circle.fill") {
-        change { $0.takeOff(part) }
+      Button(.pocketPartOff(title), systemImage: "minus.circle.fill") {
+        lay { $0.removeAll { $0.id == part.id } }
       }.labelStyle(.iconOnly).font(.title3).frame(width: 44, height: 44)
     }
   }
-  private func laying(_ parts: [PocketPart], _ having: Set<PocketPart>) -> some View {
+  private var laying: some View {
     VStack(alignment: .leading, spacing: 16) {
-      let more = PocketPart.allCases.filter { having.contains($0) && !parts.contains($0) }
       Flow(gap: 8) {
-        ForEach(more, id: \.self) { part in
-          Button(part.title, systemImage: "plus") { change { $0.add(part, having: having) } }
+        ForEach(pockets.more(pocket), id: \.self) { part in
+          Button(part.title, systemImage: "plus") { lay { $0.append(LaidPart(part)) } }
             .buttonStyle(Choice(isSmall: true))
         }
         if let before {
           Button(.actionUndo, systemImage: "arrow.uturn.backward") {
-            pockets.set(before, for: pocket)
+            _ = before()
             self.before = nil
           }.buttonStyle(Choice(isSmall: true))
         }
       }
       Button(.pocketLaid) { isLaying = false }.buttonStyle(Pill(isFilled: true))
+    }
+  }
+}
+
+extension [LaidPart] {
+  fileprivate mutating func raise(_ id: LaidPart.ID) {
+    guard let index = firstIndex(where: { $0.id == id }), index > 0 else { return }
+    swapAt(index, index - 1)
+  }
+}
+
+extension LaidPart {
+  fileprivate var title: String {
+    switch kind {
+    case .all(let part)?: part.title
+    case .value?:
+      Safekeeping.shared.keeper.flatMap { value(in: $0.contents) }.map { Worth.title($0.name) }
+        ?? ""
+    case .screen?, nil: String(localized: .partScreen)
+    }
+  }
+}
+
+/// One value of one card, as it is by now.
+private struct ValueTile: View {
+  let part: LaidPart
+  let open: (KeptItem) -> Void
+  var body: some View {
+    if let card = part.card,
+      let found = Safekeeping.shared.keeper.flatMap({ part.value(in: $0.contents) })
+    {
+      let behind = Behind(card), words = said(found)
+      Button {
+        if case .kept(let item)? = behind { open(item) }
+      } label: {
+        VStack(alignment: .leading, spacing: 4) {
+          Text([behind?.title, Worth.title(found.name)].dotted).font(.footnote)
+          Text(words).font(font).monospacedDigit()
+        }.multilineTextAlignment(.leading).padding(.vertical, 8)
+          .frame(maxWidth: .infinity, alignment: .leading).contentShape(.rect)
+      }.buttonStyle(.plain).modifier(Sheeted())
+    }
+  }
+  private func said(_ found: (name: String, worth: Worth)) -> String {
+    if case .card(let id) = found.worth { return Behind(id)?.title ?? "" }
+    return found.worth.said(as: found.name)
+  }
+  private var font: Font {
+    switch part.drawn {
+    case .small: .headline
+    case .medium: .title2.bold()
+    case .large: .largeTitle.bold()
     }
   }
 }
@@ -206,6 +321,7 @@ extension PocketPart {
 private struct AlbumView: View {
   let items: [KeptItem]
   let still: Still
+  let isOneColumn: Bool
   let open: (KeptItem) -> Void
 
   private func height(_ item: KeptItem) -> Double {
@@ -213,7 +329,7 @@ private struct AlbumView: View {
     return 170 * min(max(item.shape ?? 1, 0.75), 1.45)
   }
   var body: some View {
-    let columns = Album.columns(items.map(height))
+    let columns = Album.columns(items.map(height), isOneColumn ? 1 : 2)
     HStack(alignment: .top, spacing: 8) {
       ForEach(columns.indices, id: \.self) { column in
         LazyVStack(spacing: 8) {

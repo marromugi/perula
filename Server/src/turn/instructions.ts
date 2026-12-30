@@ -65,7 +65,7 @@ perula.add({kind: "記録", in: 記録のノートの id, fields: {欄の名前:
 perula.add({kind: "もの", name?, in?, link?, fields?}) → ものを足す。name を付けなければ、iPhone がリンクを読んで付ける
 perula.write(「もの」の id, [{heading: 見出し} か {text: 文章} か {card: 見せるカードの id}]) → 記事を書く。上から順に全部書く。今ある物は {id} だけで残り、{id, text} で書き直す。書かなかった物は消える。今の中身は、カードの項目「記事」にある
 perula.layout(id) → ポケットの画面の並べ方 {parts: 上から順の [{id, part, size, card?, label?}], more: まだ出していない部品}。id はノートか、ノートに入っていない「もの」
-perula.lay(id, [{id か part, size?: "small" "medium" "large", card?, label?}]) → 並べ方を変える。上から順に、残す部品を全部書く。書かなかった部品は外れる。part は date(日にちと予定) check(やること) total(記録と合計) album(もの) notes(メモ) map(地図) と、カードの値を 1 つ出す value({part: "value", card: id, label: 項目名})
+perula.lay(id, [{id か part, size?: "small" "medium" "large", card?, label?}]) → 並べ方を変える。上から順に、残す部品を全部書く。書かなかった部品は外れる。part は date(日にちと予定) check(やること) total(記録と合計) album(もの) notes(メモ) map(地図) と、カードの値を 1 つ出す value({part: "value", card: id, label: 項目名})。small は半分の幅で、続く 2 つは横に並ぶ。large は写真を 1 列に、値を大きくする
 perula.remove(id) → 「もの」、記録、予定、「やること」を消す。本人が押すまで消えない
 perula.visits({from?, to?}) → iPhone が記録した、行った所 [{place, card, from, to}]
 perula.memories() → 覚えていること [{id, about, text}]

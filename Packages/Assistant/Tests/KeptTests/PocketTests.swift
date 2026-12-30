@@ -61,24 +61,10 @@ struct PocketTests {
     #expect(file.screens["shelf:本"] == nil)
   }
 
-  @Test func thePartsStandAsThePersonLaidThem() {
-    var lay = PocketLay()
-    let some: Set<PocketPart> = [.date, .album, .map]
-    #expect(lay.parts(having: some) == [.date, .album])
-    lay.raise(.album, having: some)
-    #expect(lay.parts(having: some) == [.album, .date])
-    // What came to be since is seen, and what was taken off is not.
-    lay.takeOff(.date)
-    #expect(lay.parts(having: some.union([.notes])) == [.album, .notes])
-    lay.add(.map, having: some)
-    lay.add(.date, having: some)
-    #expect(lay.parts(having: some) == [.album, .map, .date])
-  }
-
-  @Test func aPartOfANewerVersionStays() {
-    var lay = PocketLay(order: ["wall", "album"])
-    lay.raise(.album, having: [.album, .date])
-    #expect(lay.order.contains("wall") && lay.parts(having: [.album]) == [.album])
+  @Test func smallOnesShareARow() {
+    let sizes: [LaidPart.Size] = [.small, .medium, .small, .small, .small, .large]
+    let parts = sizes.enumerated().map { LaidPart(id: "\($0)", part: "album", size: $1.rawValue) }
+    #expect(parts.rows.map { $0.map(\.id) } == [["0"], ["1"], ["2", "3"], ["4"], ["5"]])
   }
 
   @Test func thePageIsOneListOfPartsAndScreens() throws {
@@ -118,5 +104,6 @@ struct PocketTests {
 
   @Test func theAlbumFillsTheShorterColumn() {
     #expect(Album.columns([3, 1, 1, 2]) == [[0], [1, 2, 3]] && Album.columns([]) == [[], []])
+    #expect(Album.columns([1, 2], 1) == [[0, 1]])
   }
 }
