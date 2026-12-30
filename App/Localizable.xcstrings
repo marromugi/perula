@@ -1744,6 +1744,20 @@
         "ja" : { "stringUnit" : { "state" : "translated", "value" : "自分で書く" } }
       }
     },
+    "chat.places" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Looking at places" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "場所を調べているよ" } }
+      }
+    },
+    "chat.plans" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Looking at your plans" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "予定を見ているよ" } }
+      }
+    },
     "chat.putIn.ask" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1784,6 +1798,13 @@
       "localizations" : {
         "en" : { "stringUnit" : { "state" : "translated", "value" : "Put %1$@ in “%2$@”" } },
         "ja" : { "stringUnit" : { "state" : "translated", "value" : "%1$@を、「%2$@」に入れたよ" } }
+      }
+    },
+    "chat.reading" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Reading it" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "中身を読んでいるよ" } }
       }
     },
     "chat.receipt" : {
@@ -1840,6 +1861,13 @@
           }
         },
         "ja" : { "stringUnit" : { "state" : "translated", "value" : "%lld つに分けたよ" } }
+      }
+    },
+    "chat.summing" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Working it out" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "計算しているよ" } }
       }
     },
     "chat.tag" : {

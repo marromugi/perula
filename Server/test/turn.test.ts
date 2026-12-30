@@ -212,6 +212,52 @@ describe("a step of an answer", () => {
   });
 });
 
+describe("what is being done", () => {
+  const run = (input: Record<string, unknown>) => ({ tool: "run", input });
+  const told = async (step: unknown[], given = {}) =>
+    eventsIn(
+      Turned,
+      await new Phone().call(
+        "POST",
+        "/v1/turns",
+        question({ said: steps(step), hearsDoing: true, ...given }),
+      ),
+    );
+
+  it("is told before the call it is of", async () => {
+    const input = { kind: "sum", doing: '3人で"割って"いるよ', code: "return 1" };
+    const all = await told([run(input), SHOW]);
+    expect(all.slice(0, 2)).toEqual([
+      { type: "doing", kind: "sum", words: '3人で"割って"いるよ' },
+      { type: "doing", kind: "lay" },
+    ]);
+    expect(all.map(({ type }) => type)).toEqual(["doing", "doing", "call", "call", "end"]);
+  });
+
+  it("is told by its kind alone when the words are no use", async () => {
+    for (const doing of ["", " \n", "あ".repeat(61)]) {
+      const [first] = await told([run({ kind: "read", doing, code: "" })]);
+      expect(first).toEqual({ type: "doing", kind: "read" });
+    }
+  });
+
+  it("is looking when the kind is none that is known", async () => {
+    const [first] = await told([run({ kind: "fly", doing: "飛んでいるよ", code: "" })]);
+    expect(first).toEqual({ type: "doing", kind: "look", words: "飛んでいるよ" });
+  });
+
+  it("is not taken from the script", async () => {
+    const all = await told([run({ code: 'return {"kind":"sum","doing":"うそ"}' })]);
+    expect(all.map(({ type }) => type)).toEqual(["call", "end"]);
+  });
+
+  it("is not told to an iPhone that wouldn't know it", async () => {
+    const step = [run({ kind: "sum", doing: "割っているよ", code: "" }), SHOW];
+    const all = await told(step, { hearsDoing: undefined });
+    expect(all.map(({ type }) => type)).toEqual(["call", "call", "end"]);
+  });
+});
+
 describe("what an iPhone may send", () => {
   const call = { type: "tool_use", id: "t", name: "run", input: {} };
   const result = { id: "t", output: "", failed: false };
