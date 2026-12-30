@@ -13,6 +13,7 @@ let package = Package(
     .library(name: "PhoneLog", targets: ["PhoneLog"]),
     .library(name: "Together", targets: ["Together"]),
     .library(name: "Cards", targets: ["Cards"]),
+    .library(name: "Vault", targets: ["Vault"]),
     .library(name: "Kept", targets: ["Kept"]),
   ],
   dependencies: [
@@ -43,11 +44,25 @@ let package = Package(
     .target(name: "Cards", dependencies: ["Together"], swiftSettings: concurrency),
     .testTarget(
       name: "CardsTests", dependencies: ["Cards", "Together"], swiftSettings: concurrency),
+    // SQLite by its own name, where the tests run without Apple's. The image has the library and no headers.
+    .target(
+      name: "CSQLite",
+      linkerSettings: [.linkedLibrary(":libsqlite3.so.0", .when(platforms: [.linux]))]),
+    // Where the cards are written down on the iPhone.
+    .target(
+      name: "Vault",
+      dependencies: [
+        "Cards", "Together", .target(name: "CSQLite", condition: .when(platforms: [.linux])),
+      ],
+      swiftSettings: concurrency),
+    .testTarget(
+      name: "VaultTests", dependencies: ["Cards", "Together", "Vault"], swiftSettings: concurrency),
     // What the iPhone keeps, in the form it is written down.
     .target(
-      name: "Kept", dependencies: ["Assistant", "Cards", "Together"], swiftSettings: mainActor),
+      name: "Kept", dependencies: ["Assistant", "Cards", "Together", "Vault"],
+      swiftSettings: mainActor),
     .testTarget(
-      name: "KeptTests", dependencies: ["Cards", "Kept"], resources: [.copy("Files")],
+      name: "KeptTests", dependencies: ["Cards", "Kept", "Vault"], resources: [.copy("Files")],
       swiftSettings: mainActor),
     // Only the TestFlight build takes this in.
     .target(

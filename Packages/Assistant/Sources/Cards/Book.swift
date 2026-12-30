@@ -19,10 +19,12 @@ public struct Card: Equatable, Identifiable, Sendable {
 
 /// All the cards, as this iPhone knows them. In whatever order changes come in, every iPhone ends up with the same.
 public struct Book: Codable, Equatable, Sendable {
-  var replica: Replica
+  public internal(set) var replica: Replica
   var me: String { replica.me }
 
   public init(me: String = freshID()) { replica = Replica(me: me) }
+  /// As it was written down.
+  public init(_ replica: Replica) { self.replica = replica }
 
   // MARK: Changing
 
