@@ -72,8 +72,28 @@ final class Desk: CardWork {
         seenBy: $0, items: Bag.shared.items, entries: Notebooks.shared.all.entries,
         arrivals: arrivals)
     }
-    return Telling(
+    var telling = Telling(
       carried, Memories.shared.kept.memories, calendar: calendar, permits: permits, among: seen)
+    // How the person laid their pockets is no one else's.
+    if company == nil { tellPages(&telling) }
+    return telling
+  }
+
+  private static func tellPages(_ telling: inout Telling) {
+    let pockets = Pockets.shared, listed = Safekeeping.shared.keeper?.contents.catalog.reading()
+    for project in Projects.shared.all {
+      let id = project.id.uuidString, pocket = Pocket(id: id, name: project.name)
+      telling.tell([id], shows: pockets.page(pocket), more: pockets.more(pocket)) {
+        listed?.label($0)?.name
+      }
+    }
+    for group in Bag.shared.groups {
+      let pocket = Pocket.shelf(group.name)
+      let ids = Bag.shared.loose.filter { $0.group == group.name }.map(\.id.uuidString)
+      telling.tell(ids, shows: pockets.page(pocket), more: pockets.more(pocket)) {
+        listed?.label($0)?.name
+      }
+    }
   }
 
   func overview() async -> String? { await cards.overview() }

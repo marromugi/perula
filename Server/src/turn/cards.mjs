@@ -29,6 +29,16 @@ const FIXED = new Set(
 );
 const isWords = (value) => typeof value === "string" && value.trim() !== "";
 const PLANNED = ["やること", "予定"];
+/** What draws a part of a pocket's page. A screen and a value stand for one thing each, and these for all of a kind. */
+const LAID = {
+  date: "日にちと予定",
+  check: "やること",
+  total: "記録と合計",
+  album: "もの(写真)",
+  notes: "メモ",
+  map: "地図",
+};
+const SIZES = ["small", "medium", "large"];
 /** What each kind that can be added is given. */
 const ADDING = {
   もの: ["name", "in", "link", "fields"],
@@ -215,7 +225,7 @@ export function open(given, distanceOf, screens) {
   const write = (changes, change) => {
     if (changes.filter(({ does }) => !["remember", "forget"].includes(does)).length >= MOST_CHANGES)
       no(`一度に変えられるのは ${MOST_CHANGES} 枚までです`);
-    unwritten ??= { cards: copy(cards), known: [...known], count };
+    unwritten ??= { cards: copy(cards), known: [...known], count, layouts: copy(layouts) };
     changes.push(change);
   };
 
@@ -330,6 +340,57 @@ export function open(given, distanceOf, screens) {
     return copy(card);
   };
 
+  /** A pocket's page: what it shows from the top, and what else it could. */
+  const layouts = copy(given.layouts ?? []);
+  const layoutOf = (id) => {
+    const card = get(id);
+    if (isAdded(id)) no(`${id} は足したばかりなので、並べ方はまだ変えられません`);
+    const theirs = long.get(outermost(card).id);
+    return (
+      layouts.find(({ ids }) => ids.includes(theirs)) ??
+      no(`${id} のポケットの並べ方は、ここでは変えられません`)
+    );
+  };
+  const toldPart = ({ card, ...part }) => ({ ...part, ...(card && { card: short.get(card) }) });
+  const keyOf = (part) => part.id ?? `${part.card} ${part.label}`;
+  const SHAPE = "部品は {id か part, size?, card?, label?} の形です";
+  const lay = (changes, id, parts) => {
+    const layout = layoutOf(id);
+    if (!Array.isArray(parts) || parts.length === 0 || parts.length > 30)
+      no("lay には (id, [上から順の部品]) を渡してください。1 つ以上、30 までです");
+    const now = new Map(layout.parts.map((part) => [keyOf(part), part]));
+    const seen = new Set();
+    const laid = parts.map((asked) => {
+      if (!isObject(asked)) no(SHAPE);
+      const { id: own, part, size, card, label, ...rest } = asked;
+      if (Object.keys(rest).length > 0) no(SHAPE);
+      if (size !== undefined && !SIZES.includes(size)) no(`size は ${SIZES.join("、")} です`);
+      const old = now.get(own ?? part);
+      if (own !== undefined && !old) no(`${own} という部品は、このポケットにありません`);
+      let made = old ?? { id: part, part };
+      if (!old && part === "value") {
+        const it = get(card);
+        if (isAdded(card) || it.kind === "カレンダーの予定") no(`${card} の値は出せません`);
+        if (it.fields[label] === undefined) no(`${card} に「${label}」という項目はありません`);
+        made = { part, card: long.get(card), label };
+      } else if (!old && !layout.more.includes(part))
+        no(
+          Object.hasOwn(LAID, part ?? "")
+            ? `このポケットに「${LAID[part]}」に出すものはありません`
+            : `part は、value か、このポケットで足せる ${layout.more.join("、") || "(なし)"} です`,
+        );
+      const key = keyOf(made);
+      if (seen.has(key)) no("同じ部品が 2 つあります");
+      seen.add(key);
+      return { ...made, size: size ?? old?.size ?? "medium" };
+    });
+    write(changes, { does: "lay", id: long.get(id), parts: copy(laid) });
+    const left = layout.parts.filter((one) => Object.hasOwn(LAID, one.part) && !seen.has(one.id));
+    layout.more = [...layout.more.filter((one) => !seen.has(one)), ...left.map((one) => one.part)];
+    layout.parts = laid.map((part) => ({ ...part, id: keyOf(part) }));
+    return layout.parts.map(toldPart);
+  };
+
   /** What one script can use. It puts what it changes in `changes`, until it is done. */
   const perulaFor = (changes, isDone) => ({
     find({ kind, in: note, text, ...where } = {}) {
@@ -366,6 +427,14 @@ export function open(given, distanceOf, screens) {
         if (typeof amount === "number") sums[unit] = (sums[unit] ?? 0) + amount;
       }
       return sums;
+    },
+    layout(id) {
+      const { parts, more } = layoutOf(id);
+      return copy({ parts: parts.map(toldPart), more });
+    },
+    lay(id, parts) {
+      if (isDone()) no(LATE);
+      return copy(lay(changes, id, parts));
     },
     distance: (one, other) =>
       distanceOf(...[one, other].map((id) => long.get(get(id).id))) ??
@@ -545,6 +614,7 @@ export function open(given, distanceOf, screens) {
     for (const { id } of cards.splice(0, cards.length, ...old.cards)) byId.delete(id);
     for (const card of cards) byId.set(card.id, card);
     count = old.count;
+    layouts.splice(0, layouts.length, ...old.layouts);
     known.clear();
     for (const field of old.known) known.add(field);
   };

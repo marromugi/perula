@@ -24,9 +24,13 @@ export type Given = {
     takes?: string[];
   }[];
   memories?: { id: string; about: string; text: string }[];
+  /** The page of each pocket. `ids` is its note, or the loose things in it. */
+  layouts?: { ids: string[]; parts: LaidPart[]; more: string[] }[];
   /** Left out when the person has not let them go to Claude. */
   visits?: { place: string; card?: string; from: string; to?: string }[];
 };
+/** What the page of a pocket shows. `id` is left out for a value that is new there. */
+export type LaidPart = { id?: string; part: string; size: string; card?: string; label?: string };
 export type MemoryChange =
   | { does: "remember"; id: string; about: string; text: string }
   | { does: "forget"; id: string };
@@ -58,6 +62,7 @@ export type CardChange =
       away?: boolean;
       fields?: Record<string, Value | null>;
     }
+  | { does: "lay"; id: string; parts: LaidPart[] }
   | { does: "remove"; kind: "やること" | "予定" | "もの" | "記録"; id: string }
   | {
       does: "add";

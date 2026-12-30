@@ -45,6 +45,48 @@ import SwiftUI
     kept.takeOff(screen.id, in: pocket.id); store()
   }
 
+  // MARK: The page, as one list
+
+  func page(_ pocket: Pocket) -> [LaidPart] { kept.page(pocket.id, having: Self.having(pocket)) }
+  func more(_ pocket: Pocket) -> [PocketPart] { kept.more(pocket.id, having: Self.having(pocket)) }
+  /// Gives the way back, which is false where the person went on with it since.
+  @discardableResult func lay(_ parts: [LaidPart], in pocket: Pocket) -> () -> Bool {
+    let before = kept.picked(pocket.id)
+    kept.lay(parts, in: pocket.id, having: Self.having(pocket))
+    let wrote = kept.picked(pocket.id)
+    store()
+    return { [self] in
+      guard kept.putBack(before, in: pocket.id, wrote: wrote) else { return false }
+      store()
+      return true
+    }
+  }
+  /// What there is something for.
+  private static func having(_ pocket: Pocket) -> Set<PocketPart> {
+    let things: [KeptItem]
+    var having: Set<PocketPart> = []
+    if let shelf = Pocket.shelf(in: pocket.id) {
+      things = Bag.shared.loose.filter { $0.group == shelf }
+    } else if let project = UUID(uuidString: pocket.id).flatMap(Projects.shared.project) {
+      let items = Projects.shared.items(project.id)
+      things = items.filter { $0.filed?.kind != Filed.memo }
+      if things.count < items.count { having.insert(.notes) }
+      let ahead = Now.shared.arrivals.filter { $0.project == project.id }
+      if project.day != nil || ahead.contains(where: { $0.starts != nil && $0.answer == nil }) {
+        having.insert(.date)
+      }
+      if ahead.contains(where: { $0.event == nil && $0.starts == nil }) { having.insert(.check) }
+      if !Notebooks.shared.entries(of: project.id).isEmpty { having.insert(.total) }
+    } else {
+      return []
+    }
+    if !things.isEmpty { having.insert(.album) }
+    if things.contains(where: { $0.shops.filter { $0.center != nil }.count == 1 }) {
+      having.insert(.map)
+    }
+    return having
+  }
+
   /// Every pocket of the person's own.
   var all: [Pocket] {
     Projects.shared.all.map { Pocket(id: $0.id.uuidString, name: $0.name) }
@@ -62,7 +104,8 @@ import SwiftUI
       if !all.contains(pocket) { all.append(pocket) }
     }
   }
-  private static func holding(_ card: String) -> Pocket? {
+  /// The pocket that a card is, or is in.
+  static func holding(_ card: String) -> Pocket? {
     switch Behind(card) {
     case .project(let project)?: Pocket(id: project.id.uuidString, name: project.name)
     case .book(let book)?, .entry(_, let book)?: Pocket(id: book.id.uuidString, name: book.name)

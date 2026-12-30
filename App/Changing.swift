@@ -5,7 +5,8 @@ import SwiftUI
 struct Changing {
   let edits: CardEdits
   private let bag = Bag.shared, projects = Projects.shared, now = Now.shared,
-    sharing = Sharing.shared, notebooks = Notebooks.shared
+    sharing = Sharing.shared, notebooks = Notebooks.shared,
+    pockets = Pockets.shared
 
   init(_ edits: CardEdits) { self.edits = edits }
 
@@ -30,6 +31,15 @@ struct Changing {
   }
   private var things: [CardEdits.Thing] {
     edits.things.filter { $0.home == nil || project($0.home) != nil }
+  }
+  /// The pockets that are laid out anew.
+  private var pages: [(pocket: Pocket, parts: [LaidPart])] {
+    edits.layings.compactMap { laying in
+      guard let pocket = Pockets.holding(laying.id) else { return nil }
+      let page = pockets.page(pocket)
+      let parts = laying.laid(on: page, in: Safekeeping.shared.keeper?.contents)
+      return parts.isEmpty || parts == page ? nil : (pocket, parts)
+    }
   }
   /// What is done to the cards themselves, as they are now.
   private var reworking: Reworking? {
@@ -56,6 +66,9 @@ struct Changing {
       }
       + arranged.flatMap { old, new in
         old.rows(new) { kept($0.uuidString)?.title }
+      }
+      + pages.map { pocket, _ in
+        .init(card: pocket.id, name: pocket.name, what: Block.Changes.laid)
       }
       + additions.map { new in
         .init(
@@ -213,6 +226,7 @@ struct Changing {
       }
       bag.alter(item.id) { $0.take(change) }
     }
+    let relaid = pages.map { pockets.lay($0.parts, in: $0.pocket) }
     let wrote = bag.items
     let todos = additions.filter { $0.starts == nil }.map { new in
       Arrival(
@@ -234,6 +248,8 @@ struct Changing {
       left.backs.removeAll { $0() }
       guard left.planned.isEmpty, left.backs.isEmpty else { return false }
       projects.takeBack(Set(deeds))
+      // One the person laid since is theirs.
+      relaid.forEach { _ = $0() }
       for item in bag.items where new.map(\.id).contains(item.id) { bag.remove(item) }
       // One that has a time by now is the person's.
       for todo in now.arrivals where todos.map(\.id).contains(todo.id) && todo.event == nil {

@@ -7,6 +7,7 @@ public struct Telling {
   public let cards: [Told]
   public let memories: [Memory]
   public let spots: Spots
+  public private(set) var layouts: [Layout] = []
   private let today: String
 
   /// One card. What it points to is always told as well.
@@ -23,6 +24,15 @@ public struct Telling {
     public struct Column: Encodable, Equatable { public var name: String, type: String }
   }
   public struct Memory: Encodable, Equatable { public var id: String, about: String, text: String }
+  /// What the page of a pocket shows, and what else it could. `ids` is the note, or the loose things in the pocket.
+  public struct Layout: Encodable, Equatable {
+    public struct Part: Encodable, Equatable {
+      public var id: String, part: String, size: String
+      public var card: Card.ID?
+      public var label: String?
+    }
+    public var ids: [Card.ID], parts: [Part], more: [String]
+  }
   /// A plan of the iPhone's calendar that nothing of the app stands for.
   public struct CalendarPlan {
     public var id: String, title: String, start: Date, end: Date, isAllDay: Bool
@@ -80,6 +90,25 @@ public struct Telling {
     self.spots = Spots(all: spots)
   }
 
+  /// Tells of a page as well, as far as its cards are told. `nameOf` tells what a label is called.
+  public mutating func tell(
+    _ ids: [Card.ID], shows page: [LaidPart], more: [PocketPart],
+    _ nameOf: (CardLabel.ID) -> String?
+  ) {
+    let told = Set(cards.map(\.id)), ids = ids.filter(told.contains)
+    guard !ids.isEmpty else { return }
+    layouts.append(
+      Layout(
+        ids: ids,
+        parts: page.compactMap { part in
+          // What stands for a card that is not told of stays where it is, and nothing is said of it.
+          let isTold = part.card.map(told.contains) ?? true
+          return Layout.Part(
+            id: part.id, part: part.part, size: part.drawn.rawValue,
+            card: isTold ? part.card : nil, label: isTold ? part.label.flatMap(nameOf) : nil)
+        }, more: more.map(\.rawValue)))
+  }
+
   /// Where the cards are, which is not told. Only how far apart they are can be asked.
   public nonisolated struct Spots: Sendable {
     fileprivate let all: [Card.ID: Position]
@@ -121,10 +150,13 @@ public struct Telling {
 
   /// As the scripts take it.
   public var given: String {
-    struct Given: Encodable { var today: String, cards: [Told], memories: [Memory] }
+    struct Given: Encodable {
+      var today: String, cards: [Told], memories: [Memory], layouts: [Layout]
+    }
     let encoder = JSONEncoder()
     encoder.outputFormatting = .sortedKeys
-    let written = try? encoder.encode(Given(today: today, cards: cards, memories: memories))
+    let written = try? encoder.encode(
+      Given(today: today, cards: cards, memories: memories, layouts: layouts))
     guard let written else { preconditionFailure("Words and numbers can always be written") }
     return String(decoding: written, as: UTF8.self)
   }
