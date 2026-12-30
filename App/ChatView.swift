@@ -293,7 +293,8 @@ private struct Working: View {
     HStack(spacing: 10) {
       WorkIcon(kind: doing?.kind ?? .think)
       if let doing {
-        lit(doing).id(doing.words ?? "\(doing.kind)").transition(isStill ? .opacity : .blurReplace)
+        lit(doing).id(doing.words ?? "\(doing.kind)").transition(
+          isStill ? .opacity : AnyTransition(.blurReplace))
       }
     }
     .accessibilityElement(children: .ignore).accessibilityLabel(words(doing ?? Doing(.think)))
