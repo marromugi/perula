@@ -11,13 +11,18 @@ import SwiftUI
   /// Takes up what could not be read while the iPhone was locked.
   func load() {
     guard !isLoaded else { return }
+    switch Safekeeping.shared.read(\.pockets) {
+    case .notYet: return
+    case .kept(let file): (kept, isLoaded) = (file, true); return
+    case .inFile: break
+    }
     let url = file("pockets")
     guard FileManager.default.fileExists(atPath: url.path) else { isLoaded = true; return }
     guard (try? Data(contentsOf: url)) != nil else { return }
     kept = stored("pockets") ?? PocketsFile()
     isLoaded = true
   }
-  private func store() { if isLoaded { save(kept, "pockets") } }
+  private func store() { if isLoaded { Safekeeping.shared.save(kept, \.pockets, "pockets") } }
 
   func look(_ pocket: Pocket) -> PocketLook { kept.look(pocket.id, named: pocket.name) }
   func set(_ look: PocketLook, for pocket: Pocket) { kept.looks[pocket.id] = look; store() }

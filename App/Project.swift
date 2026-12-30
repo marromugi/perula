@@ -11,6 +11,11 @@ import Kept
   init() { load() }
   func load() {
     guard !isLoaded else { return }
+    switch Safekeeping.shared.read(\.projects) {
+    case .notYet: return
+    case .kept(let file): (stored, isLoaded) = (file, true); return
+    case .inFile: break
+    }
     let url = file("projects")
     guard FileManager.default.fileExists(atPath: url.path) else { isLoaded = true; return }
     guard let data = try? Data(contentsOf: url) else { return }
@@ -22,7 +27,7 @@ import Kept
   }
   private func store() {
     guard isLoaded else { return }
-    save(stored, "projects")
+    Safekeeping.shared.save(stored, \.projects, "projects")
     Drop.offer(all.map { .init(id: $0.id, name: $0.name) })
   }
 

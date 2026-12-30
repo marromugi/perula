@@ -9,7 +9,7 @@ import Vision
   private(set) var items: [KeptItem] = []
   /// What the person calls the groups that things are put into by themselves.
   var called: [String: String] = [:] {
-    didSet { if isLoaded { save(called, "shelves") } }
+    didSet { if isLoaded { Safekeeping.shared.save(called, \.called, "shelves") } }
   }
   /// The one being looked up now.
   private(set) var looking: UUID?
@@ -79,7 +79,7 @@ import Vision
   /// Puts it in only if that can be written.
   func keep(_ item: KeptItem) throws {
     let new = [item] + items.filter { $0.id != item.id }
-    try write(new, "kept")
+    try Safekeeping.shared.put(new, \.items, "kept")
     items = new
   }
   /// Read anew for the project it goes into. Only the person's where it was, it is so there too.
@@ -114,6 +114,15 @@ import Vision
   private static func folder() -> URL { .applicationSupportDirectory.appending(path: "kept") }
   func load() {
     guard !isLoaded else { return }
+    switch Safekeeping.shared.read(\.self) {
+    case .notYet: return
+    case .kept(let files):
+      (items, called) = (files.items, files.called)
+      if Safekeeping.shared.isLost { trouble = String(localized: .bagNotLoaded) }
+      isLoaded = true
+      return
+    case .inFile: break
+    }
     let url = file("kept")
     guard FileManager.default.fileExists(atPath: url.path) else { isLoaded = true; return }
     guard let data = try? Data(contentsOf: url) else { return }
@@ -124,7 +133,7 @@ import Vision
     called = stored("shelves") ?? [:]
     isLoaded = true
   }
-  private func store() { if isLoaded { save(items, "kept") } }
+  private func store() { if isLoaded { Safekeeping.shared.save(items, \.items, "kept") } }
   func alter(_ id: UUID, _ make: (inout KeptItem) -> Void) { change(id, make) }
   private func change(_ id: UUID, _ make: (inout KeptItem) -> Void) {
     guard let index = items.firstIndex(where: { $0.id == id }) else { return }

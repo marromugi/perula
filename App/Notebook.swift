@@ -20,6 +20,11 @@ import SwiftUI
   /// Takes up what could not be read while the iPhone was locked.
   func load() {
     guard !isLoaded else { return }
+    switch Safekeeping.shared.read(\.notebooks) {
+    case .notYet: return
+    case .kept(let file): (kept, isLoaded) = (file, true); return
+    case .inFile: break
+    }
     let url = file("notebooks")
     guard FileManager.default.fileExists(atPath: url.path) else { isLoaded = true; return }
     guard let data = try? Data(contentsOf: url) else { return }
@@ -30,7 +35,7 @@ import SwiftUI
     isLoaded = true
   }
   var all: NotebooksFile { kept }
-  private func store() { if isLoaded { save(kept, "notebooks") } }
+  private func store() { if isLoaded { Safekeeping.shared.save(kept, \.notebooks, "notebooks") } }
 
   var isReady: Bool { isLoaded }
   var books: [Notebook] { kept.books }
@@ -78,7 +83,7 @@ import SwiftUI
         try Self.keep(Data(contentsOf: from), as: name)
       }
     }
-    try write(new, "notebooks")
+    try Safekeeping.shared.put(new, \.notebooks, "notebooks")
     let ids = Set(new.entries.map(\.id)), gone = kept.entries.filter { !ids.contains($0.id) }
     drop(gone)
     kept = new

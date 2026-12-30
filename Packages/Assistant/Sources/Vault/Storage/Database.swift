@@ -45,6 +45,11 @@ final class Database {
     }
     self.handle = handle
     sqlite3_busy_timeout(handle, 5000)
+    #if canImport(SQLite3)
+      // Apple's leaves an empty log beside a closed file, which looks like one that was never closed.
+      var stays: Int32 = 0
+      sqlite3_file_control(handle, nil, SQLITE_FCNTL_PERSIST_WAL, &stays)
+    #endif
   }
   deinit { sqlite3_close_v2(handle) }
 
