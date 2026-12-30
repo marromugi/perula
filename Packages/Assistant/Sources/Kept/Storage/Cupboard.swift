@@ -107,6 +107,45 @@ public struct Cupboard {
     return changes
   }
 
+  /// Does edits to the cards themselves, and sees the files anew. All of them, or none.
+  public mutating func apply(
+    _ edits: [CardEdit], at: Date = .now
+  ) throws -> (done: Cabinet.Done, changes: Vault.Changes) {
+    var cabinet = Cabinet(book: contents.book, catalog: contents.catalog)
+    let own = OwnSlot.written
+    // The person said yes to what the app showed them, which it made of the same edits.
+    let plan = try cabinet.plan(edits, at: at, own: own)
+    let done = try cabinet.apply(edits, shown: plan, at: at, own: own).done
+    return (done, try take(cabinet, done))
+  }
+  /// Puts back what was written over, and nothing that was changed since.
+  public mutating func undo(_ done: Cabinet.Done, at: Date = .now) throws -> Vault.Changes {
+    var cabinet = Cabinet(book: contents.book, catalog: contents.catalog)
+    let back = cabinet.undo(done, at: at)
+    return try take(cabinet, back)
+  }
+  private mutating func take(_ new: Cabinet, _ done: Cabinet.Done) throws -> Vault.Changes {
+    var changes = Vault.Changes()
+    (changes.cards, changes.listed) = (done.cards, done.listed)
+    self = try Cupboard(
+      Vault.Contents(book: new.book, catalog: new.catalog, shelves: contents.shelves), group: group)
+    return changes
+  }
+  /// What was kept beside cards that were taken away, which stays for a while so that they can come back.
+  var left: Vault.Changes {
+    var changes = Vault.Changes()
+    for shelf in [Vault.Shelf.reading, .call] {
+      let gone = (contents.shelves[shelf] ?? []).map(\.id).filter { contents.book.own($0) == nil }
+      if !gone.isEmpty { changes.gone[shelf] = gone.sorted() }
+    }
+    return changes
+  }
+  mutating func clear(_ left: Vault.Changes) {
+    for (shelf, ids) in left.gone {
+      contents.shelves[shelf]?.removeAll { ids.contains($0.id) }
+    }
+  }
+
   private static func shelf(
     _ all: [Vault.Record], _ put: [Vault.Record], _ gone: Set<String>
   ) -> [Vault.Record] {

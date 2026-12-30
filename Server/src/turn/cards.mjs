@@ -29,6 +29,16 @@ const FIXED = new Set(
 );
 const isWords = (value) => typeof value === "string" && value.trim() !== "";
 const PLANNED = ["やること", "予定"];
+/** What each kind that can be added is given. */
+const ADDING = {
+  もの: ["name", "in", "link", "fields"],
+  記録: ["in", "fields"],
+  ノート: ["name", "date"],
+  やること: ["name", "in", "about", "link"],
+  予定: ["name", "in", "about", "at", "link", "overlap"],
+};
+/** What a column of each type takes, as Claude is told it. */
+const TYPES = { money: "{額, 通貨}", number: "数", moment: "2026-07-15 か 2026-07-15T10:00" };
 /** Plans that begin less than this apart may be the same one, or can't both be gone to. */
 const NEAR = 60 * 60 * 1000;
 const LATE = "run が終わった後です。終わるのを await で待ってください";
@@ -161,6 +171,47 @@ export function open(given, distanceOf, screens) {
     const day = new Date(`${at}:00Z`);
     return !Number.isNaN(day.valueOf()) && day.toISOString().startsWith(at);
   };
+  const isDay = (day) => typeof day === "string" && day.length === 10 && isMoment(`${day}T00:00`);
+  const checkDay = (day) => isDay(day) || no("date は 2026-07-15 の形です");
+  const isObject = (value) => value?.constructor === Object;
+  /** What is written in a record goes under the columns of its note, and is of their types. */
+  const checkRecord = (note, fields) => {
+    const own = columns.get(note);
+    for (const [field, value] of Object.entries(fields)) {
+      const { type } =
+        own.find(({ name }) => name === field) ??
+        no(`「${field}」という欄はありません。欄は ${own.map(({ name }) => name).join("、")}`);
+      if (value === null) continue;
+      checkValue(field, value);
+      const fits =
+        type === "money"
+          ? typeof value === "object"
+          : type === "number"
+            ? typeof value === "number"
+            : type === "moment"
+              ? isDay(value) || isMoment(value)
+              : typeof value === "string";
+      if (!fits) no(`「${field}」に入れられるのは、${TYPES[type] ?? "言葉"} です`);
+    }
+  };
+  /** What is said of a thing depends on whether it is in a note. */
+  const checkFields = (home, fields) => {
+    for (const [field, value] of Object.entries(fields)) {
+      if (FIXED.has(field)) no(`「${field}」は変えられません`);
+      if (field !== "メモ" && (field === "棚") !== (home === null))
+        no(
+          home === null
+            ? `ノートに入っていないものに付けられるのは「メモ」と「棚」だけです`
+            : `「棚」は、ノートに入っていないものだけに付けられます`,
+        );
+      checkValue(field, value);
+    }
+  };
+  const fill = (card, fields) => {
+    for (const [field, value] of Object.entries(fields))
+      if (value === null) delete card.fields[field];
+      else [card.fields[field]] = [copy(value), known.add(field)];
+  };
   const write = (changes, change) => {
     if (changes.filter(({ does }) => !["remember", "forget"].includes(does)).length >= MOST_CHANGES)
       no(`一度に変えられるのは ${MOST_CHANGES} 枚までです`);
@@ -194,11 +245,58 @@ export function open(given, distanceOf, screens) {
       no(`${card.id} は足したばかりです。直すことは、足す時にまとめて渡してください`);
     if (card.fields.答え !== undefined) no(`${card.id} はもう済んでいるので、変えられません`);
   };
-  const arrange = (changes, card, { name, at, about: whose, link, overlap, ...rest }) => {
+  /** Notes and records, which are not changed again in the question they were added in. */
+  const rework = (changes, card, what) => {
+    if (isAdded(card.id))
+      no(`${card.id} は足したばかりです。直すことは、足す時にまとめて渡してください`);
+    const isNote = card.kind === "ノート";
+    const { name, date, away, fields, ...rest } = what;
+    if (
+      Object.keys(rest).length > 0 ||
+      (isNote ? fields !== undefined : [name, date, away].some((one) => one !== undefined))
+    )
+      no(
+        isNote
+          ? "ノートの change には {name?, date?, away?} を渡してください"
+          : "記録の change には {fields: {欄の名前: 値か null}} を渡してください",
+      );
+    if (isNote) {
+      if ([name, date, away].every((one) => one === undefined)) no("変えることが 1 つもありません");
+      if (name !== undefined) checkWords("name", name);
+      if ((date !== undefined || away !== undefined) && card.fields.お金 !== undefined)
+        no(`${card.id} は記録のノートなので、変えられるのは name だけです`);
+      if (date !== undefined && date !== null) checkDay(date);
+      if (away !== undefined && typeof away !== "boolean") no("away は true か false です");
+    } else {
+      if (!isObject(fields) || Object.keys(fields).length === 0)
+        no("記録の change には {fields: {欄の名前: 値か null}} を渡してください");
+      if (!byId.has(card.in)) no(`${card.id} のノートが見えないので、変えられません`);
+      checkRecord(card.in, fields);
+    }
+    write(changes, {
+      does: "change",
+      kind: card.kind,
+      id: long.get(card.id),
+      ...(name !== undefined && { name: name.trim() }),
+      ...(date !== undefined && { date }),
+      ...(away !== undefined && { away }),
+      ...(fields !== undefined && { fields: copy(fields) }),
+    });
+    if (name !== undefined) card.name = name.trim();
+    if (date !== undefined) fill(card, { 日付: date });
+    if (away !== undefined) fill(card, { しまった: away });
+    if (fields !== undefined) fill(card, fields);
+    return copy(card);
+  };
+  const arrange = (changes, card, { name, at, about: whose, link, overlap, done, ...rest }) => {
     checkPlanned(card);
     if (Object.keys(rest).length > 0)
-      no("予定とやることの change には {name?, at?, about?, link?, overlap?} を渡してください");
-    if ([name, at, whose, link].every((one) => one === undefined))
+      no(
+        "予定とやることの change には {name?, at?, about?, link?, overlap?, done?} を渡してください",
+      );
+    if (done !== undefined && (done !== true || card.kind !== "やること"))
+      no("done: true を付けられるのは「やること」だけです");
+    if ([name, at, whose, link, done].every((one) => one === undefined))
       no("変えることが 1 つもありません");
     if (name !== undefined) checkWords("name", name);
     if (at !== undefined) {
@@ -217,9 +315,15 @@ export function open(given, distanceOf, screens) {
       ...(at !== undefined && { at }),
       ...(whose !== undefined && { about: whose === null ? null : long.get(whose) }),
       ...(link !== undefined && { link }),
+      ...(done && { done }),
     });
     if (name !== undefined) card.name = name.trim();
-    const now = { 始まる時: at, について: whose && { カード: whose }, リンク: link };
+    const now = {
+      始まる時: at,
+      について: whose && { カード: whose },
+      リンク: link,
+      ...(done && { 答え: "yes" }),
+    };
     for (const [field, value] of Object.entries(now))
       if (value === null) delete card.fields[field];
       else if (value !== undefined) [card.fields[field]] = [value, known.add(field)];
@@ -301,8 +405,12 @@ export function open(given, distanceOf, screens) {
       if (isDone()) no(LATE);
       const card = get(id);
       if (PLANNED.includes(card.kind)) return arrange(changes, card, what);
+      if (card.kind === "ノート" || card.kind === "記録") return rework(changes, card, what);
       if (card.kind !== "もの")
-        no(`直せるのは「もの」「予定」「やること」です。${id} は「${card.kind}」です`);
+        no(
+          `直せるのは「もの」「記録」「ノート」「予定」「やること」です。${id} は「${card.kind}」です`,
+        );
+      if (isAdded(id)) no(`${id} は足したばかりです。直すことは、足す時にまとめて渡してください`);
       const { name, in: note, fields = {}, ...rest } = what;
       if (Object.keys(rest).length > 0 || fields?.constructor !== Object)
         no("change には (id, {name?, in?, fields?}) を渡してください");
@@ -311,16 +419,7 @@ export function open(given, distanceOf, screens) {
       if (name !== undefined) checkWords("name", name);
       if (note !== undefined && note !== null) checkTakes(note, card.kind);
       const home = note === undefined ? card.in : note;
-      for (const [field, value] of Object.entries(fields)) {
-        if (FIXED.has(field)) no(`「${field}」は変えられません`);
-        if (field !== "メモ" && (field === "棚") !== (home === null))
-          no(
-            home === null
-              ? `ノートに入っていないものに付けられるのは「メモ」と「棚」だけです`
-              : `「棚」は、ノートに入っていないものだけに付けられます`,
-          );
-        checkValue(field, value);
-      }
+      checkFields(home, fields);
       write(changes, {
         does: "change",
         id: long.get(id),
@@ -334,63 +433,101 @@ export function open(given, distanceOf, screens) {
       if (home === null)
         for (const field of Object.keys(card.fields))
           if (field !== "メモ" && field !== "棚" && !FIXED.has(field)) delete card.fields[field];
-      for (const [field, value] of Object.entries(fields)) {
-        if (value === null) delete card.fields[field];
-        else [card.fields[field]] = [copy(value), known.add(field)];
-      }
+      fill(card, fields);
       return copy(card);
     },
     remove(id) {
       if (isDone()) no(LATE);
       const card = get(id);
-      if (!PLANNED.includes(card.kind))
-        no(`消せるのは「予定」と「やること」だけです。${id} は「${card.kind}」です`);
-      checkPlanned(card);
+      if (card.kind === "ノート")
+        no("ノートは消せません。使わなくなったノートは change の away: true で片付けられます");
+      if (![...PLANNED, "もの", "記録"].includes(card.kind))
+        no(`消せるのは「もの」「記録」「予定」「やること」です。${id} は「${card.kind}」です`);
+      if (PLANNED.includes(card.kind)) checkPlanned(card);
+      else if (isAdded(id)) no(`${id} は足したばかりなので、消せません`);
       write(changes, { does: "remove", kind: card.kind, id: long.get(id) });
       cards.splice(cards.indexOf(card), 1);
       byId.delete(id);
       return { removed: id };
     },
-    add({ kind, name, in: note, about: whose, at, link, overlap, ...rest } = {}) {
+    add({
+      kind,
+      name,
+      in: note,
+      about: whose,
+      at,
+      link,
+      overlap,
+      date,
+      fields = {},
+      ...rest
+    } = {}) {
       if (isDone()) no(LATE);
-      if (kind !== "やること" && kind !== "予定")
-        no("いま足せるのは「やること」と「予定」だけです");
-      if (Object.keys(rest).length > 0)
-        no("add には {kind, name, in?, about?, at?, link?, overlap?} を渡してください");
-      checkWords("name", name);
+      if (kind === "やること" && at !== undefined)
+        no("やることに時刻は付けられません。決まった時刻のことは「予定」です");
+      const shape = ADDING[kind] ?? no(`足せるのは ${Object.keys(ADDING).join("、")} です`);
+      const given = { name, in: note, about: whose, at, link, overlap, date };
+      if (Object.keys(fields ?? {}).length > 0) given.fields = fields;
+      if (
+        Object.keys(rest).length > 0 ||
+        !isObject(fields) ||
+        Object.entries(given).some(([key, value]) => value !== undefined && !shape.includes(key))
+      )
+        no(`「${kind}」の add に渡せるのは ${shape.join("、")} です`);
+      const isRecord = kind === "記録";
+      // Something with a link is read by the iPhone, which finds what it is called.
+      if (!isRecord && !(kind === "もの" && name === undefined && link !== undefined))
+        checkWords("name", name);
       if (note !== undefined) checkTakes(note, kind);
       if (whose !== undefined) checkAbout(whose);
       if (link !== undefined) checkLink(link);
-      if (kind === "やること" && at !== undefined)
-        no("やることに時刻は付けられません。決まった時刻のことは「予定」です");
+      if (date !== undefined) checkDay(date);
       if (kind === "予定" && !isMoment(at)) no("予定には at が要ります。2026-07-15T10:00 の形です");
       if (kind === "予定") checkFree(at, overlap);
+      if (kind === "もの") checkFields(note ?? null, fields);
+      if (isRecord) {
+        if (note === undefined) no("記録には in が要ります。記録のノートの id です");
+        if (Object.values(fields).every((value) => value === null))
+          no("記録には fields: {欄の名前: 値} が要ります");
+        checkRecord(note, fields);
+      }
       const theirs = `${ADDED}${count + 1}`,
         id = `c${count + 1}`;
+      const written = Object.fromEntries(
+        Object.entries(fields).filter(([, value]) => value !== null),
+      );
       write(changes, {
         does: "add",
         id: theirs,
         kind,
-        name: name.trim(),
+        ...(name !== undefined && { name: name.trim() }),
         ...(note !== undefined && { in: long.get(note) }),
         ...(whose !== undefined && { about: long.get(whose) }),
         ...(at !== undefined && { at }),
         ...(link !== undefined && { link }),
+        ...(date !== undefined && { date }),
+        ...(Object.keys(written).length > 0 && { fields: copy(written) }),
       });
       count += 1;
       long.set(id, theirs);
+      if (kind === "ノート") {
+        takes.set(id, ["もの", ...PLANNED]);
+        columns.set(id, []);
+      }
       const card = {
         id,
         kind,
-        name: name.trim(),
+        name: name?.trim(),
         in: note ?? null,
         also: [],
         fields: {
           ...(at !== undefined && { 始まる時: at }),
           ...(whose !== undefined && { について: { カード: whose } }),
           ...(link !== undefined && { リンク: link }),
+          ...(date !== undefined && { 日付: date }),
         },
       };
+      fill(card, written);
       cards.push(card);
       byId.set(id, card);
       return copy(card);

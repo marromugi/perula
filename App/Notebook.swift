@@ -22,7 +22,10 @@ import SwiftUI
     guard !isLoaded else { return }
     switch Safekeeping.shared.read(\.notebooks) {
     case .notYet: return
-    case .kept(let file): (kept, isLoaded) = (file, true); return
+    case .kept(let file):
+      (kept, isLoaded) = (file, true)
+      Safekeeping.clear(.records, in: Self.folder, but: pictures)
+      return
     case .inFile: break
     }
     let url = file("notebooks")
@@ -33,6 +36,11 @@ import SwiftUI
       trouble = String(localized: .notebookNotLoaded)
     }
     isLoaded = true
+  }
+  /// Takes in what was done to the cards themselves.
+  func reread() {
+    guard isLoaded, case .kept(let file) = Safekeeping.shared.read(\.notebooks) else { return }
+    kept = file
   }
   var all: NotebooksFile { kept }
   private func store() { if isLoaded { Safekeeping.shared.save(kept, \.notebooks, "notebooks") } }

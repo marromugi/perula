@@ -218,9 +218,8 @@ public struct Telling {
       id: card.id, kind: kind, name: card.name, in: home.flatMap { ids.contains($0) ? $0 : nil },
       shown: shown.isEmpty ? nil : shown.sorted(), fields: fields,
       columns: own.isEmpty ? nil : own.map { .init(name: $0.name, type: $0.type) },
-      // A notebook takes records, which can't be written from here.
-      takes: isNote && card["お金"] == nil && card["しまった"] != .flag(true)
-        ? ["もの", "やること", "予定"] : nil)
+      takes: !isNote || card["しまった"] == .flag(true)
+        ? nil : card["お金"] == nil ? ["もの", "やること", "予定"] : ["記録"])
   }
 
   private static func worth(

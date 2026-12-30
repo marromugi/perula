@@ -37,6 +37,21 @@ public final class Keeper {
     cupboard = next
   }
 
+  /// The same for edits to the cards themselves. What it gives takes them back.
+  public func apply(_ edits: [CardEdit]) throws -> Cabinet.Done {
+    var next = cupboard
+    let (done, changes) = try next.apply(edits)
+    if !changes.isEmpty { try vault.write(changes, in: next.contents) }
+    cupboard = next
+    return done
+  }
+  public func undo(_ done: Cabinet.Done) throws {
+    var next = cupboard
+    let changes = try next.undo(done)
+    if !changes.isEmpty { try vault.write(changes, in: next.contents) }
+    cupboard = next
+  }
+
   // MARK: Opening
 
   /// How long the files are there after they were taken over.
@@ -91,7 +106,13 @@ public final class Keeper {
     guard let contents = try vault.contents() else {
       throw VaultError(kind: .broken, description: "Nothing was ever put in")
     }
-    return Keeper(vault, try Cupboard(contents, group: group))
+    var cupboard = try Cupboard(contents, group: group)
+    let left = cupboard.left
+    if !left.isEmpty {
+      cupboard.clear(left)
+      try vault.write(left, in: cupboard.contents)
+    }
+    return Keeper(vault, cupboard)
   }
 
   /// What went wrong, or nothing. Until the last step the files are what is kept.

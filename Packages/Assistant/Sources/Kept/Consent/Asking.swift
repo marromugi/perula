@@ -13,12 +13,19 @@ extension CardEdits {
       if case .note(let id)? = change.home, let home = UUID(uuidString: id) { all.insert(home) }
     }
     all.formUnion(arrangements.filter { !isHidden($0.id) }.compactMap { homeOf($0.id) })
-    all.formUnion(additions.compactMap { $0.home.flatMap(UUID.init) })
+    all.formUnion((additions.map(\.home) + things.map(\.home)).compactMap { $0.flatMap(UUID.init) })
+    for rework in reworks where !isHidden(rework.id) {
+      if case .addRecord(let home, _) = rework.deed {
+        all.formUnion([UUID(uuidString: home)].compactMap(\.self))
+      }
+      if let home = homeOf(rework.id) { all.insert(home) }
+    }
     return all.filter(isSeen)
   }
   /// Whether the person has to say so first: for their calendar, for what others see, and for anything taken away.
   public func needsWord(seenIn projects: Set<UUID>, isPlan: (Card.ID) -> Bool) -> Bool {
-    !projects.isEmpty || additions.contains { $0.starts != nil }
+    !projects.isEmpty || reworks.contains { $0.deed == .remove }
+      || additions.contains { $0.starts != nil }
       || arrangements.contains { $0.isRemoved || $0.starts != nil || isPlan($0.id) }
   }
 }

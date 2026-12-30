@@ -1485,6 +1485,13 @@
         "ja" : { "stringUnit" : { "state" : "translated", "value" : "変えていないよ" } }
       }
     },
+    "change.failed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Couldn't be changed. Try asking again" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "変えられなかったよ。もう一度頼んでみて" } }
+      }
+    },
     "change.gone" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1492,11 +1499,11 @@
         "ja" : { "stringUnit" : { "state" : "translated", "value" : "変えられなかったよ。もうないか、すでにその内容かもしれない" } }
       }
     },
-    "change.inProject" : {
+    "change.inPocket" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : { "stringUnit" : { "state" : "translated", "value" : "In %@" } },
-        "ja" : { "stringUnit" : { "state" : "translated", "value" : "プロジェクト: %@" } }
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "ポケット: %@" } }
       }
     },
     "change.nothing" : {
@@ -1520,11 +1527,39 @@
         "ja" : { "stringUnit" : { "state" : "translated", "value" : "予定に入れた: %@" } }
       }
     },
+    "change.pocket" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "New pocket" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "ポケットを作る" } }
+      }
+    },
+    "change.pocketDone" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Pocket made" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "ポケットを作った" } }
+      }
+    },
     "change.project" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : { "stringUnit" : { "state" : "translated", "value" : "Project" } },
         "ja" : { "stringUnit" : { "state" : "translated", "value" : "プロジェクト" } }
+      }
+    },
+    "change.record" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "New record" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "記録を足す" } }
+      }
+    },
+    "change.recordDone" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Record added" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "記録を足した" } }
       }
     },
     "change.remove" : {
@@ -1574,6 +1609,20 @@
       "localizations" : {
         "en" : { "stringUnit" : { "state" : "translated", "value" : "This changes what %@ sees" } },
         "ja" : { "stringUnit" : { "state" : "translated", "value" : "%@が見ているものも変わるよ" } }
+      }
+    },
+    "change.thing" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "New thing" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "ものを足す" } }
+      }
+    },
+    "change.thingDone" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Added" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "ものを足した" } }
       }
     },
     "change.todo" : {

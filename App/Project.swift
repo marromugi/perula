@@ -28,7 +28,15 @@ import Kept
   private func store() {
     guard isLoaded else { return }
     Safekeeping.shared.save(stored, \.projects, "projects")
-    Drop.offer(all.map { .init(id: $0.id, name: $0.name) })
+    offer()
+  }
+  private func offer() { Drop.offer(all.map { .init(id: $0.id, name: $0.name) }) }
+
+  /// Takes in what was done to the cards themselves.
+  func reread() {
+    guard isLoaded, case .kept(let file) = Safekeeping.shared.read(\.projects) else { return }
+    stored = file
+    offer()
   }
 
   var isReady: Bool { isLoaded }
