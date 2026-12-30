@@ -2206,6 +2206,55 @@
         "ja" : { "stringUnit" : { "state" : "translated", "value" : "昨日の日記を読む" } }
       }
     },
+    "dictation.listening" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Listening…" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "聞いています" } }
+      }
+    },
+    "dictation.noSound" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Something else may be using the microphone. The first time also needs a connection, to get ready for your language." } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "ほかのアプリがマイクを使っているかもしれません。初めて使う時は、言葉の準備に通信も要ります。" } }
+      }
+    },
+    "dictation.notAllowed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "In Settings, allow perula to use the microphone." } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "設定で、perula にマイクの使用を許可してください。" } }
+      }
+    },
+    "dictation.start" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Speak" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "声で入力" } }
+      }
+    },
+    "dictation.stop" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Stop Listening" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "声の入力を終える" } }
+      }
+    },
+    "dictation.trouble" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Couldn't listen" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "声で入力できませんでした" } }
+      }
+    },
+    "dictation.unknownLanguage" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "This iPhone can't write down speech in this language." } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "この言語の声は、この iPhone では文字にできません。" } }
+      }
+    },
     "doubt.notInWords" : {
       "extractionState" : "manual",
       "localizations" : {

@@ -202,7 +202,7 @@ import XCTest
     XCTAssertFalse(app.buttons["わかった"].exists)
     XCTAssertFalse(app.buttons["春の結婚式"].exists)
     XCTAssertLessThanOrEqual(
-      app.buttons.allElementsBoundByIndex.filter { $0.isHittable && $0.isEnabled }.count, 5)
+      app.buttons.allElementsBoundByIndex.filter { $0.isHittable && $0.isEnabled }.count, 6)
     press("メニュー")
     choose("お知らせ")
     shot("ja-notices")

@@ -147,7 +147,6 @@ struct HandedSheet: View {
   @State private var chosen: Notebook.ID?
   @State private var reply = ""
   @State private var isOnlyMine: Bool?
-  @FocusState private var isTyping: Bool
   @Environment(\.dismiss) private var dismiss
 
   init(wish: HandedPicture.Wish) {
@@ -179,7 +178,6 @@ struct HandedSheet: View {
       }
     }
     .foregroundStyle(.ink).tint(.ink).presentationBackground(.ground)
-    .onAppear { isTyping = wish.does == .reply }
   }
 
   private var question: HandedPicture.Question? {
@@ -236,11 +234,7 @@ struct HandedSheet: View {
     case .reply:
       Text(picture.title).font(.system(size: 32, weight: .bold)).lineSpacing(5)
       if case .what(let said?) = question { Text(said).foregroundStyle(.secondary) }
-      TextField(.handedAnswer, text: $reply, axis: .vertical).focused($isTyping).padding(
-        .horizontal, 20
-      ).padding(.vertical, 14).overlay {
-        RoundedRectangle(cornerRadius: 24).stroke(.ink, lineWidth: 1.5)
-      }
+      ReplyField(words: $reply, isFirst: true)
     case .retake: EmptyView()
     }
   }
