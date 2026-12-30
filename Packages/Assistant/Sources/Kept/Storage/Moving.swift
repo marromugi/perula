@@ -105,7 +105,9 @@ enum OwnSlot {
   /// Which file it came from. It is here only until nothing is made from the old files any more.
   static let was = Slot("was")
   /// Those that the app may write for an agent, once it has made sure of what they say.
-  static let written: Set<String> = [at.field, away.field, was.field]
+  static let written: Set<String> = [
+    at.field, away.field, was.field, shop.field,
+  ]
   /// Where things of a sort go by themselves.
   static func gathers(_ usual: String) -> Slot { Slot("gathers", usual) }
   /// The id that the only shop of a thing goes by, which is on the thing itself.

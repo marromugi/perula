@@ -5,7 +5,8 @@ import Cards
 enum OwnTemplate: String, CaseIterable {
   case receipt, shop, link, plan, article, todo
 
-  var id: CardTemplate.ID { "app/\(rawValue)" }
+  /// Labels and templates are in one list, so no two of them may have the same id.
+  var id: CardTemplate.ID { "app/template/\(rawValue)" }
   var value: Cards.Value { .text(id) }
 
   var template: CardTemplate {

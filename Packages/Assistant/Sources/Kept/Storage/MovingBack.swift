@@ -150,6 +150,11 @@ private struct MovingBack {
   }
 
   private func item(_ card: Card, _ record: ReadingRecord?) -> KeptItem? {
+    // A shop that became a thing of its own was never read.
+    let record =
+      record
+      ?? (card[OwnSlot.shop] == nil
+        ? nil : ReadingRecord(state: .found, tries: 0, shape: nil, isPictured: nil))
     guard let id = UUID(uuidString: card.id), let at = date(card[OwnSlot.at]), let record,
       let home = pointed(card[.home])
     else { return nil }

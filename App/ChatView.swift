@@ -151,7 +151,8 @@ private struct AnswerView: View {
             chat.putBack($0)
           } change: { changes in
             ChangesView(
-              changes: changes, offer: chat.offers[id], decide: { chat.decide(id, $0) },
+              changes: changes, offer: chat.offers[id],
+              decide: { chat.decide(id, $0, withOthers: $1) },
               undo: { chat.undoChanges(id) })
           }.transition(.blurReplace.combined(with: .offset(y: 14)))
         case .drawing: Drawing().transition(.blurReplace)

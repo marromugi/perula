@@ -56,12 +56,14 @@ struct ReshapeTests {
       cupboard.contents.book.own(files.items[index].id.uuidString)
     }
     #expect(own(0)?[AppLabel.address.slot] == .text("見本 1-2"))
-    #expect(own(0)?[.template] == .text("app/shop") && own(1)?[.template] == .text("app/link"))
+    #expect(
+      own(0)?[.template] == .text("app/template/shop")
+        && own(1)?[.template] == .text("app/template/link"))
     #expect(own(2)?[.template] == nil)
     let listed = cupboard.contents.catalog.reading()
-    let fields = try listed.fields(of: #require(own(1)), by: "app/link").map(\.path.label)
+    let fields = try listed.fields(of: #require(own(1)), by: "app/template/link").map(\.path.label)
     #expect(fields.last == AppLabel.shops.id)
-    let other = try listed.fields(of: #require(own(0)), by: "app/link").map(\.path.label)
+    let other = try listed.fields(of: #require(own(0)), by: "app/template/link").map(\.path.label)
     #expect(!other.contains(AppLabel.shops.id))
   }
   @Test func whatPointedToTheShopPointsToTheThing() throws {
@@ -72,6 +74,15 @@ struct ReshapeTests {
     var cupboard = try Cupboard(contents, group: Self.group)
     _ = try cupboard.reshape()
     #expect(cupboard.contents.book.own(other.id.uuidString)?[slot] == .card(item.id.uuidString))
+  }
+  @Test func everyLabelOfATemplateIsThere() throws {
+    let listed = try KeptFiles().moved(me: "a") { Self.group($0, [:]) }.catalog.reading()
+    for own in OwnTemplate.allCases {
+      #expect(listed.templates[own.id] == own.template)
+      for path in own.template.fields.map(\.path) {
+        #expect(listed.label(path.label) != nil && path.column.map(listed.label) != .some(nil))
+      }
+    }
   }
   /// One shop becomes two and one again.
   @Test func shopsComeAndGo() throws {

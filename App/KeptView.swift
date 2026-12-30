@@ -213,13 +213,7 @@ struct KeptView: View {
     .sheet(isPresented: $isNoting) {
       AskView(now: now, draft: Arrival(), picture: kept.whole(item))
     }
-    .confirmationDialog(
-      .deleteAsk(item.title), isPresented: $isDeleting, titleVisibility: .visible
-    ) {
-      Button(.actionDelete, role: .destructive) {
-        kept.remove(item); dismiss()
-      }
-    }
+    .modifier(DeleteAsk(item: item, title: item.title, isAsking: $isDeleting) { dismiss() })
   }
 
   @ViewBuilder private func rows(_ item: KeptItem) -> some View {
