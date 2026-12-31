@@ -39,29 +39,38 @@ struct ValueEditor: View {
   let field: Field
   @Binding var value: Value?
   var doubt: String?
+  /// Opened by a press on the value: only the value is here, and the keyboard comes up by itself.
+  var isOpened = false
+  @FocusState private var isTyping: Bool
   @State private var typed = ""
   @State private var currency = "JPY"
 
   var body: some View {
     VStack(alignment: .leading, spacing: 6) {
-      HStack(spacing: 8) {
-        Text(field.name).font(.subheadline).foregroundStyle(.secondary).fixedSize()
-        if value?.source == .guessed {
-          Text(.fieldGuess).font(.caption2.weight(.semibold)).padding(.horizontal, 7).padding(
-            .vertical, 2
-          )
-          .overlay { Capsule().stroke(.secondary) }.foregroundStyle(.secondary)
+      if isOpened {
+        HStack(spacing: 8) { editor }
+      } else {
+        HStack(spacing: 8) {
+          Text(field.name).font(.subheadline).foregroundStyle(.secondary).fixedSize()
+          if value?.source == .guessed {
+            Text(.fieldGuess).font(.caption2.weight(.semibold)).padding(.horizontal, 7)
+              .padding(.vertical, 2).overlay { Capsule().stroke(.secondary) }
+              .foregroundStyle(.secondary)
+          }
+          Spacer(minLength: 0)
+          editor.multilineTextAlignment(.trailing)
         }
-        Spacer(minLength: 0)
-        editor
       }
       if let doubt {
         Label(doubt, systemImage: "exclamationmark.triangle.fill").font(.footnote.weight(.semibold))
           .foregroundStyle(.orange)
       }
-      Divider()
+      if !isOpened { Divider() }
     }
-    .onAppear(perform: show)
+    .onAppear {
+      show()
+      isTyping = isOpened && field.type != .moment
+    }
   }
 
   @ViewBuilder private var editor: some View {
@@ -89,10 +98,8 @@ struct ValueEditor: View {
           .subheadline.weight(.semibold))
       }
     case .money:
-      TextField(.fieldAmount, text: $typed).keyboardType(.decimalPad).multilineTextAlignment(
-        .trailing
-      )
-      .font(.headline).onChange(of: typed) { change() }
+      TextField(.fieldAmount, text: $typed).keyboardType(.decimalPad).focused($isTyping)
+        .font(.headline).onChange(of: typed) { change() }
       Menu(currency) {
         ForEach(["JPY", "USD", "EUR", "GBP", "KRW", "TWD", "CNY", "THB"], id: \.self) { code in
           Button(code) {
@@ -101,13 +108,11 @@ struct ValueEditor: View {
         }
       }.font(.subheadline.weight(.semibold))
     case .number:
-      TextField(.fieldNumber, text: $typed).keyboardType(.decimalPad).multilineTextAlignment(
-        .trailing
-      ).font(
+      TextField(.fieldNumber, text: $typed).keyboardType(.decimalPad).focused($isTyping).font(
         .headline
       ).onChange(of: typed) { change() }
     case .text, .place, .person:
-      TextField(.fieldEmpty, text: $typed, axis: .vertical).multilineTextAlignment(.trailing).font(
+      TextField(.fieldEmpty, text: $typed, axis: .vertical).focused($isTyping).font(
         .headline
       ).onChange(of: typed) { change() }
     }
