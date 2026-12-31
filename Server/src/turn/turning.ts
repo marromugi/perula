@@ -5,6 +5,10 @@ import { instructionsFor } from "./instructions";
 import { doingIn } from "./doing";
 import { TOOLS } from "./tools";
 
+/** Now and then Claude stops without a word once it saw what its calls came to, as if all were said. */
+const SILENT =
+  "まだ何も答えていない。ここまでで分かったことと、これからすることを、本人に言葉で答える。";
+
 /**
  * One step of an answer. The iPhone holds what came before, and sends it along as it was: Claude's thinking is only good
  * after the very words it came from.
@@ -15,10 +19,24 @@ export async function* turn(
   apiKey: string,
   signal?: AbortSignal,
 ): AsyncGenerator<Turned> {
+  const wasSilent = yield* ask(input, model, apiKey, signal);
+  if (wasSilent && input.steps.length > 0) yield* ask(input, model, apiKey, signal, true);
+}
+
+/** Tells whether Claude was done and had said nothing. `again` is for asking it for its answer after that. */
+async function* ask(
+  input: TurnInput,
+  model: string,
+  apiKey: string,
+  signal?: AbortSignal,
+  again = false,
+): AsyncGenerator<Turned, boolean> {
   const startedAt = Date.now();
   // What the library would log can hold the words.
   const claude = new Anthropic({ apiKey, timeout: 60_000, maxRetries: 1, logLevel: "off" });
-  const isLast = input.steps.length >= MOST_STEPS;
+  const isLast = again || input.steps.length >= MOST_STEPS;
+  const messages = messagesOf(input);
+  if (again) messages.push({ role: "user", content: SILENT });
   const stream = claude.messages.stream(
     {
       model,
@@ -29,7 +47,7 @@ export async function* turn(
       cache_control: { type: "ephemeral" },
       tools: TOOLS,
       ...(isLast && { tool_choice: { type: "none" } }),
-      messages: messagesOf(input),
+      messages,
     },
     { signal },
   );
@@ -67,6 +85,7 @@ export async function* turn(
       output: usage.output_tokens,
       calls: calls.length,
       stopped,
+      again,
     }),
   );
   const known = calls.filter((call) => call !== undefined);
@@ -74,9 +93,13 @@ export async function* turn(
     stopped === "tool_use"
       ? known.length > 0 && known.length === calls.length && calls.length <= MOST_CALLS
       : stopped === "end_turn" && calls.length === 0 && made.some(({ type }) => type === "text");
-  if (!isWhole) return;
+  if (!isWhole)
+    return (
+      stopped === "end_turn" && !made.some(({ type }) => type === "text" || type === "tool_use")
+    );
   yield* known;
   yield { type: "end", made: JSON.stringify(made) };
+  return false;
 }
 
 /** Nothing for a tool that the iPhone doesn't have. */
