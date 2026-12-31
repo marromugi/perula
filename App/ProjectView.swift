@@ -1,5 +1,4 @@
 import Kept
-import Posters
 import SwiftUI
 
 /// What a new pocket is called, and its day if it has one. Everything else is gathered later.
@@ -11,14 +10,12 @@ struct ProjectView: View {
   @State private var isPicking = false
   @State private var dictation = Dictation()
   @FocusState private var isTyping: Bool
-  @Environment(\.colorScheme) private var scheme
   @Environment(\.dismiss) private var dismiss
 
   init(project: Project, done: @escaping (Project) -> Void) {
     (self.project, self.done) = (project, done)
     (name, day) = (project.name, project.day)
   }
-  private var poster: Poster { .usual(project.id.uuidString) }
   private var plain: String { name.trimmingCharacters(in: .whitespacesAndNewlines) }
 
   var body: some View {
@@ -28,12 +25,12 @@ struct ProjectView: View {
           .font(.body.weight(.medium)).frame(width: 44, height: 44).contentShape(.circle)
           .glassEffect(.regular.interactive(), in: .circle).buttonStyle(.plain)
         VStack(alignment: .leading, spacing: 4) {
-          Text(.projectWhat).font(.subheadline.weight(.semibold))
+          Text(.projectWhat).font(.footnote.weight(.medium)).foregroundStyle(.secondary)
           HStack(spacing: 4) {
             TextField(
               .projectWedding, text: $name,
-              prompt: Text(.projectWedding).foregroundStyle(ink.opacity(0.45))
-            ).font(.largeTitle.bold()).focused($isTyping).submitLabel(.done)
+              prompt: Text(.projectWedding).foregroundStyle(.quiet)
+            ).font(.pageTitle).focused($isTyping).submitLabel(.done)
             DictationButton(dictation: dictation, words: $name).font(.title3.weight(.medium))
           }
         }
@@ -80,19 +77,18 @@ struct ProjectView: View {
     .scrollBounceBehavior(.basedOnSize)
     .safeAreaInset(edge: .bottom) {
       VStack(spacing: 12) {
-        Text(.projectNote).font(.subheadline).foregroundStyle(.ink)
+        Text(.projectNote).font(.subheadline).lineSpacing(4)
           .frame(maxWidth: .infinity, alignment: .leading).modifier(Sheeted())
         Button(.projectStart, action: start).buttonStyle(Pill(isFilled: true))
           .disabled(plain.isEmpty).opacity(plain.isEmpty ? 0.5 : 1)
       }.padding(.horizontal, 20).padding(.vertical, 10)
     }
-    .foregroundStyle(ink).tint(ink)
-    .background { PosterGround(poster: poster) }
+    .foregroundStyle(.ink, .quiet).tint(.ink)
+    .background(.page).presentationBackground(.page)
     .animation(.smooth(duration: 0.3), value: day == nil)
     .animation(.smooth(duration: 0.3), value: isPicking)
     .onAppear { isTyping = plain.isEmpty }
   }
-  private var ink: Color { Color(poster.ink(isDark: scheme == .dark)) }
 
   private func start() {
     var new = project
@@ -115,7 +111,6 @@ struct SortingView: View {
   @State private var isDeleting = false
   /// The fact that is being changed.
   @State private var changing: String?
-  @Environment(\.colorScheme) private var scheme
   @Environment(\.dismiss) private var dismiss
   /// As it was when this came up.
   @State private var opened: KeptItem?
@@ -129,10 +124,8 @@ struct SortingView: View {
   var body: some View {
     ScrollView {
       if let item, let filed = item.filed {
-        let poster = Poster.calm(filed.project.uuidString)
         VStack(alignment: .leading, spacing: 12) {
-          head.padding(.horizontal, 10).padding(.bottom, 8)
-            .foregroundStyle(Color(poster.ink(isDark: scheme == .dark)))
+          head.padding(.horizontal, 4).padding(.bottom, 4)
           kinds(filed).padding(.vertical, 8).frame(maxWidth: .infinity, alignment: .leading)
             .modifier(Sheeted())
           if kind != Filed.memo {
@@ -148,7 +141,7 @@ struct SortingView: View {
             SeenBy(thing: id, whole: filed.project, isOnlyMine: $isOnlyMine, isInTile: true)
               .padding(.vertical, 8).modifier(Sheeted())
           }
-          ways(filed).modifier(Sheeted())
+          ways(filed).modifier(Sheeted(vertical: 4))
         }.padding(.horizontal, 14).padding(.vertical, 16)
       }
     }
@@ -156,10 +149,7 @@ struct SortingView: View {
     .animation(.smooth(duration: 0.3), value: hasChanged)
     .scrollDismissesKeyboard(.immediately)
     .foregroundStyle(.ink).tint(.ink)
-    .background {
-      if let filed = item?.filed { PosterGround(poster: .calm(filed.project.uuidString)) }
-    }
-    .presentationBackground(.ground)
+    .presentationBackground(.page)
     .onAppear {
       guard let item else { dismiss(); return }
       opened = item
@@ -185,7 +175,7 @@ struct SortingView: View {
             .disabled(isWanting).opacity(isWanting ? 0.5 : 1)
         }
       }.buttonStyle(.plain)
-      TextField(.fieldName, text: $name, axis: .vertical).font(.title.bold())
+      TextField(.fieldName, text: $name, axis: .vertical).font(.pageTitle)
     }
   }
   private func kinds(_ filed: Filed) -> some View {
@@ -207,7 +197,7 @@ struct SortingView: View {
             other = $0
             kind = $0.isEmpty ? opened?.filed?.kind ?? "" : Filed.kind(titled: $0)
           }
-        ).font(.headline).frame(minHeight: 44)
+        ).font(.line).frame(minHeight: 44)
         SignMark(sign: .sort)
       }
     }
@@ -255,11 +245,11 @@ struct SortingView: View {
   private func way(_ title: String, _ symbol: String, _ press: @escaping () -> Void) -> some View {
     Button(action: press) {
       HStack(spacing: 8) {
-        Text(title).font(.body.weight(.semibold)).multilineTextAlignment(.leading)
+        Text(title).font(.line).multilineTextAlignment(.leading)
         Spacer(minLength: 0)
-        Image(systemName: symbol).font(.title3).opacity(0.62).frame(minWidth: 26)
+        Image(systemName: symbol).frame(minWidth: 26)
           .accessibilityHidden(true)
-      }.frame(minHeight: 52).contentShape(.rect)
+      }.frame(minHeight: 44).contentShape(.rect)
     }.buttonStyle(.plain)
   }
 

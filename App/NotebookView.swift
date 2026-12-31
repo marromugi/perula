@@ -1,6 +1,5 @@
 import Assistant
 import Kept
-import Posters
 import SwiftUI
 
 extension FieldType {
@@ -100,7 +99,7 @@ struct ValueEditor: View {
       }
     case .money:
       TextField(.fieldAmount, text: $typed).keyboardType(.decimalPad).focused($isTyping)
-        .font(.headline).onChange(of: typed) { change() }
+        .font(words).onChange(of: typed) { change() }
       Menu(currency) {
         ForEach(["JPY", "USD", "EUR", "GBP", "KRW", "TWD", "CNY", "THB"], id: \.self) { code in
           Button(code) {
@@ -109,15 +108,16 @@ struct ValueEditor: View {
         }
       }.font(.subheadline.weight(.semibold))
     case .number:
-      TextField(.fieldNumber, text: $typed).keyboardType(.decimalPad).focused($isTyping).font(
-        .headline
-      ).onChange(of: typed) { change() }
+      TextField(.fieldNumber, text: $typed).keyboardType(.decimalPad).focused($isTyping).font(words)
+        .onChange(of: typed) { change() }
     case .text, .place, .person:
-      TextField(.fieldEmpty, text: $typed, axis: .vertical).focused($isTyping).font(
-        .headline
-      ).onChange(of: typed) { change() }
+      TextField(.fieldEmpty, text: $typed, axis: .vertical).focused($isTyping).font(words).onChange(
+        of: typed
+      ) { change() }
     }
   }
+
+  private var words: Font { isOpened ? .line : .headline }
 
   private func show() {
     guard let value else { return }
@@ -216,7 +216,6 @@ struct EntryView: View {
   @State private var isDeleting = false
   /// The value that is being changed.
   @State private var changing: Field.ID?
-  @Environment(\.colorScheme) private var scheme
   @Environment(\.dismiss) private var dismiss
   @Environment(\.split) private var split
 
@@ -225,7 +224,6 @@ struct EntryView: View {
     _opened = State(initialValue: Notebooks.shared.entry(entry.id))
   }
 
-  private var poster: Poster { .calm(entry.notebook.uuidString) }
   private var hasChanged: Bool {
     opened?.values != entry.values || opened?.project != entry.project || isOnlyMine != nil
   }
@@ -251,7 +249,7 @@ struct EntryView: View {
           if let items = entry.items { lines(items, book).modifier(Sheeted()) }
           // It may come while this is open.
           if let image = books.picture(books.entry(entry.id) ?? entry) {
-            Image(uiImage: image).resizable().scaledToFit().clipShape(.rect(cornerRadius: 28))
+            Image(uiImage: image).resizable().scaledToFit().clipShape(.rect(cornerRadius: 16))
               .frame(maxHeight: 420).frame(maxWidth: .infinity)
           } else if sharing.isComing(entry.id, in: book.id) {
             Coming().frame(maxWidth: .infinity, minHeight: 120).modifier(Sheeted())
@@ -263,8 +261,7 @@ struct EntryView: View {
     .animation(.smooth(duration: 0.3), value: changing)
     .scrollDismissesKeyboard(.immediately)
     .foregroundStyle(.ink).tint(.ink)
-    .background { PosterGround(poster: poster) }
-    .presentationBackground(.ground)
+    .presentationBackground(.page)
     .confirmationDialog(.entryDelete, isPresented: $isDeleting, titleVisibility: .visible) {
       Button(.actionDelete, role: .destructive) {
         books.remove(entry); dismiss()
@@ -291,12 +288,11 @@ struct EntryView: View {
             .disabled(entry.values.isEmpty).opacity(entry.values.isEmpty ? 0.5 : 1)
         }
       }.buttonStyle(.plain).padding(.bottom, 12)
-      Text(book.name).font(.subheadline.weight(.semibold))
+      Text(book.name).font(.footnote.weight(.medium)).foregroundStyle(.secondary)
       if opened != nil {
-        Text(entry.title(book)).font(.title.bold()).accessibilityAddTraits(.isHeader)
+        Text(entry.title(book)).font(.pageTitle).accessibilityAddTraits(.isHeader)
       }
-    }.padding(.horizontal, 10).padding(.bottom, 8)
-      .foregroundStyle(Color(poster.ink(isDark: scheme == .dark)))
+    }.padding(.horizontal, 4).foregroundStyle(.ink, .quiet)
   }
   private func round(
     _ title: LocalizedStringResource, _ symbol: String, _ press: @escaping () -> Void
@@ -352,10 +348,10 @@ struct EntryView: View {
   }
   private func lines(_ items: [Entry.Item], _ book: Notebook) -> some View {
     VStack(alignment: .leading, spacing: 12) {
-      Text(.entryItems).font(.subheadline).foregroundStyle(.secondary)
+      Text(.entryItems).font(.footnote).foregroundStyle(.secondary)
       ForEach(items, id: \.id) { line($0.name, $0.price) }
       if let shares = entry.split {
-        Text(.entrySplit).font(.subheadline).foregroundStyle(.secondary).padding(.top, 8)
+        Text(.entrySplit).font(.footnote).foregroundStyle(.secondary).padding(.top, 8)
         ForEach(shares, id: \.name) { line($0.name, $0.amount).fontWeight(.semibold) }
       }
       if let split, isOld, entry.splittable(book) != nil {
@@ -379,7 +375,7 @@ struct EntryView: View {
         )
         .said
       ).monospacedDigit()
-    }.accessibilityElement(children: .combine)
+    }.font(.subheadline).accessibilityElement(children: .combine)
   }
   private var choices: [Project] {
     Projects.shared.all + Projects.shared.away.filter { $0.id == entry.project }

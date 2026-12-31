@@ -1,6 +1,5 @@
 import Cards
 import Kept
-import Posters
 import SwiftUI
 
 /// One card in a pocket: what it is, what is known of it, and what it leads to. What is not there is not shown.
@@ -8,7 +7,6 @@ struct CardPage: View {
   private enum Changing: Equatable { case name, value(String) }
 
   let item: KeptItem
-  let poster: Poster
   let still: Still
   let act: (Still.Tile.Act) -> Void
   let back: () -> Void
@@ -18,19 +16,26 @@ struct CardPage: View {
   @State private var draft: Kept.Value?
   @State private var before: Kept.Value?
   @FocusState private var isTyping: Bool
-  @Environment(\.colorScheme) private var scheme
 
   var body: some View {
     VStack(alignment: .leading, spacing: 12) {
-      head.padding(.horizontal, 10)
+      head.padding(.horizontal, 4)
       if still.hasPicture(item) {
         KeptPicture(kept: still.bag, item: item, wide: true)
-          .frame(height: 240).clipShape(.rect(cornerRadius: 28))
+          .frame(height: 240).clipShape(.rect(cornerRadius: 16))
       }
       ways
       KnownTiles(
         known: known, opened: opened, draft: $draft, open: { open($0.id) }, done: finish)
-      ForEach(still.around(item)) { around($0) }
+      let near = still.around(item)
+      if !near.isEmpty {
+        VStack(alignment: .leading, spacing: 0) {
+          ForEach(near) { tile in
+            if tile.id != near.first?.id { Divider() }
+            around(tile)
+          }
+        }.modifier(Sheeted(vertical: 2))
+      }
       if item.shops.count > 1 { shops }
       ArticleView(item: item).frame(maxWidth: .infinity, alignment: .leading).modifier(Sheeted())
     }
@@ -44,11 +49,13 @@ struct CardPage: View {
   private var head: some View {
     VStack(alignment: .leading, spacing: 4) {
       bar.padding(.bottom, 12)
-      if let kind = item.filed?.kind {
-        Text(Filed.title(kind)).font(.subheadline.weight(.semibold))
+      HStack(spacing: 6) {
+        if let pocket = still.pocket { PocketMark(id: pocket.id, size: 18) }
+        Text([still.pocket?.name ?? "", item.filed.map { Filed.title($0.kind) } ?? ""].dotted)
+          .font(.footnote.weight(.medium)).foregroundStyle(.secondary).lineLimit(1)
       }
       if changing == .name {
-        TextField(.fieldName, text: $name, axis: .vertical).font(.title.bold())
+        TextField(.fieldName, text: $name, axis: .vertical).font(.pageTitle)
           .focused($isTyping).submitLabel(.done).accessibilityIdentifier("name")
           .onAppear { isTyping = true }
           .overlay(alignment: .bottom) { Rectangle().frame(height: 2).opacity(0.5) }
@@ -57,25 +64,21 @@ struct CardPage: View {
           name = item.title
           turn(to: .name)
         } label: {
-          Text(item.title).font(.title.bold()).multilineTextAlignment(.leading)
+          Text(item.title).font(.pageTitle).multilineTextAlignment(.leading)
             .contentShape(Rectangle().inset(by: -8))
         }.buttonStyle(.plain).accessibilityIdentifier("name").accessibilityHint(.stayRename)
           .accessibilityAddTraits(.isHeader)
       }
       if let note = item.note, !note.isEmpty { Text(note).font(.subheadline).lineSpacing(3) }
     }
-    .foregroundStyle(Color(poster.ink(isDark: scheme == .dark)))
-    .padding(.bottom, 8)
+    .foregroundStyle(.ink, .quiet).padding(.bottom, 4)
   }
   private var bar: some View {
     HStack(spacing: 8) {
-      Button(action: leave) {
-        HStack(spacing: 6) {
-          Image(systemName: "chevron.left").font(.body.weight(.medium))
-          Text(still.pocket?.name ?? "").font(.subheadline.weight(.semibold)).lineLimit(1)
-        }.padding(.horizontal, 16).frame(minHeight: 44).contentShape(.capsule)
-      }.accessibilityLabel(.actionBack).accessibilityValue(still.pocket?.name ?? "")
-        .glassEffect(.regular.interactive(), in: .capsule)
+      Button(.actionBack, systemImage: "chevron.left", action: leave).labelStyle(.iconOnly)
+        .font(.body.weight(.medium)).frame(width: 44, height: 44).contentShape(.circle)
+        .accessibilityValue(still.pocket?.name ?? "")
+        .glassEffect(.regular.interactive(), in: .circle)
       Spacer(minLength: 8)
       if changing == .name {
         Button(.pocketChanged, action: finish).font(.body.weight(.semibold))
@@ -129,13 +132,13 @@ struct CardPage: View {
           }.buttonStyle(.plain)
         }
       }
-    }.modifier(Sheeted())
+    }.modifier(Sheeted(vertical: 4))
   }
   private func line(_ shop: KeptItem.Shop) -> some View {
     HStack(spacing: 12) {
       SignMark(sign: .shop)
       VStack(alignment: .leading, spacing: 2) {
-        Text(shop.name).font(.body.weight(.semibold))
+        Text(shop.name).font(.line)
         if let station = shop.station ?? shop.shownArea {
           Text(station).font(.footnote).foregroundStyle(.secondary)
         }
@@ -145,8 +148,10 @@ struct CardPage: View {
         Image(systemName: "chevron.right").font(.footnote.weight(.semibold))
           .foregroundStyle(.secondary).accessibilityHidden(true)
       }
-    }.multilineTextAlignment(.leading).frame(minHeight: 56).contentShape(.rect)
-      .accessibilityElement(children: .combine)
+    }.multilineTextAlignment(.leading).padding(.vertical, 8).frame(minHeight: 44).contentShape(
+      .rect
+    )
+    .accessibilityElement(children: .combine)
   }
   @ViewBuilder private func around(_ tile: Still.Tile) -> some View {
     if let does = tile.act {
@@ -162,14 +167,14 @@ struct CardPage: View {
   private func face(_ tile: Still.Tile) -> some View {
     HStack(spacing: 12) {
       VStack(alignment: .leading, spacing: 2) {
-        Text(tile.title).font(.body.weight(.semibold))
+        Text(tile.title).font(.line)
         if !tile.note.isEmpty { Text(tile.note).font(.footnote).foregroundStyle(.secondary) }
       }.multilineTextAlignment(.leading)
       Spacer(minLength: 0)
       if let symbol = tile.symbol {
-        Image(systemName: symbol).font(.title3).opacity(0.62).accessibilityHidden(true)
+        Image(systemName: symbol).foregroundStyle(.secondary).accessibilityHidden(true)
       }
-    }.frame(minHeight: 48).contentShape(.rect).modifier(Sheeted())
+    }.padding(.vertical, 11).frame(minHeight: 44).contentShape(.rect)
   }
 
   // MARK: What is known
@@ -203,9 +208,7 @@ struct CardPage: View {
     // What comes first may be the picture, which stands above them all.
     func index(_ id: String?) -> Int? { all.firstIndex { $0.id == id && $0.text != nil } }
     if let index = index(top) ?? index(Filed.cost) {
-      var first = all.remove(at: index)
-      first.isTop = true
-      all.insert(first, at: 0)
+      all.insert(all.remove(at: index), at: 0)
     }
     return all
   }

@@ -26,12 +26,6 @@ struct Spot {
   private mutating func sky(_ t: Palette.Tones) {
     shade(t.light, 1, min(max((y - 60) / Golden.s1, 0), 1) * 0.75, 0.8)
   }
-  mutating func calm(_ t: Palette.Tones) {
-    sky(t)
-    let (cx, cy, r) = (Golden.width - Golden.s8, Golden.upper + Golden.s4, Golden.s4)
-    plane(t.point, cover(disc(cx, cy, r)), t.sky, (y - cy + x - cx) / r * 0.4 + 0.3, 0.5)
-  }
-
   mutating func draw(_ shape: Poster.Shape, _ t: Palette.Tones) {
     sky(t)
     // Everything but the lit wall starts below the words.

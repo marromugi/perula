@@ -1,7 +1,6 @@
 import Kept
 import MapKit
 import PhotosUI
-import Posters
 import SwiftUI
 
 /// Pictures side by side in two columns, each as tall as it is.
@@ -98,7 +97,6 @@ struct KeptView: View {
   @State private var note = ""
   @State private var isNoting = false
   @State private var isDeleting = false
-  @Environment(\.colorScheme) private var scheme
   @Environment(\.dismiss) private var dismiss
   @Environment(\.openURL) private var openURL
 
@@ -113,20 +111,17 @@ struct KeptView: View {
   private func isComing(_ item: KeptItem) -> Bool {
     Sharing.shared.isComing(item.id, in: item.filed?.project)
   }
-  private func poster(_ item: KeptItem) -> Poster {
-    .calm((Pockets.holding(item.id.uuidString) ?? .shelf(item.group)).id)
-  }
   private func page(_ item: KeptItem) -> some View {
     ScrollView {
       VStack(alignment: .leading, spacing: 12) {
         head(item)
         if !item.pictures.isEmpty || isComing(item) {
           KeptPicture(kept: kept, item: item, wide: true).frame(height: 320)
-            .clipShape(.rect(cornerRadius: 28))
+            .clipShape(.rect(cornerRadius: 16))
         }
         if let shop = item.doubtful {
           VStack(alignment: .leading, spacing: 12) {
-            Text(.keptIsRight).font(.headline)
+            Text(.keptIsRight).font(.head)
             Text([shop.shownArea, shop.address].compactMap(\.self).joined(separator: "\n"))
               .font(.subheadline).foregroundStyle(.secondary)
             HStack(spacing: 9) {
@@ -191,18 +186,18 @@ struct KeptView: View {
           Button(.keptChooseDay) { draft = going(item) }
             .buttonStyle(Choice(isFilled: true, isWide: true))
         }.padding(.horizontal, 14).padding(.top, 28).padding(.bottom, 10).background {
-          // What lies under the buttons melts into the sky.
-          let sky = Color(poster(item).sky(isDark: scheme == .dark))
+          // What lies under the buttons melts into the page.
           LinearGradient(
-            stops: [.init(color: sky.opacity(0), location: 0), .init(color: sky, location: 0.4)],
+            stops: [
+              .init(color: .page.opacity(0), location: 0), .init(color: .page, location: 0.4),
+            ],
             startPoint: .top, endPoint: .bottom
           ).ignoresSafeArea().allowsHitTesting(false)
         }
       }
     }
     .foregroundStyle(.ink).tint(.ink)
-    .background { PosterGround(poster: poster(item)) }
-    .presentationBackground(.ground)
+    .presentationBackground(.page)
     .onAppear { note = item.note ?? "" }
     .sheet(item: $replacing) { ShopSearch(kept: kept, item: item, shop: $0.shop) }
     .sheet(item: $draft) { AskView(now: now, draft: $0) }
@@ -233,19 +228,16 @@ struct KeptView: View {
       }
       .labelStyle(.iconOnly).font(.body.weight(.medium)).buttonStyle(.plain)
       .padding(.bottom, 12)
-      Text(item.title).font(.title.bold()).accessibilityAddTraits(.isHeader)
+      Text(item.title).font(.pageTitle).accessibilityAddTraits(.isHeader)
       if let words = item.finding?.summary, words != item.title {
         Text(words).font(.subheadline).lineSpacing(3)
       }
       TextField(
-        .keptNote, text: $note, prompt: Text(.keptNote).foregroundStyle(ink(item).opacity(0.6)),
+        .keptNote, text: $note, prompt: Text(.keptNote).foregroundStyle(.quiet),
         axis: .vertical
       ).font(.subheadline).frame(minHeight: 44).onChange(of: note) { kept.note($1, on: item) }
     }
-    .padding(.horizontal, 10).foregroundStyle(ink(item))
-  }
-  private func ink(_ item: KeptItem) -> Color {
-    Color(poster(item).ink(isDark: scheme == .dark))
+    .padding(.horizontal, 4).foregroundStyle(.ink, .quiet)
   }
 
   private func known(_ item: KeptItem) -> [Known] {
@@ -294,7 +286,7 @@ struct KeptView: View {
               String(localized: been.isSure ? .keptBeen : .keptMaybeBeen),
               been.day.map { KeptItem.say($0, false) } ?? "",
             ].dotted
-          ).font(.headline)
+          ).font(.line)
         }
         Spacer(minLength: 0)
         SignMark(sign: .flag)
@@ -308,7 +300,7 @@ struct KeptView: View {
       if item.shops.count > 1 {
         HStack {
           VStack(alignment: .leading) {
-            Text(shop.name).font(.headline);
+            Text(shop.name).font(.line);
             if let station = shop.station {
               Text(shop.isSure ? station : String(localized: .keptMayBeOther(station))).font(
                 .footnote

@@ -151,13 +151,14 @@ struct ArticleView: View {
     switch piece.what {
     case .heading(let words):
       field(.articleHeading, words, piece.id) { .heading($0) }
-        .font(.title3.bold()).accessibilityAddTraits(.isHeader)
+        .font(.headline).accessibilityAddTraits(.isHeader)
     case .words(let words):
-      field(.articleText, words, piece.id) { .words($0) }.lineSpacing(6)
+      field(.articleText, words, piece.id) { .words($0) }
+        .font(.subheadline).lineSpacing(7)
     case .picture(let name):
       if let picture = bag.picture(named: name, wide: true) {
         Image(uiImage: picture).resizable().scaledToFit()
-          .clipShape(.rect(cornerRadius: 20)).accessibilityLabel(.articlePicture)
+          .clipShape(.rect(cornerRadius: 12)).accessibilityLabel(.articlePicture)
       } else {
         Label(.articleGone, systemImage: "photo").foregroundStyle(.secondary).frame(minHeight: 44)
       }

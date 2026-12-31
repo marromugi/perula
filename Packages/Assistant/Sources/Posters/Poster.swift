@@ -1,6 +1,6 @@
 import Foundation
 
-/// The picture behind a pocket: a few large planes and one lone point, drawn from numbers.
+/// The picture of a pocket: a few large planes and one lone point, drawn from numbers.
 public struct Poster: Equatable, Sendable {
   public enum Shape: String, CaseIterable, Sendable {
     case sunrise, hills, rings, wall, gate, steps, sail, water, bridge
@@ -8,8 +8,6 @@ public struct Poster: Equatable, Sendable {
   public var shape: Shape
   public var palette: Palette
   public var isFlipped: Bool
-  /// Behind one card there is only the sky, and the edge of a sun.
-  public var isCalm = false
 
   public init(_ shape: Shape, _ palette: Palette, isFlipped: Bool = false) {
     (self.shape, self.palette, self.isFlipped) = (shape, palette, isFlipped)
@@ -32,18 +30,6 @@ public struct Poster: Equatable, Sendable {
       isFlipped: pick(2) == 1)
   }
 
-  /// The same sky for one card of the pocket.
-  public static func calm(_ name: String) -> Poster {
-    var poster = usual(name)
-    poster.isCalm = true
-    return poster
-  }
-
-  /// The plain colour the picture melts into, behind the title and at the end of a scroll.
-  public func sky(isDark: Bool) -> Paint { palette.tones(isDark: isDark).sky }
-  /// For words laid straight on the sky.
-  public func ink(isDark: Bool) -> Paint { palette.tones(isDark: isDark).ink }
-
   /// Where the figure of every shape ends and its ground begins, from the top of the screen. It goes by the width, as the
   /// picture does.
   public static func ground(width: Double) -> Double { width * 1.226 }
@@ -63,7 +49,7 @@ public struct Poster: Equatable, Sendable {
             x: isFlipped ? Golden.width - x : x, y: Float(row) / scale + Golden.lift,
             scale: scale,
             speck: Self.speck(column, row, 0), color: tones.sky)
-          if isCalm { spot.calm(tones) } else { spot.draw(shape, tones) }
+          spot.draw(shape, tones)
           let paper = (Self.speck(column, row, 1) - 0.5) * 16
           let color = (spot.color * 255 + paper).clamped(
             lowerBound: .zero, upperBound: Paint(repeating: 255))
