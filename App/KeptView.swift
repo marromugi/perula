@@ -1,6 +1,7 @@
 import Kept
 import MapKit
 import PhotosUI
+import Posters
 import SwiftUI
 
 /// Pictures side by side in two columns, each as tall as it is.
@@ -97,7 +98,7 @@ struct KeptView: View {
   @State private var note = ""
   @State private var isNoting = false
   @State private var isDeleting = false
-  @State private var picked: PhotosPickerItem?
+  @Environment(\.colorScheme) private var scheme
   @Environment(\.dismiss) private var dismiss
   @Environment(\.openURL) private var openURL
 
@@ -112,101 +113,89 @@ struct KeptView: View {
   private func isComing(_ item: KeptItem) -> Bool {
     Sharing.shared.isComing(item.id, in: item.filed?.project)
   }
+  private func poster(_ item: KeptItem) -> Poster {
+    .calm((Pocket.holding(item.id.uuidString) ?? .shelf(item.group)).id)
+  }
   private func page(_ item: KeptItem) -> some View {
     ScrollView {
-      VStack(alignment: .leading, spacing: 0) {
-        KeptPicture(kept: kept, item: item, wide: true).frame(
-          height: item.pictures.isEmpty && !isComing(item) ? 180 : 360)
-        VStack(alignment: .leading, spacing: 20) {
-          VStack(alignment: .leading, spacing: 8) {
-            Text(item.title).font(.title.bold())
-            if let words = item.finding?.summary, words != item.title { Text(words) }
-            TextField(.keptNote, text: $note, axis: .vertical).foregroundStyle(.secondary).onChange(
-              of: note
-            ) { kept.note($1, on: item) }
-          }
-          if let shop = item.doubtful {
-            VStack(alignment: .leading, spacing: 12) {
-              Text(.keptIsRight).font(.headline)
-              Text([shop.shownArea, shop.address].compactMap(\.self).joined(separator: "\n")).font(
-                .subheadline
-              ).foregroundStyle(.secondary)
-              HStack(spacing: 12) {
-                Button(.keptNo) { replacing = Replacing(shop: shop) }.buttonStyle(
-                  Pill(isFilled: false))
-                Button(.keptYes) { kept.confirm(item) }.buttonStyle(Pill(isFilled: true))
-              }
+      VStack(alignment: .leading, spacing: 12) {
+        head(item)
+        if !item.pictures.isEmpty || isComing(item) {
+          KeptPicture(kept: kept, item: item, wide: true).frame(height: 320)
+            .clipShape(.rect(cornerRadius: 28))
+        }
+        if let shop = item.doubtful {
+          VStack(alignment: .leading, spacing: 12) {
+            Text(.keptIsRight).font(.headline)
+            Text([shop.shownArea, shop.address].compactMap(\.self).joined(separator: "\n"))
+              .font(.subheadline).foregroundStyle(.secondary)
+            HStack(spacing: 9) {
+              Button(.keptNo) { replacing = Replacing(shop: shop) }.buttonStyle(
+                Choice(isWide: true))
+              Button(.keptYes) { kept.confirm(item) }
+                .buttonStyle(Choice(isFilled: true, isWide: true))
             }
-          }
-          if let plan {
-            HStack {
-              Label(plan, systemImage: "calendar").font(.subheadline.weight(.semibold)).lineLimit(2)
-              Spacer()
-              Button(.keptNotThisPlan) {
-                now.untie(plan, item.id); dismiss()
-              }.font(.footnote.weight(.semibold)).foregroundStyle(.secondary).frame(minHeight: 44)
-            }
-          }
-          if item.state == .unread { UnreadButtons(kept: kept, item: item) }
-          if let put, item.filed == nil, !Projects.shared.all.isEmpty {
-            Menu(.keptToProject, systemImage: "folder.badge.plus") {
-              ForEach(Projects.shared.all) { project in
-                Button(
-                  Sharing.shared.partner(of: project.id).map {
-                    String(localized: .chatSeenToo(project.name, $0))
-                  }
-                    ?? project.name
-                ) {
-                  put(project); dismiss()
-                }
-              }
-            }.font(.subheadline.weight(.semibold)).frame(minHeight: 44)
-          }
-          ArticleView(item: item)
-          rows(item)
-          ForEach(item.shops) { shop in
-            if let center = shop.center { place(shop, center, of: item) }
-          }
-          if item.state == .settled || item.state == .found, item.finding?.kind != .article,
-            item.finding?.kind != .product, item.shops.isEmpty
-          {
-            Button(.keptAddShop) { replacing = Replacing() }.font(.subheadline.weight(.semibold))
-              .frame(height: 44)
+          }.padding(.vertical, 8).modifier(Sheeted())
+        }
+        if let plan {
+          HStack {
+            Label(plan, systemImage: "calendar").font(.subheadline.weight(.semibold)).lineLimit(2)
+            Spacer()
+            Button(.keptNotThisPlan) {
+              now.untie(plan, item.id); dismiss()
+            }.font(.footnote.weight(.semibold)).foregroundStyle(.secondary).frame(minHeight: 44)
+          }.modifier(Sheeted())
+        }
+        if item.state == .unread { UnreadButtons(kept: kept, item: item) }
+        if let link = item.link, let source = item.origin {
+          Button(.tileOrigin, systemImage: "arrow.up.right") { openURL(link) }
+            .buttonStyle(Choice(isWide: true)).accessibilityValue(source)
+        }
+        KnownTiles(
+          known: known(item), opened: nil, draft: .constant(nil), open: { _ in }, done: {})
+        if let been = StayLog.shared.been(item) { mark(item, been) }
+        ForEach(item.shops) { shop in
+          if let center = shop.center {
+            place(shop, center, of: item).padding(.vertical, 8).modifier(Sheeted())
           }
         }
-        .padding(26)
-      }
+        if item.state == .settled || item.state == .found, item.finding?.kind != .article,
+          item.finding?.kind != .product, item.shops.isEmpty
+        {
+          Button(.keptAddShop) { replacing = Replacing() }.buttonStyle(Choice(isSmall: true))
+        }
+        if let put, item.filed == nil, !Projects.shared.all.isEmpty {
+          Menu(.keptToProject, systemImage: "folder.badge.plus") {
+            ForEach(Projects.shared.all) { project in
+              Button(
+                Sharing.shared.partner(of: project.id).map {
+                  String(localized: .chatSeenToo(project.name, $0))
+                } ?? project.name
+              ) {
+                put(project); dismiss()
+              }
+            }
+          }.buttonStyle(Choice(isSmall: true))
+        }
+        ArticleView(item: item).frame(maxWidth: .infinity, alignment: .leading)
+          .modifier(Sheeted())
+      }.padding(.horizontal, 14).padding(.vertical, 16)
     }
-    .ignoresSafeArea(edges: .top)
     .safeAreaInset(edge: .bottom) {
       if item.finding?.kind == .place || item.finding?.kind == .event || !item.shops.isEmpty {
-        HStack(spacing: 12) {
+        HStack(spacing: 9) {
           if item.shops.count == 1, item.doubtful == nil {
-            Button(.keptWrongShop) { replacing = Replacing(shop: item.shops[0]) }.buttonStyle(
-              Pill(isFilled: false))
+            Button(.keptWrongShop) { replacing = Replacing(shop: item.shops[0]) }
+              .buttonStyle(Choice(isWide: true))
           }
-          Button(.keptChooseDay) { draft = going(item) }.buttonStyle(Pill(isFilled: true))
-        }.padding(.horizontal, 26).padding(.vertical, 10).background(.ground)
+          Button(.keptChooseDay) { draft = going(item) }
+            .buttonStyle(Choice(isFilled: true, isWide: true))
+        }.padding(.horizontal, 14).padding(.vertical, 10)
       }
     }
-    .overlay(alignment: .top) {
-      HStack {
-        Button(.actionBack, systemImage: "chevron.left") { dismiss() }
-        Spacer()
-        Menu(.actionMore, systemImage: "ellipsis") {
-          if StayLog.shared.been(item) == nil, !item.shops.isEmpty {
-            Button(.keptMarkBeen, systemImage: "checkmark") { kept.say(true, of: item) }
-          }
-          if item.hasOwnPicture {
-            Button(.keptToNotebook, systemImage: "book.closed") { isNoting = true }
-          }
-          Button(.actionDelete, systemImage: "trash", role: .destructive) { isDeleting = true }
-        }
-      }
-      .labelStyle(.iconOnly).font(.headline).buttonStyle(.glass).buttonBorderShape(.circle)
-      .controlSize(.large).padding(16)
-    }
-    .background(.ground).foregroundStyle(.ink).tint(.ink).presentationBackground(.ground)
+    .foregroundStyle(.ink).tint(.ink)
+    .background { PosterGround(poster: poster(item)) }
+    .presentationBackground(.ground)
     .onAppear { note = item.note ?? "" }
     .sheet(item: $replacing) { ShopSearch(kept: kept, item: item, shop: $0.shop) }
     .sheet(item: $draft) { AskView(now: now, draft: $0) }
@@ -216,53 +205,94 @@ struct KeptView: View {
     .modifier(DeleteAsk(item: item, title: item.title, isAsking: $isDeleting) { dismiss() })
   }
 
-  @ViewBuilder private func rows(_ item: KeptItem) -> some View {
-    VStack(spacing: 0) {
-      if let days = item.days { row(String(localized: .keptWhen), days) }
-      if item.shops.count == 1 {
-        let shop = item.shops[0];
-        row(
-          String(localized: .factPlace),
-          [shop.station, shop.address ?? (shop.center == nil ? shop.area : nil)].compactMap(\.self)
-            .joined(separator: "\n").nonEmpty ?? String(localized: .keptUnknown))
-      }
-      if item.finding?.kind == .place || item.finding?.kind == .event, item.shops.count < 2 {
-        row(
-          String(localized: .keptHours),
-          item.finding?.hours.map { String(localized: .keptHoursShared($0)) }
-            ?? String(localized: .keptUnknown))
-      }
-      if let link = item.link, let source = item.origin {
-        Button {
-          openURL(link)
-        } label: {
-          row(String(localized: .keptOrigin), "\(source) ›")
-        }.buttonStyle(.plain)
-      }
-      if let been = StayLog.shared.been(item) {
+  private func head(_ item: KeptItem) -> some View {
+    VStack(alignment: .leading, spacing: 4) {
+      HStack {
+        Button(.actionBack, systemImage: "chevron.left") { dismiss() }
+          .frame(width: 44, height: 44).contentShape(.circle)
+          .glassEffect(.regular.interactive(), in: .circle)
+        Spacer()
         Menu {
-          if !been.isSure {
-            Button(.keptBeen, systemImage: "checkmark") { kept.say(true, of: item) }
+          if StayLog.shared.been(item) == nil, !item.shops.isEmpty {
+            Button(.keptMarkBeen, systemImage: "checkmark") { kept.say(true, of: item) }
           }
-          Button(.keptNotBeen, systemImage: "xmark") { kept.say(false, of: item) }
+          if item.hasOwnPicture {
+            Button(.keptToNotebook, systemImage: "book.closed") { isNoting = true }
+          }
+          Button(.actionDelete, systemImage: "trash", role: .destructive) { isDeleting = true }
         } label: {
-          row(
-            String(localized: .keptMark),
-            "\(been.isSure ? String(localized: .keptBeen) : String(localized: .keptMaybeBeen))\(been.day.map { "(\(KeptItem.say($0, false)))" } ?? "") ›"
-          )
-        }.buttonStyle(.plain)
+          Image(systemName: "ellipsis").frame(width: 44, height: 44).contentShape(.circle)
+        }.accessibilityLabel(.actionMore).glassEffect(.regular, in: .circle)
       }
-      row(String(localized: .keptDay), KeptItem.say(item.at, false))
+      .labelStyle(.iconOnly).font(.body.weight(.medium)).buttonStyle(.plain)
+      .padding(.bottom, 12)
+      Text(item.title).font(.title.bold()).accessibilityAddTraits(.isHeader)
+      if let words = item.finding?.summary, words != item.title {
+        Text(words).font(.subheadline).lineSpacing(3)
+      }
+      TextField(
+        .keptNote, text: $note, prompt: Text(.keptNote).foregroundStyle(ink(item).opacity(0.6)),
+        axis: .vertical
+      ).font(.subheadline).frame(minHeight: 44).onChange(of: note) { kept.note($1, on: item) }
     }
+    .padding(.horizontal, 10).foregroundStyle(ink(item))
   }
-  private func row(_ name: String, _ value: String) -> some View {
-    VStack(spacing: 0) {
-      Divider()
-      HStack(alignment: .top) {
-        Text(name).foregroundStyle(.secondary); Spacer(minLength: 24);
-        Text(value).multilineTextAlignment(.trailing)
-      }.font(.subheadline).padding(.vertical, 14).contentShape(.rect)
-    }.accessibilityElement(children: .combine)
+  private func ink(_ item: KeptItem) -> Color {
+    Color(poster(item).ink(isDark: scheme == .dark))
+  }
+
+  private func known(_ item: KeptItem) -> [Known] {
+    var all: [Known] = []
+    if let days = item.days {
+      all.append(Known(id: "when", name: String(localized: .keptWhen), text: days, sign: .when))
+    }
+    if item.shops.count == 1 {
+      let shop = item.shops[0]
+      if let station = shop.station {
+        all.append(
+          Known(id: "station", name: String(localized: .cardStation), text: station, sign: .train))
+      }
+      all.append(
+        Known(
+          id: "place", name: String(localized: .factPlace),
+          text: shop.address ?? (shop.center == nil ? shop.area : nil)
+            ?? String(localized: .keptUnknown),
+          sign: .place))
+    }
+    if item.finding?.kind == .place || item.finding?.kind == .event, item.shops.count < 2 {
+      all.append(
+        Known(
+          id: "hours", name: String(localized: .keptHours),
+          text: item.finding?.hours.map { String(localized: .keptHoursShared($0)) }
+            ?? String(localized: .keptUnknown), sign: .hours))
+    }
+    all.append(
+      Known(
+        id: "day", name: String(localized: .keptDay), text: KeptItem.say(item.at, false),
+        sign: .when))
+    return all
+  }
+  private func mark(_ item: KeptItem, _ been: (day: Date?, isSure: Bool)) -> some View {
+    Menu {
+      if !been.isSure {
+        Button(.keptBeen, systemImage: "checkmark") { kept.say(true, of: item) }
+      }
+      Button(.keptNotBeen, systemImage: "xmark") { kept.say(false, of: item) }
+    } label: {
+      HStack(spacing: 8) {
+        VStack(alignment: .leading, spacing: 3) {
+          Text(.keptMark).font(.footnote).foregroundStyle(.secondary)
+          Text(
+            [
+              String(localized: been.isSure ? .keptBeen : .keptMaybeBeen),
+              been.day.map { KeptItem.say($0, false) } ?? "",
+            ].dotted
+          ).font(.headline)
+        }
+        Spacer(minLength: 0)
+        SignMark(sign: .flag)
+      }.frame(minHeight: 56).contentShape(.rect).modifier(Sheeted())
+    }.buttonStyle(.plain)
   }
   private func place(_ shop: KeptItem.Shop, _ center: CLLocationCoordinate2D, of item: KeptItem)
     -> some View
@@ -315,7 +345,6 @@ struct KeptView: View {
   }
 }
 
-private extension String { var nonEmpty: String? { isEmpty ? nil : self } }
 private extension MKMapItem {
   func openInMaps(named name: String) { self.name = name; openInMaps() }
 }

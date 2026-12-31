@@ -3817,13 +3817,6 @@
         "ja" : { "stringUnit" : { "state" : "translated", "value" : "地図アプリで開く" } }
       }
     },
-    "kept.origin" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "From" } },
-        "ja" : { "stringUnit" : { "state" : "translated", "value" : "元" } }
-      }
-    },
     "kept.search.example" : {
       "extractionState" : "manual",
       "localizations" : {
