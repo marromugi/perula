@@ -108,6 +108,8 @@ struct SortingView: View {
   let id: KeptItem.ID
   @State private var name = ""
   @State private var kind = ""
+  /// What was written for a kind that is not among the choices.
+  @State private var other = ""
   @State private var facts: [String: String] = [:]
   @State private var isOnlyMine: Bool?
   @State private var isDeleting = false
@@ -143,7 +145,7 @@ struct SortingView: View {
               }, open: { changing = $0.id }, done: { changing = nil })
           }
           if Sharing.shared.partner(of: filed.project) != nil {
-            SeenBy(thing: id, whole: filed.project, isOnlyMine: $isOnlyMine)
+            SeenBy(thing: id, whole: filed.project, isOnlyMine: $isOnlyMine, isInTile: true)
               .padding(.vertical, 8).modifier(Sheeted())
           }
           ways(filed).modifier(Sheeted())
@@ -162,6 +164,7 @@ struct SortingView: View {
       guard let item else { dismiss(); return }
       opened = item
       (name, kind) = (item.title, item.filed?.kind ?? "")
+      if let filed = item.filed, !choices(filed).contains(kind) { other = Filed.title(kind) }
       for fact in item.filed?.facts ?? [] { facts[fact.name] = fact.text }
     }
     .modifier(DeleteAsk(item: item, title: name, isAsking: $isDeleting) { dismiss() })
@@ -189,10 +192,8 @@ struct SortingView: View {
     VStack(alignment: .leading, spacing: 12) {
       Text(.sortKind).font(.footnote).foregroundStyle(.secondary)
       Flow(gap: 8) {
-        ForEach(
-          Projects.shared.kinds(filed.project).map(\.name).filter { $0 != Filed.memo }, id: \.self
-        ) { each in
-          Button(Filed.title(each)) { kind = each }
+        ForEach(choices(filed), id: \.self) { each in
+          Button(Filed.title(each)) { (kind, other) = (each, "") }
             .buttonStyle(Choice(isFilled: kind == each, isSmall: true))
             .accessibilityAddTraits(kind == each ? .isSelected : [])
         }
@@ -201,14 +202,18 @@ struct SortingView: View {
         TextField(
           .sortOtherKind,
           text: Binding {
-            Filed.title(kind)
+            other
           } set: {
-            kind = Filed.kind(titled: $0)
+            other = $0
+            kind = $0.isEmpty ? opened?.filed?.kind ?? "" : Filed.kind(titled: $0)
           }
         ).font(.headline).frame(minHeight: 44)
         SignMark(sign: .sort)
       }
     }
+  }
+  private func choices(_ filed: Filed) -> [String] {
+    Projects.shared.kinds(filed.project).map(\.name).filter { $0 != Filed.memo }
   }
   /// The day is decided as a plan, not here.
   private func known(_ filed: Filed) -> [Known] {

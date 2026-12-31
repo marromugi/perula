@@ -331,7 +331,8 @@ struct EntryView: View {
   private func more(_ book: Notebook) -> some View {
     VStack(alignment: .leading, spacing: 18) {
       if !choices.isEmpty { belonging }
-      SeenBy(thing: entry.id, whole: entry.notebook, isOnlyMine: $isOnlyMine)
+      SeenBy(
+        thing: entry.id, whole: entry.notebook, isOnlyMine: $isOnlyMine, isInTile: true)
       ForEach(links(book), id: \.words) {
         Label($0.words, systemImage: $0.symbol).font(.subheadline)
       }
