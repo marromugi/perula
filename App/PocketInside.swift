@@ -23,7 +23,7 @@ struct PocketInside: View {
   var body: some View {
     let page = pockets.page(pocket)
     VStack(alignment: .leading, spacing: 20) {
-      if let who = inside.who, !isLaying { audience(who) }
+      if let who = inside.who, !who.late.isEmpty, !isLaying { late(who.late) }
       if inside.having.isEmpty, page.isEmpty {
         Text(.pocketEmpty).lineSpacing(4).frame(maxWidth: .infinity, alignment: .leading)
           .modifier(Sheeted())
@@ -100,26 +100,9 @@ struct PocketInside: View {
 
   // MARK: The parts
 
-  private func audience(_ who: Still.Tile) -> some View {
+  private func late(_ notes: [String]) -> some View {
     VStack(alignment: .leading, spacing: 4) {
-      Button {
-        if let does = who.act { act(does) }
-      } label: {
-        HStack(spacing: 8) {
-          let faces = UUID(uuidString: pocket.id).map { Sharing.shared.faces(of: $0) } ?? []
-          if !faces.isEmpty {
-            HStack(spacing: -6) {
-              ForEach(faces.prefix(3), id: \.self) { Initial(name: $0, size: 26) }
-            }
-          }
-          VStack(alignment: .leading, spacing: 1) {
-            Text(who.title).font(.subheadline.weight(.semibold))
-            if !faces.isEmpty { Text(who.note).font(.caption) }
-          }.multilineTextAlignment(.leading)
-        }.padding(.horizontal, 14).padding(.vertical, 6).frame(minHeight: 44)
-      }.buttonStyle(.plain).accessibilityIdentifier("audience")
-        .glassEffect(.regular.tint(.surface.opacity(0.72)).interactive(), in: .capsule)
-      ForEach(who.late, id: \.self) {
+      ForEach(notes, id: \.self) {
         Label($0, systemImage: "clock").font(.footnote.weight(.semibold))
           .foregroundStyle(.deepOrange).padding(.horizontal, 12).padding(.vertical, 6)
           .background(.surface.opacity(0.9), in: .capsule)

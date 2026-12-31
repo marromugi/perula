@@ -35,6 +35,10 @@ public struct Poster: Equatable, Sendable {
   /// For words laid straight on the sky.
   public func ink(isDark: Bool) -> Paint { palette.tones(isDark: isDark).ink }
 
+  /// Where the figure of every shape ends and its ground begins, from the top of the screen. It goes by the width, as the
+  /// picture does.
+  public static func ground(width: Double) -> Double { width * 1.226 }
+
   /// Red, green, blue and a full alpha for each pixel, row by row from the top.
   /// The picture is laid out for a width of 390 points and a taller screen has more ground.
   public func pixels(width: Int, height: Int, isDark: Bool) -> [UInt8] {
@@ -47,7 +51,8 @@ public struct Poster: Equatable, Sendable {
         for column in 0..<width {
           let x = Float(column) / scale
           var spot = Spot(
-            x: isFlipped ? Golden.width - x : x, y: Float(row) / scale, scale: scale,
+            x: isFlipped ? Golden.width - x : x, y: Float(row) / scale + Golden.lift,
+            scale: scale,
             speck: Self.speck(column, row, 0), color: tones.sky)
           spot.draw(shape, tones)
           let paper = (Self.speck(column, row, 1) - 0.5) * 16
@@ -77,6 +82,8 @@ enum Golden {
   static let ratio: Float = 1.618034
   static let width: Float = 390
   static let height: Float = 844
+  /// How far the picture is moved up, so that its figure stands between the title and what lies in the pocket.
+  static let lift: Float = 60
   static let (s1, s2, s3, s4, s5, s6, s7, s8):
     (
       Float, Float, Float, Float, Float, Float, Float, Float

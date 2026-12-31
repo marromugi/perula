@@ -29,7 +29,7 @@ struct PocketHead: View {
   private var book: Notebook? { inside.book }
 
   var body: some View {
-    VStack(alignment: .leading, spacing: 18) {
+    VStack(alignment: .leading, spacing: 3) {
       bar
       title
       if let day = inside.day {
@@ -42,7 +42,7 @@ struct PocketHead: View {
       } else if let total = inside.total {
         VStack(alignment: .leading, spacing: 2) {
           Text(.partTotal).font(.subheadline.weight(.semibold))
-          Text(total).font(.system(size: 52, weight: .bold)).monospacedDigit().lineLimit(1)
+          Text(total).font(.system(size: 42, weight: .bold)).monospacedDigit().lineLimit(1)
             .minimumScaleFactor(0.4)
         }.accessibilityElement(children: .combine)
       }
@@ -84,12 +84,12 @@ struct PocketHead: View {
           let isLast = Calendar.current.isDate(still.month, equalTo: .now, toGranularity: .month)
           Button(.monthNext, systemImage: "chevron.right") { step(1) }
             .frame(width: 44, height: 44).disabled(isLast).opacity(isLast ? 0.4 : 1)
-        }.labelStyle(.iconOnly).buttonStyle(.plain)
+        }.labelStyle(.iconOnly).buttonStyle(.plain).padding(.vertical, -9)
       } else {
         Text(.notebookFound(inside.entries.count)).font(.headline)
       }
       Text(inside.total ?? String(localized: .notebookNoRecords))
-        .font(.system(size: 52, weight: .bold)).monospacedDigit().lineLimit(1)
+        .font(.system(size: 42, weight: .bold)).monospacedDigit().lineLimit(1)
         .minimumScaleFactor(0.4)
     }
   }
@@ -108,6 +108,7 @@ struct PocketHead: View {
           .padding(.horizontal, 18).frame(minHeight: 44).contentShape(.capsule)
           .glassEffect(.regular.interactive(), in: .capsule)
       } else {
+        if let who = inside.who, !isLaying { audience(who) }
         Menu {
           more
         } label: {
@@ -118,6 +119,25 @@ struct PocketHead: View {
         round(.talkPutAway, "chevron.down", close)
       }
     }.buttonStyle(.plain)
+  }
+  /// Who sees it, by their faces. What they may do with it is said to those who can't see the faces.
+  private func audience(_ who: Still.Tile) -> some View {
+    let faces = UUID(uuidString: pocket.id).map { Sharing.shared.faces(of: $0) } ?? []
+    return Button {
+      if let does = who.act { act(does) }
+    } label: {
+      HStack(spacing: -8) {
+        if faces.isEmpty {
+          Image(systemName: "lock").font(.body.weight(.medium))
+        } else {
+          ForEach(faces.prefix(3), id: \.self) { Initial(name: $0, size: 28) }
+        }
+      }.padding(.horizontal, 8).frame(minWidth: 44, minHeight: 44).contentShape(.capsule)
+    }
+    .accessibilityElement(children: .ignore).accessibilityAddTraits(.isButton)
+    .accessibilityLabel(who.title).accessibilityValue(who.note)
+    .accessibilityIdentifier("audience")
+    .glassEffect(.regular.interactive(), in: .capsule)
   }
   private func round(
     _ title: LocalizedStringResource, _ symbol: String, _ press: @escaping () -> Void
@@ -142,8 +162,10 @@ struct PocketHead: View {
           name = pocket.name
           turn(to: .name)
         } label: {
-          Text(pocket.name).font(.title.bold()).lineLimit(2).multilineTextAlignment(.leading)
-            .frame(minHeight: 44, alignment: .leading).contentShape(.rect)
+          ViewThatFits(in: .horizontal) {
+            Text(pocket.name).font(.title2.bold()).lineLimit(1)
+            Text(pocket.name).font(.headline).lineLimit(2).multilineTextAlignment(.leading)
+          }.contentShape(Rectangle().inset(by: -8))
         }.buttonStyle(.plain).accessibilityIdentifier("name").accessibilityHint(.stayRename)
           .accessibilityAddTraits(.isHeader)
       }
@@ -249,7 +271,7 @@ struct DayFigure: View {
       VStack(alignment: .leading, spacing: 2) {
         Text([day.formatted(.dateTime.weekday(.wide)), left].dotted)
           .font(.subheadline.weight(.semibold))
-        Text(day.formatted(.dateTime.month().day())).font(.system(size: 56, weight: .bold))
+        Text(day.formatted(.dateTime.month().day())).font(.system(size: 42, weight: .bold))
           .monospacedDigit().lineLimit(1).minimumScaleFactor(0.5)
       }.contentShape(.rect)
     }.buttonStyle(.plain).accessibilityElement(children: .combine)

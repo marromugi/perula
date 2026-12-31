@@ -26,7 +26,7 @@ struct Posters {
     let ink = brightness(poster.ink(isDark: isDark))
     var least = Double.infinity
     // Two pixels each way: a letter is wider than a grain.
-    for y in stride(from: 42, to: 130, by: 2) {
+    for y in stride(from: 12, to: 104, by: 2) {
       for x in stride(from: 16, to: 178, by: 2) {
         var sum = Paint.zero
         for (dx, dy) in [(0, 0), (1, 0), (0, 1), (1, 1)] {
@@ -74,7 +74,7 @@ struct Posters {
     let sun = { (x: Int, flipped: Bool) in
       let bytes = Poster(.hills, .lake, isFlipped: flipped)
         .pixels(width: 390, height: 500, isDark: false)
-      return Int(bytes[(369 * 390 + x) * 4 + 2])
+      return Int(bytes[(309 * 390 + x) * 4 + 2])
     }
     // The lone point is red, and the sky around it is not.
     #expect(sun(102, false) < 80 && sun(288, false) > 120)
