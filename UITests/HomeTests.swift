@@ -134,8 +134,14 @@ import XCTest
       press("このポケットのメニュー")
       choose("中の並びを変える")
       press("写真の見せ方")
-      choose(form)
-      press("これでよい")
+      // A part that can be added has the name of a form, and lies behind the menu.
+      let row = app.collectionViews.buttons[form].firstMatch
+      XCTAssertTrue(row.canBeHit(within: 10), form)
+      row.tap()
+      let done = app.buttons["これでよい"].firstMatch
+      app.raise(done, "これでよい")
+      done.tap()
+      XCTAssertTrue(done.waitForNonExistence(timeout: 10))
       shows("川辺のホール")
       shotAtRest("ja-pocket-as-\(name)")
     }
@@ -973,7 +979,11 @@ import XCTest
     only.tap()
     XCTAssertTrue(any("週末に回る店").waitForNonExistence(timeout: 10))
     // Each shop is a thing of its own now, and what had nothing to do with it is as it was.
-    for name in shops + ["川辺のホール"] { shows(name) }
+    // The newest is on top, and what is further down is only there once it is scrolled to.
+    for name in ["川辺のホール"] + shops.reversed() {
+      for _ in 0..<5 where !any(name).exists { app.swipeUp(velocity: .slow) }
+      shows(name)
+    }
     shotAtRest("ja-delete-others-left")
   }
 
