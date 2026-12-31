@@ -251,8 +251,8 @@ struct EntryView: View {
           if let items = entry.items { lines(items, book).modifier(Sheeted()) }
           // It may come while this is open.
           if let image = books.picture(books.entry(entry.id) ?? entry) {
-            Image(uiImage: image).resizable().scaledToFit().frame(maxHeight: 420)
-              .clipShape(.rect(cornerRadius: 28)).frame(maxWidth: .infinity)
+            Image(uiImage: image).resizable().scaledToFit().clipShape(.rect(cornerRadius: 28))
+              .frame(maxHeight: 420).frame(maxWidth: .infinity)
           } else if sharing.isComing(entry.id, in: book.id) {
             Coming().frame(maxWidth: .infinity, minHeight: 120).modifier(Sheeted())
           }

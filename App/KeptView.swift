@@ -190,7 +190,14 @@ struct KeptView: View {
           }
           Button(.keptChooseDay) { draft = going(item) }
             .buttonStyle(Choice(isFilled: true, isWide: true))
-        }.padding(.horizontal, 14).padding(.vertical, 10)
+        }.padding(.horizontal, 14).padding(.top, 28).padding(.bottom, 10).background {
+          // What lies under the buttons melts into the sky.
+          let sky = Color(poster(item).sky(isDark: scheme == .dark))
+          LinearGradient(
+            stops: [.init(color: sky.opacity(0), location: 0), .init(color: sky, location: 0.4)],
+            startPoint: .top, endPoint: .bottom
+          ).ignoresSafeArea().allowsHitTesting(false)
+        }
       }
     }
     .foregroundStyle(.ink).tint(.ink)
