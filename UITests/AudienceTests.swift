@@ -98,6 +98,14 @@ import XCTest
     for _ in 0..<5 where !button.isHittable { app.swipeUp(velocity: .slow) }
     button.tap()
   }
+  /// Something in the open pocket.
+  private func pressInside(_ words: String) {
+    let button = app.scrollViews.buttons.matching(
+      NSPredicate(format: "label CONTAINS %@", words)
+    ).firstMatch
+    app.raise(button, words)
+    button.tap()
+  }
   private func shot(_ name: String) {
     let shot = XCTAttachment(screenshot: app.screenshot())
     (shot.name, shot.lifetime) = (name, .keepAlways)
@@ -150,7 +158,7 @@ import XCTest
     shows("川辺のホール")
     XCTAssertFalse(app.wordField.exists)
     shot("ja-seen")
-    press("川辺のホール")
+    pressInside("川辺のホール")
     shows("ソラのまとまりなので、ここでは見るだけ。")
     XCTAssertFalse(any("直す").exists)
     shot("ja-seen-item")
@@ -172,7 +180,7 @@ import XCTest
     for (language, seen) in [("ja", "にも見える"), ("en", "can see it, too")] {
       be("sora", "ソラ", language)
       press("春の結婚式")
-      press("川辺のホール")
+      pressInside("川辺のホール")
       shows(seen)
       shot("\(language)-item-two")
     }
@@ -181,7 +189,7 @@ import XCTest
     press("春の結婚式")
     shows("ソラの知り合いにも公開中")
     shot("ja-together")
-    press("川辺のホール")
+    pressInside("川辺のホール")
     shows("ソラと、ソラの知り合いにも見える")
     shot("ja-item-theirs")
 
@@ -261,13 +269,13 @@ import XCTest
 
     be("yuki", "ゆき")
     press("春の結婚式")
-    press("海辺のホール")
+    pressInside("海辺のホール")
     shows("90 名で 500 万円")
     shot("ja-both-yuki")
   }
   /// Writes over a field of the thing, from its own screen.
   private func write(_ new: String, over old: String, meanwhile: () -> Void = {}) {
-    press("川辺のホール")
+    pressInside("川辺のホール")
     press("費用")
     let fields = app.descendants(matching: .any).matching(
       NSPredicate(
@@ -303,7 +311,7 @@ import XCTest
     share("夏の旅行", "あお", "見る")
     be("sora", "ソラ")
     share("春の結婚式", "ゆき", "見る")
-    press("席順を考える")
+    pressInside("席順を考える")
     press("自分だけにする")
     XCTAssertTrue(any("自分だけにする").waitForNonExistence(timeout: 10))
     be("sora", "ソラ")
@@ -435,14 +443,14 @@ import XCTest
     shows("川辺のホール")
     isRed(true)
     shot("ja-picture-seen")
-    press("川辺のホール")
+    pressInside("川辺のホール")
     isRed(true)
     shot("ja-picture-seen-item")
 
     // Kept to themself, it goes from the server and from who saw it.
     be("sora", "ソラ")
     press("春の結婚式")
-    press("川辺のホール")
+    pressInside("川辺のホール")
     press("自分だけにする")
     lies(0)
     be("ao", "あお")
@@ -454,7 +462,7 @@ import XCTest
     // Shown again, it goes there again.
     be("sora", "ソラ")
     press("春の結婚式")
-    press("川辺のホール")
+    pressInside("川辺のホール")
     press("にも見せる")
     lies(1)
   }
