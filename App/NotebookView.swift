@@ -39,7 +39,7 @@ struct ValueEditor: View {
   let field: Field
   @Binding var value: Value?
   var doubt: String?
-  /// Opened by a press on the value: its name stands above it, and the keyboard comes up by itself.
+  /// Opened by a press on the value: only the value is here, and the keyboard comes up by itself.
   var isOpened = false
   @FocusState private var isTyping: Bool
   @State private var typed = ""
@@ -47,18 +47,20 @@ struct ValueEditor: View {
 
   var body: some View {
     VStack(alignment: .leading, spacing: 6) {
-      HStack(spacing: 8) {
-        Text(field.name).font(.subheadline).foregroundStyle(.secondary).fixedSize()
-        if value?.source == .guessed {
-          Text(.fieldGuess).font(.caption2.weight(.semibold)).padding(.horizontal, 7).padding(
-            .vertical, 2
-          )
-          .overlay { Capsule().stroke(.secondary) }.foregroundStyle(.secondary)
+      if isOpened {
+        HStack(spacing: 8) { editor }
+      } else {
+        HStack(spacing: 8) {
+          Text(field.name).font(.subheadline).foregroundStyle(.secondary).fixedSize()
+          if value?.source == .guessed {
+            Text(.fieldGuess).font(.caption2.weight(.semibold)).padding(.horizontal, 7)
+              .padding(.vertical, 2).overlay { Capsule().stroke(.secondary) }
+              .foregroundStyle(.secondary)
+          }
+          Spacer(minLength: 0)
+          editor.multilineTextAlignment(.trailing)
         }
-        Spacer(minLength: 0)
-        if !isOpened { editor.multilineTextAlignment(.trailing) }
       }
-      if isOpened { HStack(spacing: 8) { editor } }
       if let doubt {
         Label(doubt, systemImage: "exclamationmark.triangle.fill").font(.footnote.weight(.semibold))
           .foregroundStyle(.orange)

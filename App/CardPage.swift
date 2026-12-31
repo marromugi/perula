@@ -218,20 +218,22 @@ struct CardPage: View {
           Known(id: "address", name: String(localized: .cardAddress), text: address, sign: .place))
       }
     }
-    if let index = all.firstIndex(where: { $0.id == top && $0.text != nil }) {
+    // What comes first may be the picture, which stands above them all.
+    func index(_ id: String?) -> Int? { all.firstIndex { $0.id == id && $0.text != nil } }
+    if let index = index(top) ?? index(Filed.cost) {
       var first = all.remove(at: index)
       first.isTop = true
       all.insert(first, at: 0)
     }
     return all
   }
-  /// What the card or its template puts first, and otherwise what it costs.
-  private var top: String {
+  /// What the card or its template puts first.
+  private var top: String? {
     guard let contents = Safekeeping.shared.keeper?.contents,
       let card = contents.book.reading().card(item.id.uuidString)
-    else { return Filed.cost }
+    else { return nil }
     let catalog = contents.catalog.reading()
-    return catalog.look(of: card).top.flatMap { catalog.label($0)?.name } ?? Filed.cost
+    return catalog.look(of: card).top.flatMap { catalog.label($0)?.name }
   }
   private static func sign(_ name: String) -> ValueSign {
     switch name {
@@ -261,17 +263,17 @@ struct CardPage: View {
   @ViewBuilder private func tile(_ one: Known) -> some View {
     if changing == .value(one.id), let field = one.field {
       VStack(alignment: .leading, spacing: 0) {
+        // Above the value: the keyboard hides what is below, and the top of the page may have gone up.
         HStack(spacing: 8) {
-          ValueEditor(field: item.field(field), value: $draft, isOpened: true)
-          SignMark(sign: one.sign)
-        }.padding(.top, 6)
-        // Beside the value and not at the top of the page, which may have gone up by now.
-        HStack(spacing: 8) {
-          Text(one.source ?? "").font(.footnote).foregroundStyle(.secondary)
+          Text([one.name, one.source ?? ""].dotted).font(.footnote).foregroundStyle(.secondary)
           Spacer(minLength: 0)
           Button(.pocketChanged, action: finish).font(.body.weight(.semibold))
             .frame(minWidth: 44, minHeight: 44).contentShape(.rect).buttonStyle(.plain)
         }
+        HStack(spacing: 8) {
+          ValueEditor(field: item.field(field), value: $draft, isOpened: true)
+          SignMark(sign: one.sign)
+        }.padding(.bottom, 8)
       }.modifier(Sheeted())
     } else if let field = one.field {
       Button {
