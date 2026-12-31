@@ -144,7 +144,7 @@ struct ArticleView: View {
           change { $0.removeAll { $0.id == piece.id } }
         }
       }
-      .labelStyle(.iconOnly).foregroundStyle(.secondary).frame(width: 44, height: 44)
+      .labelStyle(.iconOnly).foregroundStyle(.quiet).frame(width: 44, height: 44)
     }
   }
   @ViewBuilder private func shown(_ piece: Article.Piece) -> some View {
@@ -160,7 +160,7 @@ struct ArticleView: View {
         Image(uiImage: picture).resizable().scaledToFit()
           .clipShape(.rect(cornerRadius: 12)).accessibilityLabel(.articlePicture)
       } else {
-        Label(.articleGone, systemImage: "photo").foregroundStyle(.secondary).frame(minHeight: 44)
+        Label(.articleGone, systemImage: "photo").foregroundStyle(.quiet).frame(minHeight: 44)
       }
     case .card(let id):
       if let card = Behind(id) {
@@ -177,7 +177,7 @@ struct ArticleView: View {
         }
       } else {
         Label(.articleGone, systemImage: "questionmark.square.dashed")
-          .foregroundStyle(.secondary).frame(minHeight: 44)
+          .foregroundStyle(.quiet).frame(minHeight: 44)
       }
     case .unknown: EmptyView()
     }

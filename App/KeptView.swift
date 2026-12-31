@@ -51,7 +51,7 @@ struct KeptGrid: View {
         kept.looking == item.id
           ? String(localized: .keptLookingUp)
           : [mark(item), item.line].dotted
-      ).font(.caption).foregroundStyle(.secondary).lineLimit(2)
+      ).font(.caption).foregroundStyle(.quiet).lineLimit(2)
     }
     .contentShape(.rect).accessibilityElement(children: .combine).accessibilityAddTraits(.isButton)
   }
@@ -63,7 +63,7 @@ struct Coming: View {
     HStack(spacing: 6) {
       ProgressView().controlSize(.small)
       Text(.pictureLoading)
-    }.font(.footnote).foregroundStyle(.secondary)
+    }.font(.footnote).foregroundStyle(.quiet)
   }
 }
 
@@ -77,7 +77,7 @@ struct KeptPicture: View {
       } else if Sharing.shared.isComing(item.id, in: item.filed?.project) {
         Coming()
       } else {
-        Image(systemName: item.symbol).font(.largeTitle).foregroundStyle(.secondary)
+        Image(systemName: item.symbol).font(.largeTitle).foregroundStyle(.quiet)
       }
     }.clipped().accessibilityHidden(true)
   }
@@ -123,7 +123,7 @@ struct KeptView: View {
           VStack(alignment: .leading, spacing: 12) {
             Text(.keptIsRight).font(.head)
             Text([shop.shownArea, shop.address].compactMap(\.self).joined(separator: "\n"))
-              .font(.subheadline).foregroundStyle(.secondary)
+              .font(.subheadline).foregroundStyle(.quiet)
             HStack(spacing: 9) {
               Button(.keptNo) { replacing = Replacing(shop: shop) }.buttonStyle(
                 Choice(isWide: true))
@@ -138,7 +138,7 @@ struct KeptView: View {
             Spacer()
             Button(.keptNotThisPlan) {
               now.untie(plan, item.id); dismiss()
-            }.font(.footnote.weight(.semibold)).foregroundStyle(.secondary).frame(minHeight: 44)
+            }.font(.footnote.weight(.semibold)).foregroundStyle(.quiet).frame(minHeight: 44)
           }.modifier(Sheeted())
         }
         if item.state == .unread { UnreadButtons(kept: kept, item: item) }
@@ -237,7 +237,7 @@ struct KeptView: View {
         axis: .vertical
       ).font(.subheadline).frame(minHeight: 44).onChange(of: note) { kept.note($1, on: item) }
     }
-    .padding(.horizontal, 4).foregroundStyle(.ink, .quiet)
+    .padding(.horizontal, 4).foregroundStyle(.ink)
   }
 
   private func known(_ item: KeptItem) -> [Known] {
@@ -280,7 +280,7 @@ struct KeptView: View {
     } label: {
       HStack(spacing: 8) {
         VStack(alignment: .leading, spacing: 3) {
-          Text(.keptMark).font(.footnote).foregroundStyle(.secondary)
+          Text(.keptMark).font(.footnote).foregroundStyle(.quiet)
           Text(
             [
               String(localized: been.isSure ? .keptBeen : .keptMaybeBeen),
@@ -304,8 +304,7 @@ struct KeptView: View {
             if let station = shop.station {
               Text(shop.isSure ? station : String(localized: .keptMayBeOther(station))).font(
                 .footnote
-              ).foregroundStyle(
-                .secondary)
+              ).foregroundStyle(.quiet)
             }
           }; Spacer();
           Button(.keptDifferent) { replacing = Replacing(shop: shop) }.font(
@@ -400,11 +399,11 @@ private struct ShopSearch: View {
             VStack(alignment: .leading, spacing: 2) {
               Text(place.name ?? "").font(.headline);
               Text(place.address?.fullAddress.replacing("\n", with: " ") ?? "").font(.footnote)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(.quiet)
             }
           }.accessibilityIdentifier("shop")
         }
-        Text(said).font(.footnote).foregroundStyle(.secondary)
+        Text(said).font(.footnote).foregroundStyle(.quiet)
       }
       .scrollContentBackground(.hidden).background(.ground)
       .searchable(

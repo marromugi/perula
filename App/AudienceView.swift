@@ -322,7 +322,7 @@ struct SeenBy: View {
           )
           .font(.subheadline).tint(.green)
         }
-        Text(said(whole, who, isHidden)).font(.footnote).foregroundStyle(.secondary)
+        Text(said(whole, who, isHidden)).font(.footnote).foregroundStyle(.quiet)
         if !isInTile { Divider() }
       }
     }

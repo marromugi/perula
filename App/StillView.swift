@@ -1104,7 +1104,7 @@ private struct Fade: View {
     color.mask(
       LinearGradient(
         stops: [
-          .init(color: .clear, location: 0), .init(color: .black.opacity(0.9), location: 0.55),
+          .init(color: .clear, location: 0), .init(color: .black, location: 0.55),
         ], startPoint: .top, endPoint: .bottom)
     ).ignoresSafeArea().allowsHitTesting(false)
   }
@@ -1173,6 +1173,7 @@ private struct Bento: View {
           Text(notice).font(.footnote.weight(.semibold))
             .foregroundStyle(isOnPage ? AnyShapeStyle(.primary) : AnyShapeStyle(.secondary))
             .padding(.horizontal, isOnPage ? 0 : 10).modifier(Sheeted(isOn: isOnPage))
+            .padding(.bottom, isOnPage ? 16 : 0)
         }
         if let inside, let pocket = still.pocket {
           PocketInside(

@@ -30,10 +30,18 @@ struct Sheeted: ViewModifier {
   func body(content: Content) -> some View {
     if isOn {
       content.padding(.horizontal, 14).padding(.vertical, vertical)
-        .foregroundStyle(.ink, .quiet).background(.surface, in: .rect(cornerRadius: 16))
+        .foregroundStyle(.ink).background(.surface, in: .rect(cornerRadius: 16))
     } else {
       content
     }
+  }
+}
+
+extension Date {
+  /// Of another year, and too far from now to be told without it.
+  var needsYear: Bool {
+    !Calendar.current.isDate(self, equalTo: .now, toGranularity: .year)
+      && abs(timeIntervalSinceNow) > 180 * 86400
   }
 }
 
@@ -69,12 +77,12 @@ struct DayRows<Rows: View>: View {
           if let day {
             Text(day, format: .dateTime.month(.defaultDigits).day()).font(.head)
             Text(day, format: .dateTime.weekday(.abbreviated)).font(.footnote)
-              .foregroundStyle(.secondary)
-            if !Calendar.current.isDate(day, equalTo: .now, toGranularity: .year) {
-              Text(day, format: .dateTime.year()).font(.caption2).foregroundStyle(.secondary)
+              .foregroundStyle(.quiet)
+            if day.needsYear {
+              Text(day, format: .dateTime.year()).font(.caption2).foregroundStyle(.quiet)
             }
           }
-        }.monospacedDigit().lineLimit(1).minimumScaleFactor(0.7).padding(.vertical, 12)
+        }.monospacedDigit().lineLimit(1).fixedSize().padding(.vertical, 12)
           .frame(width: column, alignment: .leading)
           .accessibilityElement(children: .ignore)
           .accessibilityLabel(day.map { KeptItem.say($0, false) } ?? "")

@@ -27,7 +27,7 @@ struct FieldLine: View {
   let field: Field, value: Value
   var body: some View {
     HStack(alignment: .firstTextBaseline) {
-      Text(field.name).font(.subheadline).foregroundStyle(.secondary)
+      Text(field.name).font(.subheadline).foregroundStyle(.quiet)
       Spacer(minLength: 20)
       Text(said(field, value)).font(.headline).multilineTextAlignment(.trailing)
     }.accessibilityElement(children: .combine)
@@ -51,11 +51,11 @@ struct ValueEditor: View {
         HStack(spacing: 8) { editor }
       } else {
         HStack(spacing: 8) {
-          Text(field.name).font(.subheadline).foregroundStyle(.secondary).fixedSize()
+          Text(field.name).font(.subheadline).foregroundStyle(.quiet).fixedSize()
           if value?.source == .guessed {
             Text(.fieldGuess).font(.caption2.weight(.semibold)).padding(.horizontal, 7)
               .padding(.vertical, 2).overlay { Capsule().stroke(.secondary) }
-              .foregroundStyle(.secondary)
+              .foregroundStyle(.quiet)
           }
           Spacer(minLength: 0)
           editor.multilineTextAlignment(.trailing)
@@ -182,11 +182,11 @@ struct FieldsEditor: View {
             isFixed(field) ? String(localized: .fieldsNeeded(field.type.title)) : field.type.title
           ).font(
             .footnote
-          ).foregroundStyle(.secondary)
+          ).foregroundStyle(.quiet)
         }
       }.tint(.green).disabled(isFixed(field))
     }
-    Text(.fieldsNote).font(.footnote).foregroundStyle(.secondary)
+    Text(.fieldsNote).font(.footnote).foregroundStyle(.quiet)
     HStack(spacing: 12) {
       TextField(.fieldsName, text: $name).padding(.horizontal, 18).frame(height: 48).overlay {
         Capsule().stroke(.ink, lineWidth: 1.5)
@@ -201,7 +201,7 @@ struct FieldsEditor: View {
       }.font(.headline).disabled(
         name.trimmingCharacters(in: .whitespaces).isEmpty || isTaken || book.fields.count >= 20)
     }
-    if isTaken { Text(.fieldsSameName).font(.footnote).foregroundStyle(.secondary) }
+    if isTaken { Text(.fieldsSameName).font(.footnote).foregroundStyle(.quiet) }
   }
 }
 
@@ -288,11 +288,11 @@ struct EntryView: View {
             .disabled(entry.values.isEmpty).opacity(entry.values.isEmpty ? 0.5 : 1)
         }
       }.buttonStyle(.plain).padding(.bottom, 12)
-      Text(book.name).font(.footnote.weight(.medium)).foregroundStyle(.secondary)
+      Text(book.name).font(.footnote.weight(.medium)).foregroundStyle(.quiet)
       if opened != nil {
         Text(entry.title(book)).font(.pageTitle).accessibilityAddTraits(.isHeader)
       }
-    }.padding(.horizontal, 4).foregroundStyle(.ink, .quiet)
+    }.padding(.horizontal, 4).foregroundStyle(.ink)
   }
   private func round(
     _ title: LocalizedStringResource, _ symbol: String, _ press: @escaping () -> Void
@@ -334,7 +334,7 @@ struct EntryView: View {
       }
       if let request = entry.request {
         Label(.quote(request), systemImage: "text.bubble").font(.subheadline)
-          .foregroundStyle(.secondary)
+          .foregroundStyle(.quiet)
       }
     }.padding(.vertical, 8).frame(maxWidth: .infinity, alignment: .leading)
   }
@@ -348,10 +348,10 @@ struct EntryView: View {
   }
   private func lines(_ items: [Entry.Item], _ book: Notebook) -> some View {
     VStack(alignment: .leading, spacing: 12) {
-      Text(.entryItems).font(.footnote).foregroundStyle(.secondary)
+      Text(.entryItems).font(.footnote).foregroundStyle(.quiet)
       ForEach(items, id: \.id) { line($0.name, $0.price) }
       if let shares = entry.split {
-        Text(.entrySplit).font(.footnote).foregroundStyle(.secondary).padding(.top, 8)
+        Text(.entrySplit).font(.footnote).foregroundStyle(.quiet).padding(.top, 8)
         ForEach(shares, id: \.name) { line($0.name, $0.amount).fontWeight(.semibold) }
       }
       if let split, isOld, entry.splittable(book) != nil {
@@ -383,7 +383,7 @@ struct EntryView: View {
   private var belonging: some View {
     VStack(alignment: .leading, spacing: 6) {
       HStack {
-        Text(.entryProject).font(.subheadline).foregroundStyle(.secondary)
+        Text(.entryProject).font(.subheadline).foregroundStyle(.quiet)
         Spacer()
         Picker(String(localized: .entryProject), selection: $entry.project) {
           Text(.entryProjectNone).tag(Project.ID?.none)
@@ -391,7 +391,7 @@ struct EntryView: View {
         }.labelsHidden().accessibilityIdentifier("project")
       }
       if sharing.partner(of: entry.project) != nil, sharing.partner(of: entry.notebook) == nil {
-        Text(.entryOnlyYou).font(.footnote).foregroundStyle(.secondary)
+        Text(.entryOnlyYou).font(.footnote).foregroundStyle(.quiet)
       }
       Divider()
     }

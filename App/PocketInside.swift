@@ -90,7 +90,7 @@ struct PocketInside: View {
         Button(.screenTakeOff, systemImage: "minus.circle", role: .destructive) {
           lay { $0.removeAll { $0.id == part.id } }
         }
-      }.labelStyle(.iconOnly).foregroundStyle(.secondary).frame(width: 44, height: 44)
+      }.labelStyle(.iconOnly).foregroundStyle(.quiet).frame(width: 44, height: 44)
     }
   }
   @ViewBuilder private func show(_ kind: PocketPart, _ part: LaidPart) -> some View {
@@ -156,13 +156,13 @@ struct PocketInside: View {
               HStack(alignment: .firstTextBaseline, spacing: 12) {
                 if let starts = plan.starts {
                   Text(starts, format: .dateTime.hour().minute()).font(.footnote)
-                    .foregroundStyle(.secondary).monospacedDigit().lineLimit(1)
+                    .foregroundStyle(.quiet).monospacedDigit().lineLimit(1)
                     .frame(minWidth: hours, alignment: .leading)
                 }
                 VStack(alignment: .leading, spacing: 1) {
                   Text(plan.title).font(.subheadline.weight(.medium))
                   if !plan.note.isEmpty {
-                    Text(plan.note).font(.footnote).foregroundStyle(.secondary)
+                    Text(plan.note).font(.footnote).foregroundStyle(.quiet)
                   }
                 }.multilineTextAlignment(.leading)
               }.modifier(LineOfDay())
@@ -217,7 +217,7 @@ struct PocketInside: View {
                 VStack(alignment: .leading, spacing: 1) {
                   Text(entry.title(book)).font(.subheadline.weight(.medium))
                   if let seers = still.seers(of: entry, book) {
-                    Text(seers).font(.footnote).foregroundStyle(.secondary)
+                    Text(seers).font(.footnote).foregroundStyle(.quiet)
                   }
                 }.multilineTextAlignment(.leading)
                 Spacer(minLength: 0)
@@ -235,7 +235,7 @@ struct PocketInside: View {
   @ViewBuilder private func records(_ book: Notebook) -> some View {
     @Bindable var still = still
     HStack(spacing: 8) {
-      Image(systemName: "magnifyingglass").foregroundStyle(.secondary).accessibilityHidden(true)
+      Image(systemName: "magnifyingglass").foregroundStyle(.quiet).accessibilityHidden(true)
       TextField(.actionSearch, text: $still.sought).submitLabel(.search).autocorrectionDisabled()
         .focused($isSeeking).frame(minHeight: 44)
         .onChange(of: isSeeking) { Articles.shared.isWriting = isSeeking }
@@ -247,11 +247,11 @@ struct PocketInside: View {
     }
     if inside.entries.isEmpty {
       Text(still.sought.allSatisfy(\.isWhitespace) ? .notebookEmpty : .keptSearchNone)
-        .font(.subheadline).foregroundStyle(.secondary).frame(minHeight: 44)
+        .font(.subheadline).foregroundStyle(.quiet).frame(minHeight: 44)
     }
   }
   private var notes: some View {
-    let days = Daily.grouped(inside.notes) { $0.at }
+    let days = Daily.grouped(inside.notes.sorted { $0.at > $1.at }) { $0.at }
     return VStack(alignment: .leading, spacing: 0) {
       ForEach(days) { day in
         DayRows(day: day.id, isFirst: day.id == days.first?.id) {
@@ -548,7 +548,7 @@ private struct AlbumView: View {
             VStack(alignment: .leading, spacing: 2) {
               Text(item.title).font(.subheadline.weight(.medium)).lineLimit(2)
               if !note.isEmpty {
-                Text(note).font(.footnote).foregroundStyle(.secondary).lineLimit(2)
+                Text(note).font(.footnote).foregroundStyle(.quiet).lineLimit(2)
               }
             }.multilineTextAlignment(.leading)
             Spacer(minLength: 0)
@@ -623,6 +623,8 @@ private struct AlbumView: View {
       if let host = item.link?.host() { SourceMark(host: host).padding(8) }
     }
     .clipShape(.rect(cornerRadius: 16)).contentShape(.rect(cornerRadius: 16))
+    // The foot of a picture is as dark as a dark page.
+    .overlay { RoundedRectangle(cornerRadius: 16).stroke(.quiet.opacity(0.3), lineWidth: 0.5) }
     .accessibilityElement(children: .combine)
   }
 }

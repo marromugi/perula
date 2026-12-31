@@ -25,7 +25,7 @@ struct ProjectView: View {
           .font(.body.weight(.medium)).frame(width: 44, height: 44).contentShape(.circle)
           .glassEffect(.regular.interactive(), in: .circle).buttonStyle(.plain)
         VStack(alignment: .leading, spacing: 4) {
-          Text(.projectWhat).font(.footnote.weight(.medium)).foregroundStyle(.secondary)
+          Text(.projectWhat).font(.footnote.weight(.medium)).foregroundStyle(.quiet)
           HStack(spacing: 4) {
             TextField(
               .projectWedding, text: $name,
@@ -83,7 +83,7 @@ struct ProjectView: View {
           .disabled(plain.isEmpty).opacity(plain.isEmpty ? 0.5 : 1)
       }.padding(.horizontal, 20).padding(.vertical, 10)
     }
-    .foregroundStyle(.ink, .quiet).tint(.ink)
+    .foregroundStyle(.ink).tint(.ink)
     .background(.page).presentationBackground(.page)
     .animation(.smooth(duration: 0.3), value: day == nil)
     .animation(.smooth(duration: 0.3), value: isPicking)
@@ -180,7 +180,7 @@ struct SortingView: View {
   }
   private func kinds(_ filed: Filed) -> some View {
     VStack(alignment: .leading, spacing: 12) {
-      Text(.sortKind).font(.footnote).foregroundStyle(.secondary)
+      Text(.sortKind).font(.footnote).foregroundStyle(.quiet)
       Flow(gap: 8) {
         ForEach(choices(filed), id: \.self) { each in
           Button(Filed.title(each)) { (kind, other) = (each, "") }

@@ -52,7 +52,7 @@ struct CardPage: View {
       HStack(spacing: 6) {
         if let pocket = still.pocket { PocketMark(id: pocket.id, size: 18) }
         Text([still.pocket?.name ?? "", item.filed?.kind.map(Filed.title) ?? ""].dotted)
-          .font(.footnote.weight(.medium)).foregroundStyle(.secondary).lineLimit(1)
+          .font(.footnote.weight(.medium)).foregroundStyle(.quiet).lineLimit(1)
       }
       if changing == .name {
         TextField(.fieldName, text: $name, axis: .vertical).font(.pageTitle)
@@ -71,7 +71,7 @@ struct CardPage: View {
       }
       if let note = item.note, !note.isEmpty { Text(note).font(.subheadline).lineSpacing(3) }
     }
-    .foregroundStyle(.ink, .quiet).padding(.bottom, 4)
+    .foregroundStyle(.ink).padding(.bottom, 4)
   }
   private var bar: some View {
     HStack(spacing: 8) {
@@ -140,13 +140,13 @@ struct CardPage: View {
       VStack(alignment: .leading, spacing: 2) {
         Text(shop.name).font(.line)
         if let station = shop.station ?? shop.shownArea {
-          Text(station).font(.footnote).foregroundStyle(.secondary)
+          Text(station).font(.footnote).foregroundStyle(.quiet)
         }
       }
       Spacer(minLength: 0)
       if shop.center != nil {
         Image(systemName: "chevron.right").font(.footnote.weight(.semibold))
-          .foregroundStyle(.secondary).accessibilityHidden(true)
+          .foregroundStyle(.quiet).accessibilityHidden(true)
       }
     }.multilineTextAlignment(.leading).padding(.vertical, 8).frame(minHeight: 44).contentShape(
       .rect
@@ -168,11 +168,11 @@ struct CardPage: View {
     HStack(spacing: 12) {
       VStack(alignment: .leading, spacing: 2) {
         Text(tile.title).font(.line)
-        if !tile.note.isEmpty { Text(tile.note).font(.footnote).foregroundStyle(.secondary) }
+        if !tile.note.isEmpty { Text(tile.note).font(.footnote).foregroundStyle(.quiet) }
       }.multilineTextAlignment(.leading)
       Spacer(minLength: 0)
       if let symbol = tile.symbol {
-        Image(systemName: symbol).foregroundStyle(.secondary).accessibilityHidden(true)
+        Image(systemName: symbol).foregroundStyle(.quiet).accessibilityHidden(true)
       }
     }.padding(.vertical, 11).frame(minHeight: 44).contentShape(.rect)
   }

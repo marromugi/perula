@@ -36,7 +36,7 @@ struct PocketHead: View {
             DayFigure(day: day.date, left: day.left) { turn(to: .day) }
           }
           if let whose = still.whose {
-            Text(whose).font(.footnote).foregroundStyle(.secondary)
+            Text(whose).font(.footnote).foregroundStyle(.quiet)
           }
         }
       }
@@ -44,7 +44,7 @@ struct PocketHead: View {
       if let book, book.isMonthly { month }
     }
     .padding(.horizontal, 4)
-    .foregroundStyle(.ink, .quiet)
+    .foregroundStyle(.ink)
     .animation(.smooth(duration: 0.3), value: changing)
     .onChange(of: isTyping) { if !isTyping, changing == .name { finish() } }
     .onDisappear(perform: finish)
@@ -258,15 +258,13 @@ struct DayFigure: View {
   let day: Date
   var left: String?
   let press: () -> Void
-  private var isThisYear: Bool {
-    Calendar.current.isDate(day, equalTo: .now, toGranularity: .year)
-  }
   var body: some View {
-    let style = Date.FormatStyle.dateTime.month().day().weekday(.abbreviated)
+    let short = Date.FormatStyle.dateTime.month().day().weekday(.abbreviated)
+    let style = day.needsYear ? short.year() : short
     Button(action: press) {
       ViewThatFits(in: .horizontal) {
-        HStack(spacing: 8) { words(isThisYear ? style : style.year()) }
-        VStack(alignment: .leading, spacing: 2) { words(isThisYear ? style : style.year()) }
+        HStack(spacing: 8) { words(style) }
+        VStack(alignment: .leading, spacing: 2) { words(style) }
       }.font(.amount).monospacedDigit()
         // What is pressed reaches further down than what is seen.
         .padding(.bottom, 20).contentShape(.rect).padding(.bottom, -20)

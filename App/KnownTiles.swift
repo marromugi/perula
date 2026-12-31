@@ -59,7 +59,7 @@ struct KnownTiles: View {
       VStack(alignment: .leading, spacing: 0) {
         // Above the value: the keyboard hides what is below, and the top of the page may have gone up.
         HStack(spacing: 8) {
-          Text([one.name, one.source ?? ""].dotted).font(.footnote).foregroundStyle(.secondary)
+          Text([one.name, one.source ?? ""].dotted).font(.footnote).foregroundStyle(.quiet)
           Spacer(minLength: 0)
           Button(.pocketChanged, action: done).font(.amount)
             .frame(minWidth: 44, minHeight: 44).contentShape(.rect).buttonStyle(.plain)
@@ -82,11 +82,11 @@ struct KnownTiles: View {
   private func face(_ one: Known) -> some View {
     HStack(spacing: 12) {
       VStack(alignment: .leading, spacing: 1) {
-        Text(one.name).font(.footnote).foregroundStyle(.secondary)
+        Text(one.name).font(.footnote).foregroundStyle(.quiet)
         if let text = one.text {
           Text(text).font(.line)
         } else {
-          Text(.cardNotYet).font(.line).foregroundStyle(.secondary)
+          Text(.cardNotYet).font(.line).foregroundStyle(.quiet)
         }
         if one.isGuessed { doubt.padding(.top, 3) }
       }.multilineTextAlignment(.leading)
