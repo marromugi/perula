@@ -323,7 +323,8 @@ import XCTest
     XCTAssertTrue(any("自分だけにする").waitForNonExistence(timeout: 10))
     be("sora", "ソラ")
     press("春の結婚式")
-    // While the pocket still opens, what lies behind the field takes the tap.
+    // The field changes its size as the pocket opens, and is missed until it rests.
+    XCTAssertTrue(app.buttons["夏の旅行"].waitForNonExistence(timeout: 10))
     XCTAssertTrue(app.wordField.canBeHit(within: 10))
     app.wordField.tap()
     press("前の続きを話す")
