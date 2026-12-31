@@ -122,6 +122,26 @@ import XCTest
     XCTAssertTrue(app.buttons["そら"].firstMatch.isSelected)
   }
 
+  /// What lies in a pocket takes the form that is picked, as far as there is something for it.
+  func testShowsAPocketInAnotherForm() throws {
+    try begin(kept: true)
+    list()
+    press("春の結婚式")
+    shows("川辺のホール")
+    for (form, name) in [
+      ("行", "row"), ("数字", "figure"), ("地図", "map"), ("文章", "text"), ("それぞれの形", "own"),
+    ] {
+      press("このポケットのメニュー")
+      choose("中の並びを変える")
+      press("写真の見せ方")
+      choose(form)
+      press("これでよい")
+      shows("川辺のホール")
+      shotAtRest("ja-pocket-as-\(name)")
+    }
+    pressInside("川辺のホール")
+  }
+
   /// The name and the day of a pocket are changed where they stand, and the picture melts away on the way up.
   func testChangesAPocketWhereItStands() throws {
     try begin(kept: true)
