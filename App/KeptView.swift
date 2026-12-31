@@ -114,7 +114,7 @@ struct KeptView: View {
     Sharing.shared.isComing(item.id, in: item.filed?.project)
   }
   private func poster(_ item: KeptItem) -> Poster {
-    .calm((Pocket.holding(item.id.uuidString) ?? .shelf(item.group)).id)
+    .calm((Pockets.holding(item.id.uuidString) ?? .shelf(item.group)).id)
   }
   private func page(_ item: KeptItem) -> some View {
     ScrollView {
