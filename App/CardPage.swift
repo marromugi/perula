@@ -183,7 +183,7 @@ struct CardPage: View {
       let fact = facts.first { $0.name == name }
       guard fact != nil || missing.contains(name) else { return nil }
       return Known(
-        id: name, name: Filed.title(name), text: fact?.shown, sign: Self.sign(name),
+        id: name, name: Filed.title(name), text: fact?.shown, sign: .init(fact: name),
         isGuessed: fact?.source == .guessed, source: fact?.source.words, field: item.field(name))
     }
     if item.finding?.kind == .place || item.finding?.kind == .event, let hours = item.finding?.hours
@@ -216,15 +216,6 @@ struct CardPage: View {
     else { return nil }
     let catalog = contents.catalog.reading()
     return catalog.look(of: card).top.flatMap { catalog.label($0)?.name }
-  }
-  private static func sign(_ name: String) -> ValueSign {
-    switch name {
-    case Filed.cost: .money
-    case Filed.people: .people
-    case Filed.when: .when
-    case Filed.place: .place
-    default: .text
-    }
   }
   // MARK: Changing it where it stands
 

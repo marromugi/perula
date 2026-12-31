@@ -154,3 +154,17 @@ extension FieldType {
     return ValueSign(kind, called: name)
   }
 }
+
+extension ValueSign {
+  /// For what is known of a card in a pocket, by the name it is kept under.
+  init(fact name: String) {
+    self =
+      switch name {
+      case Filed.cost: .money
+      case Filed.people: .people
+      case Filed.when: .when
+      case Filed.place: .place
+      default: .text
+      }
+  }
+}
