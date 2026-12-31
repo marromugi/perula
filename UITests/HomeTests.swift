@@ -969,7 +969,8 @@ import XCTest
     list()
     press("春の結婚式")
     pressInside("週末に回る店")
-    press("三軒とも歩いて回れる")
+    shows("三軒とも歩いて回れる")
+    app.buttons["直す"].firstMatch.tap()
     press("消す")
     let only = app.buttons["これだけ消す"].firstMatch
     XCTAssertTrue(only.comes(within: 10))

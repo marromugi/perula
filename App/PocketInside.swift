@@ -381,15 +381,11 @@ private struct ValueTile: View {
   private func held(_ behind: Behind?, _ name: String) -> (field: Field, value: Kept.Value?)? {
     switch behind {
     case .kept(let item)?:
-      guard Filed.names.contains(name), let filed = item.filed, filed.kind != Filed.memo else {
+      guard Filed.names.contains(name), let filed = item.filed, filed.kind != Filed.memo
+      else {
         return nil
       }
-      let fact = filed.facts.first { $0.name == name }
-      let isDay = name == Filed.when && fact.map { KeptItem.day($0.text) != nil } ?? true
-      return (
-        Field(name: Filed.title(name), type: isDay ? .moment : .text),
-        fact.map { Value(text: $0.text, source: .said) }
-      )
+      return (item.field(name), item.value(name))
     case .entry(let entry, let book)?:
       return book.shown.first { $0.name == name }.map { ($0, entry.values[$0.id]) }
     default: return nil
