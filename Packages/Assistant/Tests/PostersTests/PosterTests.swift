@@ -8,6 +8,11 @@ private let every = Poster.Shape.allCases.flatMap { shape in
     [false, true].map { Poster(shape, palette, isFlipped: $0) }
   }
 }
+private let calm = Palette.allCases.map { palette in
+  var poster = Poster(.sunrise, palette)
+  poster.isCalm = true
+  return poster
+}
 
 private func brightness(_ paint: Paint) -> Double {
   let c = (0..<3).map { index -> Double in
@@ -19,7 +24,7 @@ private func brightness(_ paint: Paint) -> Double {
 
 struct Posters {
   /// WCAG's 4.5, where the title and the largest number lie, whatever the shape and the colours.
-  @Test(arguments: every, [false, true])
+  @Test(arguments: every + calm, [false, true])
   func wordsCanBeReadOnTheSky(_ poster: Poster, isDark: Bool) {
     let (width, height) = (195, 422)
     let bytes = poster.pixels(width: width, height: height, isDark: isDark)

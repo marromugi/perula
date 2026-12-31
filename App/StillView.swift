@@ -1142,6 +1142,10 @@ private struct Bento: View {
   let close: () -> Void
   @State private var over = 0.0
   @State private var isLaying = false
+  @State private var position = ScrollPosition()
+  /// How far each place was gone through, to come back to.
+  @State private var gone: [Still.Place: Double] = [:]
+  @State private var offset = 0.0
 
   var body: some View {
     ScrollViewReader { reader in
@@ -1162,6 +1166,12 @@ private struct Bento: View {
             pocket: pocket, poster: poster, still: still, inside: inside, isLaying: $isLaying,
             act: act, rename: renamed, paint: paint, back: back, close: close
           ).id(pocket.id).frame(minHeight: isLaying ? nil : max(ground - 12, 0), alignment: .top)
+        } else if case .item(let id) = still.place, let item = still.item(id),
+          let poster = still.poster
+        {
+          CardPage(
+            item: item, poster: poster, still: still, act: act, back: back, close: close
+          ).id(id)
         } else if still.place == .all {
           top(all)
         } else {
@@ -1201,15 +1211,21 @@ private struct Bento: View {
               .transition(.scale(0.6).combined(with: .opacity))
           }
         }
-        if case .item(let id) = still.place, let item = still.item(id) {
-          ArticleView(item: item).padding(.top, 8).padding(.horizontal, isOnPicture ? 0 : 10)
-            .modifier(Sheeted(isOn: isOnPicture)).id(id)
-        }
       }
       .padding(.horizontal, 14)
       .padding(.bottom, 24)
     }
-    .onChange(of: still.place) { isLaying = false }
+    .scrollPosition($position)
+    .onChange(of: still.place) { old, new in
+      isLaying = false
+      gone[old] = offset
+      // A card begins at its top. What one comes back to is where one left it.
+      if case .item = new {
+        position.scrollTo(edge: .top)
+      } else if case .item = old {
+        position.scrollTo(y: gone[new] ?? 0)
+      }
+    }
     .scrollIndicators(.hidden)
     .scrollDismissesKeyboard(.immediately)
     .scrollBounceBehavior(.always)
@@ -1217,6 +1233,7 @@ private struct Bento: View {
       -($0.contentOffset.y + $0.contentInsets.top)
     } action: {
       over = max(over, $1)
+      offset = max(-$1, 0)
       scroll.move(to: -$1)
     }
     .onScrollPhaseChange { _, new in

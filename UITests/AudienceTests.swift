@@ -252,6 +252,12 @@ import XCTest
 
     be("yuki", "ゆき")
     press("春の結婚式")
+    press("川辺のホール")
+    let name = app.buttons.matching(
+      NSPredicate(format: "identifier == 'name' AND label CONTAINS '川辺のホール'")
+    ).firstMatch
+    XCTAssertTrue(name.comes(within: 10))
+    name.tap()
     write("海辺のホール", over: "川辺のホール")
     waits(for: "sora", 1)
 
@@ -259,6 +265,8 @@ import XCTest
     be("sora", "ソラ")
     press("春の結婚式")
     // Yuki's comes in while Sora is still writing.
+    press("川辺のホール")
+    press("費用")
     write("90 名で 500 万円", over: "60 名で 380 万円から") {
       server.mood = .answering
       sleep(10)
@@ -274,10 +282,8 @@ import XCTest
     shows("90 名で 500 万円")
     shot("ja-both-yuki")
   }
-  /// Writes over a field of the thing, from its own screen.
+  /// Writes over what was opened to be changed.
   private func write(_ new: String, over old: String, meanwhile: () -> Void = {}) {
-    press("川辺のホール")
-    press("費用")
     let fields = app.descendants(matching: .any).matching(
       NSPredicate(
         format: "value == %@ AND elementType IN %@", old,
@@ -288,7 +294,7 @@ import XCTest
     field.coordinate(withNormalizedOffset: CGVector(dx: 0.98, dy: 0.9)).tap()
     field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: old.count) + new)
     meanwhile()
-    app.buttons["直す"].firstMatch.tap()
+    app.buttons["できた"].firstMatch.tap()
   }
 
   /// Only the person's where it was, a thing is so where it is moved to from a talk.
@@ -317,6 +323,8 @@ import XCTest
     XCTAssertTrue(any("自分だけにする").waitForNonExistence(timeout: 10))
     be("sora", "ソラ")
     press("春の結婚式")
+    // While the pocket still opens, what lies behind the field takes the tap.
+    XCTAssertTrue(app.wordField.canBeHit(within: 10))
     app.wordField.tap()
     press("前の続きを話す")
     press("旅行に移す")

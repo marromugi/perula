@@ -1387,6 +1387,13 @@
         "ja" : { "stringUnit" : { "state" : "translated", "value" : "何について" } }
       }
     },
+    "card.address" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Address" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "住所" } }
+      }
+    },
     "card.answer" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1471,6 +1478,13 @@
         "ja" : { "stringUnit" : { "state" : "translated", "value" : "やらない" } }
       }
     },
+    "card.notYet" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Not filled in" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "未記入" } }
+      }
+    },
     "card.putAway" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1518,6 +1532,13 @@
       "localizations" : {
         "en" : { "stringUnit" : { "state" : "translated", "value" : "Confirmed" } },
         "ja" : { "stringUnit" : { "state" : "translated", "value" : "確か" } }
+      }
+    },
+    "card.toCheck" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "To check" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "要確認" } }
       }
     },
     "card.wordsInPicture" : {
@@ -6921,15 +6942,8 @@
     "tile.map" : {
       "extractionState" : "manual",
       "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "See on the map" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Open map" } },
         "ja" : { "stringUnit" : { "state" : "translated", "value" : "地図で見る" } }
-      }
-    },
-    "tile.missing.note" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "If you know it, tap to add it" } },
-        "ja" : { "stringUnit" : { "state" : "translated", "value" : "分かったら、押して足せる" } }
       }
     },
     "tile.month" : {
@@ -6977,7 +6991,7 @@
     "tile.origin" : {
       "extractionState" : "manual",
       "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "The page it's from" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Source page" } },
         "ja" : { "stringUnit" : { "state" : "translated", "value" : "元のページ" } }
       }
     },

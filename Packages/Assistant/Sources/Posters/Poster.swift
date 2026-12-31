@@ -8,6 +8,8 @@ public struct Poster: Equatable, Sendable {
   public var shape: Shape
   public var palette: Palette
   public var isFlipped: Bool
+  /// Behind one card there is only the sky, and the edge of a sun.
+  public var isCalm = false
 
   public init(_ shape: Shape, _ palette: Palette, isFlipped: Bool = false) {
     (self.shape, self.palette, self.isFlipped) = (shape, palette, isFlipped)
@@ -54,7 +56,7 @@ public struct Poster: Equatable, Sendable {
             x: isFlipped ? Golden.width - x : x, y: Float(row) / scale + Golden.lift,
             scale: scale,
             speck: Self.speck(column, row, 0), color: tones.sky)
-          spot.draw(shape, tones)
+          if isCalm { spot.calm(tones) } else { spot.draw(shape, tones) }
           let paper = (Self.speck(column, row, 1) - 0.5) * 16
           let color = (spot.color * 255 + paper).clamped(
             lowerBound: .zero, upperBound: Paint(repeating: 255))

@@ -104,11 +104,15 @@ extension Color {
 }
 
 extension Still {
-  /// The picture behind what is open. Only the whole of a pocket has one.
+  /// The picture behind what is open. The whole of a pocket has one, and a card in it only the sky.
   var poster: Poster? {
     guard shown == nil, let pocket else { return nil }
     switch place {
     case .project, .shelf, .notebook: return .usual(pocket.id)
+    case .item:
+      var calm = Poster.usual(pocket.id)
+      calm.isCalm = true
+      return calm
     default: return nil
     }
   }
