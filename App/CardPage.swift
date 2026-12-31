@@ -5,23 +5,6 @@ import SwiftUI
 
 /// One card in a pocket: what it is, what is known of it, and what it leads to. What is not there is not shown.
 struct CardPage: View {
-  /// One thing known. Without a field it can't be changed here.
-  fileprivate struct Known: Identifiable {
-    let id: String
-    let name: String
-    var text: String?
-    let sign: ValueSign
-    var isGuessed = false
-    var source: String?
-    var field: String?
-    /// Read first, and larger than the rest.
-    var isTop = false
-    /// Half the width holds seven Japanese letters beside the sign, or twice as many Latin ones.
-    var isWide: Bool {
-      isTop || (text ?? "").reduce(0) { $0 + ($1.isASCII ? 1 : 2) } > 14
-        || text?.contains("\n") == true
-    }
-  }
   private enum Changing: Equatable { case name, value(String) }
 
   let item: KeptItem
@@ -45,11 +28,8 @@ struct CardPage: View {
           .frame(height: 240).clipShape(.rect(cornerRadius: 28))
       }
       ways
-      ForEach(rows, id: \.first?.id) { row in
-        HStack(spacing: 9) {
-          ForEach(row) { tile($0) }
-        }.fixedSize(horizontal: false, vertical: true)
-      }
+      KnownTiles(
+        known: known, opened: opened, draft: $draft, open: { open($0.id) }, done: finish)
       ForEach(still.around(item)) { around($0) }
       if item.shops.count > 1 { shops }
       ArticleView(item: item).frame(maxWidth: .infinity, alignment: .leading).modifier(Sheeted())
@@ -194,6 +174,8 @@ struct CardPage: View {
 
   // MARK: What is known
 
+  private var opened: Known.ID? { if case .value(let id) = changing { id } else { nil } }
+
   private var known: [Known] {
     let facts = item.filed?.facts ?? []
     let missing = still.projects.missing(item)
@@ -202,7 +184,7 @@ struct CardPage: View {
       guard fact != nil || missing.contains(name) else { return nil }
       return Known(
         id: name, name: Filed.title(name), text: fact?.shown, sign: Self.sign(name),
-        isGuessed: fact?.source == .guessed, source: fact?.source.words, field: name)
+        isGuessed: fact?.source == .guessed, source: fact?.source.words, field: item.field(name))
     }
     if item.finding?.kind == .place || item.finding?.kind == .event, let hours = item.finding?.hours
     {
@@ -244,67 +226,6 @@ struct CardPage: View {
     default: .text
     }
   }
-  /// Two short ones share a row. The one that is being changed has a row of its own.
-  private var rows: [[Known]] {
-    var rows: [[Known]] = []
-    var isOpen = false
-    for one in known {
-      let isWide = one.isWide || changing == .value(one.id)
-      if isOpen, !isWide {
-        rows[rows.count - 1].append(one)
-        isOpen = false
-      } else {
-        rows.append([one])
-        isOpen = !isWide
-      }
-    }
-    return rows
-  }
-  @ViewBuilder private func tile(_ one: Known) -> some View {
-    if changing == .value(one.id), let field = one.field {
-      VStack(alignment: .leading, spacing: 0) {
-        // Above the value: the keyboard hides what is below, and the top of the page may have gone up.
-        HStack(spacing: 8) {
-          Text([one.name, one.source ?? ""].dotted).font(.footnote).foregroundStyle(.secondary)
-          Spacer(minLength: 0)
-          Button(.pocketChanged, action: finish).font(.body.weight(.semibold))
-            .frame(minWidth: 44, minHeight: 44).contentShape(.rect).buttonStyle(.plain)
-        }
-        HStack(spacing: 8) {
-          ValueEditor(field: item.field(field), value: $draft, isOpened: true)
-          SignMark(sign: one.sign)
-        }.padding(.bottom, 8)
-      }.modifier(Sheeted())
-    } else if let field = one.field {
-      Button {
-        open(field)
-      } label: {
-        face(one)
-      }.buttonStyle(.plain)
-    } else {
-      face(one).accessibilityElement(children: .combine)
-    }
-  }
-  private func face(_ one: Known) -> some View {
-    HStack(spacing: 8) {
-      VStack(alignment: .leading, spacing: 3) {
-        Text(one.name).font(.footnote).foregroundStyle(.secondary)
-        if let text = one.text {
-          Text(text).font(one.isTop ? .title2.bold() : .headline)
-        } else {
-          Text(.cardNotYet).font(.headline).foregroundStyle(.secondary)
-        }
-        if one.isGuessed {
-          Text(.cardToCheck).font(.caption.weight(.semibold)).padding(.horizontal, 8)
-            .padding(.vertical, 3).overlay { Capsule().stroke(.secondary) }
-        }
-      }.multilineTextAlignment(.leading)
-      Spacer(minLength: 0)
-      SignMark(sign: one.sign)
-    }.frame(maxWidth: .infinity, minHeight: 56, maxHeight: .infinity).contentShape(.rect)
-      .modifier(Sheeted())
-  }
-
   // MARK: Changing it where it stands
 
   private func open(_ field: String) {
@@ -343,46 +264,5 @@ extension KeptItem {
   }
   func value(_ name: String) -> Kept.Value? {
     filed?.text(name).map { Kept.Value(text: $0, source: .said) }
-  }
-}
-
-/// The sign of a value, at its right end.
-struct SignMark: View {
-  let sign: ValueSign
-  var body: some View {
-    Image(systemName: sign.symbol).font(.title3).opacity(0.62).frame(minWidth: 26)
-      .accessibilityHidden(true)
-  }
-}
-
-extension ValueSign {
-  var symbol: String {
-    switch self {
-    case .text: "text.alignleft"
-    case .number: "number"
-    case .money: "yensign"
-    case .when: "calendar"
-    case .place: "mappin.and.ellipse"
-    case .picture: "photo"
-    case .link: "link"
-    case .flag: "checkmark.circle"
-    case .person: "person"
-    case .card: "rectangle.on.rectangle"
-    case .table: "list.bullet.rectangle"
-    case .hours: "clock"
-    case .closed: "moon.zzz"
-    case .walk: "figure.walk"
-    case .train: "tram"
-    case .car: "car"
-    case .phone: "phone"
-    case .payment: "creditcard"
-    case .sort: "tag"
-    case .people: "person.2"
-    case .shop: "storefront"
-    case .meal: "fork.knife"
-    case .stay: "bed.double"
-    case .rating: "star"
-    case .belongings: "bag"
-    }
   }
 }

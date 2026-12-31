@@ -554,6 +554,9 @@ import XCTest
     be("yuki", "ゆき")
     press("ソラと一緒")
     press("マルヤマ")
+    shows("合計")
+    // The picture lies below what was read from it.
+    app.swipeUp()
     isRed(true)
     shot("ja-picture-receipt")
   }

@@ -1,5 +1,6 @@
 import Assistant
 import Kept
+import Posters
 import SwiftUI
 
 extension FieldType {
@@ -213,6 +214,9 @@ struct EntryView: View {
   let sharing = Sharing.shared
   @State private var books = Notebooks.shared
   @State private var isDeleting = false
+  /// The value that is being changed.
+  @State private var changing: Field.ID?
+  @Environment(\.colorScheme) private var scheme
   @Environment(\.dismiss) private var dismiss
   @Environment(\.split) private var split
 
@@ -221,51 +225,46 @@ struct EntryView: View {
     _opened = State(initialValue: Notebooks.shared.entry(entry.id))
   }
 
+  private var poster: Poster { .calm(entry.notebook.uuidString) }
+  private var hasChanged: Bool {
+    opened?.values != entry.values || opened?.project != entry.project || isOnlyMine != nil
+  }
+
   var body: some View {
-    NavigationStack {
-      ScrollView {
-        if let book = books.book(entry.notebook) {
-          VStack(alignment: .leading, spacing: 18) {
-            // It may come while this is open.
-            if let image = books.picture(books.entry(entry.id) ?? entry) {
-              Image(uiImage: image).resizable().scaledToFit().frame(maxHeight: 360).clipShape(
-                .rect(cornerRadius: 18)
-              ).frame(maxWidth: .infinity)
-            } else if sharing.isComing(entry.id, in: book.id) {
-              Coming().frame(maxWidth: .infinity, minHeight: 120)
-            }
-            ForEach(book.shown) { field in ValueEditor(field: field, value: $entry.values[field.id])
-            }
-            if let items = entry.items { lines(items, book) }
-            if !choices.isEmpty { belonging }
-            SeenBy(thing: entry.id, whole: entry.notebook, isOnlyMine: $isOnlyMine)
-            ForEach(links(book), id: \.words) {
-              Label($0.words, systemImage: $0.symbol).font(.subheadline)
-            }
-            if let request = entry.request {
-              Label(.quote(request), systemImage: "text.bubble").font(.subheadline).foregroundStyle(
-                .secondary)
-            }
-          }.padding(26)
-        }
-      }
-      .background(.ground)
-      .toolbar {
-        ToolbarItem(placement: .cancellationAction) { Button(.actionCancel) { dismiss() } }
-        if isOld {
-          ToolbarItem(placement: .destructiveAction) {
-            Button(.actionDelete, systemImage: "trash") { isDeleting = true }
+    ScrollView {
+      if let book = books.book(entry.notebook) {
+        VStack(alignment: .leading, spacing: 12) {
+          head(book)
+          if opened == nil {
+            VStack(alignment: .leading, spacing: 18) {
+              ForEach(book.shown) { ValueEditor(field: $0, value: $entry.values[$0.id]) }
+            }.padding(.vertical, 8).modifier(Sheeted())
+          } else {
+            KnownTiles(
+              known: known(book), opened: changing?.uuidString,
+              draft: Binding {
+                changing.flatMap { entry.values[$0] }
+              } set: {
+                if let changing { entry.values[changing] = $0 }
+              }, open: { changing = $0.field?.id }, done: { changing = nil })
           }
-        }
-        ToolbarItem(placement: .confirmationAction) {
-          Button(.handedKeep) {
-            keep()
-            dismiss()
-          }.disabled(entry.values.isEmpty)
-        }
+          if let items = entry.items { lines(items, book).modifier(Sheeted()) }
+          // It may come while this is open.
+          if let image = books.picture(books.entry(entry.id) ?? entry) {
+            Image(uiImage: image).resizable().scaledToFit().frame(maxHeight: 420)
+              .clipShape(.rect(cornerRadius: 28)).frame(maxWidth: .infinity)
+          } else if sharing.isComing(entry.id, in: book.id) {
+            Coming().frame(maxWidth: .infinity, minHeight: 120).modifier(Sheeted())
+          }
+          if hasMore(book) { more(book).modifier(Sheeted()) }
+        }.padding(.horizontal, 14).padding(.vertical, 16)
       }
     }
-    .foregroundStyle(.ink).tint(.ink).presentationBackground(.ground)
+    .animation(.smooth(duration: 0.3), value: changing)
+    .scrollDismissesKeyboard(.immediately)
+    .foregroundStyle(.ink).tint(.ink)
+    .background { PosterGround(poster: poster) }
+    .presentationBackground(.ground)
     .confirmationDialog(.entryDelete, isPresented: $isDeleting, titleVisibility: .visible) {
       Button(.actionDelete, role: .destructive) {
         books.remove(entry); dismiss()
@@ -275,6 +274,72 @@ struct EntryView: View {
         (books.entry(entry.id) ?? entry).picture == nil
           ? String(localized: .deleteFinal) : String(localized: .entryDeletePicture))
     }
+  }
+
+  private func head(_ book: Notebook) -> some View {
+    VStack(alignment: .leading, spacing: 4) {
+      HStack(spacing: 8) {
+        round(.actionCancel, "xmark") { dismiss() }
+        Spacer()
+        if isOld { round(.actionDelete, "trash") { isDeleting = true } }
+        if hasChanged {
+          Button(.handedKeep) {
+            keep()
+            dismiss()
+          }.font(.body.weight(.semibold)).padding(.horizontal, 18).frame(minHeight: 44)
+            .contentShape(.capsule).glassEffect(.regular.interactive(), in: .capsule)
+            .disabled(entry.values.isEmpty).opacity(entry.values.isEmpty ? 0.5 : 1)
+        }
+      }.buttonStyle(.plain).padding(.bottom, 12)
+      Text(book.name).font(.subheadline.weight(.semibold))
+      if opened != nil {
+        Text(entry.title(book)).font(.title.bold()).accessibilityAddTraits(.isHeader)
+      }
+    }.padding(.horizontal, 10).padding(.bottom, 8)
+      .foregroundStyle(Color(poster.ink(isDark: scheme == .dark)))
+  }
+  private func round(
+    _ title: LocalizedStringResource, _ symbol: String, _ press: @escaping () -> Void
+  ) -> some View {
+    Button(title, systemImage: symbol, action: press).labelStyle(.iconOnly)
+      .font(.body.weight(.medium)).frame(width: 44, height: 44).contentShape(.circle)
+      .glassEffect(.regular.interactive(), in: .circle)
+  }
+
+  /// The total comes first, and larger than the rest.
+  private func known(_ book: Notebook) -> [Known] {
+    var all = book.shown.map { field in
+      let value = entry.values[field.id]
+      return Known(
+        id: field.id.uuidString, name: field.name, text: value.map { said(field, $0) },
+        sign: field.type.sign(called: field.name), isGuessed: value?.source == .guessed,
+        field: field)
+    }
+    if let index = all.firstIndex(where: { $0.field?.type == .money && $0.text != nil }) {
+      var first = all.remove(at: index)
+      first.isTop = true
+      all.insert(first, at: 0)
+    }
+    return all
+  }
+
+  /// What else there is to it: where it is shown, who sees it, and what was going on then.
+  private func hasMore(_ book: Notebook) -> Bool {
+    !choices.isEmpty || sharing.partner(of: entry.notebook) != nil || !links(book).isEmpty
+      || entry.request != nil
+  }
+  private func more(_ book: Notebook) -> some View {
+    VStack(alignment: .leading, spacing: 18) {
+      if !choices.isEmpty { belonging }
+      SeenBy(thing: entry.id, whole: entry.notebook, isOnlyMine: $isOnlyMine)
+      ForEach(links(book), id: \.words) {
+        Label($0.words, systemImage: $0.symbol).font(.subheadline)
+      }
+      if let request = entry.request {
+        Label(.quote(request), systemImage: "text.bubble").font(.subheadline)
+          .foregroundStyle(.secondary)
+      }
+    }.padding(.vertical, 8).frame(maxWidth: .infinity, alignment: .leading)
   }
   /// False for one taken away by someone else since it came up. It is not put back.
   @discardableResult private func keep() -> Bool {
@@ -301,8 +366,7 @@ struct EntryView: View {
           if keep() { split(entry.id) } else { dismiss() }
         }.buttonStyle(Small()).padding(.top, 4)
       }
-      Divider()
-    }
+    }.padding(.vertical, 8)
   }
   private func line(_ name: String, _ amount: Decimal) -> some View {
     HStack(alignment: .firstTextBaseline) {

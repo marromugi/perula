@@ -109,10 +109,7 @@ extension Still {
     guard shown == nil, let pocket else { return nil }
     switch place {
     case .project, .shelf, .notebook: return .usual(pocket.id)
-    case .item:
-      var calm = Poster.usual(pocket.id)
-      calm.isCalm = true
-      return calm
+    case .item: return .calm(pocket.id)
     default: return nil
     }
   }
