@@ -264,6 +264,26 @@ import XCTest
     app.buttons["日記"].firstMatch.tap()
     shows("梅は、白いほうから")
     XCTAssertEqual(server.sent(to: "/v1/days/quiet").count, 1)
+    // The circle is 44 points across, and all of it goes back.
+    let back = app.buttons["もどる"].firstMatch
+    back.coordinate(withNormalizedOffset: .init(dx: 0.5, dy: 0.5))
+      .withOffset(.init(dx: 14, dy: 10)).tap()
+    XCTAssertTrue(back.waitForNonExistence(timeout: 5))
+  }
+
+  /// The pockets come up under the finger, and what is opened from them leads back to them.
+  func testPullsThePocketsUp() throws {
+    try begin(kept: true)
+    XCTAssertTrue(app.buttons["perulaの名前を変える"].comes(within: 10))
+    app.swipeUp()
+    shows("ポケットを作る")
+    shotAtRest("ja-pulled-up")
+    pressInside("春の結婚式")
+    XCTAssertTrue(app.buttons["pocketMore"].comes(within: 10))
+    press("もどる")
+    XCTAssertTrue(app.buttons["pocketMore"].waitForNonExistence(timeout: 5))
+    pressInside("春の結婚式")
+    XCTAssertTrue(app.buttons["pocketMore"].comes(within: 10))
   }
 
   /// However much waits, the first screen has a face, one line and a field. The rest is told of when it is asked for.

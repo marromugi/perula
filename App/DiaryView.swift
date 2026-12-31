@@ -28,6 +28,15 @@ struct AgentFace: View {
   }
 }
 
+/// A sign on a circle of glass, pressed anywhere on the circle.
+private struct Round: ButtonStyle {
+  func makeBody(configuration: Configuration) -> some View {
+    configuration.label.labelStyle(.iconOnly).font(.body.weight(.semibold))
+      .frame(width: 44, height: 44).contentShape(.circle)
+      .glassEffect(.regular.interactive(), in: .circle)
+  }
+}
+
 /// A day to a page, with the days above to pick from.
 struct DiaryView: View {
   /// Where what a page needs can be set right.
@@ -88,9 +97,7 @@ struct DiaryView: View {
     ZStack {
       Text(date, format: .dateTime.month(.wide)).font(.title3.bold())
       HStack {
-        Button(.actionBack, systemImage: "chevron.left", action: close).labelStyle(.iconOnly)
-          .font(.body.weight(.semibold)).frame(width: 44, height: 44)
-          .glassEffect(.regular.interactive(), in: .circle)
+        Button(.actionBack, systemImage: "chevron.left", action: close).buttonStyle(Round())
         Spacer()
       }
     }.padding(.horizontal, 16).padding(.vertical, 8)
@@ -295,9 +302,7 @@ struct NamingView: View {
     .scrollBounceBehavior(.basedOnSize)
     .safeAreaInset(edge: .top, spacing: 0) {
       HStack {
-        Button(.actionBack, systemImage: "chevron.left", action: close).labelStyle(.iconOnly)
-          .font(.body.weight(.semibold)).frame(width: 44, height: 44)
-          .glassEffect(.regular.interactive(), in: .circle)
+        Button(.actionBack, systemImage: "chevron.left", action: close).buttonStyle(Round())
         Spacer()
       }.padding(.horizontal, 16).padding(.vertical, 8)
     }

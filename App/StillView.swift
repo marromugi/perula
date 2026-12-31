@@ -34,7 +34,7 @@ struct StillView<Conversation: View>: View {
   @State private var looking: Pocket?
   /// The talk that led to what is open. Going back leads there.
   @State private var talked: (place: Still.Place, isWide: Bool)?
-  /// The list of all pockets is only there when it was asked for in the menu.
+  /// The list of all pockets is only there when it was pulled up or asked for in the menu.
   @State private var isListed = false
   @State private var telling: Still.Telling?
   @Namespace private var glass
@@ -409,6 +409,19 @@ struct StillView<Conversation: View>: View {
         }
       }
       .contentShape(.rect)
+      .gesture(
+        DragGesture(minimumDistance: 12)
+          // It is only open once let go: at 1 the gesture would end itself, and never say so.
+          .onChanged { pull = min(0.99, max(0, -$0.translation.height / high * 1.7)) }
+          .onEnded { drag in
+            if -drag.predictedEndTranslation.height > high * 0.25 {
+              open(.all)
+            } else {
+              withAnimation(.spring(duration: 0.55, bounce: 0.18)) { pull = 0 }
+            }
+          },
+        isEnabled: pull < 1 && !chat.isOpen && !isAsking
+      )
       // A button does its own; anywhere else only puts the keyboard away.
       .gesture(TapGesture().onEnded { isAsking = false }, isEnabled: isAsking)
       .sensoryFeedback(.impact(weight: .light), trigger: pull == 1)
