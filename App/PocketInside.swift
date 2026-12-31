@@ -18,6 +18,8 @@ struct PocketInside: View {
   @State private var before: (() -> Bool)?
   /// The words that a notebook is searched for are being written.
   @FocusState private var isSeeking: Bool
+  /// What is to be done is listed, where only how much is left shows.
+  @State private var isListing = false
   private var pockets: Pockets { .shared }
 
   var body: some View {
@@ -59,7 +61,7 @@ struct PocketInside: View {
 
   @ViewBuilder private func show(_ part: LaidPart) -> some View {
     switch part.kind {
-    case .all(let kind)?: show(kind, part.drawn)
+    case .all(let kind)?: show(kind, part)
     case .screen(let id)?:
       if let screen = pockets.screens(pocket).first(where: { $0.id == id }) {
         VStack(alignment: .leading, spacing: 0) {
@@ -84,15 +86,13 @@ struct PocketInside: View {
       }.labelStyle(.iconOnly).foregroundStyle(.secondary).frame(width: 44, height: 44)
     }
   }
-  @ViewBuilder private func show(_ part: PocketPart, _ size: LaidPart.Size) -> some View {
-    switch part {
+  @ViewBuilder private func show(_ kind: PocketPart, _ part: LaidPart) -> some View {
+    switch kind {
     case .date: dates
-    case .check: todos
+    case .check: if part.form == LaidPart.Form.figure.rawValue { left } else { todos }
     case .total: entries
     case .album:
-      AlbumView(items: inside.things, still: still, isOneColumn: size != .medium) {
-        act(still.opening($0))
-      }
+      AlbumView(part: part, items: inside.things, still: still) { act(still.opening($0)) }
     case .notes: notes
     case .map: StopsMap(stops: inside.stops, way: nil)
     }
@@ -115,13 +115,42 @@ struct PocketInside: View {
         Button {
           if let does = plan.act { act(does) }
         } label: {
-          VStack(alignment: .leading, spacing: 2) {
-            Text(plan.title).font(.body.weight(.semibold))
-            Text(plan.note).font(.footnote).foregroundStyle(.secondary)
-          }.frame(maxWidth: .infinity, minHeight: 44, alignment: .leading).contentShape(.rect)
+          HStack(spacing: 12) {
+            if let starts = plan.starts {
+              VStack(spacing: 0) {
+                Text(starts, format: .dateTime.month().day()).font(.body.weight(.semibold))
+                Text(starts, format: .dateTime.weekday(.abbreviated)).font(.footnote)
+                  .foregroundStyle(.secondary)
+              }.monospacedDigit().frame(minWidth: 56)
+            }
+            VStack(alignment: .leading, spacing: 2) {
+              Text(plan.title).font(.body.weight(.semibold))
+              if !plan.note.isEmpty {
+                Text(plan.note).font(.footnote).foregroundStyle(.secondary)
+              }
+            }
+            Spacer(minLength: 0)
+            if let starts = plan.starts {
+              Text(starts, format: .dateTime.hour().minute()).monospacedDigit()
+            }
+          }.frame(minHeight: 56).contentShape(.rect)
         }.buttonStyle(.plain)
       }
     }.multilineTextAlignment(.leading).modifier(Sheeted())
+  }
+  private var left: some View {
+    VStack(alignment: .leading, spacing: 8) {
+      Button {
+        withAnimation(.smooth) { isListing.toggle() }
+      } label: {
+        VStack(alignment: .leading, spacing: 4) {
+          Text(.todoTitle).font(.footnote)
+          Text(.todoLeft(inside.todos.count { !$0.isDone })).font(.title2.bold()).monospacedDigit()
+        }.frame(maxWidth: .infinity, alignment: .leading).modifier(Sheeted())
+          .contentShape(.rect)
+      }.buttonStyle(.plain)
+      if isListing { todos }
+    }
   }
   private var todos: some View {
     VStack(spacing: 0) {
@@ -231,6 +260,25 @@ struct PocketInside: View {
           Text(.sizeLarge).tag(LaidPart.Size.large)
         }
       }.labelStyle(.iconOnly).frame(width: 44, height: 44)
+      if !part.forms.isEmpty {
+        Menu(.pocketPartForm(title), systemImage: "rectangle.3.group") {
+          Picker(
+            .pocketPartForm(title),
+            selection: Binding {
+              part.form
+            } set: { form in
+              lay { page in
+                if let index = page.firstIndex(where: { $0.id == part.id }) {
+                  page[index].form = form
+                }
+              }
+            }
+          ) {
+            Text(.formOwn).tag(String?.none)
+            ForEach(part.forms, id: \.form) { Text($0.title).tag(Optional($0.form.rawValue)) }
+          }
+        }.labelStyle(.iconOnly).frame(width: 44, height: 44)
+      }
       if part.id != page.first?.id {
         Button(.pocketPartUp(title), systemImage: "arrow.up") { lay { $0.raise(part.id) } }
           .labelStyle(.iconOnly).frame(width: 44, height: 44)
@@ -267,6 +315,18 @@ extension [LaidPart] {
 }
 
 extension LaidPart {
+  /// The forms that all in it can be shown in alike.
+  fileprivate var forms: [(form: Form, title: LocalizedStringResource)] {
+    switch kind {
+    case .all(.album)?:
+      [
+        (.picture, .formPicture), (.row, .formRow), (.text, .formText), (.figure, .formFigure),
+        (.map, .formMap),
+      ]
+    case .all(.check)?: [(.figure, .formFigure)]
+    default: []
+    }
+  }
   fileprivate var title: String {
     switch kind {
     case .all(let part)?: part.title
@@ -281,6 +341,8 @@ extension LaidPart {
 /// One value of one card, as it is by now. Pressed, it is changed where it stands.
 private struct ValueTile: View {
   let part: LaidPart
+  /// Pressed, its card is opened instead.
+  var isOpening = false
   let open: (KeptItem) -> Void
   @State private var draft: Kept.Value?
   @State private var isChanging = false
@@ -298,7 +360,7 @@ private struct ValueTile: View {
           }.onDisappear { finish(behind, held) }
         } else {
           Button {
-            if let held {
+            if let held, !isOpening {
               (draft, isChanging, Articles.shared.isWriting) = (held.value, true, true)
             } else if case .kept(let item)? = behind {
               open(item)
@@ -377,20 +439,116 @@ extension PocketPart {
   }
 }
 
-/// Pictures side by side, each as high as it is. What it is called stands at its foot, and where it is from at its head.
+/// The things of a pocket, each in the form it has, and those of one form together.
 private struct AlbumView: View {
+  let part: LaidPart
   let items: [KeptItem]
   let still: Still
-  let isOneColumn: Bool
   let open: (KeptItem) -> Void
 
-  private func height(_ item: KeptItem) -> Double {
-    guard still.hasPicture(item) else { return 112 }
-    return 170 * min(max(item.shape ?? 1, 0.75), 1.45)
+  private struct Alike: Identifiable {
+    let id: LaidPart.Form
+    var things: [(item: KeptItem, standing: Standing)]
   }
+  /// The form that the first of them has comes first.
+  private var groups: [Alike] {
+    zip(items, standings).reduce(into: []) { groups, thing in
+      let form = thing.1.form
+      if let index = groups.firstIndex(where: { $0.id == form }) {
+        groups[index].things.append((thing.0, thing.1))
+      } else {
+        groups.append(Alike(id: form, things: [(thing.0, thing.1)]))
+      }
+    }
+  }
+  private var standings: [Standing] {
+    let pictured = items.filter(still.hasPicture)
+    guard let contents = Safekeeping.shared.keeper?.contents else {
+      return items.map { still.hasPicture($0) ? .picture : .row(nil) }
+    }
+    return part.standings(
+      of: items.map(\.id.uuidString), in: contents, pictured: Set(pictured.map(\.id.uuidString)),
+      placed: Set(items.filter { !Still.stops([$0]).isEmpty }.map(\.id.uuidString)))
+  }
+
   var body: some View {
+    VStack(spacing: 8) {
+      ForEach(groups) { group in
+        let items = group.things.map(\.item)
+        switch group.id {
+        case .picture: pictures(items)
+        case .map:
+          StopsMap(stops: Still.stops(items), way: nil)
+          rows(group.things)
+        case .figure:
+          LazyVGrid(columns: columns, spacing: 8) {
+            ForEach(group.things, id: \.item.id) { figure($0.item, $0.standing) }
+          }
+        case .text: ForEach(group.things, id: \.item.id) { text($0.item, $0.standing) }
+        case .row, .check: rows(group.things)
+        }
+      }
+    }
+  }
+  private var isOneColumn: Bool { part.drawn != .medium }
+  private var columns: [GridItem] {
+    Array(repeating: GridItem(.flexible(), spacing: 8, alignment: .top), count: isOneColumn ? 1 : 2)
+  }
+
+  private func rows(_ things: [(item: KeptItem, standing: Standing)]) -> some View {
+    LazyVStack(spacing: 0) {
+      ForEach(things, id: \.item.id) { item, standing in
+        let note = still.reading(item) ?? item.line
+        Button {
+          open(item)
+        } label: {
+          HStack(spacing: 12) {
+            if still.hasPicture(item) {
+              KeptPicture(kept: .shared, item: item).frame(width: 44, height: 44)
+                .clipShape(.rect(cornerRadius: 12))
+            }
+            VStack(alignment: .leading, spacing: 2) {
+              Text(item.title).font(.body.weight(.semibold)).lineLimit(2)
+              if !note.isEmpty {
+                Text(note).font(.footnote).foregroundStyle(.secondary).lineLimit(2)
+              }
+            }.multilineTextAlignment(.leading)
+            Spacer(minLength: 0)
+            if case .row(let money?) = standing { Text(money.said).monospacedDigit() }
+          }.frame(minHeight: 56).contentShape(.rect)
+        }.buttonStyle(.plain)
+      }
+    }.modifier(Sheeted())
+  }
+  @ViewBuilder private func figure(_ item: KeptItem, _ standing: Standing) -> some View {
+    if case .figure(let label) = standing {
+      let card = item.id.uuidString
+      ValueTile(
+        part: LaidPart(id: "\(card) \(label)", card: card, label: label, part: LaidPart.value),
+        isOpening: true, open: open)
+    }
+  }
+  @ViewBuilder private func text(_ item: KeptItem, _ standing: Standing) -> some View {
+    if case .text(let words) = standing {
+      Button {
+        open(item)
+      } label: {
+        VStack(alignment: .leading, spacing: 4) {
+          Text(item.title).font(.body.weight(.semibold)).lineLimit(2)
+          if words != item.title { Text(words).lineSpacing(5).lineLimit(4) }
+        }.multilineTextAlignment(.leading).padding(.vertical, 6)
+          .frame(maxWidth: .infinity, alignment: .leading).modifier(Sheeted())
+          .contentShape(.rect)
+      }.buttonStyle(.plain)
+    }
+  }
+
+  // MARK: Pictures side by side
+
+  /// Each as high as it is. What it is called stands at its foot, and where it is from at its head.
+  private func pictures(_ items: [KeptItem]) -> some View {
     let columns = Album.columns(items.map(height), isOneColumn ? 1 : 2)
-    HStack(alignment: .top, spacing: 8) {
+    return HStack(alignment: .top, spacing: 8) {
       ForEach(columns.indices, id: \.self) { column in
         LazyVStack(spacing: 8) {
           ForEach(columns[column], id: \.self) { index in
@@ -404,21 +562,21 @@ private struct AlbumView: View {
       }
     }
   }
+  private func height(_ item: KeptItem) -> Double {
+    170 * min(max(item.shape ?? 1, 0.75), 1.45)
+  }
   private func face(_ item: KeptItem) -> some View {
-    let isPicture = still.hasPicture(item)
-    return ZStack(alignment: .bottomLeading) {
+    ZStack(alignment: .bottomLeading) {
       // A picture that is not here yet lets through what lies behind it.
       Color.surface.opacity(0.92)
-      if isPicture {
-        KeptPicture(kept: .shared, item: item)
-        LinearGradient(
-          colors: [.clear, .black.opacity(0.7)], startPoint: .center, endPoint: .bottom)
-      }
+      KeptPicture(kept: .shared, item: item)
+      LinearGradient(
+        colors: [.clear, .black.opacity(0.7)], startPoint: .center, endPoint: .bottom)
       VStack(alignment: .leading, spacing: 2) {
-        Text(item.title).font(.subheadline.weight(.semibold)).lineLimit(isPicture ? 2 : 3)
+        Text(item.title).font(.subheadline.weight(.semibold)).lineLimit(2)
         if let note = still.reading(item) { Text(note).font(.caption).opacity(0.8) }
       }.multilineTextAlignment(.leading).padding(14)
-        .foregroundStyle(isPicture ? Color.white : .ink)
+        .foregroundStyle(.white)
     }
     .frame(height: height(item)).frame(maxWidth: .infinity)
     .overlay(alignment: .topTrailing) {

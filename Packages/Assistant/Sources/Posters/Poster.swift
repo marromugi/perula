@@ -32,6 +32,13 @@ public struct Poster: Equatable, Sendable {
       isFlipped: pick(2) == 1)
   }
 
+  /// The same sky for one card of the pocket.
+  public static func calm(_ name: String) -> Poster {
+    var poster = usual(name)
+    poster.isCalm = true
+    return poster
+  }
+
   /// The plain colour the picture melts into, behind the title and at the end of a scroll.
   public func sky(isDark: Bool) -> Paint { palette.tones(isDark: isDark).sky }
   /// For words laid straight on the sky.
