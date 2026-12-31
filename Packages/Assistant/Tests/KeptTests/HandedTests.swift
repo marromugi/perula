@@ -199,11 +199,14 @@ struct PageTests {
     #expect(Page.description(html) == "庭")
   }
 
-  @Test(.timeLimit(.minutes(1)))
-  func aBrokenPageIsReadInTime() {
+  /// Its own time is what is measured. A time limit would count the wait for the other tests too.
+  @Test func aBrokenPageIsReadInTime() {
     let open = String(repeating: "<meta content=\"a\" ", count: 100_000)
-    #expect(Page.description(open) == nil)
-    #expect(Page.description(String(repeating: "<meta content='>", count: 100_000)) == nil)
+    let time = ContinuousClock().measure {
+      #expect(Page.description(open) == nil)
+      #expect(Page.description(String(repeating: "<meta content='>", count: 100_000)) == nil)
+    }
+    #expect(time < .seconds(20))
   }
 
   @Test func readsWhatThePageSaysOfItself() {
