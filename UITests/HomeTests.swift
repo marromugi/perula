@@ -122,6 +122,32 @@ import XCTest
     XCTAssertTrue(app.buttons["そら"].firstMatch.isSelected)
   }
 
+  /// What lies in a pocket takes the form that is picked, as far as there is something for it.
+  func testShowsAPocketInAnotherForm() throws {
+    try begin(kept: true)
+    list()
+    press("春の結婚式")
+    shows("川辺のホール")
+    for (form, name) in [
+      ("行", "row"), ("数字", "figure"), ("地図", "map"), ("文章", "text"), ("それぞれの形", "own"),
+    ] {
+      press("このポケットのメニュー")
+      choose("中の並びを変える")
+      press("写真の見せ方")
+      // A part that can be added has the name of a form, and lies behind the menu.
+      let row = app.collectionViews.buttons[form].firstMatch
+      XCTAssertTrue(row.canBeHit(within: 10), form)
+      row.tap()
+      let done = app.buttons["これでよい"].firstMatch
+      app.raise(done, "これでよい")
+      done.tap()
+      XCTAssertTrue(done.waitForNonExistence(timeout: 10))
+      shows("川辺のホール")
+      shotAtRest("ja-pocket-as-\(name)")
+    }
+    pressInside("川辺のホール")
+  }
+
   /// The name and the day of a pocket are changed where they stand, and the picture melts away on the way up.
   func testChangesAPocketWhereItStands() throws {
     try begin(kept: true)
@@ -954,7 +980,11 @@ import XCTest
     only.tap()
     XCTAssertTrue(any("週末に回る店").waitForNonExistence(timeout: 10))
     // Each shop is a thing of its own now, and what had nothing to do with it is as it was.
-    for name in shops + ["川辺のホール"] { shows(name) }
+    // The newest is on top, and what is further down is only there once it is scrolled to.
+    for name in ["川辺のホール"] + shops.reversed() {
+      for _ in 0..<5 where !any(name).exists { app.swipeUp(velocity: .slow) }
+      shows(name)
+    }
     shotAtRest("ja-delete-others-left")
   }
 
