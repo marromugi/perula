@@ -68,10 +68,11 @@ extension LaidPart {
       let template: CardTemplate.ID? =
         if case .text(let id)? = card[.template] { id } else { nil }
       let fields = listed.fields(of: card, by: template).map(\.path.label)
+      let own = Set(card.values.keys.map(\.field))
       var seen: Set<CardLabel.ID> = [AppLabel.sort.id]
       let labels =
         ([look.top].compactMap(\.self) + look.order + fields
-        + card.values.keys.map(\.field).sorted())
+        + AppLabel.allCases.map(\.id).filter(own.contains) + own.sorted())
         .compactMap(listed.label)
         .filter { look.shown[$0.id] != false && seen.insert($0.id).inserted }
       all = labels.filter { $0.kind != .table }.flatMap { label in

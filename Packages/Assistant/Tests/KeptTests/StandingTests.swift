@@ -58,6 +58,13 @@ struct StandingTests {
     let look = CardLook(form: "figure", shown: [AppLabel.budget.id: false])
     #expect(try stands(price, look: look) == .row(nil))
   }
+  @Test func showsWhenItStartsBeforeWhenItEnds() throws {
+    let days: [Slot: Cards.Value] = [
+      AppLabel.ends.slot: .instant(.init(timeIntervalSince1970: 200)),
+      AppLabel.starts.slot: .instant(.init(timeIntervalSince1970: 100)),
+    ]
+    #expect(try stands(days, .shop, here: "figure") == .figure(AppLabel.starts.id))
+  }
   @Test func anArticleShowsHowItBegins() throws {
     let row = CardTable.Row(id: "r", cells: [AppLabel.text.id: ["": .text("DEF")]])
     let body = CardTable.written(row, under: AppLabel.body.id)
