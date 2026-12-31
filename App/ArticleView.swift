@@ -144,22 +144,23 @@ struct ArticleView: View {
           change { $0.removeAll { $0.id == piece.id } }
         }
       }
-      .labelStyle(.iconOnly).foregroundStyle(.secondary).frame(width: 44, height: 44)
+      .labelStyle(.iconOnly).foregroundStyle(.quiet).frame(width: 44, height: 44)
     }
   }
   @ViewBuilder private func shown(_ piece: Article.Piece) -> some View {
     switch piece.what {
     case .heading(let words):
       field(.articleHeading, words, piece.id) { .heading($0) }
-        .font(.title3.bold()).accessibilityAddTraits(.isHeader)
+        .font(.headline).accessibilityAddTraits(.isHeader)
     case .words(let words):
-      field(.articleText, words, piece.id) { .words($0) }.lineSpacing(6)
+      field(.articleText, words, piece.id) { .words($0) }
+        .font(.subheadline).lineSpacing(7)
     case .picture(let name):
       if let picture = bag.picture(named: name, wide: true) {
         Image(uiImage: picture).resizable().scaledToFit()
-          .clipShape(.rect(cornerRadius: 20)).accessibilityLabel(.articlePicture)
+          .clipShape(.rect(cornerRadius: 12)).accessibilityLabel(.articlePicture)
       } else {
-        Label(.articleGone, systemImage: "photo").foregroundStyle(.secondary).frame(minHeight: 44)
+        Label(.articleGone, systemImage: "photo").foregroundStyle(.quiet).frame(minHeight: 44)
       }
     case .card(let id):
       if let card = Behind(id) {
@@ -176,7 +177,7 @@ struct ArticleView: View {
         }
       } else {
         Label(.articleGone, systemImage: "questionmark.square.dashed")
-          .foregroundStyle(.secondary).frame(minHeight: 44)
+          .foregroundStyle(.quiet).frame(minHeight: 44)
       }
     case .unknown: EmptyView()
     }

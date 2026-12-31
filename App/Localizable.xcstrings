@@ -3572,6 +3572,34 @@
         "ja" : { "stringUnit" : { "state" : "translated", "value" : "合ってる" } }
       }
     },
+    "head.plans" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Plans" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "予定" } }
+      }
+    },
+    "head.records" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Records" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "記録" } }
+      }
+    },
+    "head.spent" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Spent" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "かかったお金" } }
+      }
+    },
+    "head.things" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Things" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "入れたもの" } }
+      }
+    },
     "hue.blue" : {
       "extractionState" : "manual",
       "localizations" : {

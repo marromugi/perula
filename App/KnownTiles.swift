@@ -12,16 +12,11 @@ struct Known: Identifiable {
   var isGuessed = false
   var source: String?
   var field: Field?
-  /// Read first, and larger than the rest.
+  /// Stands above the card, and larger than the rest.
   var isTop = false
-  /// Half the width holds seven Japanese letters beside the sign, or twice as many Latin ones.
-  fileprivate var isWide: Bool {
-    isTop || (text ?? "").reduce(0) { $0 + ($1.isASCII ? 1 : 2) } > 14
-      || text?.contains("\n") == true
-  }
 }
 
-/// What is known, each in a tile with its sign. Pressed, it is changed where it stands.
+/// What is known, a line for each with its sign. Pressed, it is changed where it stands.
 struct KnownTiles: View {
   let known: [Known]
   /// The one that is being changed.
@@ -31,43 +26,49 @@ struct KnownTiles: View {
   let done: () -> Void
 
   var body: some View {
-    ForEach(rows, id: \.first?.id) { row in
-      HStack(spacing: 9) {
-        ForEach(row) { tile($0) }
-      }.fixedSize(horizontal: false, vertical: true)
+    ForEach(known.filter(stands)) { one in
+      Button {
+        open(one)
+      } label: {
+        HStack(spacing: 8) {
+          if let text = one.text {
+            Text(text).font(.title.bold()).monospacedDigit().lineLimit(1).minimumScaleFactor(0.5)
+          }
+          if one.isGuessed { doubt }
+        }.frame(minHeight: 44).contentShape(.rect)
+      }.buttonStyle(.plain).padding(.horizontal, 4)
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel([one.name, one.text ?? ""].dotted)
+        .accessibilityValue(one.isGuessed ? Text(.cardToCheck) : Text(verbatim: ""))
+    }
+    let lines = known.filter { !stands($0) }
+    if !lines.isEmpty {
+      VStack(alignment: .leading, spacing: 0) {
+        ForEach(lines) { one in
+          if one.id != lines.first?.id { Divider() }
+          line(one)
+        }
+      }.modifier(Sheeted(vertical: 2))
     }
   }
-  /// Two short ones share a row. The one that is being changed has a row of its own.
-  private var rows: [[Known]] {
-    var rows: [[Known]] = []
-    var isOpen = false
-    for one in known {
-      let isWide = one.isWide || one.id == opened
-      if isOpen, !isWide {
-        rows[rows.count - 1].append(one)
-        isOpen = false
-      } else {
-        rows.append([one])
-        isOpen = !isWide
-      }
-    }
-    return rows
-  }
-  @ViewBuilder private func tile(_ one: Known) -> some View {
+  /// The one that is being changed comes into the card.
+  private func stands(_ one: Known) -> Bool { one.isTop && one.field != nil && one.id != opened }
+
+  @ViewBuilder private func line(_ one: Known) -> some View {
     if one.id == opened, let field = one.field {
       VStack(alignment: .leading, spacing: 0) {
         // Above the value: the keyboard hides what is below, and the top of the page may have gone up.
         HStack(spacing: 8) {
-          Text([one.name, one.source ?? ""].dotted).font(.footnote).foregroundStyle(.secondary)
+          Text([one.name, one.source ?? ""].dotted).font(.footnote).foregroundStyle(.quiet)
           Spacer(minLength: 0)
-          Button(.pocketChanged, action: done).font(.body.weight(.semibold))
+          Button(.pocketChanged, action: done).font(.amount)
             .frame(minWidth: 44, minHeight: 44).contentShape(.rect).buttonStyle(.plain)
         }
         HStack(spacing: 8) {
           ValueEditor(field: field, value: $draft, isOpened: true)
           SignMark(sign: one.sign)
-        }.padding(.bottom, 8)
-      }.modifier(Sheeted())
+        }.padding(.bottom, 12)
+      }
     } else if one.field != nil {
       Button {
         open(one)
@@ -79,23 +80,23 @@ struct KnownTiles: View {
     }
   }
   private func face(_ one: Known) -> some View {
-    HStack(spacing: 8) {
-      VStack(alignment: .leading, spacing: 3) {
-        Text(one.name).font(.footnote).foregroundStyle(.secondary)
+    HStack(spacing: 12) {
+      VStack(alignment: .leading, spacing: 1) {
+        Text(one.name).font(.footnote).foregroundStyle(.quiet)
         if let text = one.text {
-          Text(text).font(one.isTop ? .title2.bold() : .headline)
+          Text(text).font(.line)
         } else {
-          Text(.cardNotYet).font(.headline).foregroundStyle(.secondary)
+          Text(.cardNotYet).font(.line).foregroundStyle(.quiet)
         }
-        if one.isGuessed {
-          Text(.cardToCheck).font(.caption.weight(.semibold)).padding(.horizontal, 8)
-            .padding(.vertical, 3).overlay { Capsule().stroke(.secondary) }
-        }
+        if one.isGuessed { doubt.padding(.top, 3) }
       }.multilineTextAlignment(.leading)
       Spacer(minLength: 0)
       SignMark(sign: one.sign)
-    }.frame(maxWidth: .infinity, minHeight: 56, maxHeight: .infinity).contentShape(.rect)
-      .modifier(Sheeted())
+    }.padding(.vertical, 11).frame(maxWidth: .infinity, minHeight: 44).contentShape(.rect)
+  }
+  private var doubt: some View {
+    Text(.cardToCheck).font(.caption.weight(.semibold)).padding(.horizontal, 8)
+      .padding(.vertical, 3).overlay { Capsule().stroke(.secondary) }
   }
 }
 
@@ -103,7 +104,7 @@ struct KnownTiles: View {
 struct SignMark: View {
   let sign: ValueSign
   var body: some View {
-    Image(systemName: sign.symbol).font(.title3).opacity(0.62).frame(minWidth: 26)
+    Image(systemName: sign.symbol).foregroundStyle(.quiet).frame(minWidth: 26)
       .accessibilityHidden(true)
   }
 }
@@ -152,5 +153,19 @@ extension FieldType {
       case .person: .person
       }
     return ValueSign(kind, called: name)
+  }
+}
+
+extension ValueSign {
+  /// For what is known of a card in a pocket, by the name it is kept under.
+  init(fact name: String) {
+    self =
+      switch name {
+      case Filed.cost: .money
+      case Filed.people: .people
+      case Filed.when: .when
+      case Filed.place: .place
+      default: .text
+      }
   }
 }

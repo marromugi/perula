@@ -299,6 +299,8 @@ struct SeenBy: View {
   @Binding var isOnlyMine: Bool?
   /// A plan or a to-do, and the thing it is for.
   var plan: (isOne: Bool, kept: UUID?) = (false, nil)
+  /// In a tile of its own, it needs no line below.
+  var isInTile = false
   let sharing = Sharing.shared
 
   var body: some View {
@@ -320,8 +322,8 @@ struct SeenBy: View {
           )
           .font(.subheadline).tint(.green)
         }
-        Text(said(whole, who, isHidden)).font(.footnote).foregroundStyle(.secondary)
-        Divider()
+        Text(said(whole, who, isHidden)).font(.footnote).foregroundStyle(.quiet)
+        if !isInTile { Divider() }
       }
     }
   }

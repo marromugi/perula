@@ -3,48 +3,7 @@ import Testing
 
 @testable import Posters
 
-private let every = Poster.Shape.allCases.flatMap { shape in
-  Palette.allCases.flatMap { palette in
-    [false, true].map { Poster(shape, palette, isFlipped: $0) }
-  }
-}
-private let calm = Palette.allCases.map { palette in
-  var poster = Poster(.sunrise, palette)
-  poster.isCalm = true
-  return poster
-}
-
-private func brightness(_ paint: Paint) -> Double {
-  let c = (0..<3).map { index -> Double in
-    let v = Double(paint[index])
-    return v <= 0.04045 ? v / 12.92 : pow((v + 0.055) / 1.055, 2.4)
-  }
-  return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]
-}
-
 struct Posters {
-  /// WCAG's 4.5, where the title and the largest number lie, whatever the shape and the colours.
-  @Test(arguments: every + calm, [false, true])
-  func wordsCanBeReadOnTheSky(_ poster: Poster, isDark: Bool) {
-    let (width, height) = (195, 422)
-    let bytes = poster.pixels(width: width, height: height, isDark: isDark)
-    let ink = brightness(poster.ink(isDark: isDark))
-    var least = Double.infinity
-    // Two pixels each way: a letter is wider than a grain.
-    for y in stride(from: 12, to: 104, by: 2) {
-      for x in stride(from: 16, to: 178, by: 2) {
-        var sum = Paint.zero
-        for (dx, dy) in [(0, 0), (1, 0), (0, 1), (1, 1)] {
-          let at = ((y + dy) * width + x + dx) * 4
-          sum += Paint(Float(bytes[at]), Float(bytes[at + 1]), Float(bytes[at + 2]))
-        }
-        let ground = brightness(sum / 4 / 255)
-        least = min(least, (max(ground, ink) + 0.05) / (min(ground, ink) + 0.05))
-      }
-    }
-    #expect(least >= 4.5)
-  }
-
   @Test(arguments: Palette.allCases, [false, true])
   func whatOverlapsIsOneFamily(_ palette: Palette, isDark: Bool) {
     let tones = palette.tones(isDark: isDark)

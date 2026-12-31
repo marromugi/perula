@@ -971,6 +971,21 @@ import XCTest
     pressInside("週末に回る店")
     shows("三軒とも歩いて回れる")
     app.buttons["直す"].firstMatch.tap()
+    shows("種類")
+    XCTAssertFalse(app.buttons["残す"].exists, "nothing was changed yet")
+    shotAtRest("ja-sort")
+    // The page behind has the same words, and can't be hit.
+    let facts = app.buttons.matching(NSPredicate(format: "label CONTAINS '三軒とも歩いて回れる'"))
+    try XCTUnwrap(facts.allElementsBoundByIndex.first { $0.isHittable }).tap()
+    XCTAssertTrue(app.keyboards.firstMatch.comes(within: 10))
+    app.typeText("よ")
+    press("できた")
+    shotAtRest("ja-sort-changed")
+    let keep = app.buttons["残す"].firstMatch
+    keep.tap()
+    XCTAssertTrue(keep.waitForNonExistence(timeout: 10))
+    shows("三軒とも歩いて回れるよ")
+    app.buttons["直す"].firstMatch.tap()
     press("消す")
     let only = app.buttons["これだけ消す"].firstMatch
     XCTAssertTrue(only.comes(within: 10))

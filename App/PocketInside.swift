@@ -20,23 +20,30 @@ struct PocketInside: View {
   @FocusState private var isSeeking: Bool
   /// What is to be done is listed, where only how much is left shows.
   @State private var isListing = false
+  /// As wide as an hour is written, so that what is planned begins at one line.
+  @ScaledMetric(relativeTo: .footnote) private var hour = 40.0
+  private var hours: Double {
+    [.zeroToTwentyThree, .oneToTwentyFour].contains(Locale.current.hourCycle) ? hour : hour * 1.6
+  }
   private var pockets: Pockets { .shared }
 
   var body: some View {
     let page = pockets.page(pocket)
-    VStack(alignment: .leading, spacing: 20) {
+    VStack(alignment: .leading, spacing: 28) {
       if let who = inside.who, !who.late.isEmpty, !isLaying { late(who.late) }
       if inside.having.isEmpty, page.isEmpty {
-        Text(.pocketEmpty).lineSpacing(4).frame(maxWidth: .infinity, alignment: .leading)
-          .modifier(Sheeted())
+        Text(.pocketEmpty).font(.subheadline).lineSpacing(4).frame(
+          maxWidth: .infinity, alignment: .leading
+        )
+        .modifier(Sheeted())
       }
       if isLaying {
         ForEach(page) { part in
           VStack(alignment: .leading, spacing: 8) {
             handles(part, page)
             show(part).disabled(true).frame(maxHeight: 150, alignment: .top)
-              .clipShape(.rect(cornerRadius: 22))
-          }.padding(8).background(.surface.opacity(0.5), in: .rect(cornerRadius: 28))
+              .clipShape(.rect(cornerRadius: 16))
+          }.padding(8).background(.surface.opacity(0.5), in: .rect(cornerRadius: 20))
         }
         laying
       } else {
@@ -83,18 +90,46 @@ struct PocketInside: View {
         Button(.screenTakeOff, systemImage: "minus.circle", role: .destructive) {
           lay { $0.removeAll { $0.id == part.id } }
         }
-      }.labelStyle(.iconOnly).foregroundStyle(.secondary).frame(width: 44, height: 44)
+      }.labelStyle(.iconOnly).foregroundStyle(.quiet).frame(width: 44, height: 44)
     }
   }
   @ViewBuilder private func show(_ kind: PocketPart, _ part: LaidPart) -> some View {
+    VStack(alignment: .leading, spacing: 8) {
+      // While it is laid, its name stands beside its handles.
+      if !isLaying, let head = head(kind, part) {
+        let total = kind == .total ? inside.total : nil
+        HStack(alignment: .firstTextBaseline) {
+          Text(head).accessibilityAddTraits(.isHeader)
+          Spacer()
+          if let total { Text(total).monospacedDigit() }
+        }.font(.head).padding(.horizontal, 4)
+      }
+      switch kind {
+      case .date: dates
+      case .check: if isFigure(part) { left } else { todos }
+      case .total: entries
+      case .album:
+        AlbumView(part: part, items: inside.things, still: still) { act(still.opening($0)) }
+      case .notes: notes
+      case .map: StopsMap(stops: inside.stops, way: nil)
+      }
+    }
+  }
+  private func isFigure(_ part: LaidPart) -> Bool {
+    part.form == LaidPart.Form.figure.rawValue
+  }
+  /// Nothing where what is in it already says what it is.
+  private func head(_ kind: PocketPart, _ part: LaidPart) -> LocalizedStringResource? {
     switch kind {
-    case .date: dates
-    case .check: if part.form == LaidPart.Form.figure.rawValue { left } else { todos }
-    case .total: entries
-    case .album:
-      AlbumView(part: part, items: inside.things, still: still) { act(still.opening($0)) }
-    case .notes: notes
-    case .map: StopsMap(stops: inside.stops, way: nil)
+    case .date: return .headPlans
+    case .check: return isFigure(part) ? nil : .todoTitle
+    case .total:
+      // A month and its total stand at the top of the page.
+      if inside.book?.isMonthly == true { return nil }
+      return inside.total == nil ? .headRecords : .headSpent
+    case .album: return .headThings
+    case .notes: return .kindMemo
+    case .map: return .partMap
     }
   }
 
@@ -110,33 +145,32 @@ struct PocketInside: View {
     }
   }
   private var dates: some View {
-    VStack(alignment: .leading, spacing: 12) {
-      ForEach(inside.plans) { plan in
-        Button {
-          if let does = plan.act { act(does) }
-        } label: {
-          HStack(spacing: 12) {
-            if let starts = plan.starts {
-              VStack(spacing: 0) {
-                Text(starts, format: .dateTime.month().day()).font(.body.weight(.semibold))
-                Text(starts, format: .dateTime.weekday(.abbreviated)).font(.footnote)
-                  .foregroundStyle(.secondary)
-              }.monospacedDigit().frame(minWidth: 56)
-            }
-            VStack(alignment: .leading, spacing: 2) {
-              Text(plan.title).font(.body.weight(.semibold))
-              if !plan.note.isEmpty {
-                Text(plan.note).font(.footnote).foregroundStyle(.secondary)
-              }
-            }
-            Spacer(minLength: 0)
-            if let starts = plan.starts {
-              Text(starts, format: .dateTime.hour().minute()).monospacedDigit()
-            }
-          }.frame(minHeight: 56).contentShape(.rect)
-        }.buttonStyle(.plain)
+    let days = Daily.grouped(inside.plans) { $0.starts }
+    return VStack(alignment: .leading, spacing: 0) {
+      ForEach(days) { day in
+        DayRows(day: day.id, isFirst: day.id == days.first?.id) {
+          ForEach(day.things) { plan in
+            Button {
+              if let does = plan.act { act(does) }
+            } label: {
+              HStack(alignment: .firstTextBaseline, spacing: 12) {
+                if let starts = plan.starts {
+                  Text(starts, format: .dateTime.hour().minute()).font(.footnote)
+                    .foregroundStyle(.quiet).monospacedDigit().lineLimit(1)
+                    .frame(minWidth: hours, alignment: .leading)
+                }
+                VStack(alignment: .leading, spacing: 1) {
+                  Text(plan.title).font(.subheadline.weight(.medium))
+                  if !plan.note.isEmpty {
+                    Text(plan.note).font(.footnote).foregroundStyle(.quiet)
+                  }
+                }.multilineTextAlignment(.leading)
+              }.modifier(LineOfDay())
+            }.buttonStyle(.plain)
+          }
+        }
       }
-    }.multilineTextAlignment(.leading).modifier(Sheeted())
+    }.modifier(Sheeted(vertical: 0))
   }
   private var left: some View {
     VStack(alignment: .leading, spacing: 8) {
@@ -159,48 +193,53 @@ struct PocketInside: View {
           if let does = todo.act { act(does) }
         } label: {
           HStack(spacing: 12) {
-            Image(systemName: todo.isDone ? "checkmark.circle.fill" : "circle").font(.title2)
-            Text(todo.title).font(.body.weight(.semibold)).strikethrough(todo.isDone)
+            Image(systemName: todo.isDone ? "checkmark.circle.fill" : "circle").font(.title3)
+            Text(todo.title).font(.subheadline.weight(.medium)).strikethrough(todo.isDone)
               .multilineTextAlignment(.leading)
             Spacer(minLength: 0)
-          }.frame(minHeight: 52).opacity(todo.isDone ? 0.5 : 1).contentShape(.rect)
+          }.frame(minHeight: 44).opacity(todo.isDone ? 0.5 : 1).contentShape(.rect)
         }.buttonStyle(.plain).accessibilityValue(todo.note)
           .accessibilityAddTraits(todo.isDone ? .isSelected : [])
       }
-    }.modifier(Sheeted())
+    }.modifier(Sheeted(vertical: 4))
   }
   private var entries: some View {
-    LazyVStack(alignment: .leading, spacing: 0) {
+    let days = Daily.grouped(inside.entries) { $0.entry.day($0.book) }
+    return LazyVStack(alignment: .leading, spacing: 0) {
       if let book = inside.book { records(book) }
-      // Without a day, the total is the large number above.
-      if inside.day != nil, let total = inside.total {
-        Text(total).font(.title.bold()).monospacedDigit().minimumScaleFactor(0.5).lineLimit(1)
-          .padding(.vertical, 6)
+      ForEach(days) { day in
+        DayRows(day: day.id, isFirst: inside.book == nil && day.id == days.first?.id) {
+          ForEach(day.things, id: \.entry.id) { entry, book in
+            Button {
+              act(.open(.entry(entry)))
+            } label: {
+              HStack(alignment: .firstTextBaseline, spacing: 12) {
+                VStack(alignment: .leading, spacing: 1) {
+                  Text(entry.title(book)).font(.subheadline.weight(.medium))
+                  if let seers = still.seers(of: entry, book) {
+                    Text(seers).font(.footnote).foregroundStyle(.quiet)
+                  }
+                }.multilineTextAlignment(.leading)
+                Spacer(minLength: 0)
+                if let money = entry.money(book) {
+                  Text(money.said).font(.subheadline.weight(.semibold)).monospacedDigit()
+                }
+              }.modifier(LineOfDay())
+            }.buttonStyle(.plain)
+          }
+        }
       }
-      ForEach(inside.entries, id: \.entry.id) { entry, book in
-        Button {
-          act(.open(.entry(entry)))
-        } label: {
-          HStack(spacing: 12) {
-            VStack(alignment: .leading, spacing: 2) {
-              Text(entry.title(book)).font(.body.weight(.semibold))
-              Text(
-                [KeptItem.say(entry.day(book), false), still.seers(of: entry, book)].dotted
-              ).font(.footnote).foregroundStyle(.secondary)
-            }.multilineTextAlignment(.leading)
-            Spacer(minLength: 0)
-            if let money = entry.money(book) { Text(money.said).monospacedDigit() }
-          }.frame(minHeight: 56).contentShape(.rect)
-        }.buttonStyle(.plain)
-      }
-    }.modifier(Sheeted()).id(Self.records)
+    }.modifier(Sheeted(vertical: 0)).id(Self.records)
   }
   /// What stands above the records of a notebook: a way to find one, and to write one.
   @ViewBuilder private func records(_ book: Notebook) -> some View {
     @Bindable var still = still
     HStack(spacing: 8) {
-      Image(systemName: "magnifyingglass").foregroundStyle(.secondary).accessibilityHidden(true)
-      TextField(.actionSearch, text: $still.sought).submitLabel(.search).autocorrectionDisabled()
+      Image(systemName: "magnifyingglass").foregroundStyle(.quiet).accessibilityHidden(true)
+      TextField(
+        .actionSearch, text: $still.sought,
+        prompt: Text(.actionSearch).foregroundStyle(.quiet)
+      ).submitLabel(.search).autocorrectionDisabled()
         .focused($isSeeking).frame(minHeight: 44)
         .onChange(of: isSeeking) { Articles.shared.isWriting = isSeeking }
         .onDisappear { if isSeeking { Articles.shared.isWriting = false } }
@@ -211,23 +250,25 @@ struct PocketInside: View {
     }
     if inside.entries.isEmpty {
       Text(still.sought.allSatisfy(\.isWhitespace) ? .notebookEmpty : .keptSearchNone)
-        .foregroundStyle(.secondary).frame(minHeight: 44)
+        .font(.subheadline).foregroundStyle(.quiet).frame(minHeight: 44)
     }
   }
   private var notes: some View {
-    VStack(spacing: 8) {
-      ForEach(inside.notes) { note in
-        Button {
-          act(still.opening(note))
-        } label: {
-          VStack(alignment: .leading, spacing: 4) {
-            Text(note.title).lineSpacing(5).multilineTextAlignment(.leading)
-            Text(note.at.formatted(.dateTime.month().day())).font(.footnote)
-              .foregroundStyle(.secondary)
-          }.frame(maxWidth: .infinity, alignment: .leading).modifier(Sheeted())
-        }.buttonStyle(.plain)
+    let days = Daily.grouped(inside.notes.sorted { $0.at > $1.at }) { $0.at }
+    return VStack(alignment: .leading, spacing: 0) {
+      ForEach(days) { day in
+        DayRows(day: day.id, isFirst: day.id == days.first?.id) {
+          ForEach(day.things) { note in
+            Button {
+              act(still.opening(note))
+            } label: {
+              Text(note.title).font(.subheadline).lineSpacing(4).multilineTextAlignment(.leading)
+                .modifier(LineOfDay())
+            }.buttonStyle(.plain)
+          }
+        }
       }
-    }
+    }.modifier(Sheeted(vertical: 0))
   }
 
   // MARK: Laying them
@@ -419,9 +460,9 @@ private struct ValueTile: View {
   }
   private var font: Font {
     switch part.drawn {
-    case .small: .headline
-    case .medium: .title2.bold()
-    case .large: .largeTitle.bold()
+    case .small: .subheadline.weight(.semibold)
+    case .medium: .title3.bold()
+    case .large: .title.bold()
     }
   }
 }
@@ -508,17 +549,19 @@ private struct AlbumView: View {
                 .clipShape(.rect(cornerRadius: 12))
             }
             VStack(alignment: .leading, spacing: 2) {
-              Text(item.title).font(.body.weight(.semibold)).lineLimit(2)
+              Text(item.title).font(.subheadline.weight(.medium)).lineLimit(2)
               if !note.isEmpty {
-                Text(note).font(.footnote).foregroundStyle(.secondary).lineLimit(2)
+                Text(note).font(.footnote).foregroundStyle(.quiet).lineLimit(2)
               }
             }.multilineTextAlignment(.leading)
             Spacer(minLength: 0)
-            if case .row(let money?) = standing { Text(money.said).monospacedDigit() }
-          }.frame(minHeight: 56).contentShape(.rect)
+            if case .row(let money?) = standing {
+              Text(money.said).font(.subheadline.weight(.semibold)).monospacedDigit()
+            }
+          }.padding(.vertical, 7).frame(minHeight: 44).contentShape(.rect)
         }.buttonStyle(.plain)
       }
-    }.modifier(Sheeted())
+    }.modifier(Sheeted(vertical: 4))
   }
   @ViewBuilder private func figure(_ item: KeptItem, _ standing: Standing) -> some View {
     if case .figure(let label) = standing {
@@ -534,8 +577,8 @@ private struct AlbumView: View {
         open(item)
       } label: {
         VStack(alignment: .leading, spacing: 4) {
-          Text(item.title).font(.body.weight(.semibold)).lineLimit(2)
-          if words != item.title { Text(words).lineSpacing(5).lineLimit(4) }
+          Text(item.title).font(.subheadline.weight(.medium)).lineLimit(2)
+          if words != item.title { Text(words).font(.subheadline).lineSpacing(5).lineLimit(4) }
         }.multilineTextAlignment(.leading).padding(.vertical, 6)
           .frame(maxWidth: .infinity, alignment: .leading).modifier(Sheeted())
           .contentShape(.rect)
@@ -574,7 +617,7 @@ private struct AlbumView: View {
         colors: [.clear, .black.opacity(0.7)], startPoint: .center, endPoint: .bottom)
       VStack(alignment: .leading, spacing: 2) {
         Text(item.title).font(.subheadline.weight(.semibold)).lineLimit(2)
-        if let note = still.reading(item) { Text(note).font(.caption).opacity(0.8) }
+        if let note = still.reading(item) { Text(note).font(.footnote).opacity(0.85) }
       }.multilineTextAlignment(.leading).padding(14)
         .foregroundStyle(.white)
     }
@@ -582,7 +625,9 @@ private struct AlbumView: View {
     .overlay(alignment: .topTrailing) {
       if let host = item.link?.host() { SourceMark(host: host).padding(8) }
     }
-    .clipShape(.rect(cornerRadius: 24)).contentShape(.rect(cornerRadius: 24))
+    .clipShape(.rect(cornerRadius: 16)).contentShape(.rect(cornerRadius: 16))
+    // The foot of a picture is as dark as a dark page.
+    .overlay { RoundedRectangle(cornerRadius: 16).stroke(.quiet.opacity(0.3), lineWidth: 0.5) }
     .accessibilityElement(children: .combine)
   }
 }
