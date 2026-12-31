@@ -38,10 +38,8 @@ struct PocketTests {
     #expect(file.screens["x"]?.map(\.design) == ["a", "b"])
     #expect(file.screens["x"]?.map(\.state) == ["1", nil])
     let last = try #require(file.screens["x"]?.last?.id)
-    file.raise(last, in: "x")
     file.hold("2", of: last, in: "x")
-    #expect(file.screens["x"]?.map(\.design) == ["b", "a"])
-    #expect(file.screens["x"]?.first?.state == "2")
+    #expect(file.screens["x"]?.map(\.state) == ["1", "2"])
     let read = try JSONDecoder().decode(PocketsFile.self, from: JSONEncoder().encode(file))
     #expect(read == file)
   }
@@ -49,7 +47,9 @@ struct PocketTests {
     var file = PocketsFile(looks: ["y": .usual("本")])
     file.lay("a", nil, in: "x")
     file.lay("a", nil, in: "y")
-    file.takeOff(try #require(file.screens["x"]?.first?.id), in: "x")
+    file.lay([], in: "x", having: [])
+    #expect(file.screens["x"] == nil)
+    file.forget("x")
     file.forget("y")
     #expect(file == PocketsFile())
   }

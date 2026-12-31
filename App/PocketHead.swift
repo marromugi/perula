@@ -26,6 +26,8 @@ struct PocketHead: View {
     if case .project(let id) = still.place { still.projects.project(id) } else { nil }
   }
 
+  private var book: Notebook? { inside.book }
+
   var body: some View {
     VStack(alignment: .leading, spacing: 18) {
       bar
@@ -35,6 +37,8 @@ struct PocketHead: View {
           DayFigure(day: day.date, left: day.left) { turn(to: .day) }
           if changing == .day { calendar(day.date) }
         }
+      } else if let book, book.isMonthly {
+        month
       } else if let total = inside.total {
         VStack(alignment: .leading, spacing: 2) {
           Text(.partTotal).font(.subheadline.weight(.semibold))
@@ -51,12 +55,46 @@ struct PocketHead: View {
     .confirmationDialog(
       .deleteAsk(pocket.name), isPresented: $isDeleting, titleVisibility: .visible
     ) {
-      Button(.actionDelete, role: .destructive) {
-        if let project { still.projects.remove(project) }
+      if let book {
+        Button(.notebookDeleteDo, role: .destructive) {
+          still.books.remove(book)
+        }
+      } else {
+        Button(.actionDelete, role: .destructive) {
+          if let project { still.projects.remove(project) }
+        }
       }
     } message: {
-      Text(.projectDeleteNote)
+      if let book {
+        Text(.notebookDeleteNote(still.books.entries(book).count))
+      } else {
+        Text(.projectDeleteNote)
+      }
     }
+  }
+
+  /// What was spent in a month, or on what is looked for.
+  private var month: some View {
+    VStack(alignment: .leading, spacing: 2) {
+      if still.sought.allSatisfy(\.isWhitespace) {
+        HStack(spacing: 4) {
+          Button(.monthPrevious, systemImage: "chevron.left") { step(-1) }
+            .frame(width: 44, height: 44).padding(.leading, -14)
+          Text(still.month.formatted(.dateTime.year().month())).font(.headline)
+          let isLast = Calendar.current.isDate(still.month, equalTo: .now, toGranularity: .month)
+          Button(.monthNext, systemImage: "chevron.right") { step(1) }
+            .frame(width: 44, height: 44).disabled(isLast).opacity(isLast ? 0.4 : 1)
+        }.labelStyle(.iconOnly).buttonStyle(.plain)
+      } else {
+        Text(.notebookFound(inside.entries.count)).font(.headline)
+      }
+      Text(inside.total ?? String(localized: .notebookNoRecords))
+        .font(.system(size: 52, weight: .bold)).monospacedDigit().lineLimit(1)
+        .minimumScaleFactor(0.4)
+    }
+  }
+  private func step(_ by: Int) {
+    still.month = Calendar.current.date(byAdding: .month, value: by, to: still.month) ?? still.month
   }
 
   private var bar: some View {
@@ -142,6 +180,10 @@ struct PocketHead: View {
       Button(.pocketLay, systemImage: "square.stack.3d.up") { isLaying = true }
     }
     Button(.pocketLook, systemImage: "paintpalette") { paint(pocket) }
+    if let book {
+      Button(.handedFields, systemImage: "list.bullet") { act(.open(.fields(book.id))) }
+      Button(.notebookDelete, systemImage: "trash", role: .destructive) { isDeleting = true }
+    }
     if let project {
       let kinds = still.projects.kinds(project.id).filter {
         $0.items.count > 1 && $0.name != Filed.memo

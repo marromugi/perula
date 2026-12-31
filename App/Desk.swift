@@ -88,6 +88,12 @@ final class Desk: CardWork {
         listed?.label($0)?.name
       }
     }
+    for book in Notebooks.shared.books {
+      let id = book.id.uuidString, pocket = Pocket(id: id, name: book.name)
+      telling.tell([id], shows: pockets.page(pocket), more: pockets.more(pocket)) {
+        listed?.label($0)?.name
+      }
+    }
     for group in Bag.shared.groups {
       let pocket = Pocket.shelf(group.name)
       let ids = Bag.shared.loose.filter { $0.group == group.name }.map(\.id.uuidString)

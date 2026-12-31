@@ -117,6 +117,7 @@ struct StillView<Conversation: View>: View {
         }
       }
       .onChange(of: still.projects.all) { still.settle() }
+      .onChange(of: still.books.books.map(\.id)) { still.settle() }
       .onChange(of: still.bag.items.count) { still.settle() }
       .onChange(of: still.sharing.fromOthers.map(\.id)) { still.settle() }
       .onChange(of: chat.isOpen) {
@@ -165,10 +166,19 @@ struct StillView<Conversation: View>: View {
           case .project(let project): ProjectView(project: project) { open(.project($0.id)) }
           case .item(let id):
             KeptView(kept: still.bag, now: still.now, id: id) { still.put(id, in: $0) }
-          case .notebook(let book):
-            NotebookView(id: book.id) { words in
-              still.sheet = nil
-              afterAlert { ask(words) }
+          case .fields(let id):
+            if let book = still.books.book(id) {
+              ScrollView {
+                VStack(alignment: .leading, spacing: 20) {
+                  FieldsEditor(
+                    book: Binding {
+                      still.books.book(id) ?? book
+                    } set: {
+                      still.books.change($0)
+                    })
+                }.padding(26).padding(.top, 10)
+              }.foregroundStyle(.ink).presentationBackground(.ground)
+                .presentationDragIndicator(.visible)
             }
           case .entry(let entry): EntryView(entry: entry)
           case .ask(let arrival, let said): AskView(now: still.now, draft: arrival, said: said)
@@ -188,6 +198,8 @@ struct StillView<Conversation: View>: View {
             MeetView {
               if let project = still.project {
                 next = .share(.init(project))
+              } else if case .notebook(let id) = still.place, let book = still.books.book(id) {
+                next = .share(.init(book))
               } else {
                 afterAlert { open(.all) }
               }
@@ -198,6 +210,9 @@ struct StillView<Conversation: View>: View {
           afterAlert {
             isAsking = false; chat.split(id)
           }
+        }.environment(\.openNotebook) { id in
+          still.sheet = nil
+          afterAlert { open(.notebook(id)) }
         }
       }
       .sheet(
@@ -757,7 +772,7 @@ struct StillView<Conversation: View>: View {
           }.scrollIndicators(.hidden).scrollClipDisabled().transition(
             .opacity.combined(with: .offset(y: 10)))
         }
-        // Nothing covers the line that is written in an article.
+        // Nothing covers what is written in an article or a laid value, or what a search finds.
         let isWriting = Articles.shared.isWriting && !chat.isOpen
         if !isWriting { field.padding(.horizontal, 16) }
         if !chat.isOpen, pull == 1, !isWriting {
@@ -910,7 +925,7 @@ struct StillView<Conversation: View>: View {
     case .entry(let entry, _)?: show(.entry(entry.id))
     case .arrival(let arrival)?: show(.arrival(arrival.id))
     case .project(let project)?: show(.project(project.id))
-    case .book(let book)?: still.sheet = .notebook(book)
+    case .book(let book)?: show(.notebook(book.id))
     case nil:
       if let shelf = Pocket.shelf(in: card) {
         show(.shelf(shelf))
@@ -1121,6 +1136,15 @@ private struct Bento: View {
   @State private var isLaying = false
 
   var body: some View {
+    ScrollViewReader { reader in
+      // The keyboard leaves room for the field alone, and what is found lies under it.
+      page.onChange(of: still.sought) {
+        guard Articles.shared.isWriting else { return }
+        withAnimation(.smooth) { reader.scrollTo(PocketInside.records, anchor: .top) }
+      }
+    }
+  }
+  private var page: some View {
     let inside = still.inside(date), all = inside == nil ? still.tiles(date) : []
     let isOnPicture = still.poster != nil
     return ScrollView {

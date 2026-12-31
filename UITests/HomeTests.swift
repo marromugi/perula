@@ -53,18 +53,23 @@ import XCTest
   }
   /// Something in the open pocket. What lies behind the field at the foot counts as one that can be hit, and yet the field takes the tap.
   private func pressInside(_ words: String) {
+    // A laid value has the name of its card in it, and is changed when pressed.
     let button = app.scrollViews.buttons.matching(
-      NSPredicate(format: "label CONTAINS %@", words)
+      NSPredicate(format: "label CONTAINS %@ AND identifier != 'value'", words)
     ).firstMatch
-    XCTAssertTrue(button.comes(within: 10), words)
+    raise(button, words)
+    button.tap()
+  }
+  /// Brings what is in the open pocket to rest above the field at its foot.
+  private func raise(_ element: XCUIElement, _ words: String) {
+    XCTAssertTrue(element.comes(within: 10), words)
     // The name of what is asked about stands above the field, on the same glass.
     let foot = app.wordField.frame.minY - 60
     for _ in 0..<5 {
-      XCTAssertTrue(button.rests(within: 5), words)
-      if button.frame.maxY < foot { break }
+      XCTAssertTrue(element.rests(within: 5), words)
+      if element.frame.maxY < foot { break }
       app.swipeUp(velocity: .slow)
     }
-    button.tap()
   }
   /// A row of an open menu. While it opens, its rows are there and yet can't be hit.
   private func choose(_ words: String) {
@@ -892,9 +897,20 @@ import XCTest
     press("春の結婚式")
     shows("60 名で 380 万円から")
     shotAtRest("ja-pocket-laid-by-talk")
-    press("川辺のホール")
+    // The value is put right where it stands.
+    app.buttons["value"].firstMatch.tap()
+    let cost = any("60 名で 380 万円から")
+    XCTAssertTrue(cost.comes(within: 5))
+    cost.tap()
+    cost.typeText("JKL")
+    shot("ja-value-changed")
+    press("できた")
+    let value = app.buttons.matching(
+      NSPredicate(format: "identifier == 'value' AND label CONTAINS 'JKL'"))
+    XCTAssertTrue(value.firstMatch.comes(within: 5))
+    pressInside("川辺のホール")
     let words = any("DEF")
-    for _ in 0..<5 where !words.isHittable { app.swipeUp(velocity: .slow) }
+    raise(words, "DEF")
     shot("ja-article")
     words.tap()
     words.typeText("GHI")
@@ -1249,6 +1265,43 @@ import XCTest
     shot("en-disconnect")
     XCTAssertEqual(app.buttons.matching(identifier: "Disconnect").count, 2)
     XCTAssertLessThan(app.buttons.matching(identifier: "Cancel").count, 2)
+  }
+
+  /// A notebook is a pocket like the others: its records are looked for and its fields changed from its page.
+  func testOpensANotebookAsAPocket() throws {
+    try begin(kept: true)
+    list()
+    press("2,480")
+    shows("マルヤマ")
+    shotAtRest("ja-notebook-page")
+    app.buttons["name"].firstMatch.tap()
+    let name = app.textFields["name"].firstMatch
+    XCTAssertTrue(name.comes(within: 5) && name.hasKeyboard(within: 5))
+    name.typeText("と旅")
+    press("できた")
+    shows("会計と旅")
+    press("前の月")
+    XCTAssertTrue(any("マルヤマ").waitForNonExistence(timeout: 5))
+    let search = app.textFields["探す"].firstMatch
+    search.tap()
+    search.typeText("マルヤマ")
+    shows("¥2,480")
+    sleep(1)
+    shot("ja-notebook-search")
+    let found = app.buttons.matching(NSPredicate(format: "label CONTAINS '¥2,480'")).firstMatch
+    XCTAssertLessThanOrEqual(found.frame.maxY, app.keyboards.firstMatch.frame.minY)
+    XCTAssertFalse(app.wordField.exists)
+    // With the keyboard up, the field lies in the middle, and pulled down it closes the pocket.
+    search.typeText("\n")
+    XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 5))
+    XCTAssertTrue(app.wordField.comes(within: 5))
+    shot("ja-notebook-searched")
+    let menu = app.buttons["このポケットのメニュー"].firstMatch
+    for _ in 0..<3 where !menu.canBeHit(within: 2) { app.swipeDown(velocity: .slow) }
+    menu.tap()
+    choose("項目を変える")
+    shows("会計と旅ノートの項目")
+    shotAtRest("ja-notebook-fields")
   }
 
   /// From the money kept to a record, and on to splitting it, in both languages.

@@ -129,14 +129,6 @@ public struct PocketsFile: Codable, Equatable {
     guard let index = screens[id]?.firstIndex(where: { $0.id == screen }) else { return }
     screens[id]?[index].state = state
   }
-  public mutating func raise(_ screen: PocketScreen.ID, in id: String) {
-    guard let index = screens[id]?.firstIndex(where: { $0.id == screen }), index > 0 else { return }
-    screens[id]?.swapAt(index, index - 1)
-  }
-  public mutating func takeOff(_ screen: PocketScreen.ID, in id: String) {
-    screens[id]?.removeAll { $0.id == screen }
-    if screens[id]?.isEmpty == true { screens[id] = nil }
-  }
   /// Forgets a pocket that is gone.
   public mutating func forget(_ id: String) {
     (looks[id], screens[id], lays[id], laid[id]) = (nil, nil, nil, nil)

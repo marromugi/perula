@@ -11,6 +11,7 @@ struct HandedView: View {
   @State var request: String
   let close: () -> Void
   @Environment(\.split) private var split
+  @Environment(\.openNotebook) private var openNotebook
   @State private var books = Notebooks.shared
   @State private var step = Step.reading
   @State private var book: Notebook?
@@ -19,7 +20,6 @@ struct HandedView: View {
   @State private var isOnlyMine: Bool?
   @State private var words = ""
   @State private var reply = ""
-  @State private var opened: Notebook?
   /// Counts the times it was asked, so that asking again starts over.
   @State private var asked = 0
 
@@ -50,7 +50,6 @@ struct HandedView: View {
         .presentationBackground(.ground).interactiveDismissDisabled()
       }
     }
-    .sheet(item: $opened, onDismiss: close) { NotebookView(id: $0.id) }
   }
 
   @ViewBuilder private var content: some View {
@@ -180,7 +179,9 @@ struct HandedView: View {
               if let entry { books.remove(entry) }; close()
             }.buttonStyle(Pill(isFilled: false))
           } else {
-            Button(.handedSeeNotebook) { opened = book }.buttonStyle(Pill(isFilled: false))
+            Button(.handedSeeNotebook) {
+              close(); book.map { openNotebook?($0.id) }
+            }.buttonStyle(Pill(isFilled: false))
           }
           Button(.handedFinish, action: close).buttonStyle(Pill(isFilled: true))
         }
@@ -188,7 +189,9 @@ struct HandedView: View {
     case .open:
       HStack(spacing: 12) {
         Button(.handedFinish, action: close).buttonStyle(Pill(isFilled: false))
-        Button(.handedSeeNotebook) { opened = book }.buttonStyle(Pill(isFilled: true))
+        Button(.handedSeeNotebook) {
+          close(); book.map { openNotebook?($0.id) }
+        }.buttonStyle(Pill(isFilled: true))
       }
     case .said(let isQuestion):
       HStack(spacing: 12) {

@@ -68,6 +68,7 @@ import SwiftUI
     case .kind(let id, let kind): "kind \(id) \(kind)"
     case .item(let id): "item \(id)"
     case .shelf(let name): "shelf \(name)"
+    case .notebook(let id): "notebook \(id)"
     default: "all"
     }
   }
@@ -118,10 +119,14 @@ import SwiftUI
         projects.project(id).map { String(localized: .chatOf($0.name, Filed.title(kind))) }
       case .item(let id): bag.items.first { $0.id == id }?.title
       case .shelf(let name): name
+      case .notebook(let id): books.book(id)?.name
       default: nil
       }
     guard let name else { return nil }
     if case .item = place { return name }
+    if case .notebook(let id) = place, let book = books.book(id) {
+      return String(localized: .chatTag(name, n: books.entries(book).count))
+    }
     return String(localized: .chatTag(name, n: items(at: place).count))
   }
   /// The same for the talk that is open.
@@ -149,6 +154,8 @@ import SwiftUI
       switch isWide ? .all : place {
       case .project(let id), .deeds(let id):
         "ノート「\(projects.project(id)?.name ?? "")」\(called(id))を開いている"
+      case .notebook(let id):
+        "ノート「\(books.book(id)?.name ?? "")」\(called(id))を開いている"
       case .kind(let id, let kind):
         "ノート「\(projects.project(id)?.name ?? "")」\(called(id))の中の、分類が「\(kind)」のものを開いている"
       case .item(let id): "カード「\(tag(.item(id)) ?? "")」\(called(id))を開いている"
