@@ -102,9 +102,10 @@ import XCTest
     button.tap()
   }
   /// The field lies over what is in a pocket, and takes the taps meant for it.
+  /// Its frame is that of the words alone, and the glass goes on around them.
   private func isUnderField(_ button: XCUIElement) -> Bool {
     let field = app.wordField
-    return field.exists && field.isHittable && button.frame.midY > field.frame.minY - 8
+    return field.exists && field.isHittable && button.frame.midY > field.frame.minY - 60
   }
   private func shot(_ name: String) {
     let shot = XCTAttachment(screenshot: app.screenshot())
