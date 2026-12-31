@@ -1162,6 +1162,12 @@ private struct Bento: View {
             pocket: pocket, poster: poster, still: still, inside: inside, isLaying: $isLaying,
             act: act, rename: renamed, paint: paint, back: back, close: close
           ).id(pocket.id).frame(minHeight: isLaying ? nil : max(ground - 12, 0), alignment: .top)
+        } else if case .item(let id) = still.place, let item = still.item(id),
+          let poster = still.poster
+        {
+          CardPage(
+            item: item, poster: poster, still: still, act: act, back: back, close: close
+          ).id(id)
         } else if still.place == .all {
           top(all)
         } else {
@@ -1200,10 +1206,6 @@ private struct Bento: View {
               .offset(y: (1 - pull) * Double(index) * 34)
               .transition(.scale(0.6).combined(with: .opacity))
           }
-        }
-        if case .item(let id) = still.place, let item = still.item(id) {
-          ArticleView(item: item).padding(.top, 8).padding(.horizontal, isOnPicture ? 0 : 10)
-            .modifier(Sheeted(isOn: isOnPicture)).id(id)
         }
       }
       .padding(.horizontal, 14)

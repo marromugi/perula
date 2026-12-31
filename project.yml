@@ -47,6 +47,8 @@ targetTemplates:
       - package: Assistant
         product: Assistant
       - package: Assistant
+        product: Cards
+      - package: Assistant
         product: Kept
       - package: Assistant
         product: Together

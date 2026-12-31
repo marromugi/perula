@@ -274,7 +274,7 @@ import XCTest
     shows("90 名で 500 万円")
     shot("ja-both-yuki")
   }
-  /// Writes over a field of the thing, from its own screen.
+  /// Writes over what is known of the thing, where it stands.
   private func write(_ new: String, over old: String, meanwhile: () -> Void = {}) {
     press("川辺のホール")
     press("費用")
@@ -288,7 +288,7 @@ import XCTest
     field.coordinate(withNormalizedOffset: CGVector(dx: 0.98, dy: 0.9)).tap()
     field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: old.count) + new)
     meanwhile()
-    app.buttons["直す"].firstMatch.tap()
+    app.buttons["できた"].firstMatch.tap()
   }
 
   /// Only the person's where it was, a thing is so where it is moved to from a talk.

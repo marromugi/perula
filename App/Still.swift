@@ -537,6 +537,7 @@ extension Still {
     var late: [String] = []
     var isFramed = false
     var act: Act?
+    var symbol: String?
     /// What it stands for on the first screen, where it shows its own colour and sign.
     var pocket: Pocket?
   }
@@ -598,13 +599,12 @@ extension Still {
     switch place {
     case .all: return everything(date)
     // Without a question, what is in it has a form of its own.
-    case .notebook: return []
+    case .notebook, .item: return []
     case .project: return shown?.compactMap(item).map { face($0, wide: true) } ?? []
     case .kind(let id, let kind):
       return (shown?.compactMap(item) ?? projects.items(id).filter { $0.filed?.kind == kind }).map {
         face($0, wide: true)
       }
-    case .item(let id): return item(id).map(details) ?? []
     case .deeds(let id):
       return projects.deeds(id).map { deed in
         Tile(
@@ -806,27 +806,17 @@ extension Still {
       ?? String(localized: .entryOnlyYou)
   }
 
-  private func details(_ item: KeptItem) -> [Tile] {
+  /// What there is about a card besides what is known of it: a plan, who sees it, and that it could not be read.
+  func around(_ item: KeptItem) -> [Tile] {
     guard let filed = item.filed else { return [] }
-    let edit = Tile.Act.open(.sorting(item.id))
-    var all = [
-      Tile(
-        id: item.id.uuidString, wide: true, rows: hasPicture(item) ? 4 : 2, look: look(item),
-        title: item.title, note: item.note ?? "")
-    ]
+    var all: [Tile] = []
     if let plan = now.arrivals.first(where: {
       $0.kept == item.id && $0.answer == nil && ($0.starts ?? .distantPast) > .now
     }), let starts = plan.starts {
       all.append(
         Tile(
-          id: "plan", wide: true, rows: 1, look: .tint(.navy), title: Self.day(starts),
-          note: plan.title, act: .open(.ask(plan, ""))))
-    }
-    all += filed.facts.map { fact in
-      let text = fact.shown
-      return Tile(
-        id: "f\(fact.name)", wide: text.count > 14, rows: text.count > 40 ? 2 : 1, title: text,
-        note: [Filed.title(fact.name), fact.source.words].dotted, act: edit)
+          id: "plan", title: Self.day(starts), note: plan.title, act: .open(.ask(plan, "")),
+          symbol: "calendar"))
     }
     if let name = sharing.partner(of: filed.project) {
       let likes = sharing.likes(item.id, in: filed.project),
@@ -838,13 +828,13 @@ extension Still {
       if !isHidden, let name = sharing.person(of: filed.project)?.name {
         all.append(
           Tile(
-            id: "like", rows: 1, look: .tint(.amber),
+            id: "like",
             title: likes.mine ? String(localized: .tileLiked) : String(localized: .tileLike),
             note: likes.theirs
               ? String(localized: .tileLikeTheirs(name))
               : likes.mine
                 ? String(localized: .tileLikeTold(name)) : String(localized: .tileLikeWill(name)),
-            act: .like(item.id, filed.project)))
+            act: .like(item.id, filed.project), symbol: likes.mine ? "heart.fill" : "heart"))
       }
       let title =
         isHidden
@@ -854,46 +844,18 @@ extension Still {
         isHidden
         ? sharing.late(item.id, in: filed.project) ?? String(localized: .tileShow(name))
         : isMine ? String(localized: .tileHide) : String(localized: .tileSeenToo(who))
-      // Half the width holds a title of eleven Japanese letters and a note of fourteen, or twice as many Latin ones.
-      func width(_ text: String) -> Int { text.reduce(0) { $0 + ($1.isASCII ? 1 : 2) } }
       all.append(
         Tile(
-          id: "hide", wide: width(title) > 22 || width(note) > 28, rows: 1, title: title,
-          note: note,
-          act: isHidden || isMine ? .hide(item.id, filed.project) : nil))
-    }
-    let missing = projects.missing(item)
-    if !missing.isEmpty {
-      all.append(
-        Tile(
-          id: "missing", wide: true, rows: 1, look: .tint(.clay),
-          title: String(
-            localized: .deedMissing(missing.map(Filed.title).formatted(.list(type: .and)))),
-          note: String(localized: .tileMissingNote), act: edit))
+          id: "hide", title: title, note: note,
+          act: isHidden || isMine ? .hide(item.id, filed.project) : nil,
+          symbol: isHidden ? "lock" : "eye"))
     }
     if item.state == .unread {
       all.append(
         Tile(
-          id: "unread", wide: true, rows: 1, look: .tint(.clay),
-          title: String(localized: .tileUnread),
-          note: String(localized: .tileUnreadNote)))
+          id: "unread", title: String(localized: .tileUnread),
+          note: String(localized: .tileUnreadNote), symbol: "exclamationmark.triangle"))
     }
-    if let shop = item.shops.first, shop.center != nil {
-      all.append(
-        Tile(
-          id: "map", look: .map, title: String(localized: .tileMap), note: shop.station ?? "",
-          act: .map(shop)))
-    }
-    if let link = item.link {
-      all.append(
-        Tile(
-          id: "link", rows: 1, title: String(localized: .tileOrigin), note: link.host() ?? "",
-          act: .link(link)))
-    }
-    all.append(
-      Tile(
-        id: "edit", rows: 1, title: String(localized: .actionEdit),
-        note: String(localized: .tileEditNote), act: edit))
     return all
   }
 
