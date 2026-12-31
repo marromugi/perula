@@ -6942,7 +6942,7 @@
     "tile.map" : {
       "extractionState" : "manual",
       "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "See on the map" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Open map" } },
         "ja" : { "stringUnit" : { "state" : "translated", "value" : "地図で見る" } }
       }
     },
@@ -6991,7 +6991,7 @@
     "tile.origin" : {
       "extractionState" : "manual",
       "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "The page it's from" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Source page" } },
         "ja" : { "stringUnit" : { "state" : "translated", "value" : "元のページ" } }
       }
     },

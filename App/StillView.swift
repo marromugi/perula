@@ -1142,6 +1142,10 @@ private struct Bento: View {
   let close: () -> Void
   @State private var over = 0.0
   @State private var isLaying = false
+  @State private var position = ScrollPosition()
+  /// How far each place was gone through, to come back to.
+  @State private var gone: [Still.Place: Double] = [:]
+  @State private var offset = 0.0
 
   var body: some View {
     ScrollViewReader { reader in
@@ -1211,7 +1215,17 @@ private struct Bento: View {
       .padding(.horizontal, 14)
       .padding(.bottom, 24)
     }
-    .onChange(of: still.place) { isLaying = false }
+    .scrollPosition($position)
+    .onChange(of: still.place) { old, new in
+      isLaying = false
+      gone[old] = offset
+      // A card begins at its top. What one comes back to is where one left it.
+      if case .item = new {
+        position.scrollTo(edge: .top)
+      } else if case .item = old {
+        position.scrollTo(y: gone[new] ?? 0)
+      }
+    }
     .scrollIndicators(.hidden)
     .scrollDismissesKeyboard(.immediately)
     .scrollBounceBehavior(.always)
@@ -1219,6 +1233,7 @@ private struct Bento: View {
       -($0.contentOffset.y + $0.contentInsets.top)
     } action: {
       over = max(over, $1)
+      offset = max(-$1, 0)
       scroll.move(to: -$1)
     }
     .onScrollPhaseChange { _, new in

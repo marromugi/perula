@@ -252,6 +252,12 @@ import XCTest
 
     be("yuki", "ゆき")
     press("春の結婚式")
+    press("川辺のホール")
+    let name = app.buttons.matching(
+      NSPredicate(format: "identifier == 'name' AND label CONTAINS '川辺のホール'")
+    ).firstMatch
+    XCTAssertTrue(name.comes(within: 10))
+    name.tap()
     write("海辺のホール", over: "川辺のホール")
     waits(for: "sora", 1)
 
@@ -259,6 +265,8 @@ import XCTest
     be("sora", "ソラ")
     press("春の結婚式")
     // Yuki's comes in while Sora is still writing.
+    press("川辺のホール")
+    press("費用")
     write("90 名で 500 万円", over: "60 名で 380 万円から") {
       server.mood = .answering
       sleep(10)
@@ -274,10 +282,8 @@ import XCTest
     shows("90 名で 500 万円")
     shot("ja-both-yuki")
   }
-  /// Writes over what is known of the thing, where it stands.
+  /// Writes over what was opened to be changed.
   private func write(_ new: String, over old: String, meanwhile: () -> Void = {}) {
-    press("川辺のホール")
-    press("費用")
     let fields = app.descendants(matching: .any).matching(
       NSPredicate(
         format: "value == %@ AND elementType IN %@", old,

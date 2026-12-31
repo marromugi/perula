@@ -14,9 +14,12 @@ struct CardPage: View {
     var isGuessed = false
     var source: String?
     var field: String?
+    /// Read first, and larger than the rest.
+    var isTop = false
     /// Half the width holds seven Japanese letters beside the sign, or twice as many Latin ones.
     var isWide: Bool {
-      (text ?? "").reduce(0) { $0 + ($1.isASCII ? 1 : 2) } > 14 || text?.contains("\n") == true
+      isTop || (text ?? "").reduce(0) { $0 + ($1.isASCII ? 1 : 2) } > 14
+        || text?.contains("\n") == true
     }
   }
   private enum Changing: Equatable { case name, value(String) }
@@ -60,7 +63,7 @@ struct CardPage: View {
 
   private var head: some View {
     VStack(alignment: .leading, spacing: 4) {
-      bar
+      bar.padding(.bottom, 12)
       if let kind = item.filed?.kind {
         Text(Filed.title(kind)).font(.subheadline.weight(.semibold))
       }
@@ -94,7 +97,7 @@ struct CardPage: View {
       }.accessibilityLabel(.actionBack).accessibilityValue(still.pocket?.name ?? "")
         .glassEffect(.regular.interactive(), in: .capsule)
       Spacer(minLength: 8)
-      if changing != nil {
+      if changing == .name {
         Button(.pocketChanged, action: finish).font(.body.weight(.semibold))
           .padding(.horizontal, 18).frame(minHeight: 44).contentShape(.capsule)
           .glassEffect(.regular.interactive(), in: .capsule)
@@ -215,7 +218,20 @@ struct CardPage: View {
           Known(id: "address", name: String(localized: .cardAddress), text: address, sign: .place))
       }
     }
+    if let index = all.firstIndex(where: { $0.id == top && $0.text != nil }) {
+      var first = all.remove(at: index)
+      first.isTop = true
+      all.insert(first, at: 0)
+    }
     return all
+  }
+  /// What the card or its template puts first, and otherwise what it costs.
+  private var top: String {
+    guard let contents = Safekeeping.shared.keeper?.contents,
+      let card = contents.book.reading().card(item.id.uuidString)
+    else { return Filed.cost }
+    let catalog = contents.catalog.reading()
+    return catalog.look(of: card).top.flatMap { catalog.label($0)?.name } ?? Filed.cost
   }
   private static func sign(_ name: String) -> ValueSign {
     switch name {
@@ -244,10 +260,17 @@ struct CardPage: View {
   }
   @ViewBuilder private func tile(_ one: Known) -> some View {
     if changing == .value(one.id), let field = one.field {
-      VStack(alignment: .leading, spacing: 4) {
-        ValueEditor(field: item.field(field), value: $draft)
-        if let source = one.source {
-          Text(source).font(.footnote).foregroundStyle(.secondary)
+      VStack(alignment: .leading, spacing: 0) {
+        HStack(spacing: 8) {
+          ValueEditor(field: item.field(field), value: $draft, isOpened: true)
+          SignMark(sign: one.sign)
+        }.padding(.top, 6)
+        // Beside the value and not at the top of the page, which may have gone up by now.
+        HStack(spacing: 8) {
+          Text(one.source ?? "").font(.footnote).foregroundStyle(.secondary)
+          Spacer(minLength: 0)
+          Button(.pocketChanged, action: finish).font(.body.weight(.semibold))
+            .frame(minWidth: 44, minHeight: 44).contentShape(.rect).buttonStyle(.plain)
         }
       }.modifier(Sheeted())
     } else if let field = one.field {
@@ -265,7 +288,7 @@ struct CardPage: View {
       VStack(alignment: .leading, spacing: 3) {
         Text(one.name).font(.footnote).foregroundStyle(.secondary)
         if let text = one.text {
-          Text(text).font(.headline)
+          Text(text).font(one.isTop ? .title2.bold() : .headline)
         } else {
           Text(.cardNotYet).font(.headline).foregroundStyle(.secondary)
         }
