@@ -122,13 +122,15 @@ import XCTest
   }
 
   /// Shows a project to one person, with what is in it already.
-  private func share(_ project: String, _ name: String, _ what: String) {
+  private func share(
+    _ project: String, _ name: String, _ what: String, says: String = "見せる人を決めたよ"
+  ) {
     press(project)
     press("未公開")
     may(name, what)
     press("いまある分も")
     press("これで決める")
-    shows("見せる人を決めたよ")
+    shows(says)
   }
   private func alter(_ person: String, _ file: String, _ old: String, _ new: String) throws {
     let url = folder.appending(path: "\(person)/\(file).json")
@@ -327,7 +329,7 @@ import XCTest
   func testWhatWasWrittenBeforeIsHeldBack() throws {
     server.mood = .silent
     be("sora", "ソラ")
-    share("春の結婚式", "ゆき", "一緒に")
+    share("春の結婚式", "ゆき", "一緒に", says: "ゆきには、まだ届いていない")
     press("川辺のホール")
     writeArticle("前に書いたこと")
     app.terminate()
@@ -350,7 +352,9 @@ import XCTest
     app.raise(any("ゆきにも見せる"), "ゆきにも見せる")
     shot("ja-article-held")
     press("ゆきにも見せる")
+    XCTAssertTrue(any("ゆきにはまだ見えないよ").waitForNonExistence(timeout: 10))
     shows("ゆきにも見える")
+    shot("ja-article-shown")
     waits(for: "yuki", 1)
 
     be("yuki", "ゆき")
