@@ -30,11 +30,14 @@ public struct Outgoing {
   private let isForAgent: Bool
   /// The fields of the notebook that are not on this person's screen.
   private var putAway: Set<String> = []
+  private var own: [String: OwnWords] = [:]
 
-  /// `items` and `plans` are all there is in it, of which what is hidden goes nowhere.
+  /// `items` and `plans` are all there is in it, of which what is hidden goes nowhere. `own` gives what is on a card
+  /// beyond the rest, for the one it is used with.
   public init(
     _ project: Project, _ items: [KeptItem], _ plans: [Arrival], to space: SharedProject,
-    isForAgent: Bool, nameless: String, pictures: [PictureFile] = []
+    isForAgent: Bool, nameless: String, pictures: [PictureFile] = [],
+    own: (KeptItem) -> OwnWords? = { _ in nil }
   ) {
     self.isForAgent = isForAgent
     there = [("project", ["name": project.name, "day": project.day.map(KeptItem.written)])]
@@ -51,6 +54,7 @@ public struct Outgoing {
           fields[SharedProject.picture] = .some(words)
         }
         there.append((name, fields))
+        if !isForAgent, space.tellsOwnWords, let own = own(item) { self.own[name] = own }
       }
     }
     // Plans and errands are shown to people alone.
@@ -106,8 +110,17 @@ public struct Outgoing {
   /// only the one who edits it with the person is told. False when all is as it was, and there is nothing to keep.
   @discardableResult public func tell(_ space: inout SharedProject, others: [String]) -> Bool {
     let whole = space.isBook == true ? "book" : "project"
+    let (lent, heldBack) = (space.lent, space.heldBack)
     var changes: [Change?] = []
     for (item, var fields) in there {
+      if let own = own[item], let id = SharedProject.thing(item), space.heldBack != nil {
+        space.release(id, own)
+        fields.merge(
+          own.told(space.replica.fields(item), held: space.heldBack?[id] ?? [:]) { card in
+            there.contains { $0.item == "item:\(card)" }
+          }
+        ) { $1 }
+      }
       if isForAgent { Self.withheld.forEach { fields.removeValue(forKey: $0) } }
       if item != whole {
         fields[Replica.gone] = .some(nil)
@@ -163,9 +176,9 @@ public struct Outgoing {
               ? Replica.withheld : "1"
           ]))
     }
-    let new = changes.compactMap(\.self), lent = space.lent
+    let new = changes.compactMap(\.self)
     space.outbox += new.map { .init(change: $0) }
     space.doubtPictures()
-    return !new.isEmpty || space.lent != lent
+    return !new.isEmpty || space.lent != lent || space.heldBack != heldBack
   }
 }

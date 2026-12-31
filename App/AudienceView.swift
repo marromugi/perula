@@ -346,6 +346,35 @@ struct SeenBy: View {
   }
 }
 
+/// Who sees the article and the facts of the person's own on something. What was there before others could see any of
+/// it is shown to them only once the person says so.
+struct OwnWordsSeen: View {
+  let item: KeptItem
+  let hasPictures: Bool
+  private let sharing = Sharing.shared
+
+  var body: some View {
+    let own = Articles.shared.words(on: item)
+    if let home = item.filed?.project, sharing.isSeen(home), hasPictures || !own.words.isEmpty {
+      VStack(alignment: .leading, spacing: 6) {
+        if let who = sharing.seesOwnWords(item) {
+          if sharing.holdsBack(item) {
+            Text(.articleHeldBack(who))
+            Button(.articleShowHeldBack(who)) { sharing.showHeldBack(item) }
+              .font(.subheadline.weight(.semibold)).foregroundStyle(.ink).frame(minHeight: 44)
+          } else {
+            Text(.tileSeenToo(who))
+          }
+          if hasPictures { Text(.articlePicturesStay(who)) }
+          if let others = sharing.seesLess(item) { Text(.articleNotSeen(others)) }
+        } else {
+          Text(.articleOnlyMine)
+        }
+      }.font(.footnote).foregroundStyle(.secondary)
+    }
+  }
+}
+
 /// What was just done, and the way back, where the main screen is covered.
 struct Passing: View {
   let words: String
