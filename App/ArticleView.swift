@@ -91,12 +91,15 @@ struct ArticleView: View {
       let pieces = articles.article(on: item.id).pieces
       VStack(alignment: .leading, spacing: 16) {
         ForEach(pieces) { row($0, in: pieces) }
-        Menu(pieces.isEmpty ? .articleAdd : .articleAddMore, systemImage: "plus") {
+        Menu {
           Button(.articleHeading, systemImage: "textformat.size") { add(.heading("")) }
           Button(.articleText, systemImage: "text.alignleft") { add(.words("")) }
           Button(.articlePicture, systemImage: "photo") { isPicking = true }
+        } label: {
+          Label(pieces.isEmpty ? .articleAdd : .articleAddMore, systemImage: "plus")
+            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading).contentShape(.rect)
         }
-        .font(.subheadline.weight(.semibold)).frame(minHeight: 44)
+        .font(.subheadline.weight(.semibold))
         .accessibilityIdentifier("addToArticle")
         OwnWordsSeen(item: item, hasPictures: pieces.contains { $0.picture != nil })
       }
