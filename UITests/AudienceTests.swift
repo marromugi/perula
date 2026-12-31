@@ -75,7 +75,7 @@ import XCTest
     XCTAssertTrue(app.wordField.comes(within: 20))
     if !isHanding {
       press(language == "ja" ? "メニュー" : "Menu")
-      press(language == "ja" ? "すべてのポケット" : "All Pockets")
+      choose(language == "ja" ? "すべてのポケット" : "All Pockets")
     }
   }
   private func any(_ words: String) -> XCUIElement {
@@ -85,6 +85,13 @@ import XCTest
   }
   private func shows(_ words: String, _ time: Double = 15) {
     XCTAssertTrue(any(words).comes(within: time), words)
+  }
+  /// A row of an open menu. While it opens, its rows are there and yet can't be hit, and a swipe closes it.
+  private func choose(_ words: String) {
+    let row = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", words)).firstMatch
+    XCTAssertTrue(row.comes(within: 10), words)
+    _ = row.canBeHit(within: 5)
+    row.coordinate(withNormalizedOffset: .init(dx: 0.5, dy: 0.5)).tap()
   }
   private func press(_ words: String) {
     let button = app.descendants(matching: .any).matching(
