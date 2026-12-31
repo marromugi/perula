@@ -2773,6 +2773,48 @@
         "ja" : { "stringUnit" : { "state" : "translated", "value" : "この iPhone で見つけたもの" } }
       }
     },
+    "form.figure" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Number" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "数字" } }
+      }
+    },
+    "form.map" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Map" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "地図" } }
+      }
+    },
+    "form.own" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "As each one is" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "それぞれの形" } }
+      }
+    },
+    "form.picture" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Picture" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "絵" } }
+      }
+    },
+    "form.row" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "List" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "行" } }
+      }
+    },
+    "form.text" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Text" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "文章" } }
+      }
+    },
     "group.articles" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -5413,6 +5455,13 @@
         "ja" : { "stringUnit" : { "state" : "translated", "value" : "見せられるポケットはありません。" } }
       }
     },
+    "pocket.partForm" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "How %@ looks" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "%@の見せ方" } }
+      }
+    },
     "pocket.partOff" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -7077,6 +7126,13 @@
       "localizations" : {
         "en" : { "stringUnit" : { "state" : "translated", "value" : "Done" } },
         "ja" : { "stringUnit" : { "state" : "translated", "value" : "済んだ" } }
+      }
+    },
+    "todo.left" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "%lld to go" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "残り%lld件" } }
       }
     },
     "todo.title" : {

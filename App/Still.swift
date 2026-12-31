@@ -539,6 +539,8 @@ extension Still {
     var act: Act?
     /// What it stands for on the first screen, where it shows its own colour and sign.
     var pocket: Pocket?
+    /// When it begins, for a plan.
+    var starts: Date?
   }
 
   /// The pocket that is open, whichever part of it.
@@ -753,13 +755,13 @@ extension Still {
           Tile(
             id: plan.id.uuidString, title: plan.title,
             note: [
-              plan.starts.map(Self.day),
               plan.event == nil
                 ? sharing.giver(of: plan.id, in: id).map { String(localized: .tileDecided($0)) }
                 : nil,
               plan.event == nil ? String(localized: .tileNotInCalendar) : nil,
             ].dotted,
-            act: plan.kept.flatMap(item).map { .go(.item($0.id)) } ?? .open(.ask(plan, "")))
+            act: plan.kept.flatMap(item).map { .go(.item($0.id)) } ?? .open(.ask(plan, "")),
+            starts: plan.starts)
         },
         todos: now.arrivals.filter { $0.project == id && $0.event == nil && $0.starts == nil }
           .sorted { ($0.answer == nil ? 0 : 1, $0.title) < ($1.answer == nil ? 0 : 1, $1.title) }
@@ -781,7 +783,7 @@ extension Still {
     default: return nil
     }
   }
-  private static func stops(_ items: [KeptItem]) -> [Block.Stop] {
+  static func stops(_ items: [KeptItem]) -> [Block.Stop] {
     items.compactMap { item in
       let shops = item.shops.filter { $0.center != nil }
       return shops.count == 1
