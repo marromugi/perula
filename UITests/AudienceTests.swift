@@ -122,13 +122,15 @@ import XCTest
   }
 
   /// Shows a project to one person, with what is in it already.
-  private func share(_ project: String, _ name: String, _ what: String) {
+  private func share(
+    _ project: String, _ name: String, _ what: String, says: String = "見せる人を決めたよ"
+  ) {
     press(project)
     press("未公開")
     may(name, what)
     press("いまある分も")
     press("これで決める")
-    shows("見せる人を決めたよ")
+    shows(says)
   }
   private func alter(_ person: String, _ file: String, _ old: String, _ new: String) throws {
     let url = folder.appending(path: "\(person)/\(file).json")
@@ -295,6 +297,100 @@ import XCTest
     field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: old.count) + new)
     meanwhile()
     app.buttons["できた"].firstMatch.tap()
+  }
+
+  /// What is written on a thing reaches the one it is used with, who can write it anew.
+  func testBothWriteTheArticleTheyUseTogether() throws {
+    be("sora", "ソラ")
+    share("春の結婚式", "ゆき", "一緒に")
+    press("川辺のホール")
+    writeArticle("駅から歩いて5分")
+    shows("ゆきにも見える")
+    shot("ja-article-sora")
+    waits(for: "yuki", 4)
+
+    be("yuki", "ゆき")
+    press("春の結婚式")
+    press("川辺のホール")
+    shows("駅から歩いて5分")
+    let words = any("駅から歩いて5分")
+    app.raise(words, "駅から歩いて5分")
+    words.coordinate(withNormalizedOffset: CGVector(dx: 0.98, dy: 0.9)).tap()
+    app.typeText("。坂がある")
+    press("完了")
+    waits(for: "sora", 1)
+
+    be("sora", "ソラ")
+    press("春の結婚式")
+    press("川辺のホール")
+    shows("坂がある")
+  }
+  /// What was written while only the person could see it is shown to the other once they say so.
+  func testWhatWasWrittenBeforeIsHeldBack() throws {
+    server.mood = .silent
+    be("sora", "ソラ")
+    share("春の結婚式", "ゆき", "一緒に", says: "ゆきには、まだ届いていない")
+    press("川辺のホール")
+    writeArticle("前に書いたこと")
+    app.terminate()
+    // As a version before this one left it.
+    try forgetWhatIsHeldBack()
+    server.mood = .answering
+    be("sora", "ソラ")
+    waits(for: "yuki", 3)
+
+    be("yuki", "ゆき")
+    press("春の結婚式")
+    press("川辺のホール")
+    sleep(5)
+    XCTAssertFalse(any("前に書いたこと").exists)
+
+    be("sora", "ソラ")
+    press("春の結婚式")
+    press("川辺のホール")
+    shows("ゆきにはまだ見えないよ")
+    app.raise(any("ゆきにも見せる"), "ゆきにも見せる")
+    shot("ja-article-held")
+    press("ゆきにも見せる")
+    XCTAssertTrue(any("ゆきにはまだ見えないよ").waitForNonExistence(timeout: 10))
+    shows("ゆきにも見える")
+    shot("ja-article-shown")
+    waits(for: "yuki", 1)
+
+    be("yuki", "ゆき")
+    press("春の結婚式")
+    press("川辺のホール")
+    shows("前に書いたこと")
+  }
+  private func writeArticle(_ words: String) {
+    let add = app.descendants(matching: .any).matching(identifier: "addToArticle").firstMatch
+    app.raise(add, "addToArticle")
+    add.tap()
+    press("文章")
+    XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 10))
+    app.typeText(words)
+    press("完了")
+    shows(words)
+  }
+  /// The app's files lie beside the test's own.
+  private func forgetWhatIsHeldBack() throws {
+    let apps = URL(filePath: NSHomeDirectory()).deletingLastPathComponent()
+    var count = 0
+    for app in try FileManager.default.contentsOfDirectory(
+      at: apps, includingPropertiesForKeys: nil)
+    {
+      let support = app.appending(path: "Library/Application Support")
+      let name = try? String(contentsOf: support.appending(path: "name"), encoding: .utf8)
+      guard name == "\(run)-sora" else { continue }
+      let file = support.appending(path: "together.json")
+      var all = try XCTUnwrap(
+        JSONSerialization.jsonObject(with: Data(contentsOf: file)) as? [String: Any])
+      let spaces = try XCTUnwrap(all["spaces"] as? [[String: Any]])
+      all["spaces"] = spaces.map { $0.filter { $0.key != "heldBack" } }
+      try JSONSerialization.data(withJSONObject: all).write(to: file)
+      count += spaces.count
+    }
+    XCTAssertEqual(count, 1)
   }
 
   /// Only the person's where it was, a thing is so where it is moved to from a talk.

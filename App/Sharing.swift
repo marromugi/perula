@@ -31,6 +31,8 @@ import Together
   @ObservationIgnored private var isLoaded = false
   @ObservationIgnored private var isRunning = false
   @ObservationIgnored private var isAnswering = false
+  /// Something that came could not be written down.
+  @ObservationIgnored private var isStuck = false
   /// What the other sees above everything shared.
   var myName = UserDefaults.standard.string(forKey: "myName") ?? "" {
     didSet { UserDefaults.standard.set(myName, forKey: "myName") }
@@ -560,6 +562,7 @@ import Together
     isRunning = true
     defer { isRunning = false }
     bringBack()
+    beginOwnWords()
     do {
       try await leave(stored.leavingFirst, link)
       for space in stored.spaces where !space.isMade && !space.isEnded {
@@ -827,7 +830,8 @@ import Together
       Outgoing(
         $0, Projects.shared.items($0.id).reversed(), Now.shared.arrivals, to: space,
         isForAgent: companion(space.companion)?.agent != nil, nameless: KeptItem.nameless,
-        pictures: stored.pictures ?? [])
+        pictures: stored.pictures ?? []
+      ) { Articles.shared.words(on: $0, isBehind: space.isBehind == true) }
     }
   }
   /// What the person themself is called when a receipt is split, whichever language it was split in.
@@ -889,6 +893,8 @@ import Together
   }
 
   private func caughtUp(_ id: String) {
+    // Tried again before anything more is told, or it would be told as taken off.
+    if isStuck { isStuck = false; return }
     guard let index = index(id) else { return }
     stored.spaces[index].isBehind = nil
     store()
@@ -931,6 +937,68 @@ import Together
     }
     if isLost { UserDefaults.standard.removeObject(forKey: Self.lost) }
   }
+  /// The first time this version runs, what the person has on their cards beyond the rest is held back, and what the
+  /// other told of it while this iPhone could not read it is put on them.
+  private func beginOwnWords() {
+    guard Articles.shared.isReady else { return }
+    for space in stored.spaces where space.heldBack == nil && space.isBehind != true {
+      guard space.tellsOwnWords, companion(space.companion)?.agent == nil else { continue }
+      let items = Projects.shared.items(space.project)
+      var new = space
+      new.holdBack(
+        Dictionary(
+          items.map { ($0.id, Articles.shared.words(on: $0)) }, uniquingKeysWith: { a, _ in a }))
+      var isDone = true
+      for item in items where !new.hidden.contains(item.id) {
+        let names = new.ownFacts(of: item.id, on: item).sorted()
+        if !names.isEmpty {
+          let name = "item:\(item.id)"
+          Bag.shared.alter(item.id) {
+            $0.filed?.take(names, new.replica.fields(name)) {
+              new.replica.items[name]?[$0]?.stamp.by != new.replica.me
+            }
+          }
+        }
+        isDone = Articles.shared.take(item.id, from: new) && isDone
+      }
+      guard isDone, let index = index(space.id) else { continue }
+      stored.spaces[index].heldBack = new.heldBack
+      store()
+    }
+  }
+  /// Whether the one it is used with would see more once `showHeldBack` was called.
+  func holdsBack(_ item: KeptItem) -> Bool {
+    (item.filed?.project).flatMap(using)?.holdsBack(item.id, Articles.shared.words(on: item))
+      ?? false
+  }
+  func showHeldBack(_ item: KeptItem) {
+    guard isLoaded, let project = item.filed?.project, let space = using(project),
+      let index = index(space.id)
+    else { return }
+    stored.spaces[index].showHeldBack(item.id)
+    settle()
+  }
+  /// Who a project is used with sees what is on its cards beyond the rest.
+  private func using(_ project: UUID) -> SharedProject? {
+    stored.shown(project).first(where: \.tellsOwnWords)
+  }
+  /// Those who see something, but not what is on it beyond the rest.
+  func seesLess(_ item: KeptItem) -> String? {
+    guard let project = item.filed?.project else { return nil }
+    let who = spaces(of: project).filter {
+      !$0.hidden.contains(item.id)
+        && !($0.tellsOwnWords && companion($0.companion)?.agent == nil)
+    }.compactMap { companion($0.companion)?.name }
+    return who.isEmpty ? nil : who.formatted(.list(type: .and))
+  }
+  /// The one it is used with, unless it is kept from them.
+  func seesOwnWords(_ item: KeptItem) -> String? {
+    guard let project = item.filed?.project, let space = using(project),
+      !space.hidden.contains(item.id)
+    else { return nil }
+    return companion(space.companion)?.name
+  }
+
   private func isHere(_ id: UUID) -> Bool {
     Bag.shared.items.contains { $0.id == id } || Now.shared.arrivals.contains { $0.id == id }
       || Notebooks.shared.entry(id) != nil
@@ -1034,10 +1102,14 @@ import Together
       }
     }
     var new = old ?? KeptItem(id: id, state: .found)
-    new.become(fields, in: project, nameless: KeptItem.nameless) {
+    new.become(
+      fields, in: project, nameless: KeptItem.nameless,
+      own: isAgent ? [] : space.ownFacts(of: id, on: old)
+    ) {
       space.replica.items[item]?[$0]?.stamp.by != space.replica.me
     }
     if old == nil { Bag.shared.receive(new) } else { Bag.shared.alter(id) { $0 = new } }
+    if !isAgent, !Articles.shared.take(id, from: space) { isStuck = true }
     let kind = new.filed?.kind ?? ""
     if isNew {
       return Deed(
@@ -1054,7 +1126,10 @@ import Together
         project: project, item: id, words: String(localized: .newsLiked(name, new.title)), by: name,
         sign: .like)
     }
-    let told = Filed.names.filter { changed.contains("fact.\($0)") }
+    let told =
+      Filed.names.filter { changed.contains("fact.\($0)") }
+      + (isAgent ? [] : space.ownFacts(of: id, on: new)).filter { changed.contains("fact.\($0)") }
+      .sorted()
     if told.count > 1 {
       return Deed(
         project: project, item: id,
@@ -1091,7 +1166,9 @@ import Together
         words: String(localized: .newsKindChanged(name, new.title, Filed.title(kind))), by: name,
         sign: .added)
     }
-    if changed.contains("link") || changed.contains("note") || changed.contains("summary") {
+    if changed.contains("link") || changed.contains("note") || changed.contains("summary")
+      || changed.contains(where: { $0.hasPrefix("piece.") })
+    {
       return Deed(
         project: project, item: id, words: String(localized: .newsCorrected(name, new.title)),
         by: name, sign: .added)

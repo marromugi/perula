@@ -22,9 +22,10 @@ extension KeptItem {
     return all
   }
 
-  /// Makes it what the fields say. `isTheirs` tells whether the other person was the last to write a field.
+  /// Makes it what the fields say. `isTheirs` tells whether the other person was the last to write a field, and `own`
+  /// are the names of the person's own that the fields speak of. A fact under any other such name stays.
   public mutating func become(
-    _ fields: [String: String], in project: Project.ID, nameless: String,
+    _ fields: [String: String], in project: Project.ID, nameless: String, own: Set<String> = [],
     isTheirs: (String) -> Bool
   ) {
     var filed =
@@ -32,11 +33,7 @@ extension KeptItem {
         Filed(project: project)
       }
     filed.kind = fields["kind"]
-    for name in Filed.names {
-      let fact = fields["fact.\(name)"].flatMap { Fact(name, shared: $0) }
-      let isTold = fact?.source == .said && isTheirs("fact.\(name)")
-      filed.set(name, fact?.text, isTold ? .theirs : fact?.source ?? .guessed)
-    }
+    filed.take(Filed.names + own.sorted(), fields, isTheirs: isTheirs)
     let wasMemo = self.filed?.kind == Filed.memo
     // What the others were told, also where that was only that it has no name.
     let own = names.isEmpty ? nil : shownName ?? nameless
@@ -67,8 +64,21 @@ extension KeptItem {
   }
 }
 
+extension Filed {
+  /// Makes the facts under these names what the fields say.
+  public mutating func take(
+    _ names: [String], _ fields: [String: String], isTheirs: (String) -> Bool
+  ) {
+    for name in names {
+      let fact = fields["fact.\(name)"].flatMap { Fact(name, shared: $0) }
+      let isTold = fact?.source == .said && isTheirs("fact.\(name)")
+      set(name, fact?.text, isTold ? .theirs : fact?.source ?? .guessed)
+    }
+  }
+}
+
 extension Fact {
-  fileprivate var shared: String { "\((source == .theirs ? .said : source).rawValue)|\(text)" }
+  var shared: String { "\((source == .theirs ? .said : source).rawValue)|\(text)" }
   /// Nothing where the word has no text.
   fileprivate init?(_ name: String, shared word: String) {
     let parts = word.split(separator: "|", maxSplits: 1, omittingEmptySubsequences: false)

@@ -449,6 +449,34 @@
         "ja" : { "stringUnit" : { "state" : "translated", "value" : "ここに書いたことは、自分にだけ見えるよ" } }
       }
     },
+    "article.heldBack" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "%@ can’t see what was written here before" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "前に書いたことは、%@にはまだ見えないよ" } }
+      }
+    },
+    "article.showHeldBack" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Show it to %@, too" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "%@にも見せる" } }
+      }
+    },
+    "article.picturesStay" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Photos in it don’t reach %@ yet" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "ここの写真は、まだ%@には届かないよ" } }
+      }
+    },
+    "article.notSeen" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "%@ can’t see what is written here" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "ここに書いたことは、%@には見えないよ" } }
+      }
+    },
     "article.notSaved" : {
       "extractionState" : "manual",
       "localizations" : {
