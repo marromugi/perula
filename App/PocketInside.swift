@@ -236,7 +236,10 @@ struct PocketInside: View {
     @Bindable var still = still
     HStack(spacing: 8) {
       Image(systemName: "magnifyingglass").foregroundStyle(.quiet).accessibilityHidden(true)
-      TextField(.actionSearch, text: $still.sought).submitLabel(.search).autocorrectionDisabled()
+      TextField(
+        .actionSearch, text: $still.sought,
+        prompt: Text(.actionSearch).foregroundStyle(.quiet)
+      ).submitLabel(.search).autocorrectionDisabled()
         .focused($isSeeking).frame(minHeight: 44)
         .onChange(of: isSeeking) { Articles.shared.isWriting = isSeeking }
         .onDisappear { if isSeeking { Articles.shared.isWriting = false } }

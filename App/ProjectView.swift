@@ -196,7 +196,7 @@ struct SortingView: View {
           } set: {
             other = $0
             kind = $0.isEmpty ? opened?.filed?.kind ?? "" : Filed.kind(titled: $0)
-          }
+          }, prompt: Text(.sortOtherKind).foregroundStyle(.quiet)
         ).font(.line).frame(minHeight: 44)
         SignMark(sign: .sort)
       }
