@@ -360,7 +360,9 @@ struct StillView<Conversation: View>: View {
             .accessibilityHidden(pull > 0)
             .transition(.opacity)
           Bento(
-            still: still, date: date, pull: pull, high: high, scroll: scroll, act: act,
+            still: still, date: date, pull: pull,
+            ground: Poster.ground(width: screen.size.width) - screen.safeAreaInsets.top,
+            scroll: scroll, act: act,
             rename: beginNaming,
             renamed: {
               newName = $1; rename($0)
@@ -806,7 +808,7 @@ struct StillView<Conversation: View>: View {
       if chat.about == nil,
         let tag = chat.isOpen
           ? chat.receipt == nil ? chat.openTag : nil
-          : isAsking || pull == 1 ? chat.tag(still.place) : nil
+          : !isSlim && (isAsking || pull == 1) ? chat.tag(still.place) : nil
       {
         HStack(spacing: 6) {
           Label(tag, systemImage: "square.grid.2x2").lineLimit(1).accessibilityIdentifier("place")
@@ -820,7 +822,8 @@ struct StillView<Conversation: View>: View {
         ).padding(.top, 6).padding(.leading, 18).padding(.trailing, 8).transition(.opacity)
       }
       WordField(
-        title: .talkField, prompt: prompt, words: $words, isWriting: $isAsking, send: ask
+        title: .talkField, prompt: prompt, words: $words, isWriting: $isAsking,
+        isSlim: isSlim, send: ask
       ) {
         Menu(.talkPicture, systemImage: "plus") {
           if Camera.isThere {
@@ -846,6 +849,11 @@ struct StillView<Conversation: View>: View {
     .glassEffect(
       poster == nil ? .regular : .regular.tint(.surface.opacity(0.6)),
       in: .rect(cornerRadius: 28, style: .continuous))
+  }
+  /// Over a picture it takes as little as it can until something is written.
+  private var isSlim: Bool {
+    poster != nil && pull == 1 && !isAsking && words.isEmpty && chat.about == nil
+      && still.asked == nil
   }
   private var prompt: String {
     if chat.isOpen { return String(localized: .talkGoOn) }
@@ -1119,8 +1127,8 @@ private struct Bento: View {
   let still: Still
   let date: Date
   let pull: Double
-  /// How high the screen is.
-  let high: Double
+  /// Where the ground of a picture begins, from the top of the page.
+  let ground: Double
   let scroll: PosterScroll
   let act: (Still.Tile.Act) -> Void
   /// Asks for another name, or takes the one that was written.
@@ -1153,7 +1161,7 @@ private struct Bento: View {
           PocketHead(
             pocket: pocket, poster: poster, still: still, inside: inside, isLaying: $isLaying,
             act: act, rename: renamed, paint: paint, back: back, close: close
-          ).id(pocket.id).frame(minHeight: isLaying ? nil : high * 0.56, alignment: .top)
+          ).id(pocket.id).frame(minHeight: isLaying ? nil : max(ground - 12, 0), alignment: .top)
         } else if still.place == .all {
           top(all)
         } else {
