@@ -51,25 +51,14 @@ import XCTest
     for _ in 0..<5 where !button.isHittable { app.swipeUp(velocity: .slow) }
     button.tap()
   }
-  /// Something in the open pocket. What lies behind the field at the foot counts as one that can be hit, and yet the field takes the tap.
+  /// Something in the open pocket.
   private func pressInside(_ words: String) {
     // A laid value has the name of its card in it, and is changed when pressed.
     let button = app.scrollViews.buttons.matching(
       NSPredicate(format: "label CONTAINS %@ AND identifier != 'value'", words)
     ).firstMatch
-    raise(button, words)
+    app.raise(button, words)
     button.tap()
-  }
-  /// Brings what is in the open pocket to rest above the field at its foot.
-  private func raise(_ element: XCUIElement, _ words: String) {
-    XCTAssertTrue(element.comes(within: 10), words)
-    // The name of what is asked about stands above the field, on the same glass.
-    let foot = app.wordField.frame.minY - 60
-    for _ in 0..<5 {
-      XCTAssertTrue(element.rests(within: 5), words)
-      if element.frame.maxY < foot { break }
-      app.swipeUp(velocity: .slow)
-    }
   }
   /// A row of an open menu. While it opens, its rows are there and yet can't be hit.
   private func choose(_ words: String) {
@@ -910,7 +899,7 @@ import XCTest
     XCTAssertTrue(value.firstMatch.comes(within: 5))
     pressInside("川辺のホール")
     let words = any("DEF")
-    raise(words, "DEF")
+    app.raise(words, "DEF")
     shot("ja-article")
     words.tap()
     words.typeText("GHI")
@@ -924,6 +913,48 @@ import XCTest
     }
     let told = try Self.output(XCTUnwrap(server.sent(to: "/v1/turns").last))
     XCTAssertTrue(told.contains("ABC") && told.contains("GHI"), told)
+  }
+
+  /// The cards that a deleted thing points to are asked about once, and stay unless the person says so.
+  func testDeletesAThingAndLeavesTheOthers() throws {
+    let sample = try XCTUnwrap(
+      Bundle(for: HomeTests.self).url(forResource: "Files", withExtension: nil))
+    let folder = URL.temporaryDirectory.appending(path: UUID().uuidString)
+    try FileManager.default.copyItem(at: sample, to: folder)
+    let shops = ["みなと書店", "丘の上のパン工房", "風見鶏の喫茶室"]
+    let thing: [String: Any] = [
+      "id": UUID().uuidString, "at": 788_000_000, "text": "週末に回る店", "tries": 0,
+      "state": "settled", "pictures": [String](),
+      "shops": shops.map {
+        ["id": UUID().uuidString, "name": $0, "isSure": true] as [String: Any]
+      },
+      "filed": [
+        "project": "AAAAAAAA-0000-4000-8000-000000000001", "kind": "店",
+        "facts": [["name": "ひとこと", "text": "三軒とも歩いて回れる", "source": "written"]],
+      ] as [String: Any],
+    ]
+    let file = folder.appending(path: "kept.json")
+    let old = try JSONSerialization.jsonObject(with: Data(contentsOf: file))
+    let things = try XCTUnwrap(old as? [[String: Any]]) + [thing]
+    try JSONSerialization.data(withJSONObject: things).write(to: file)
+    app.launchEnvironment["PERULA_FILES"] = folder.path
+    app.launch()
+    XCTAssertTrue(app.wordField.comes(within: 20))
+    list()
+    press("春の結婚式")
+    pressInside("週末に回る店")
+    press("三軒とも歩いて回れる")
+    press("消す")
+    let only = app.buttons["これだけ消す"].firstMatch
+    XCTAssertTrue(only.comes(within: 10))
+    XCTAssertTrue(app.buttons["つながるカード 3 枚も消す"].exists)
+    for shop in shops { shows(shop) }
+    shotAtRest("ja-delete-others")
+    only.tap()
+    XCTAssertTrue(any("週末に回る店").waitForNonExistence(timeout: 10))
+    // Each shop is a thing of its own now, and what had nothing to do with it is as it was.
+    for name in shops + ["川辺のホール"] { shows(name) }
+    shotAtRest("ja-delete-others-left")
   }
 
   /// A pocket is made with something in it and gets another day, at once. What is in it goes only when the person says so.

@@ -4,6 +4,8 @@ import SwiftUI
 /// Does to the cards what a script would have done, once it may.
 struct Changing {
   let edits: CardEdits
+  /// The cards that what is taken away points to go along.
+  var withOthers = false
   private let bag = Bag.shared, projects = Projects.shared, now = Now.shared,
     sharing = Sharing.shared, notebooks = Notebooks.shared,
     pockets = Pockets.shared
@@ -61,6 +63,9 @@ struct Changing {
     id.flatMap(UUID.init).flatMap { projects.project($0) ?? reworking?.made($0) }
       .flatMap { $0.isPutAway ? nil : $0 }
   }
+
+  /// What the things that are taken away point to.
+  var others: Others? { reworking?.others(\.title) }
 
   /// What it comes to by now.
   var rows: [Block.Changes.Row] {
@@ -192,7 +197,7 @@ struct Changing {
     guard !edits.reworks.isEmpty else { return { true } }
     guard let keeper = Safekeeping.shared.keeper, let reworking else { return nil }
     let before = keeper.files, drawn = Articles.shared.pictures(on: before.items.map(\.id))
-    guard let done = try? keeper.apply(reworking.edits()) else { return nil }
+    guard let done = try? keeper.apply(reworking.edits(withOthers: withOthers)) else { return nil }
     Safekeeping.reread()
     let gone = before.items.filter { old in !bag.items.contains { $0.id == old.id } }
     let left = Set(Articles.shared.pictures(on: bag.items.map(\.id)))

@@ -216,12 +216,17 @@ async function claude(body: string, key: string | null): Promise<Response> {
   return stream(model, parts, question.includes("ゆっくり"));
 }
 
-/** What Claude does at each step is written in the question, after "手順:", as a list. */
+/** What Claude does at each step is written in the question, after "手順:", as a list. Asked again, it does the next. */
 function turned(model: string, messages: z.infer<typeof ClaudeRequest>["messages"]): Response {
   const [first] = messages;
   const said = typeof first?.content === "string" ? "" : (first?.content.at(-1)?.text ?? "");
-  const steps = JSON.parse(said.split("手順:")[1] ?? '[[{"text":"うん"}]]') as Part[][];
-  return stream(model, steps[(messages.length - 1) / 2] ?? [], said.includes("ゆっくり"));
+  const [, written] = said.split("手順:");
+  const steps = written === undefined ? undefined : (JSON.parse(written) as Part[][]);
+  return stream(
+    model,
+    steps ? (steps[Math.ceil((messages.length - 1) / 2)] ?? []) : [{ text: "うん" }],
+    said.includes("ゆっくり"),
+  );
 }
 
 function reading(asked: string): unknown {

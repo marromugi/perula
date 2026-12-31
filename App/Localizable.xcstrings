@@ -2262,6 +2262,41 @@
         "ja" : { "stringUnit" : { "state" : "translated", "value" : "元には戻せません。" } }
       }
     },
+    "delete.held" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Used elsewhere too, so this stays: %@" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "ほかでも使っているので残ります: %@" } }
+      }
+    },
+    "delete.linked" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Linked cards: %@" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "つながっているカード: %@" } }
+      }
+    },
+    "delete.only" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Delete only this" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "これだけ消す" } }
+      }
+    },
+    "delete.others" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : { "stringUnit" : { "state" : "translated", "value" : "Delete %lld linked card too" } },
+              "other" : { "stringUnit" : { "state" : "translated", "value" : "Delete %lld linked cards too" } }
+            }
+          }
+        },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "つながるカード %lld 枚も消す" } }
+      }
+    },
     "diary.by" : {
       "extractionState" : "manual",
       "localizations" : {

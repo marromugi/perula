@@ -340,7 +340,7 @@ public struct Cabinet: Equatable, Sendable {
       case Slot.order.field:
         value == nil || value?.kind == .number ? nil : .otherKind(needs: .number)
       case "source": nil
-      case let field where field.hasPrefix("field."): nil
+      case let field where field.hasPrefix("field.") || field.hasPrefix(CardLook.prefix): nil
       case Slot.home.field, Slot.same.field, Slot.onlyFor.field, Slot.pocket.field, Slot.date.field,
         "people", "shown", "gone":
         .notSetHere

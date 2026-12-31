@@ -525,6 +525,26 @@ import Vision
     }
     await lookUp()
   }
+  /// What the thing points to, which goes along only when the person says so.
+  func others(of item: KeptItem) -> Others? {
+    Safekeeping.shared.keeper?.others(of: [item.id], \.title)
+  }
+  /// As the person said. The cards it points to stay unless they go along.
+  func remove(_ item: KeptItem, withOthers: Bool) {
+    guard let keeper = Safekeeping.shared.keeper,
+      others(of: item).map({ $0.said != nil }) == true
+    else { return remove(item) }
+    let before = items, drawn = Articles.shared.pictures(on: before.map(\.id))
+    let edits = keeper.removal(of: [item.id], withOthers: withOthers)
+    // It stays, all of it, where it can't be written.
+    guard (try? keeper.apply(edits)) != nil else { return }
+    Safekeeping.reread()
+    let left = Set(items.map(\.id)), gone = before.filter { !left.contains($0.id) }
+    let still = Set(Articles.shared.pictures(on: items.map(\.id)))
+    Safekeeping.leave(
+      gone.flatMap(\.pictures) + drawn.filter { !still.contains($0) }, of: .things)
+    gone.forEach { Projects.shared.forget($0.id) }
+  }
   func remove(_ item: KeptItem) {
     Safekeeping.leave(Articles.shared.pictures(on: [item.id]), of: .things)
     Projects.shared.forget(item.id)

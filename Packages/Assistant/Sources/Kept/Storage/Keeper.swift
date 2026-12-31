@@ -21,6 +21,9 @@ public final class Keeper {
   private var cupboard: Cupboard
   /// The files were taken over just now.
   public private(set) var isTakenOver = false
+  /// Why what is kept could not be put into the form this version has. All of it is as it was, and can be used. What it
+  /// says tells nothing of what is kept.
+  public private(set) var trouble: String?
   public var files: KeptFiles { cupboard.files }
   public var contents: Vault.Contents { cupboard.contents }
 
@@ -112,7 +115,31 @@ public final class Keeper {
       cupboard.clear(left)
       try vault.write(left, in: cupboard.contents)
     }
-    return Keeper(vault, cupboard)
+    let keeper = Keeper(vault, cupboard)
+    do { try keeper.reshape(place) } catch let error as Cupboard.Unlike {
+      keeper.trouble = "not the same again: \(error.names.joined(separator: ", "))"
+    } catch let error as VaultError { keeper.trouble = error.description } catch {
+      keeper.trouble = "\((error as NSError).domain) \((error as NSError).code)"
+    }
+    return keeper
+  }
+  /// Tried on a copy first, and only when that comes out the same is it done.
+  private func reshape(_ place: Shelter) throws {
+    var next = cupboard
+    guard let changes = try next.reshape() else { return }
+    try place.clear(place.unshaped)
+    try Vault(at: place.unshaped).replace(with: cupboard.contents)
+    try place.clear(place.making)
+    try Vault(at: place.making).replace(with: cupboard.contents)
+    try Vault(at: place.making).write(changes, in: next.contents)
+    for (copy, files) in [(place.unshaped, cupboard.files), (place.making, next.files)] {
+      let back = try Vault(at: copy).contents().map { try KeptFiles($0).evened }
+      let other = back.map { $0.different(from: files.evened) } ?? ["all"]
+      guard other.isEmpty else { throw Cupboard.Unlike(names: other) }
+    }
+    try place.clear(place.making)
+    try vault.write(changes, in: next.contents)
+    cupboard = next
   }
 
   /// What went wrong, or nothing. Until the last step the files are what is kept.
@@ -183,6 +210,8 @@ private struct Shelter {
   private let folder: URL
   var vault: URL { folder.appending(path: "kept.sqlite") }
   var making: URL { folder.appending(path: "making.sqlite") }
+  /// A copy of all there was before the shops were put on their things.
+  var unshaped: URL { folder.appending(path: "unshaped.sqlite") }
   private var before: URL { folder.appending(path: "before") }
   init(_ folder: URL) { self.folder = folder.appending(path: "cards") }
 
@@ -227,6 +256,9 @@ private struct Shelter {
   /// Takes away the files that were taken over, and their copies once enough days went by. A file that is no longer
   /// as it was copied is an older version's, and stays.
   func tidy(_ files: URL, now: Date, days: Double) throws {
+    if let made = try made(unshaped), now.timeIntervalSince(made) > days * 86400 {
+      try clear(unshaped)
+    }
     guard isThere(before) else { return }
     for copy in try FileManager.default.contentsOfDirectory(
       at: before, includingPropertiesForKeys: nil)
@@ -236,9 +268,12 @@ private struct Shelter {
         try FileManager.default.removeItem(at: old)
       }
     }
-    let made = try FileManager.default.attributesOfItem(atPath: before.path)[.modificationDate]
-    if let made = made as? Date, now.timeIntervalSince(made) > days * 86400 {
+    if let made = try made(before), now.timeIntervalSince(made) > days * 86400 {
       try FileManager.default.removeItem(at: before)
     }
+  }
+  private func made(_ url: URL) throws -> Date? {
+    guard isThere(url) else { return nil }
+    return try FileManager.default.attributesOfItem(atPath: url.path)[.modificationDate] as? Date
   }
 }

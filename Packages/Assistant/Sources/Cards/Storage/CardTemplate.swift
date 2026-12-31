@@ -8,11 +8,15 @@ public struct CardTemplate: Equatable, Identifiable, Sendable {
   /// What the agent is told when it fills in such a card.
   public var instruction: String
   public var fields: [CardField]
+  /// How its cards are shown, but for one that says otherwise itself.
+  public var look: CardLook
 
   public init(
-    id: ID = UUID().uuidString, name: String, instruction: String = "", fields: [CardField] = []
+    id: ID = UUID().uuidString, name: String, instruction: String = "", fields: [CardField] = [],
+    look: CardLook = CardLook()
   ) {
-    (self.id, self.name, self.instruction, self.fields) = (id, name, instruction, fields)
+    (self.id, self.name, self.instruction) = (id, name, instruction)
+    (self.fields, self.look) = (fields, look)
   }
 }
 
@@ -66,14 +70,15 @@ public struct FieldRules: Equatable, Sendable {
 extension CardTemplate: Listed {
   static let what = "template"
   var written: [Slot: Value] {
-    let own: [Slot: Value] = [.name: .text(name), Slot("instruction"): .text(instruction)]
+    let own = look.written.merging(
+      [.name: .text(name), Slot("instruction"): .text(instruction)]) { $1 }
     return fields.reduce(into: own) { $0.merge($1.written) { _, later in later } }
   }
   init?(id: ID, _ values: [Slot: Value]) {
     guard let name = values[.name]?.words else { return nil }
     self.init(
       id: id, name: name, instruction: values[Slot("instruction")]?.words ?? "",
-      fields: CardField.all(in: values))
+      fields: CardField.all(in: values), look: CardLook(in: values))
   }
 }
 

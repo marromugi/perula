@@ -208,11 +208,7 @@ struct SortingView: View {
       (name, kind) = (item.title, item.filed?.kind ?? "")
       for fact in item.filed?.facts ?? [] { facts[fact.name] = fact.text }
     }
-    .confirmationDialog(.deleteAsk(name), isPresented: $isDeleting, titleVisibility: .visible) {
-      Button(.actionDelete, role: .destructive) {
-        if let item { Bag.shared.remove(item) }; dismiss()
-      }
-    }
+    .modifier(DeleteAsk(item: item, title: name, isAsking: $isDeleting) { dismiss() })
   }
 
   /// Only what was changed becomes the person's word.
