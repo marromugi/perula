@@ -51,7 +51,7 @@ struct CardPage: View {
       bar.padding(.bottom, 12)
       HStack(spacing: 6) {
         if let pocket = still.pocket { PocketMark(id: pocket.id, size: 18) }
-        Text([still.pocket?.name ?? "", item.filed.map { Filed.title($0.kind) } ?? ""].dotted)
+        Text([still.pocket?.name ?? "", item.filed?.kind.map(Filed.title) ?? ""].dotted)
           .font(.footnote.weight(.medium)).foregroundStyle(.secondary).lineLimit(1)
       }
       if changing == .name {
