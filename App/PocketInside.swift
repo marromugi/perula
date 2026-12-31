@@ -95,13 +95,14 @@ struct PocketInside: View {
   }
   @ViewBuilder private func show(_ kind: PocketPart, _ part: LaidPart) -> some View {
     VStack(alignment: .leading, spacing: 8) {
-      if let head = head(kind, part) {
+      // While it is laid, its name stands beside its handles.
+      if !isLaying, let head = head(kind, part) {
         let total = kind == .total ? inside.total : nil
         HStack(alignment: .firstTextBaseline) {
           Text(head).accessibilityAddTraits(.isHeader)
           Spacer()
           if let total { Text(total).monospacedDigit() }
-        }.font(.subheadline.bold()).padding(.horizontal, 4)
+        }.font(.head).padding(.horizontal, 4)
       }
       switch kind {
       case .date: dates
