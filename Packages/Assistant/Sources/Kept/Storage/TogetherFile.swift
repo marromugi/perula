@@ -88,6 +88,9 @@ public struct SharedProject: Codable, Identifiable {
   /// The pictures that lie on the server for the two, whoever of them sent them. False while the server was asked and has
   /// not said yes.
   public var lent: [String: Bool]?
+  /// What of each thing was written before the other was told of `OwnWords`, and is kept from them. Nothing until that
+  /// was made out, and as long as it was not none of it is told.
+  public var heldBack: [UUID: [String: String]]?
 
   public init(
     id: String, companion: Companion.ID, project: Project.ID, hidden: Set<UUID> = [],
@@ -98,6 +101,7 @@ public struct SharedProject: Codable, Identifiable {
     (self.isMade, self.isHosted, isEnded) = (isMade, isHosted, false)
     (replica, seen, outbox) = (Replica(), 0, [])
     own = isHosted ? nil : hidden
+    heldBack = [:]
   }
 }
 

@@ -34,6 +34,22 @@ import SwiftUI
     ids.flatMap { article(on: $0).pictures }
   }
 
+  /// Whatever is on something beyond what the stores know, for those it is shared with.
+  func words(on item: KeptItem, isBehind: Bool = false) -> OwnWords {
+    OwnWords(item, on: isBehind ? nil : keeper?.contents.book.own(item.id.uuidString))
+  }
+  /// Makes the article what the other has made of it. False when that could not be written.
+  func take(_ id: KeptItem.ID, from space: SharedProject) -> Bool {
+    guard let keeper else { return true }
+    let book = keeper.contents.book
+    guard let card = book.own(id.uuidString) else { return true }
+    let edits = space.articleEdits(on: card) { book.own($0) != nil }
+    guard !edits.isEmpty else { return true }
+    guard (try? keeper.apply(edits)) != nil else { return false }
+    turn += 1
+    return true
+  }
+
   /// All of it or none, and gives the way back.
   func write(_ articles: [(id: KeptItem.ID, article: Article)]) -> (() -> Bool)? {
     guard !articles.isEmpty else { return { true } }
@@ -75,16 +91,17 @@ struct ArticleView: View {
       let pieces = articles.article(on: item.id).pieces
       VStack(alignment: .leading, spacing: 16) {
         ForEach(pieces) { row($0, in: pieces) }
-        Menu(pieces.isEmpty ? .articleAdd : .articleAddMore, systemImage: "plus") {
+        Menu {
           Button(.articleHeading, systemImage: "textformat.size") { add(.heading("")) }
           Button(.articleText, systemImage: "text.alignleft") { add(.words("")) }
           Button(.articlePicture, systemImage: "photo") { isPicking = true }
+        } label: {
+          Label(pieces.isEmpty ? .articleAdd : .articleAddMore, systemImage: "plus")
+            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading).contentShape(.rect)
         }
-        .font(.subheadline.weight(.semibold)).frame(minHeight: 44)
+        .font(.subheadline.weight(.semibold))
         .accessibilityIdentifier("addToArticle")
-        if !pieces.isEmpty, let home = item.filed?.project, Sharing.shared.isSeen(home) {
-          Text(.articleOnlyMine).font(.footnote).foregroundStyle(.secondary)
-        }
+        OwnWordsSeen(item: item, hasPictures: pieces.contains { $0.picture != nil })
       }
       .photosPicker(isPresented: $isPicking, selection: $picked, matching: .images)
       .onChange(of: picked) { _, new in

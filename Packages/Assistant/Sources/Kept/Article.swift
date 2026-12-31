@@ -16,6 +16,7 @@ public struct Article: Equatable, Sendable {
     public var what: What
     public init(id: String = UUID().uuidString, _ what: What) { (self.id, self.what) = (id, what) }
 
+    public var picture: String? { if case .picture(let file) = what { file } else { nil } }
     /// Nothing is written in it.
     public var isBlank: Bool {
       switch what {
@@ -27,26 +28,15 @@ public struct Article: Equatable, Sendable {
   public var pieces: [Piece]
   public init(_ pieces: [Piece] = []) { self.pieces = pieces }
 
-  public var pictures: [String] {
-    pieces.compactMap { if case .picture(let file) = $0.what { file } else { nil } }
-  }
+  public var pictures: [String] { pieces.compactMap(\.picture) }
 
   private static let label = AppLabel.body.id
 
   public init(on card: Card) {
-    pieces = card.table(Self.label).rows.map { row in
-      let what: Piece.What? = [AppLabel.heading, .text, .picture, .about].lazy.compactMap {
-        switch ($0, row.cells[$0.id]?[""]) {
-        case (.heading, .text(let words)?): .heading(words)
-        case (.text, .text(let words)?): .words(words)
-        case (.picture, .picture(let file)?): .picture(file)
-        case (.about, .card(let id)?): .card(id)
-        default: nil
-        }
-      }.first
-      return Piece(id: row.id, what ?? .unknown)
-    }
+    pieces = card.table(Self.label).rows.map(Piece.init)
   }
+  /// Each piece has something in one of them.
+  static let columns = [AppLabel.heading, .text, .picture, .about]
 
   /// What makes this of what is on the card. Only what is not so already is written.
   public func edits(on card: Card) -> [CardEdit] {
@@ -66,7 +56,7 @@ public struct Article: Equatable, Sendable {
       guard before[piece.id]?.what != piece.what, let (column, value) = Self.cell(piece.what) else {
         continue
       }
-      for other in [AppLabel.heading, .text, .picture, .about] {
+      for other in Self.columns {
         let slot = CardTable.cell(Self.label, row: piece.id, column: other.id)
         if other == column {
           values[slot] = value
@@ -82,7 +72,7 @@ public struct Article: Equatable, Sendable {
     if !values.isEmpty { edits.append(.set(card.id, values)) }
     return edits
   }
-  private static func cell(_ what: Piece.What) -> (AppLabel, Cards.Value)? {
+  static func cell(_ what: Piece.What) -> (AppLabel, Cards.Value)? {
     switch what {
     case .heading(let words): (.heading, .text(words))
     case .words(let words): (.text, .text(words))
@@ -90,6 +80,21 @@ public struct Article: Equatable, Sendable {
     case .card(let id): (.about, .card(id))
     case .unknown: nil
     }
+  }
+}
+
+extension Article.Piece {
+  init(_ row: CardTable.Row) {
+    let what: What? = Article.columns.lazy.compactMap {
+      switch ($0, row.cells[$0.id]?[""]) {
+      case (.heading, .text(let words)?): .heading(words)
+      case (.text, .text(let words)?): .words(words)
+      case (.picture, .picture(let file)?): .picture(file)
+      case (.about, .card(let id)?): .card(id)
+      default: nil
+      }
+    }.first
+    self.init(id: row.id, what ?? .unknown)
   }
 }
 
