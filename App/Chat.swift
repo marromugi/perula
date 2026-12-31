@@ -528,8 +528,8 @@ import SwiftUI
     }
     if let id = talk.messages.last?.id { offers[id] = offer }
   }
-  func decide(_ id: Int, _ isWanted: Bool) {
-    guard let changing = offers[id]?.changing, offers[id]?.isTaken == false else { return }
+  func decide(_ id: Int, _ isWanted: Bool, withOthers: Bool = false) {
+    guard var changing = offers[id]?.changing, offers[id]?.isTaken == false else { return }
     let key = self.key
     guard isWanted else {
       offers[id] = nil
@@ -537,8 +537,9 @@ import SwiftUI
       return
     }
     guard isAsShown(changing, id, key) else { return }
+    changing.withOthers = withOthers
     offers[id]?.isTaken = true
-    Task {
+    Task { [changing] in
       guard let planned = await changing.plan() else {
         offered[key]?[id] = nil
         mark(id, key) { $0.state = .failed }

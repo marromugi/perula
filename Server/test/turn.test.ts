@@ -165,6 +165,30 @@ describe("a step of an answer", () => {
     expect(await response.text()).toBe("");
   });
 
+  it("asks once more for words when Claude stops without any after its calls", async () => {
+    const mark = crypto.randomUUID();
+    const step = {
+      made: JSON.stringify([{ type: "tool_use", id: "t", name: "run", input: {} }]),
+      results: [{ id: "t", output: "", failed: false }],
+    };
+    const { words, last } = await take(new Phone(), {
+      said: `${mark}${steps([RUN], [], [{ text: "金沢に移すね" }])}`,
+      steps: [step],
+    });
+    expect([words, last?.type]).toEqual(["金沢に移すね", "end"]);
+    const [first, again] = await sent(mark);
+    expect(first?.tool_choice).toBeUndefined();
+    expect(again?.tool_choice).toEqual({ type: "none" });
+    expect(again?.messages.slice(0, -1)).toEqual(first?.messages);
+
+    // Not a third time.
+    const silent = crypto.randomUUID();
+    const said = `${silent}${steps([RUN], [], [])}`;
+    const response = await new Phone().call("POST", "/v1/turns", question({ said, steps: [step] }));
+    expect(await response.text()).toBe("");
+    expect(await sent(silent)).toHaveLength(2);
+  });
+
   it("gives back Claude's thinking as it was, and no words that say nothing", async () => {
     const thinking = { type: "thinking", thinking: "", signature: "印" };
     const hidden = { type: "redacted_thinking", data: "暗号" };

@@ -172,7 +172,21 @@ public struct Reworking {
 
   // MARK: For the cards
 
-  public func edits(at: Date = .now) -> [CardEdit] {
+  /// The things kept that go.
+  private var removed: [Card.ID] {
+    var seen: Set<Card.ID> = []
+    return reworks.filter {
+      $0.deed == .remove && item($0.id) != nil && seen.insert($0.id).inserted
+    }.map(\.id)
+  }
+  /// What those that go point to, which goes along only when the person says so.
+  public func others(_ titleOf: (KeptItem) -> String) -> Others {
+    Others(of: Set(removed), files, contents, titleOf)
+  }
+
+  public func edits(at: Date = .now, withOthers: Bool = false) -> [CardEdit] {
+    let removed = removed
+    var isRemoved = false
     var people: [String: Person.ID] = [:]
     for (id, name) in contents.catalog.reading().everyone.sorted(by: { $0.key > $1.key }) {
       people[name] = id
@@ -241,10 +255,13 @@ public struct Reworking {
         }
       case .remove:
         guard record(rework.id) != nil || item(rework.id) != nil else { continue }
-        for shop in item(rework.id)?.shops ?? [] {
-          all.append(.remove(shop.id.uuidString, withContents: false))
+        if record(rework.id) != nil {
+          all.append(.remove(rework.id, withContents: false))
+        } else if !isRemoved {
+          isRemoved = true
+          let others = Others(of: Set(removed), files, contents) { $0.name ?? "" }
+          all += others.removal(of: removed, withOthers: withOthers, files, contents)
         }
-        all.append(.remove(rework.id, withContents: false))
       case .addPocket(let name, let day):
         guard let id = made[rework.id]?.uuidString else { continue }
         all.append(.addPocket(id, to: nil, name: name))

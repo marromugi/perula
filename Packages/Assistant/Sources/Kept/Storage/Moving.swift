@@ -37,6 +37,11 @@ enum AppLabel: String, CaseIterable {
   case items, item, price, count, who, split, share
   /// An article is a table of pieces, each with one of a heading, words or a picture.
   case body, heading
+  /// These came with the templates.
+  case shop, money, payer, off, tax, closed, budget, due, with, doer
+  static let ofTemplates: Set<AppLabel> = [
+    .shop, .money, .payer, .off, .tax, .closed, .budget, .due, .with, .doer,
+  ]
 
   var id: CardLabel.ID { "app/\(rawValue)" }
   var slot: Slot { Slot(id) }
@@ -79,6 +84,16 @@ enum AppLabel: String, CaseIterable {
       case .share: ("分担の額", .money)
       case .body: ("記事", .table)
       case .heading: ("見出し", .text)
+      case .shop: ("店名", .text)
+      case .money: ("金額", .money)
+      case .payer: ("払った人", .person)
+      case .off: ("値引き", .money)
+      case .tax: ("税", .money)
+      case .closed: ("休みの日", .text)
+      case .budget: ("予算", .money)
+      case .due: ("期限", .when)
+      case .with: ("一緒に行く人", .person)
+      case .doer: ("する人", .person)
       }
     return CardLabel(id: id, name: name, kind: kind)
   }
@@ -90,9 +105,13 @@ enum OwnSlot {
   /// Which file it came from. It is here only until nothing is made from the old files any more.
   static let was = Slot("was")
   /// Those that the app may write for an agent, once it has made sure of what they say.
-  static let written: Set<String> = [at.field, away.field, was.field]
+  static let written: Set<String> = [
+    at.field, away.field, was.field, shop.field,
+  ]
   /// Where things of a sort go by themselves.
   static func gathers(_ usual: String) -> Slot { Slot("gathers", usual) }
+  /// The id that the only shop of a thing goes by, which is on the thing itself.
+  static let shop = Slot("shop")
   /// Which templates are used in a pocket.
   static func template(_ id: CardTemplate.ID) -> Slot { Slot("templates", id) }
 }
@@ -140,7 +159,10 @@ struct InsideRecord: Codable, Equatable { var inside: Bool? }
 extension KeptFiles {
   /// All of it in the new form. `group` is what the app calls the group that a thing in no project is in.
   public func moved(me: String = freshID(), group: (KeptItem) -> String) throws -> Vault.Contents {
-    var moving = Moving(me: me)
+    try moved(me: me, isShaped: true, group: group)
+  }
+  func moved(me: String, isShaped: Bool, group: (KeptItem) -> String) throws -> Vault.Contents {
+    var moving = Moving(me: me, isShaped)
     try moving.move(self, books: notebooks.books, group)
     try moving.shelve(pockets)
     try moving.shelve(projects.deeds)
@@ -165,6 +187,8 @@ struct Moving {
   private let orders: [Card.ID: Decimal]
   /// What is kept already, whose cards of days and groups go on being used.
   private let before: Book?
+  /// The only shop of a thing is on the thing itself, and there are templates. Before, each shop was a card.
+  private let isShaped: Bool
   private let mine: Person
 
   var contents: Vault.Contents { .init(book: book, catalog: catalog, shelves: shelves) }
@@ -172,18 +196,22 @@ struct Moving {
   // What the person is called where a receipt was split, in either language.
   private static let ownNames = ["自分", "Me"]
 
-  init(me: String) {
-    (self.me, book, catalog) = (me, Book(me: me), Catalog(me: me))
+  init(me: String, _ isShaped: Bool) {
+    (self.me, book, catalog, self.isShaped) = (me, Book(me: me), Catalog(me: me), isShaped)
     (orders, before, mine) = ([:], nil, Person(name: Self.ownNames[0], isMe: true))
   }
   /// For some of what is kept already, under the ids it goes by there.
-  init(_ kept: Vault.Contents, _ groups: [String: Card.ID], _ orders: [Card.ID: Decimal]) {
-    self.init(me: kept.book.replica.me, kept, groups, orders)
+  init(
+    _ kept: Vault.Contents, _ groups: [String: Card.ID], _ orders: [Card.ID: Decimal],
+    isShaped: Bool? = nil
+  ) {
+    self.init(me: kept.book.replica.me, kept, groups, orders, isShaped ?? kept.isShaped)
   }
   private init(
-    me: String, _ kept: Vault.Contents, _ groups: [String: Card.ID], _ orders: [Card.ID: Decimal]
+    me: String, _ kept: Vault.Contents, _ groups: [String: Card.ID], _ orders: [Card.ID: Decimal],
+    _ isShaped: Bool
   ) {
-    (self.me, book, catalog) = (me, Book(me: me), Catalog(me: me))
+    (self.me, book, catalog, self.isShaped) = (me, Book(me: me), Catalog(me: me), isShaped)
     (self.groups, self.orders, before) = (groups, orders, kept.book)
     let listed = kept.catalog.reading()
     for (id, name) in listed.everyone.sorted(by: { $0.key > $1.key }) { people[name] = id }
@@ -196,7 +224,10 @@ struct Moving {
   mutating func move(
     _ files: KeptFiles, books: [Notebook], _ group: (KeptItem) -> String
   ) throws {
-    for label in AppLabel.allCases { catalog.set(label.label) }
+    for label in AppLabel.allCases where isShaped || !AppLabel.ofTemplates.contains(label) {
+      catalog.set(label.label)
+    }
+    if isShaped { for own in OwnTemplate.allCases { catalog.set(own.template) } }
     catalog.set(mine)
     people[mine.name] = mine.id
 
@@ -415,9 +446,23 @@ struct Moving {
     for (order, file) in item.pictures.enumerated() {
       values[AppLabel.picture.slot(Self.key(order))] = .picture(file)
     }
-    for (order, shop) in item.shops.enumerated() {
-      values[AppLabel.shops.slot(Self.key(order))] = .card(shop.id.uuidString)
-      move(shop, in: home)
+    if isShaped {
+      values[.template] = OwnTemplate.of(item)?.value
+      if item.shops.count > 1 {
+        // The template has no such label, so this one card says that it does.
+        values.merge(CardField(.init(AppLabel.shops.id)).written.mapValues(Optional.some)) { $1 }
+      }
+    }
+    if isShaped, item.shops.count == 1 {
+      let shop = item.shops[0]
+      values[OwnSlot.shop] = .text(shop.id.uuidString)
+      values[AppLabel.shop.slot] = .text(shop.name)
+      values.merge(Self.values(of: shop)) { $1 }
+    } else {
+      for (order, shop) in item.shops.enumerated() {
+        values[AppLabel.shops.slot(Self.key(order))] = .card(shop.id.uuidString)
+        move(shop, in: home)
+      }
     }
     book.set(id, values)
     try put(
@@ -427,10 +472,16 @@ struct Moving {
         isPictured: item.isPictured, shelf: item.shelf), id, on: .reading)
   }
 
-  /// A shop is a card beside what it was read from, which points to it.
+  /// One of several shops is a card beside what it was read from, which points to it.
   private mutating func move(_ shop: KeptItem.Shop, in home: Card.ID) {
+    var values = Self.values(of: shop)
+    (values[.name], values[.home]) = (.text(shop.name), .card(home))
+    values[OwnSlot.was] = Was.shop.value
+    if isShaped { values[.template] = OwnTemplate.shop.value }
+    book.set(shop.id.uuidString, values)
+  }
+  private static func values(of shop: KeptItem.Shop) -> [Slot: Cards.Value?] {
     var values: [Slot: Cards.Value?] = [
-      .name: .text(shop.name), .home: .card(home), OwnSlot.was: Was.shop.value,
       AppLabel.area.slot: shop.area.map { .text($0) },
       AppLabel.address.slot: shop.address.map { .text($0) },
       AppLabel.station.slot: shop.station.map { .text($0) },
@@ -439,7 +490,7 @@ struct Moving {
     if let latitude = shop.latitude, let longitude = shop.longitude {
       values[AppLabel.place.slot] = .place(latitude: latitude, longitude: longitude)
     }
-    book.set(shop.id.uuidString, values)
+    return values
   }
 
   private mutating func move(_ entry: Entry, _ index: Int, in notebook: Notebook?) {
@@ -493,6 +544,7 @@ struct Moving {
       [
         .name: .text(arrival.title), .home: arrival.project.map { .card($0.uuidString) },
         OwnSlot.was: (isTodo ? Was.todo : .plan).value, .order: place(index, id),
+        .template: isShaped ? (isTodo ? OwnTemplate.todo : .plan).value : nil,
         AppLabel.starts.slot: arrival.starts.map { .instant($0) },
         // The app takes a thing to do as done whichever way it was answered.
         AppLabel.done.slot: isTodo ? .flag(arrival.answer != nil) : nil,

@@ -150,6 +150,11 @@ private struct MovingBack {
   }
 
   private func item(_ card: Card, _ record: ReadingRecord?) -> KeptItem? {
+    // A shop that became a thing of its own was never read.
+    let record =
+      record
+      ?? (card[OwnSlot.shop] == nil
+        ? nil : ReadingRecord(state: .found, tries: 0, shape: nil, isPictured: nil))
     guard let id = UUID(uuidString: card.id), let at = date(card[OwnSlot.at]), let record,
       let home = pointed(card[.home])
     else { return nil }
@@ -157,7 +162,8 @@ private struct MovingBack {
       id: id, at: at, link: link(card[AppLabel.link.slot]), text: words(card[AppLabel.text.slot]),
       note: words(card[AppLabel.note.slot]), preview: record.preview, pictures: pictures(card),
       state: record.state, finding: record.finding,
-      shops: inOrder(card, .shops).compactMap { pointed($0).flatMap(now.card).flatMap(shop) })
+      shops: ownShop(card).map { [$0] }
+        ?? inOrder(card, .shops).compactMap { pointed($0).flatMap(now.card).flatMap(shop) })
     if now.card(home)?[OwnSlot.was] != Was.shelf.value, let project = UUID(uuidString: home) {
       item.filed = Filed(
         project: project, kind: words(card[AppLabel.sort.slot]), facts: facts(card))
@@ -179,8 +185,18 @@ private struct MovingBack {
       return Fact(name: name, text: text, source: source)
     }
   }
+  /// The only shop of a thing, which is on the thing itself.
+  private func ownShop(_ card: Card) -> KeptItem.Shop? {
+    guard let id = words(card[OwnSlot.shop]), let name = words(card[AppLabel.shop.slot]) else {
+      return nil
+    }
+    return shop(card, id, name)
+  }
   private func shop(_ card: Card) -> KeptItem.Shop? {
-    guard let id = UUID(uuidString: card.id), let name = card.name,
+    card.name.flatMap { shop(card, card.id, $0) }
+  }
+  private func shop(_ card: Card, _ id: String, _ name: String) -> KeptItem.Shop? {
+    guard let id = UUID(uuidString: id),
       let isSure = flag(card[AppLabel.sure.slot])
     else { return nil }
     let spot = spot(card[AppLabel.place.slot])

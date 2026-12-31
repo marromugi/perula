@@ -161,6 +161,8 @@ import XCTest
     shows(say("合計は、いくらだった？", "How much was the total?"))
     shot("\(language)-amount")
     press(say("金額を打つ", "Enter it"))
+    // What is to be pressed moves down when the part of the picture comes in above it.
+    XCTAssertTrue(app.images["spot"].comes(within: 15))
     write("900", in: say("金額", "Amount"))
     shot("\(language)-enter")
     press(say("これで残す", "Keep This"))
@@ -169,6 +171,7 @@ import XCTest
 
     reads("write", nil)
     hand(language)
+    XCTAssertTrue(app.images["spot"].comes(within: 15))
     press(say("残さない", "Don't keep"))
     shows(say("残さなかったよ", "Not kept"))
 
@@ -185,6 +188,7 @@ import XCTest
 
     reads("write", "2840 JPY")
     hand(language)
+    XCTAssertTrue(app.images["spot"].comes(within: 15))
     press(say("合ってる", "Yes"))
     shows(say("さっきのと同じレシート", "same receipt"))
     shot("\(language)-is-same")

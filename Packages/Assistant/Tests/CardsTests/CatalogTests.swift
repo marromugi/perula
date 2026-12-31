@@ -275,4 +275,26 @@ struct Checking {
     #expect(now.takes(.number(1, unit: nil), at: CardTable.place("品目", row: "r")))
     #expect(!now.takes(.number(1, unit: nil), at: Slot("品目")))
   }
+  /// What a card says of itself counts before what its template says, and is of that card alone.
+  @Test func aCardAddsToItsTemplate() {
+    var catalog = catalog
+    var need = CardField(.init("金額"), rules: .init(isRequired: true))
+    catalog.set(
+      CardTemplate(id: "t", name: "見本", fields: [need], look: .init(form: "a", order: ["金額"])))
+    need.rules.isRequired = false
+    let more = CardField(.init("人"))
+    let look = CardLook(top: "人", shown: ["金額": false])
+    let card = Card(
+      id: "1",
+      values: [need, more].reduce(into: look.written) { $0.merge($1.written) { $1 } }
+        .merging([.template: .text("t")]) { $1 })
+    let now = catalog.reading()
+    #expect(now.fields(of: card, by: "t") == [need, more])
+    #expect(now.fields(of: Card(id: "2", values: [:]), by: "t").map(\.path.label) == ["金額"])
+    #expect(
+      now.look(of: card)
+        == CardLook(form: "a", top: "人", order: ["金額"], shown: ["金額": false]))
+    let written = CardLook(form: "b").written(over: look).compactMapValues(\.self)
+    #expect(CardLook(in: written) == CardLook(form: "b"))
+  }
 }

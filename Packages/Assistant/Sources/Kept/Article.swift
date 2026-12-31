@@ -75,6 +75,10 @@ public struct Article: Equatable, Sendable {
         }
       }
     }
+    // What is a shop or a link stays one, with an article on it.
+    let article = OwnTemplate.article.value
+    if !pieces.isEmpty, card[.template] == nil { values[.template] = article }
+    if pieces.isEmpty, card[.template] == article { values[.template] = .some(nil) }
     if !values.isEmpty { edits.append(.set(card.id, values)) }
     return edits
   }

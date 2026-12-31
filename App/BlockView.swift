@@ -335,7 +335,8 @@ struct ChangesView: View {
   let changes: Block.Changes
   /// Gone once the app was closed.
   let offer: Chat.Offer?
-  let decide: (Bool) -> Void
+  /// Whether it is to be done, and with the cards that go along.
+  let decide: (_ isWanted: Bool, _ withOthers: Bool) -> Void
   let undo: () -> Void
 
   private var isRemoval: Bool {
@@ -371,12 +372,19 @@ struct ChangesView: View {
       }
       if let said { Text(said).font(.footnote).foregroundStyle(.primary.opacity(0.66)) }
       if changes.state == .asked, let offer {
+        let others = offer.changing?.others
+        if let others, let words = others.said {
+          Text(words).font(.footnote).foregroundStyle(.primary.opacity(0.66))
+        }
         Flow(gap: 8) {
-          Button(isRemoval ? .changeRemove : .changeDo) { decide(true) }.buttonStyle(
+          Button(isRemoval ? .changeRemove : .changeDo) { decide(true, false) }.buttonStyle(
             Choice(isFilled: true)
           )
           .accessibilityIdentifier("change")
-          Button(.actionCancel) { decide(false) }.buttonStyle(Choice())
+          if let others, !others.names.isEmpty {
+            Button(.deleteOthers(others.names.count)) { decide(true, true) }.buttonStyle(Choice())
+          }
+          Button(.actionCancel) { decide(false, false) }.buttonStyle(Choice())
         }.disabled(offer.isTaken).opacity(offer.isTaken ? 0.6 : 1)
       } else if changes.state == .done, offer?.giveBack != nil {
         Button(.actionUndo, systemImage: "arrow.uturn.backward", action: undo).buttonStyle(Small())
