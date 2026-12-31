@@ -95,8 +95,16 @@ import XCTest
     XCTAssertTrue(button.comes(within: 15), words)
     // A menu still opening closes when swiped.
     _ = button.canBeHit(within: 2)
-    for _ in 0..<5 where !button.isHittable { app.swipeUp(velocity: .slow) }
+    for _ in 0..<5 where !button.isHittable || isUnderField(button) {
+      app.swipeUp(velocity: .slow)
+      _ = button.rests(within: 5)
+    }
     button.tap()
+  }
+  /// The field lies over what is in a pocket, and takes the taps meant for it.
+  private func isUnderField(_ button: XCUIElement) -> Bool {
+    let field = app.wordField
+    return field.exists && field.isHittable && button.frame.midY > field.frame.minY - 8
   }
   private func shot(_ name: String) {
     let shot = XCTAttachment(screenshot: app.screenshot())
