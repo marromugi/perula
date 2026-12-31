@@ -6,6 +6,8 @@ struct WordField<Adding: View>: View {
   let prompt: String
   @Binding var words: String
   let isWriting: FocusState<Bool>.Binding
+  /// In one row, for as long as nothing is written.
+  var isSlim = false
   let send: (String) -> Void
   @ViewBuilder let adding: Adding
   @State private var dictation = Dictation()
@@ -13,7 +15,9 @@ struct WordField<Adding: View>: View {
   private var isEmpty: Bool { words.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
 
   var body: some View {
-    VStack(spacing: 0) {
+    // One field in both, or it would lose the keyboard as it grows.
+    let layout = isSlim ? AnyLayout(ZStackLayout()) : AnyLayout(VStackLayout(spacing: 0))
+    layout {
       TextField(
         title, text: $words,
         prompt: (dictation.state == .listening ? Text(.dictationListening) : Text(prompt))
@@ -22,7 +26,8 @@ struct WordField<Adding: View>: View {
       )
       .lineLimit(1...6).focused(isWriting).submitLabel(.send)
       .accessibilityIdentifier("wordField")
-      .padding(.horizontal, 12).padding(.top, 10).padding(.bottom, 2)
+      .padding(.horizontal, isSlim ? 48 : 12).padding(.top, isSlim ? 0 : 10)
+      .padding(.bottom, isSlim ? 0 : 2)
       .onChange(of: words) { old, new in
         // The keyboard's Return sends, also when it corrects the last word on the way.
         // Lines that were pasted in stay as they are.
