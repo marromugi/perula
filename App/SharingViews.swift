@@ -171,7 +171,7 @@ struct MeetView: View {
     switch sharing.stage {
     case .none:
       Button(.meetShowCode) { begin { await sharing.invite() } }.buttonStyle(Pill(isFilled: true))
-        .disabled(plain.isEmpty).opacity(plain.isEmpty ? 0.3 : 1)
+        .disabled(plain.isEmpty)
     case .checking:
       Button(isWelcoming ? .meetConnect : .meetSameConnect) { connect() }.buttonStyle(
         Pill(isFilled: true))
@@ -180,7 +180,7 @@ struct MeetView: View {
       }.frame(minHeight: 44)
     case .invited:
       Button(.meetConnect) { connect() }.buttonStyle(Pill(isFilled: true))
-        .disabled(plain.isEmpty).opacity(plain.isEmpty ? 0.3 : 1)
+        .disabled(plain.isEmpty)
       Button(.actionCancel) { leave() }.frame(minHeight: 44)
     case .waiting: Button(.actionCancel) { leave() }.frame(minHeight: 44)
     case .connected:

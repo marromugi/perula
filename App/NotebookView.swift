@@ -63,7 +63,7 @@ struct ValueEditor: View {
       }
       if let doubt {
         Label(doubt, systemImage: "exclamationmark.triangle.fill").font(.footnote.weight(.semibold))
-          .foregroundStyle(.orange)
+          .foregroundStyle(.soon)
       }
     }
     .onAppear {
@@ -97,8 +97,9 @@ struct ValueEditor: View {
           .subheadline.weight(.semibold))
       }
     case .money:
-      TextField(.fieldAmount, text: $typed).keyboardType(.decimalPad).focused($isTyping)
-        .font(words).onChange(of: typed) { change() }
+      TextField(.fieldAmount, text: $typed, prompt: asked(.fieldAmount)).keyboardType(.decimalPad)
+        .focused($isTyping)
+        .font(.line).onChange(of: typed) { change() }
       Menu(currency) {
         ForEach(["JPY", "USD", "EUR", "GBP", "KRW", "TWD", "CNY", "THB"], id: \.self) { code in
           Button(code) {
@@ -107,16 +108,21 @@ struct ValueEditor: View {
         }
       }.font(.subheadline.weight(.semibold))
     case .number:
-      TextField(.fieldNumber, text: $typed).keyboardType(.decimalPad).focused($isTyping).font(words)
+      TextField(.fieldNumber, text: $typed, prompt: asked(.fieldNumber)).keyboardType(.decimalPad)
+        .focused($isTyping).font(.line)
         .onChange(of: typed) { change() }
     case .text, .place, .person:
-      TextField(.fieldEmpty, text: $typed, axis: .vertical).focused($isTyping).font(words).onChange(
+      TextField(.fieldEmpty, text: $typed, prompt: asked(.fieldEmpty), axis: .vertical).focused(
+        $isTyping
+      ).font(.line).onChange(
         of: typed
       ) { change() }
     }
   }
 
-  private var words: Font { .line }
+  private func asked(_ words: LocalizedStringResource) -> Text {
+    Text(words).foregroundStyle(.quiet)
+  }
 
   private func show() {
     guard let value else { return }

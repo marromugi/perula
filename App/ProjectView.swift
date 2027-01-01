@@ -78,7 +78,7 @@ struct ProjectView: View {
         Text(.projectNote).font(.subheadline).lineSpacing(4)
           .frame(maxWidth: .infinity, alignment: .leading).modifier(Sheeted())
         Button(.projectStart, action: start).buttonStyle(Pill(isFilled: true))
-          .disabled(plain.isEmpty).opacity(plain.isEmpty ? 0.5 : 1)
+          .disabled(plain.isEmpty)
       }.padding(.horizontal, 20).padding(.vertical, 10)
     }
     .foregroundStyle(.ink).tint(.ink)

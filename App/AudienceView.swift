@@ -159,7 +159,7 @@ struct ShareView: View {
           ForEach(summary(saved), id: \.self) { Text($0) }
         }.font(.subheadline).fixedSize(horizontal: false, vertical: true)
         Button(.audienceDecide) { publish() }.buttonStyle(Pill(isFilled: true))
-          .disabled(wish == saved).opacity(wish == saved ? 0.3 : 1)
+          .disabled(wish == saved)
       }
     }.padding(.horizontal, 26).padding(.vertical, 10).background(.ground)
   }

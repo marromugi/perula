@@ -44,7 +44,7 @@ struct AgentView: View {
             Button(chosen.isEmpty ? String(localized: .agentChoose) : String(localized: .agentShow))
             { letIn(caller) }.buttonStyle(
               Pill(isFilled: !chosen.isEmpty)
-            ).disabled(chosen.isEmpty || isBusy).opacity(isBusy ? 0.3 : 1)
+            ).disabled(chosen.isEmpty || isBusy)
           case .letIn, .failed: Button(.actionClose) { dismiss() }.buttonStyle(Pill(isFilled: true))
           case .looking: EmptyView()
           }

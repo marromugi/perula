@@ -154,7 +154,7 @@ struct AskView: View {
           .padding(.horizontal, 18).padding(.vertical, 10).background(.page)
       } else if isNew, sought == nil {
         Button(isPlan && cue == .time ? .askWithCalendar : .askDo) { Task { await keep() } }
-          .buttonStyle(Pill(isFilled: true)).disabled(!isReady).opacity(isReady ? 1 : 0.3)
+          .buttonStyle(Pill(isFilled: true)).disabled(!isReady)
           .padding(.horizontal, 18).padding(.vertical, 10).background(.page)
       }
     }
@@ -446,14 +446,14 @@ struct AskView: View {
     } else {
       Text(.askWhereIs(placeName)).font(.line)
       Text(.askWhereIsNote).font(.footnote).foregroundStyle(.quiet)
-      if watch.places.count < Watch.most {
-        Button(.askFindOnMap) {
-          isTyping = false; sheet = .place(named: placeName)
-        }.buttonStyle(Pill(isFilled: false))
-      }
-      Group {
+      Flow(gap: 8) {
+        if watch.places.count < Watch.most {
+          Button(.askFindOnMap) {
+            isTyping = false; sheet = .place(named: placeName)
+          }
+        }
         if watch.places.isEmpty { choices } else { Menu(.askChoosePlace) { choices } }
-      }.font(.amount)
+      }.buttonStyle(Choice(isSmall: true))
     }
   }
 

@@ -16,10 +16,8 @@ import XCTest
     server = try StubServer()
     app.launchEnvironment = ["PERULA_HOME": "1", "PERULA_SERVER": await server.start()]
     folder = URL.temporaryDirectory.appending(path: "\(run)")
-    let sample = try XCTUnwrap(
-      Bundle(for: AudienceTests.self).url(forResource: "Files", withExtension: nil))
     try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-    try FileManager.default.copyItem(at: sample, to: folder.appending(path: "sora"))
+    try Samples.copy(to: folder.appending(path: "sora"))
     try know("sora", ["sora-yuki": "ゆき", "sora-ao": "あお"])
     try know("yuki", ["sora-yuki": "ソラ"])
     try know("ao", ["sora-ao": "ソラ"])
@@ -745,7 +743,8 @@ import XCTest
   /// Hands over a receipt that Claude reads without a doubt.
   private func hand(_ shop: String, _ amount: String) {
     read(shop, amount)
-    press("写真を渡す")
+    // It lies in the field at the foot, and a swipe there would open the pockets.
+    choose("写真を渡す")
     press("写真を選ぶ")
     if !app.buttons["写真を選ぶ"].firstMatch.waitForNonExistence(timeout: 2) { press("写真を選ぶ") }
     let allow = XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.buttons.element(

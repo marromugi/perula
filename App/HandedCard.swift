@@ -169,9 +169,9 @@ struct HandedSheet: View {
     }
     .scrollDismissesKeyboard(.immediately)
     .safeAreaInset(edge: .bottom) {
-      Button(done) { keep() }.buttonStyle(Pill(isFilled: true)).disabled(answer == nil).opacity(
-        answer == nil ? 0.3 : 1
-      ).padding(.horizontal, 18).padding(.vertical, 10).background(.page)
+      Button(done) { keep() }.buttonStyle(Pill(isFilled: true)).disabled(answer == nil).padding(
+        .horizontal, 18
+      ).padding(.vertical, 10).background(.page)
     }
     .foregroundStyle(.ink).tint(.ink).presentationBackground(.page)
   }

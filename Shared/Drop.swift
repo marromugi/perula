@@ -23,12 +23,16 @@ extension ShapeStyle where Self == Color {
 
 struct Pill: ButtonStyle {
   let isFilled: Bool
+  @Environment(\.isEnabled) private var isEnabled
   func makeBody(configuration: Configuration) -> some View {
     configuration.label.font(.title3.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.7)
       .frame(maxWidth: .infinity).frame(height: 62)
-      .foregroundStyle(isFilled ? .ground : .ink)
-      .background(isFilled ? Color.ink : .clear, in: .capsule)
-      .overlay { Capsule().stroke(.ink, lineWidth: 1.5) }
+      // Its words can be read also while it can't be pressed.
+      .foregroundStyle(!isEnabled ? .ink.opacity(0.66) : isFilled ? .ground : .ink)
+      .background(
+        !isEnabled ? .ink.opacity(0.1) : isFilled ? Color.ink : .clear, in: .capsule
+      )
+      .overlay { Capsule().stroke(.ink, lineWidth: 1.5).opacity(isEnabled ? 1 : 0) }
       .opacity(configuration.isPressed ? 0.6 : 1)
       .contentShape(.capsule)
   }
