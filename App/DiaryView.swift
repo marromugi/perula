@@ -43,19 +43,22 @@ struct DiaryView: View {
   @Environment(\.scenePhase) private var scenePhase
 
   var body: some View {
-    ScrollView {
-      VStack(alignment: .leading, spacing: 0) {
-        days.dynamicTypeSize(...DynamicTypeSize.xLarge)
-        Group {
-          if let page = diary.page(chosen) {
-            PageView(page: page, date: date) { isNaming = true }.id(page.day)
-          } else {
-            unwritten
-          }
-        }.padding(.horizontal, 32).padding(.top, 32).padding(.bottom, 64)
+    VStack(spacing: 0) {
+      // Laid over the pages, it misses presses while they still scroll.
+      head
+      ScrollView {
+        VStack(alignment: .leading, spacing: 0) {
+          days.dynamicTypeSize(...DynamicTypeSize.xLarge)
+          Group {
+            if let page = diary.page(chosen) {
+              PageView(page: page, date: date) { isNaming = true }.id(page.day)
+            } else {
+              unwritten
+            }
+          }.padding(.horizontal, 32).padding(.top, 32).padding(.bottom, 64)
+        }
       }
     }
-    .safeAreaInset(edge: .top, spacing: 0) { head }
     .background { ground }
     .foregroundStyle(.ink).tint(.ink)
     .onChange(of: scenePhase, initial: true) { if $1 == .active { look() } }
@@ -260,7 +263,8 @@ private struct PageView: View {
       Image(uiImage: image).resizable().scaledToFill()
     }
     .clipShape(.rect(cornerRadius: 28, style: .continuous)).padding(.horizontal, -16)
-    .accessibilityHidden(true)
+    // What is clipped away would still take the presses meant for what lies there.
+    .allowsHitTesting(false).accessibilityHidden(true)
   }
 }
 

@@ -266,6 +266,21 @@ import XCTest
     XCTAssertEqual(server.sent(to: "/v1/days/quiet").count, 1)
   }
 
+  /// The pockets come up under the finger, and what is opened from them leads back to them.
+  func testPullsThePocketsUp() throws {
+    try begin(kept: true)
+    XCTAssertTrue(app.buttons["perulaの名前を変える"].comes(within: 10))
+    app.swipeUp()
+    shows("ポケットを作る")
+    shotAtRest("ja-pulled-up")
+    pressInside("春の結婚式")
+    XCTAssertTrue(app.buttons["pocketMore"].comes(within: 10))
+    press("もどる")
+    XCTAssertTrue(app.buttons["pocketMore"].waitForNonExistence(timeout: 5))
+    pressInside("春の結婚式")
+    XCTAssertTrue(app.buttons["pocketMore"].comes(within: 10))
+  }
+
   /// However much waits, the first screen has a face, one line and a field. The rest is told of when it is asked for.
   func testStartsWithAlmostNothing() throws {
     try begin(kept: true)
@@ -311,6 +326,45 @@ import XCTest
     XCTAssertTrue(app.buttons["perulaの名前を変える"].comes(within: 10))
     XCTAssertFalse(any("昨日の日記を書きました").exists)
     XCTAssertFalse(server.requests.contains { $0.contains("/v1/days") })
+  }
+
+  /// The part of a tall picture that is cut away takes no presses from the line above it.
+  func testPressesTheLineAboveATallPicture() throws {
+    let folder = URL.temporaryDirectory.appending(path: "diary-\(UUID())")
+    try FileManager.default.createDirectory(
+      at: folder.appending(path: "kept"), withIntermediateDirectories: true)
+    let form = UIGraphicsImageRendererFormat()
+    form.scale = 1
+    let picture = UIGraphicsImageRenderer(size: CGSize(width: 600, height: 2400), format: form)
+      .jpegData(withCompressionQuality: 0.8) {
+        UIColor.orange.setFill()
+        $0.fill(CGRect(x: 0, y: 0, width: 600, height: 2400))
+      }
+    try picture.write(to: folder.appending(path: "kept/tall.jpg"))
+    let id = UUID().uuidString
+    let item: [String: Any] = [
+      "id": id, "at": 788_000_000, "text": "縦長の紙", "tries": 0, "state": "settled",
+      "pictures": ["tall.jpg"], "shops": [Any](), "shape": 4,
+    ]
+    let words = String(repeating: "川沿いを歩いて、橋のたもとで休みました。", count: 20)
+    let page: [String: Any] = [
+      "day": yesterday, "title": "縦長の写真の日", "isRead": true, "rest": [Any](),
+      "parts": [["words": words, "of": [["kind": "item", "id": id]]]],
+    ]
+    try Data(Self.json(["pages": [page]]).utf8).write(to: folder.appending(path: "days.json"))
+    try JSONSerialization.data(withJSONObject: [item])
+      .write(to: folder.appending(path: "kept.json"))
+    app.launchEnvironment["PERULA_FILES"] = folder.path
+    app.launch()
+    app.buttons["日記"].firstMatch.tap()
+    shows("縦長の写真の日")
+    shotAtRest("ja-diary-tall")
+    app.swipeUp(velocity: .slow)
+    shotAtRest("ja-diary-scrolled")
+    app.swipeDown()
+    app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "分で読めます")).firstMatch
+      .coordinate(withNormalizedOffset: .init(dx: 0.5, dy: 0.5)).tap()
+    shows("名前を付けてください")
   }
 
   /// Nothing goes before it is agreed to.
