@@ -10,10 +10,13 @@ import XCTest
     let books = folder.appending(path: "notebooks.json"), old = "2026-12-20T18:05"
     let text = try String(contentsOf: books, encoding: .utf8)
     XCTAssertTrue(text.contains(old))
-    let now = Calendar(identifier: .gregorian).dateComponents([.year, .month], from: .now)
-    let first = String(format: "%04d-%02d-01T00:05", now.year ?? 0, now.month ?? 0)
-    try text.replacingOccurrences(of: old, with: first).write(
+    try text.replacingOccurrences(of: old, with: begun(at: "00:05")).write(
       to: books, atomically: true, encoding: .utf8)
     return folder
+  }
+  /// The first day of this month, which is never still to come.
+  static func begun(at time: String) -> String {
+    let now = Calendar(identifier: .gregorian).dateComponents([.year, .month], from: .now)
+    return String(format: "%04d-%02d-01T", now.year ?? 0, now.month ?? 0) + time
   }
 }

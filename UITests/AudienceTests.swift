@@ -754,7 +754,7 @@ import XCTest
   private func read(_ shop: String, _ amount: String) {
     server.give(
       "/v1/notebook-readings",
-      #"{"does":"write","notebook":{"name":"会計","template":"money","fields":[{"name":"店","type":"place"},{"name":"日時","type":"moment"},{"name":"合計","type":"money"}]},"values":[{"field":"店","value":"\#(shop)","source":"written"},{"field":"日時","value":"2026-12-21T12:31","source":"written"},{"field":"合計","value":"\#(amount)","source":"written"}],"items":[{"name":"ランチ","amount":"\#(amount)"}]}"#
+      #"{"does":"write","notebook":{"name":"会計","template":"money","fields":[{"name":"店","type":"place"},{"name":"日時","type":"moment"},{"name":"合計","type":"money"}]},"values":[{"field":"店","value":"\#(shop)","source":"written"},{"field":"日時","value":"\#(Samples.begun(at: "00:03"))","source":"written"},{"field":"合計","value":"\#(amount)","source":"written"}],"items":[{"name":"ランチ","amount":"\#(amount)"}]}"#
     )
   }
   /// Sora uses the notebook of receipts together with Yuki.
