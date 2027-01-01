@@ -167,22 +167,23 @@ struct StillView<Conversation: View>: View {
           case .fields(let id):
             if let book = still.books.book(id) {
               ScrollView {
-                VStack(alignment: .leading, spacing: 20) {
+                VStack(alignment: .leading, spacing: 16) {
+                  RoundButton(.actionClose, "xmark") { still.sheet = nil }.padding(.horizontal, 4)
                   FieldsEditor(
                     book: Binding {
                       still.books.book(id) ?? book
                     } set: {
                       still.books.change($0)
                     })
-                }.padding(26).padding(.top, 10)
-              }.foregroundStyle(.ink).presentationBackground(.ground)
-                .presentationDragIndicator(.visible)
+                }.padding(.horizontal, 14).padding(.vertical, 16)
+              }.scrollDismissesKeyboard(.immediately)
+                .foregroundStyle(.ink).tint(.ink).presentationBackground(.page)
             }
           case .entry(let entry): EntryView(entry: entry)
           case .ask(let arrival, let said): AskView(now: still.now, draft: arrival, said: said)
           case .hand(let request):
             NavigationStack { HandedView(request: request) { still.sheet = nil } }
-              .tint(.ink).presentationBackground(.ground).interactiveDismissDisabled()
+              .tint(.ink).presentationBackground(.page).interactiveDismissDisabled()
           case .handed(let wish): HandedSheet(wish: wish)
           case .sorting(let id): SortingView(id: id)
           case .agent(let code): AgentView(code: code)
@@ -1081,8 +1082,8 @@ private struct Saying<Choices: View>: View {
       } else if let sign {
         Sticker(sign: sign, size: 176, day: day).padding(.leading, -8)
       }
-      Text(title).font(.system(size: 32, weight: .bold)).lineSpacing(5).minimumScaleFactor(0.7)
-      Text(note).lineSpacing(5).foregroundStyle(.secondary)
+      Text(title).font(.pageTitle).lineSpacing(3)
+      Text(note).font(.subheadline).lineSpacing(4).foregroundStyle(.quiet)
       Flow(gap: 10) { choices }.padding(.top, 14)
     }
   }

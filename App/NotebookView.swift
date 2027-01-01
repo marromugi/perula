@@ -29,7 +29,7 @@ struct FieldLine: View {
     HStack(alignment: .firstTextBaseline) {
       Text(field.name).font(.subheadline).foregroundStyle(.quiet)
       Spacer(minLength: 20)
-      Text(said(field, value)).font(.headline).multilineTextAlignment(.trailing)
+      Text(said(field, value)).font(.line).multilineTextAlignment(.trailing)
     }.accessibilityElement(children: .combine)
   }
 }
@@ -65,7 +65,6 @@ struct ValueEditor: View {
         Label(doubt, systemImage: "exclamationmark.triangle.fill").font(.footnote.weight(.semibold))
           .foregroundStyle(.orange)
       }
-      if !isOpened { Divider() }
     }
     .onAppear {
       show()
@@ -117,7 +116,7 @@ struct ValueEditor: View {
     }
   }
 
-  private var words: Font { isOpened ? .line : .headline }
+  private var words: Font { .line }
 
   private func show() {
     guard let value else { return }
@@ -151,6 +150,23 @@ struct ValueEditor: View {
   }
 }
 
+/// The values of something in one card, a line for each.
+struct ValueLines: View {
+  let fields: [Field]
+  @Binding var values: [Field.ID: Value]
+  var doubts: [Field.ID: String] = [:]
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 0) {
+      ForEach(fields) { field in
+        if field.id != fields.first?.id { Divider() }
+        ValueEditor(field: field, value: $values[field.id], doubt: doubts[field.id])
+          .padding(.vertical, 6).frame(minHeight: 48)
+      }
+    }.modifier(Sheeted(vertical: 2))
+  }
+}
+
 /// Fields are added and put away, never taken from what is already written.
 struct FieldsEditor: View {
   @Binding var book: Notebook
@@ -162,46 +178,61 @@ struct FieldsEditor: View {
       && (field.id == book.fields.first { $0.type == .money }?.id
         || field.id == book.fields.first { $0.type == .moment }?.id)
   }
-  private var isTaken: Bool {
-    book.fields.contains { $0.name == name.trimmingCharacters(in: .whitespaces) }
-  }
+  private var plain: String { name.trimmingCharacters(in: .whitespaces) }
+  private var isTaken: Bool { book.fields.contains { $0.name == plain } }
 
   var body: some View {
-    Text(.fieldsTitle(book.name)).font(.system(size: 28, weight: .bold))
-    ForEach($book.fields) { $field in
-      Toggle(
-        isOn: Binding {
-          !field.isHidden
-        } set: {
-          field.isHidden = !$0
+    VStack(alignment: .leading, spacing: 12) {
+      Text(.fieldsTitle(book.name)).font(.pageTitle).accessibilityAddTraits(.isHeader)
+        .padding(.horizontal, 4)
+      VStack(alignment: .leading, spacing: 0) {
+        ForEach($book.fields) { $field in
+          if field.id != book.fields.first?.id { Divider() }
+          row($field)
         }
-      ) {
-        VStack(alignment: .leading, spacing: 2) {
-          Text(field.name).font(.headline);
-          Text(
-            isFixed(field) ? String(localized: .fieldsNeeded(field.type.title)) : field.type.title
-          ).font(
-            .footnote
-          ).foregroundStyle(.quiet)
-        }
-      }.tint(.green).disabled(isFixed(field))
+      }.modifier(Sheeted(vertical: 2))
+      Text(.fieldsNote).font(.footnote).foregroundStyle(.quiet).padding(.horizontal, 4)
+      added.padding(.top, 8)
     }
-    Text(.fieldsNote).font(.footnote).foregroundStyle(.quiet)
-    HStack(spacing: 12) {
-      TextField(.fieldsName, text: $name).padding(.horizontal, 18).frame(height: 48).overlay {
-        Capsule().stroke(.ink, lineWidth: 1.5)
+  }
+
+  private func row(_ field: Binding<Field>) -> some View {
+    let isFixed = isFixed(field.wrappedValue), type = field.wrappedValue.type.title
+    return Toggle(
+      isOn: Binding {
+        !field.wrappedValue.isHidden
+      } set: {
+        field.wrappedValue.isHidden = !$0
       }
-      Menu(type.title) {
-        ForEach(FieldType.allCases, id: \.self) { each in Button(each.title) { type = each } }
-      }.font(.headline)
-      Button(.actionAdd) {
-        book.fields.append(
-          Field(name: String(name.trimmingCharacters(in: .whitespaces).prefix(30)), type: type));
-        name = ""
-      }.font(.headline).disabled(
-        name.trimmingCharacters(in: .whitespaces).isEmpty || isTaken || book.fields.count >= 20)
-    }
-    if isTaken { Text(.fieldsSameName).font(.footnote).foregroundStyle(.quiet) }
+    ) {
+      VStack(alignment: .leading, spacing: 1) {
+        Text(field.wrappedValue.name).font(.line)
+        Text(isFixed ? String(localized: .fieldsNeeded(type)) : type).font(.footnote)
+          .foregroundStyle(.quiet)
+      }
+    }.tint(.green).disabled(isFixed).padding(.vertical, 8).frame(minHeight: 44)
+  }
+  private var added: some View {
+    VStack(alignment: .leading, spacing: 6) {
+      HStack(spacing: 12) {
+        TextField(
+          .fieldsName, text: $name, prompt: Text(.fieldsName).foregroundStyle(.quiet)
+        ).font(.line).frame(minHeight: 44)
+        if !plain.isEmpty {
+          Menu(type.title) {
+            ForEach(FieldType.allCases, id: \.self) { each in Button(each.title) { type = each } }
+          }.font(.subheadline)
+          Button(.actionAdd) {
+            book.fields.append(Field(name: String(plain.prefix(30)), type: type))
+            name = ""
+          }.font(.amount).frame(minHeight: 44)
+            .disabled(isTaken || book.fields.count >= 20)
+        }
+      }
+      if isTaken {
+        Text(.fieldsSameName).font(.footnote).foregroundStyle(.quiet).padding(.bottom, 8)
+      }
+    }.modifier(Sheeted(vertical: 4))
   }
 }
 
@@ -234,9 +265,7 @@ struct EntryView: View {
         VStack(alignment: .leading, spacing: 12) {
           head(book)
           if opened == nil {
-            VStack(alignment: .leading, spacing: 18) {
-              ForEach(book.shown) { ValueEditor(field: $0, value: $entry.values[$0.id]) }
-            }.padding(.vertical, 8).modifier(Sheeted())
+            ValueLines(fields: book.shown, values: $entry.values)
           } else {
             KnownTiles(
               known: known(book), opened: changing?.uuidString,
@@ -276,32 +305,22 @@ struct EntryView: View {
   private func head(_ book: Notebook) -> some View {
     VStack(alignment: .leading, spacing: 4) {
       HStack(spacing: 8) {
-        round(.actionCancel, "xmark") { dismiss() }
+        RoundButton(.actionCancel, "xmark") { dismiss() }
         Spacer()
-        if isOld { round(.actionDelete, "trash") { isDeleting = true } }
+        if isOld { RoundButton(.actionDelete, "trash") { isDeleting = true } }
         if hasChanged {
-          Button(.handedKeep) {
+          KeepButton(isReady: !entry.values.isEmpty) {
             keep()
             dismiss()
-          }.font(.body.weight(.semibold)).padding(.horizontal, 18).frame(minHeight: 44)
-            .contentShape(.capsule).glassEffect(.regular.interactive(), in: .capsule)
-            .disabled(entry.values.isEmpty).opacity(entry.values.isEmpty ? 0.5 : 1)
+          }
         }
-      }.buttonStyle(.plain).padding(.bottom, 12)
+      }.padding(.bottom, 12)
       Text(book.name).font(.footnote.weight(.medium)).foregroundStyle(.quiet)
       if opened != nil {
         Text(entry.title(book)).font(.pageTitle).accessibilityAddTraits(.isHeader)
       }
     }.padding(.horizontal, 4).foregroundStyle(.ink)
   }
-  private func round(
-    _ title: LocalizedStringResource, _ symbol: String, _ press: @escaping () -> Void
-  ) -> some View {
-    Button(title, systemImage: symbol, action: press).labelStyle(.iconOnly)
-      .font(.body.weight(.medium)).frame(width: 44, height: 44).contentShape(.circle)
-      .glassEffect(.regular.interactive(), in: .circle)
-  }
-
   /// The total comes first, and larger than the rest.
   private func known(_ book: Notebook) -> [Known] {
     var all = book.shown.map { field in
@@ -328,7 +347,7 @@ struct EntryView: View {
     VStack(alignment: .leading, spacing: 18) {
       if !choices.isEmpty { belonging }
       SeenBy(
-        thing: entry.id, whole: entry.notebook, isOnlyMine: $isOnlyMine, isInTile: true)
+        thing: entry.id, whole: entry.notebook, isOnlyMine: $isOnlyMine, isInCard: true)
       ForEach(links(book), id: \.words) {
         Label($0.words, systemImage: $0.symbol).font(.subheadline)
       }

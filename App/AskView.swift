@@ -43,12 +43,18 @@ struct AskView: View {
     case place(named: String), car
     var id: String? { if case .place(let name) = self { name } else { nil } }
   }
-  @State private var opened: Sheet?
+  @State private var sheet: Sheet?
   /// Handed over with the sentence, to be read by Claude.
   @State private var picture: Data?
   @State private var picked: PhotosPickerItem?
   @State private var isCameraOpen = false
   @State private var isHanding = false
+  /// What can be set here, as it was when this came up.
+  private struct Settings: Equatable {
+    let title: String, cue: Cue, date: Date, isPlan: Bool, notice: Notice, link: String
+    let place: String, unknown: String?, isOnlyMine: Bool?
+  }
+  @State private var opened: Settings?
   @FocusState private var isTyping: Bool
   @Environment(\.dismiss) private var dismiss
   @Environment(\.openURL) private var openURL
@@ -79,6 +85,12 @@ struct AskView: View {
   }
 
   private var isNew: Bool { draft.title.isEmpty }
+  private var settings: Settings {
+    Settings(
+      title: title, cue: cue, date: date, isPlan: isPlan, notice: notice, link: link,
+      place: placeID, unknown: unknown, isOnlyMine: isOnlyMine)
+  }
+  private var hasChanged: Bool { opened.map { $0 != settings } == true }
   private var brought: Date { isPlan ? date.addingTimeInterval(-notice.rawValue) : date }
   /// Nothing written is no link. Nothing at all is given for what is none.
   private var page: URL?? {
@@ -109,96 +121,51 @@ struct AskView: View {
     if isHanding {
       NavigationStack {
         HandedView(request: sentence.trimmingCharacters(in: .whitespacesAndNewlines)) { dismiss() }
-      }.tint(.ink).presentationBackground(.ground).interactiveDismissDisabled()
+      }.tint(.ink).presentationBackground(.page).interactiveDismissDisabled()
     } else {
       asking
     }
   }
   private var asking: some View {
-    NavigationStack {
-      ScrollView {
-        VStack(alignment: .leading, spacing: 24) {
-          TextField(
-            picture != nil
-              ? String(localized: .askNote) : isNew ? String(localized: .askExample) : "",
-            text: $sentence,
-            axis: .vertical
-          )
-          .font(.system(size: 28, weight: .bold)).lineLimit(1...4).focused($isTyping).submitLabel(
-            .done
-          )
-          .onChange(of: sentence) { _, new in
-            // The keyboard's Return is an answer, not a new line.
-            if new.contains("\n") {
-              sentence = new.replacing("\n", with: ""); isTyping = false; return
-            }
-            read(new)
-          }
-          if isNew, draft.wish == nil { pictures }
-          if isForNotebook {
-            Text(picture != nil ? String(localized: .askClaude) : String(localized: .askNotebook))
-              .foregroundStyle(.secondary)
-          } else if isNew, sentence.isEmpty, Locale.current.isJapanese {
-            VStack(alignment: .leading, spacing: 10) {
-              Text(.askExamples).font(.subheadline.weight(.semibold))
-              ForEach(
-                [
-                  String(localized: .askExamplesDentist), String(localized: .askExamplesUmbrella),
-                  String(localized: .askExamplesExpenses), String(localized: .askExamplesBooks),
-                ], id: \.self
-              ) {
-                example in
-                Button(.quote(example)) { sentence = example }.foregroundStyle(.secondary)
-              }
-            }
-          } else if let sought {
-            foundAgain(sought)
-          } else {
-            understood
-            if isNew, draft.wish == nil, cue == .undecided, !isSet {
-              Button(.askToNotebook) { isHanding = true }.font(.subheadline.weight(.semibold))
-                .underline()
-            }
-          }
-        }
-        .padding(26)
-      }
-      .safeAreaInset(edge: .bottom) {
+    ScrollView {
+      VStack(alignment: .leading, spacing: 12) {
+        head.padding(.horizontal, 4).padding(.bottom, 4)
+        if isNew, draft.wish == nil { pictures }
         if isForNotebook {
-          Button(.askRead) {
-            isTyping = false
-            guard let picture else { isHanding = true; return }
-            let said = sentence.trimmingCharacters(in: .whitespacesAndNewlines)
-            dismiss()
-            Handing.shared.show()
-            Task { await Handing.shared.hand(picture, request: said) }
-          }.buttonStyle(Pill(isFilled: true)).padding(.horizontal, 26).padding(.vertical, 10)
-        } else if sought == nil {
-          Button(
-            isPlan && cue == .time
-              ? String(localized: .askWithCalendar)
-              : isNew ? String(localized: .askDo) : String(localized: .actionChange)
-          ) {
-            Task { await keep() }
-          }
-          .buttonStyle(Pill(isFilled: true)).disabled(!isReady).opacity(isReady ? 1 : 0.3).padding(
-            .horizontal, 26
-          ).padding(.vertical, 10)
-        }
-      }
-      .background(.ground)
-      .toolbar {
-        ToolbarItem(placement: .cancellationAction) { Button(.actionCancel) { dismiss() } }
-        if !isNew {
-          ToolbarItem(placement: .destructiveAction) {
-            Button(.actionDelete, systemImage: "trash") { isDeleting = true }
+          Text(picture != nil ? .askClaude : .askNotebook).font(.subheadline)
+            .foregroundStyle(.quiet).padding(.horizontal, 4)
+        } else if isNew, sentence.isEmpty, Locale.current.isJapanese {
+          examples
+        } else if let sought {
+          foundAgain(sought)
+        } else {
+          understood
+          if isNew, draft.wish == nil, cue == .undecided, !isSet {
+            Button(.askToNotebook) { isHanding = true }.font(.amount).underline()
+              .frame(minHeight: 44).padding(.horizontal, 4)
           }
         }
+      }.padding(.horizontal, 14).padding(.vertical, 16)
+    }
+    .scrollDismissesKeyboard(.immediately)
+    .safeAreaInset(edge: .bottom) {
+      if isForNotebook {
+        Button(.askRead, action: handOver).buttonStyle(Pill(isFilled: true))
+          .padding(.horizontal, 18).padding(.vertical, 10).background(.page)
+      } else if isNew, sought == nil {
+        Button(isPlan && cue == .time ? .askWithCalendar : .askDo) { Task { await keep() } }
+          .buttonStyle(Pill(isFilled: true)).disabled(!isReady).opacity(isReady ? 1 : 0.3)
+          .padding(.horizontal, 18).padding(.vertical, 10).background(.page)
       }
     }
+    .animation(.smooth(duration: 0.3), value: hasChanged)
+    .animation(.smooth(duration: 0.3), value: cue)
+    .animation(.smooth(duration: 0.3), value: isPlan)
+    .presentationBackground(.page)
     .foregroundStyle(.ink)
     .tint(.ink)
     .onAppear {
+      if opened == nil { opened = settings }
       if !said.isEmpty {
         sentence = said
       } else if isNew, draft.wish == nil, picture == nil {
@@ -239,7 +206,7 @@ struct AskView: View {
         if let data { picture = PagePreview.shrink(data, to: 2400) }; isCameraOpen = false
       }.ignoresSafeArea()
     }
-    .sheet(item: $opened) {
+    .sheet(item: $sheet) {
       switch $0 {
       case .place(let name):
         PlaceView(watch: watch, name: name) {
@@ -265,6 +232,52 @@ struct AskView: View {
     }
   }
 
+  private var head: some View {
+    VStack(alignment: .leading, spacing: 4) {
+      HStack(spacing: 8) {
+        RoundButton(.actionCancel, "xmark") { dismiss() }
+        Spacer()
+        if !isNew {
+          RoundButton(.actionDelete, "trash") { isDeleting = true }
+          if hasChanged { KeepButton(isReady: isReady) { Task { await keep() } } }
+        }
+      }.padding(.bottom, 12)
+      TextField(
+        .askWhat, text: $sentence,
+        prompt: Text(picture != nil ? .askNote : isNew ? .askExample : .askWhat)
+          .foregroundStyle(.quiet), axis: .vertical
+      )
+      .font(.pageTitle).lineLimit(1...4).focused($isTyping).submitLabel(.done)
+      .onChange(of: sentence) { _, new in
+        // The keyboard's Return is an answer, not a new line.
+        if new.contains("\n") {
+          sentence = new.replacing("\n", with: ""); isTyping = false; return
+        }
+        read(new)
+      }
+    }
+  }
+  private var examples: some View {
+    VStack(alignment: .leading, spacing: 0) {
+      Text(.askExamples).font(.head).padding(.horizontal, 4).padding(.bottom, 8)
+      VStack(alignment: .leading, spacing: 0) {
+        let all = [
+          String(localized: .askExamplesDentist), String(localized: .askExamplesUmbrella),
+          String(localized: .askExamplesExpenses), String(localized: .askExamplesBooks),
+        ]
+        ForEach(all, id: \.self) { example in
+          if example != all.first { Divider() }
+          Button {
+            sentence = example
+          } label: {
+            Text(example).font(.line).multilineTextAlignment(.leading).padding(.vertical, 12)
+              .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading).contentShape(.rect)
+          }.buttonStyle(.plain)
+        }
+      }.modifier(Sheeted(vertical: 2))
+    }.padding(.top, 8)
+  }
+
   /// The words that look for something kept, when that is what the sentence asks.
   private var sought: String? {
     isNew && draft.wish == nil && !Bag.shared.items.isEmpty ? KeptItem.sought(in: sentence) : nil
@@ -273,7 +286,7 @@ struct AskView: View {
     let found = Bag.shared.items.matching(words)
     return VStack(alignment: .leading, spacing: 16) {
       Text(found.isEmpty ? String(localized: .askNotFound(words)) : String(localized: .askIsItThis))
-        .font(.headline)
+        .font(.head).padding(.horizontal, 4)
       KeptGrid(kept: .shared, items: Array(found.prefix(20))) { item in
         dismiss(); Bag.shared.opened = item.id
       }
@@ -283,7 +296,7 @@ struct AskView: View {
   @ViewBuilder private var pictures: some View {
     if let picture, let image = UIImage(data: picture) {
       Image(uiImage: image).resizable().scaledToFit().frame(maxHeight: 260).clipShape(
-        .rect(cornerRadius: 18)
+        .rect(cornerRadius: 16)
       ).accessibilityLabel(.askPicture)
         .overlay(alignment: .topTrailing) {
           Button(.askPictureRemove, systemImage: "xmark.circle.fill") { self.picture = nil }
@@ -301,62 +314,80 @@ struct AskView: View {
         PhotosPicker(selection: $picked, matching: .images) {
           Label(.askPictureChoose, systemImage: "photo")
         }
-      }.font(.subheadline.weight(.semibold)).buttonStyle(.bordered).buttonBorderShape(.capsule)
+      }.buttonStyle(Choice(isSmall: true))
     }
   }
 
   @ViewBuilder private var understood: some View {
-    HStack(spacing: 14) {
-      Circle().stroke(.ink, lineWidth: 3).frame(width: 64, height: 64).overlay {
-        ThingImage(picture: .of(title, isPlan: isPlan), size: 38)
+    VStack(alignment: .leading, spacing: 2) {
+      if title != sentence.trimmingCharacters(in: .whitespaces) || title.isEmpty {
+        Text(title.isEmpty ? String(localized: .askWhat) : title).font(.line)
       }
-      VStack(alignment: .leading, spacing: 3) {
-        Text(title.isEmpty ? String(localized: .askWhat) : title).font(.title3.weight(.semibold))
-        Text(summary).font(.subheadline).foregroundStyle(.secondary)
-      }
+      Text(summary).font(.subheadline).foregroundStyle(.quiet)
+    }.accessibilityElement(children: .combine).padding(.horizontal, 4).padding(.bottom, 4)
+    when.modifier(Sheeted())
+    if needsPlace {
+      VStack(alignment: .leading, spacing: 10) { placeRows }.padding(.vertical, 4)
+        .frame(maxWidth: .infinity, alignment: .leading).modifier(Sheeted())
     }
-    .accessibilityElement(children: .combine)
-    VStack(alignment: .leading, spacing: 14) {
-      Text(.askWhen).font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
-      LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
-        chip(String(localized: .factWhen), .time)
-        chip(String(localized: .askLeaving), .leaving)
-        chip(String(localized: .askArriving), .home)
-        chip(String(localized: .askUndecided), .undecided)
+    if showsLink { linkRow.modifier(Sheeted(vertical: 4)) }
+    // The others are told of what has a time or none, and not of what waits for a place.
+    if !needsPlace { seen }
+  }
+
+  private var when: some View {
+    VStack(alignment: .leading, spacing: 0) {
+      // What is in the calendar always has a time.
+      if draft.event == nil {
+        Text(.askWhen).font(.footnote).foregroundStyle(.quiet).padding(.vertical, 6)
+        Flow(gap: 8) {
+          chip(.factWhen, .time)
+          chip(.askLeaving, .leaving)
+          chip(.askArriving, .home)
+          chip(.askUndecided, .undecided)
+        }.padding(.bottom, cue == .time ? 12 : 6)
+        if cue == .time { Divider() }
       }
       if cue == .time {
-        DatePicker(
-          isPlan ? String(localized: .askStarts) : String(localized: .factWhen),
-          selection: Binding {
-            date
-          } set: {
-            date = $0; isSet = true
-          }, displayedComponents: [.date, .hourAndMinute]
-        )
-        Toggle(
-          .askAlsoCalendar,
-          isOn: Binding {
-            isPlan
-          } set: {
-            isPlan = $0; isPlanSet = true
+        row {
+          DatePicker(
+            isPlan ? String(localized: .askStarts) : String(localized: .factWhen),
+            selection: Binding {
+              date
+            } set: {
+              date = $0; isSet = true
+            }, displayedComponents: [.date, .hourAndMinute])
+        }
+        if !isPlan, date <= .now { warning(.askTimePassed) }
+        if draft.event == nil {
+          Divider()
+          row {
+            Toggle(
+              .askAlsoCalendar,
+              isOn: Binding {
+                isPlan
+              } set: {
+                isPlan = $0; isPlanSet = true
+              }
+            ).tint(.green)
           }
-        ).disabled(draft.event != nil).tint(.green)
+        }
         if isPlan {
-          LabeledContent(String(localized: .askNotice)) {
-            Picker(String(localized: .askNotice), selection: $notice) {
+          Divider()
+          row {
+            Text(.askNotice)
+            Spacer()
+            Picker(.askNotice, selection: $notice) {
               ForEach(Notice.allCases) { Text($0.title).tag($0) }
             }.labelsHidden()
           }
-          if brought <= .now { warning(String(localized: .askNoticePassed)) }
-        } else if date <= .now {
-          warning(String(localized: .askTimePassed))
+          if brought <= .now { warning(.askNoticePassed) }
         }
       }
-      if needsPlace { placeRows }
-      if showsLink { linkRow }
-      // The others are told of what has a time or none, and not of what waits for a place.
-      if !needsPlace { seen }
     }
+  }
+  private func row(@ViewBuilder _ content: () -> some View) -> some View {
+    HStack(spacing: 8, content: content).font(.line).padding(.vertical, 4).frame(minHeight: 48)
   }
 
   /// What is for something the person keeps to themself is kept with it.
@@ -365,7 +396,7 @@ struct AskView: View {
       Sharing.shared.isHidden(kept, in: project),
       Sharing.shared.giver(of: draft.id, in: project) == nil
     {
-      Text(.entryOnlyYou).font(.footnote).foregroundStyle(.secondary)
+      Text(.entryOnlyYou).font(.footnote).foregroundStyle(.quiet).padding(.horizontal, 4)
     } else {
       SeenBy(
         thing: draft.id, whole: draft.project, isOnlyMine: $isOnlyMine, plan: (true, draft.kept))
@@ -390,40 +421,39 @@ struct AskView: View {
   @ViewBuilder private var placeRows: some View {
     if isCar || place != nil {
       HStack {
-        Text(.factPlace)
+        Text(.factPlace).font(.line)
         Spacer()
         Menu(isCar ? String(localized: .car) : placeName) {
           choices
           if watch.places.count < Watch.most {
             Button(.askOtherPlace, systemImage: "magnifyingglass") {
-              isTyping = false; opened = .place(named: "")
+              isTyping = false; sheet = .place(named: "")
             }
           }
-        }.font(.headline)
-      }
+        }.font(.amount)
+      }.frame(minHeight: 44)
       if let place {
         PlaceGlance(place: place)
         PlaceWarning(watch: watch)
         if cue == .leaving {
-          Text(.askLeavingNote).font(.footnote).foregroundStyle(
-            .secondary)
+          Text(.askLeavingNote).font(.footnote).foregroundStyle(.quiet)
         }
       } else if DriveLog.shared.signal == nil {
         Button(.carConnect) {
-          isTyping = false; opened = .car
+          isTyping = false; sheet = .car
         }.buttonStyle(Pill(isFilled: false))
       }
     } else {
-      Text(.askWhereIs(placeName)).font(.headline)
-      Text(.askWhereIsNote).font(.footnote).foregroundStyle(.secondary)
+      Text(.askWhereIs(placeName)).font(.line)
+      Text(.askWhereIsNote).font(.footnote).foregroundStyle(.quiet)
       if watch.places.count < Watch.most {
         Button(.askFindOnMap) {
-          isTyping = false; opened = .place(named: placeName)
+          isTyping = false; sheet = .place(named: placeName)
         }.buttonStyle(Pill(isFilled: false))
       }
       Group {
         if watch.places.isEmpty { choices } else { Menu(.askChoosePlace) { choices } }
-      }.font(.subheadline.weight(.semibold))
+      }.font(.amount)
     }
   }
 
@@ -437,35 +467,44 @@ struct AskView: View {
   }
   private func choose(_ id: String) { (placeID, unknown, isSet) = (id, nil, true) }
 
-  private func warning(_ words: String) -> some View {
+  private func warning(_ words: LocalizedStringResource) -> some View {
     Label(words, systemImage: "exclamationmark.triangle.fill").font(.footnote.weight(.semibold))
-      .foregroundStyle(.orange)
+      .foregroundStyle(.soon).padding(.bottom, 10)
   }
 
-  @ViewBuilder private var linkRow: some View {
-    HStack(spacing: 12) {
-      TextField(.cardLink, text: $link, prompt: Text(.askLink)).keyboardType(.URL)
-        .textInputAutocapitalization(.never).autocorrectionDisabled()
-        .accessibilityIdentifier("link")
-      if case .some(let page?) = page {
-        Button(.askLinkOpen, systemImage: "arrow.up.right") { openURL(page) }
-          .labelStyle(.iconOnly).font(.body.weight(.semibold)).frame(minWidth: 44, minHeight: 44)
+  private var linkRow: some View {
+    VStack(alignment: .leading, spacing: 0) {
+      HStack(spacing: 8) {
+        TextField(.cardLink, text: $link, prompt: Text(.askLink).foregroundStyle(.quiet))
+          .font(.line).keyboardType(.URL).textInputAutocapitalization(.never)
+          .autocorrectionDisabled().accessibilityIdentifier("link").frame(minHeight: 44)
+        if case .some(let page?) = page {
+          Button(.askLinkOpen, systemImage: "arrow.up.right") { openURL(page) }
+            .labelStyle(.iconOnly).font(.amount).frame(minWidth: 44, minHeight: 44)
+        } else {
+          SignMark(sign: .link)
+        }
       }
+      if page == nil { warning(.askLinkWrong) }
     }
-    if page == nil { warning(String(localized: .askLinkWrong)) }
   }
-  private func chip(_ name: String, _ value: Cue) -> some View {
+  private func chip(_ name: LocalizedStringResource, _ value: Cue) -> some View {
     Button(name) {
       cue = value; isSet = true; isTyping = false; if value != .time { isPlan = false }
     }
-    .font(.headline).frame(maxWidth: .infinity).frame(height: 48)
-    .foregroundStyle(cue == value ? .ground : .ink).background(
-      cue == value ? Color.ink : .clear, in: .capsule
-    ).overlay { Capsule().stroke(.ink, lineWidth: 1.5) }.buttonStyle(.plain)
-    .disabled(draft.event != nil && value != .time)
+    .buttonStyle(Choice(isFilled: cue == value, isSmall: true))
     .accessibilityAddTraits(cue == value ? .isSelected : [])
   }
 
+  /// Gives what was said, and the picture with it, to be read by Claude.
+  private func handOver() {
+    isTyping = false
+    guard let picture else { isHanding = true; return }
+    let said = sentence.trimmingCharacters(in: .whitespacesAndNewlines)
+    dismiss()
+    Handing.shared.show()
+    Task { await Handing.shared.hand(picture, request: said) }
+  }
   private func read(_ words: String) {
     let ask = Ask.read(words, places: watch.places.map(\.name))
     // An old one keeps its time unless the new words say another.

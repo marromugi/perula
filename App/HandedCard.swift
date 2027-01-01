@@ -13,16 +13,15 @@ struct HandedCard: View {
   var body: some View {
     VStack(alignment: .leading, spacing: 14) {
       if let image = handing.image(picture.id) {
-        Image(uiImage: image).resizable().scaledToFill().frame(width: 112, height: 112).clipShape(
-          .rect(cornerRadius: 28)
+        Image(uiImage: image).resizable().scaledToFill().frame(width: 88, height: 88).clipShape(
+          .rect(cornerRadius: 16)
         ).accessibilityLabel(.handedPicture).padding(.bottom, 6)
       }
-      Text(picture.title).font(.system(size: 32, weight: .bold)).lineSpacing(5)
-        .minimumScaleFactor(0.7).accessibilityIdentifier("handed")
+      Text(picture.title).font(.pageTitle).lineSpacing(3).accessibilityIdentifier("handed")
       if case .asking(let question) = picture.state {
         HandedSpot(picture: picture.id, question: question)
       }
-      Text(picture.note).lineSpacing(5).foregroundStyle(.secondary)
+      Text(picture.note).font(.subheadline).lineSpacing(4).foregroundStyle(.quiet)
       Flow(gap: 10) { choices }.padding(.top, 10)
     }
   }
@@ -103,7 +102,7 @@ struct HandedSpot: View {
     ZStack {
       if let part {
         Image(uiImage: part).resizable().scaledToFit().frame(maxWidth: .infinity, maxHeight: 96)
-          .padding(8).background(.white, in: .rect(cornerRadius: 18)).accessibilityLabel(
+          .padding(8).background(.white, in: .rect(cornerRadius: 16)).accessibilityLabel(
             .handedSpot
           ).accessibilityIdentifier("spot").transition(.opacity)
       }
@@ -161,23 +160,20 @@ struct HandedSheet: View {
   }
 
   var body: some View {
-    NavigationStack {
-      ScrollView {
-        if let picture = handing.picture(wish.picture) {
-          VStack(alignment: .leading, spacing: 20) { content(picture) }.padding(26)
-        }
-      }
-      .safeAreaInset(edge: .bottom) {
-        Button(done) { keep() }.buttonStyle(Pill(isFilled: true)).disabled(answer == nil).opacity(
-          answer == nil ? 0.3 : 1
-        ).padding(.horizontal, 26).padding(.vertical, 10)
-      }
-      .background(.ground)
-      .toolbar {
-        ToolbarItem(placement: .cancellationAction) { Button(.actionBack) { dismiss() } }
-      }
+    ScrollView {
+      VStack(alignment: .leading, spacing: 12) {
+        RoundButton(.actionBack, "xmark") { dismiss() }.padding(.horizontal, 4)
+          .padding(.bottom, 4)
+        if let picture = handing.picture(wish.picture) { content(picture) }
+      }.padding(.horizontal, 14).padding(.vertical, 16)
     }
-    .foregroundStyle(.ink).tint(.ink).presentationBackground(.ground)
+    .scrollDismissesKeyboard(.immediately)
+    .safeAreaInset(edge: .bottom) {
+      Button(done) { keep() }.buttonStyle(Pill(isFilled: true)).disabled(answer == nil).opacity(
+        answer == nil ? 0.3 : 1
+      ).padding(.horizontal, 18).padding(.vertical, 10).background(.page)
+    }
+    .foregroundStyle(.ink).tint(.ink).presentationBackground(.page)
   }
 
   private var question: HandedPicture.Question? {
@@ -197,14 +193,12 @@ struct HandedSheet: View {
     switch wish.does {
     case .change:
       if let field, let question {
-        Text(
-          field.type == .money ? String(localized: .handedAmount) : String(localized: .handedDay)
-        ).font(.system(size: 32, weight: .bold)).lineSpacing(5)
+        title(field.type == .money ? .handedAmount : .handedDay)
         HandedSpot(picture: picture.id, question: question)
-        ValueEditor(field: field, value: $values[field.id])
+        ValueLines(fields: [field], values: $values)
       } else if question == .isSeen, let book {
-        Text(.handedKeepThis).font(.system(size: 32, weight: .bold)).lineSpacing(5)
-        ForEach(book.shown) { ValueEditor(field: $0, value: $values[$0.id]) }
+        title(.handedKeepThis)
+        ValueLines(fields: book.shown, values: $values)
         SeenBy(thing: picture.id, whole: book.id, isOnlyMine: $isOnlyMine)
       } else if let made {
         FieldsEditor(
@@ -217,26 +211,35 @@ struct HandedSheet: View {
     case .write:
       if let image = handing.image(picture.id, size: 1400) {
         Image(uiImage: image).resizable().scaledToFit().frame(maxHeight: 260).clipShape(
-          .rect(cornerRadius: 18)
+          .rect(cornerRadius: 16)
         ).accessibilityLabel(.handedPicture)
       }
       if books.books.count > 1 {
-        Picker(.handedWhichNotebook, selection: $chosen) {
-          ForEach(books.books) { Text($0.name).tag(Notebook.ID?.some($0.id)) }
-        }.onChange(of: chosen) { (values, isOnlyMine) = ([:], nil) }
+        HStack {
+          Text(.handedWhichNotebook).font(.subheadline).foregroundStyle(.quiet)
+          Spacer()
+          Picker(.handedWhichNotebook, selection: $chosen) {
+            ForEach(books.books) { Text($0.name).tag(Notebook.ID?.some($0.id)) }
+          }.labelsHidden()
+        }.modifier(Sheeted()).onChange(of: chosen) { (values, isOnlyMine) = ([:], nil) }
       } else if let book {
-        Text(book.name).font(.headline)
+        Text(book.name).font(.pageTitle).padding(.horizontal, 4)
       }
       if let book {
-        ForEach(book.shown) { ValueEditor(field: $0, value: $values[$0.id]) }.id(book.id)
+        ValueLines(fields: book.shown, values: $values).id(book.id)
         SeenBy(thing: picture.id, whole: book.id, isOnlyMine: $isOnlyMine)
       }
     case .reply:
-      Text(picture.title).font(.system(size: 32, weight: .bold)).lineSpacing(5)
-      if case .what(let said?) = question { Text(said).foregroundStyle(.secondary) }
+      Text(picture.title).font(.pageTitle).padding(.horizontal, 4)
+      if case .what(let said?) = question {
+        Text(said).font(.subheadline).lineSpacing(4).foregroundStyle(.quiet).padding(.horizontal, 4)
+      }
       ReplyField(words: $reply, isFirst: true)
     case .retake: EmptyView()
     }
+  }
+  private func title(_ words: LocalizedStringResource) -> some View {
+    Text(words).font(.pageTitle).accessibilityAddTraits(.isHeader).padding(.horizontal, 4)
   }
   private var book: Notebook? { chosen.flatMap(books.book) }
 

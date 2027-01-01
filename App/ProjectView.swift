@@ -21,9 +21,7 @@ struct ProjectView: View {
   var body: some View {
     ScrollView {
       VStack(alignment: .leading, spacing: 22) {
-        Button(.actionCancel, systemImage: "xmark") { dismiss() }.labelStyle(.iconOnly)
-          .font(.body.weight(.medium)).frame(width: 44, height: 44).contentShape(.circle)
-          .glassEffect(.regular.interactive(), in: .circle).buttonStyle(.plain)
+        RoundButton(.actionCancel, "xmark") { dismiss() }
         VStack(alignment: .leading, spacing: 4) {
           Text(.projectWhat).font(.footnote.weight(.medium)).foregroundStyle(.quiet)
           HStack(spacing: 4) {
@@ -137,10 +135,7 @@ struct SortingView: View {
                 if let changing { facts[changing] = $0?.text }
               }, open: { changing = $0.id }, done: { changing = nil })
           }
-          if Sharing.shared.partner(of: filed.project) != nil {
-            SeenBy(thing: id, whole: filed.project, isOnlyMine: $isOnlyMine, isInTile: true)
-              .padding(.vertical, 8).modifier(Sheeted())
-          }
+          SeenBy(thing: id, whole: filed.project, isOnlyMine: $isOnlyMine)
           ways(filed).modifier(Sheeted(vertical: 4))
         }.padding(.horizontal, 14).padding(.vertical, 16)
       }
@@ -163,18 +158,10 @@ struct SortingView: View {
   private var head: some View {
     VStack(alignment: .leading, spacing: 16) {
       HStack(spacing: 8) {
-        Button(.actionCancel, systemImage: "xmark") { dismiss() }.labelStyle(.iconOnly)
-          .font(.body.weight(.medium)).frame(width: 44, height: 44).contentShape(.circle)
-          .glassEffect(.regular.interactive(), in: .circle)
+        RoundButton(.actionCancel, "xmark") { dismiss() }
         Spacer()
-        if hasChanged {
-          let isWanting = name.isEmpty || kind.isEmpty
-          Button(.handedKeep, action: keep).font(.body.weight(.semibold))
-            .padding(.horizontal, 18).frame(minHeight: 44).contentShape(.capsule)
-            .glassEffect(.regular.interactive(), in: .capsule)
-            .disabled(isWanting).opacity(isWanting ? 0.5 : 1)
-        }
-      }.buttonStyle(.plain)
+        if hasChanged { KeepButton(isReady: !name.isEmpty && !kind.isEmpty, press: keep) }
+      }
       TextField(.fieldName, text: $name, axis: .vertical).font(.pageTitle)
     }
   }
