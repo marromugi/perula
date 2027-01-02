@@ -585,6 +585,37 @@ describe("changing cards", () => {
       expect(await run(`return perula.find({text: "早朝"}).length`, desk)).toBe(1);
     });
 
+    it("are found as cards only when they are asked for", async () => {
+      const desk = open(WRITTEN);
+      const found = (asked: string) =>
+        run(`return perula.find(${asked}).map((one) => one.memo ?? one.id)`, desk);
+      expect(await found(`{in: "c1"}`)).toEqual(["c2"]);
+      expect(await found(`{text: "静か"}`)).toEqual(["c2"]);
+      expect(await found(`{kind: "メモ", in: "c1"}`)).toEqual(["a", "e", "d"]);
+      expect(await found(`{kind: "メモ", in: "c2", text: "静か"}`)).toEqual(["d"]);
+      expect(
+        await found(`{kind: "メモ", 書いた時: {from: "2026-12-01", to: "2026-12-01"}}`),
+      ).toEqual(["d"]);
+      expect(await found(`{kind: "メモ", 書いた時: {from: "2026-12-02"}}`)).toEqual([]);
+      expect(await found(`{kind: ["もの", "メモ"]}`)).toEqual(["c2", "a", "e", "d"]);
+      expect(await run(`return perula.find({kind: "メモ", text: "静か"})`, desk)).toEqual([
+        {
+          kind: "メモ",
+          in: "c2",
+          also: [],
+          memo: "d",
+          fields: { 文章: "静か", 書いた時: "2026-12-01T10:00", 相手が書いた: true },
+        },
+      ]);
+      // As the same script left them.
+      expect(
+        await run(
+          `perula.addMemo("c2", "晴れ"); return perula.find({kind: "メモ", text: "晴れ"}).length`,
+          desk,
+        ),
+      ).toBe(1);
+    });
+
     it("are told as they were after a script that failed", async () => {
       const desk = open(WRITTEN);
       await desk.run(

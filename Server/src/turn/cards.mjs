@@ -20,13 +20,23 @@ const copy = (value) => (value === undefined ? undefined : JSON.parse(JSON.strin
 
 const MOST_CHANGES = 50;
 const ADDED = "added ";
-const KINDS = new Set(["ノート", "記録", "もの", "店", "予定", "やること", "カレンダーの予定"]);
+const KINDS = new Set([
+  "ノート",
+  "記録",
+  "もの",
+  "店",
+  "予定",
+  "やること",
+  "カレンダーの予定",
+  "メモ",
+]);
 // What the iPhone made or read by itself, or keeps in a way of its own. Any other name is the person's to give.
 const FIXED = new Set(
   "名前 ノート 予定 やること 作った時 日付 しまった お金 リンク 本文 要約 始まり 終わり 営業時間 行った 行った時 地域 住所 駅 位置 確か 写真 写真の文字 頼んだ言葉 明細 分担 記事 始まる時 について 答え 答えた時".split(
     " ",
   ),
 );
+const MEMO_FIELDS = new Set(["文章", "書いた時", "相手が書いた"]);
 const isWords = (value) => typeof value === "string" && value.trim() !== "";
 const PLANNED = ["やること", "予定"];
 /** What draws a part of a pocket's page. A screen and a value stand for one thing each, and these for all of a kind. */
@@ -562,18 +572,40 @@ export function open(given, distanceOf, screens) {
     return card;
   };
 
+  /** Each memo as a card, made anew each time, so that it is as the script left it. */
+  const memoCards = () =>
+    cards.flatMap((card) =>
+      (card.fields.記事 ?? [])
+        .map((memo) => ({ ...memo, 文章: memo.文章 ?? memo.見出し }))
+        .filter((memo) => memo.文章 !== undefined)
+        .map(({ id: memo, 文章, 書いた時, 相手が書いた }) => ({
+          kind: "メモ",
+          in: card.id,
+          also: [],
+          ...(memo !== undefined && { memo }),
+          fields: {
+            文章,
+            ...(書いた時 !== undefined && { 書いた時 }),
+            ...(相手が書いた && { 相手が書いた }),
+          },
+        })),
+    );
+
   /** What one script can use. It puts what it changes in `changes`, until it is done. */
   const perulaFor = (changes, isDone) => ({
     find({ kind, in: note, text, ...where } = {}) {
       if (note !== undefined) get(note);
       const kinds = new Set(cards.map((card) => card.kind));
-      for (const field of Object.keys(where)) if (field !== "name") checkField(field);
       const wanted = kind === undefined ? undefined : [kind].flat();
+      // Whoever doesn't ask for memos counts and lists things, and finds the thing a memo is on by its words.
+      const isForMemos = wanted?.includes("メモ") === true;
+      for (const field of Object.keys(where))
+        if (field !== "name" && !(isForMemos && MEMO_FIELDS.has(field))) checkField(field);
       // That there is none yet of a kind the app has is an answer, and no mistake.
       if (wanted && !wanted.some((one) => kinds.has(one) || KINDS.has(one)))
         no(`種類「${wanted.join("、")}」のカードはありません。種類は ${[...kinds].join("、")}`);
       return copy(
-        cards.filter(
+        (isForMemos ? [...cards, ...memoCards()] : cards).filter(
           (card) =>
             (!wanted || wanted.includes(card.kind)) &&
             (note === undefined || isIn(card, note)) &&
