@@ -953,7 +953,7 @@ import XCTest
     server.give("/v1/turns", steps: steps)
     try begin(kept: true)
     say("1")
-    shows("メモを書いたよ")
+    shows("メモを書きました")
     say("2")
     shows("並べ方を変える")
     sleep(2)
@@ -998,7 +998,7 @@ import XCTest
     // One that was taken away comes back.
     app.buttons["memoMenu"].firstMatch.tap()
     choose("消す")
-    shows("メモを消したよ")
+    shows("メモを消しました")
     XCTAssertFalse(any("JKL https").exists)
     shot("ja-memo-gone")
     app.buttons["元に戻す"].firstMatch.tap()
