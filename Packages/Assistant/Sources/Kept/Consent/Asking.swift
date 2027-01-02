@@ -26,6 +26,7 @@ extension CardEdits {
   /// Whether the person has to say so first: for their calendar, for what others see, and for anything taken away.
   public func needsWord(seenIn projects: Set<UUID>, isPlan: (Card.ID) -> Bool) -> Bool {
     !projects.isEmpty || reworks.contains { $0.deed == .remove }
+      || changes.contains { $0.fields[Self.note].map { $0.written == nil } ?? false }
       || writings.contains { !$0.gone.isEmpty }
       || additions.contains { $0.starts != nil }
       || arrangements.contains { $0.isRemoved || $0.starts != nil || isPlan($0.id) }

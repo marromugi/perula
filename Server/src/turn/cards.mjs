@@ -92,6 +92,9 @@ export function open(given, distanceOf, screens) {
     fields: Object.fromEntries(Object.entries(fields).map(([key, value]) => [key, points(value)])),
   }));
   const byId = new Map(cards.map((card) => [card.id, card]));
+  const theirNotes = new Set(
+    given.cards.filter((card) => card.isNoteTheirs).map((card) => short.get(card.id)),
+  );
   const columns = new Map(given.cards.map((card) => [short.get(card.id), card.columns ?? []]));
   const about = (memory) => (memory.about === "me" ? "me" : (short.get(memory.about) ?? null));
 
@@ -432,6 +435,8 @@ export function open(given, distanceOf, screens) {
     const old = memos.find((one) => one.id !== undefined && one.id === memo);
     if (!old) no(`${JSON.stringify(memo)} は、${id} に付いているメモの id ではありません`);
     if (old.相手が書いた) no("相手が書いたメモは、直すことも消すこともできません");
+    if (old.文章 === undefined && old.見出し === undefined)
+      no("写真など、言葉のないものは、直すことも消すこともできません");
     if (text === null) {
       keepMemos(
         changes,
@@ -441,8 +446,6 @@ export function open(given, distanceOf, screens) {
       return card;
     }
     checkMemo(text);
-    if (old.文章 === undefined && old.見出し === undefined)
-      no("言葉のないものは、消すことだけできます");
     const { 見出し: _, ...rest } = old;
     keepMemos(
       changes,
@@ -558,6 +561,8 @@ export function open(given, distanceOf, screens) {
       if (note !== undefined && note !== null) checkTakes(note, card.kind);
       const home = note === undefined ? card.in : note;
       checkFields(home, fields);
+      if (fields.メモ !== undefined && theirNotes.has(id))
+        no("相手が書いたメモは、直すことも消すこともできません。足すなら addMemo を使ってください");
       write(changes, {
         does: "change",
         id: long.get(id),

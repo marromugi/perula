@@ -50,6 +50,11 @@ public struct OwnWords: Equatable {
     return all
   }
 
+  /// Whether only the place of a piece is another.
+  public static func isMoved(_ field: String, from old: String?, to new: String?) -> Bool {
+    guard field.hasPrefix(piece), let old, let new else { return false }
+    return kept(old) == kept(new)
+  }
   /// A word without its place among the others: to move a piece is not to write it.
   static func kept(_ word: String) -> String { Piece(written: word)?.written(at: 0) ?? word }
 }
@@ -125,6 +130,11 @@ extension SharedProject {
         $0.hasPrefix(OwnWords.fact) && OwnWords.has($0) && held[$0] == nil
       }.map { String($0.dropFirst(OwnWords.fact.count)) })
   }
+  /// Takes the writers from the stamps, when none were written down yet. Done before anything more is taken in, since an
+  /// older version of the other puts its stamp on all memos of a thing when it adds one.
+  public mutating func beginWriters() {
+    if theirMemos == nil, tellsOwnWords { theirMemos = toldByOther }
+  }
   /// Writes down whose the memos on a thing are, before what came is put on its card. What is on it already was written
   /// here or is known to be the other's, whoever told of it last.
   public mutating func noteWriters(on id: UUID, here: Set<Article.Piece.ID>) {
@@ -149,7 +159,7 @@ extension SharedProject {
   /// Whether the other wrote the words every version has for a thing, as they are now.
   public func isTheirNote(_ note: String, on id: UUID) -> Bool {
     let word = replica.items["item:\(id)"]?["note"]
-    return word.map { $0.text == note && $0.stamp.by != replica.me } ?? false
+    return !isEnded && word.map { $0.text == note && $0.stamp.by != replica.me } ?? false
   }
   /// The words of a memo among the fields that were changed, when it was not taken off.
   public func memo(in changed: Set<String>, on id: UUID) -> String? {

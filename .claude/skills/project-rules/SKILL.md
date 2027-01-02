@@ -36,9 +36,9 @@ description: "perula's own rules for code, checks, and reviews. Read whenever wr
 - 毎日の整理で、前回から `develop` に入った判断のコードを壊す。画面、文言、設定は壊さない。30 分で打ち切り、残りは次の日に回す。
 - 壊す時に走らせるのは `swift test` か、サーバーのテストか、`scripts/` のテスト(`python3 -m unittest discover --start-directory scripts`)だけ。シミュレータが要るテストは使わない。
 - サーバーは `pnpm mutate <ファイル>:<始め>-<終わり>` で壊す。手で壊した時は `pnpm test --bail 1` を走らせ、`vitest related` は使わない。`related` は HTTP 越しにだけ届くテストを見落とし、壊れても通ったように見える。
-- 気づかれなかった穴は、その場でテストを足す。直すのに動きの変更が要るなら Issue にする。
+- 気づかれなかった穴は、その場でテストを足す。直すのに動きの変更が要るならタスクにする。
 
 ## シミュレータ
 
-- セッションごとに自分のものを `perula-<Issue 番号>` の名前で作り、終わったら消す。ほかのものには触らない。`scripts/ui-test` が使う `perula-ui-…` だけは、どのセッションも使い、消さない。
+- セッションごとに自分のものを `perula-<作業の短い名前>` の名前で作り、終わったら消す。ほかのものには触らない。`scripts/ui-test` が使う `perula-ui-…` だけは、どのセッションも使い、消さない。
 - 画面の操作は UI テスト(XCUITest)で確かめ、`scripts/ui-test` で走らせる。`xcodebuild test` を直に使う時は `-collect-test-diagnostics never` を付ける。
