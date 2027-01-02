@@ -1225,6 +1225,94 @@ describe("showing", () => {
     });
   });
 
+  describe("the look of a screen that is kept", () => {
+    const rows = [
+      { name: "みなと食堂", score: 4, why: "席が多い" },
+      { name: "灯台グリル", score: 5, why: "海が見える" },
+    ];
+    const look = {
+      type: "screen",
+      tables: { p: { rows } },
+      groups: [
+        {
+          title: "点で比べる",
+          children: [
+            { t: "bars", of: "p", as: "i", name: "i.name", value: "i.score" },
+            { t: "list", of: "p", as: "i", child: { t: "text", text: "{i.name}: {i.why}" } },
+          ],
+        },
+      ],
+    };
+    const keep = { name: "点で比べる", when: "候補を点で比べる時" };
+    type Kept = { does: string; id: string; name: string; when: string; design: string };
+    const keeping = (desk = open(WORLD), more = {}) =>
+      desk.show({ blocks: [{ ...look, keep, ...more }] }) as unknown as {
+        blocks: unknown[];
+        changes: Kept[];
+        failed?: string;
+      };
+    const again = () => {
+      const [form] = keeping().changes;
+      return open({
+        ...WORLD,
+        forms: [{ id: "LONG", name: keep.name, when: keep.when, design: form?.design ?? "" }],
+      });
+    };
+
+    it("holds nothing of what it was filled with", () => {
+      const { blocks, changes } = keeping();
+      expect(changes).toMatchObject([{ does: "keepForm", ...keep }]);
+      expect(changes[0]?.design).not.toMatch(/みなと|灯台|席|海/);
+      expect(JSON.parse(changes[0]?.design ?? "")).toMatchObject({
+        tables: { p: ["name", "score", "why"] },
+      });
+      expect(blocks).toMatchObject([
+        { type: "screen" },
+        { type: "forms", forms: [{ id: changes[0]?.id, ...keep }] },
+      ]);
+      expect(JSON.stringify(blocks[0])).not.toContain("keep");
+    });
+    it("is not kept with words of this time in it", () => {
+      const titled = (title: string) => ({ groups: [{ ...look.groups[0], title }] });
+      for (const held of ["みなと食堂の点", "2027-01-09 の店", "https://example.com/a"])
+        expect(keeping(undefined, titled(held)).failed).toContain("今回の中身");
+      const named = { keep: { ...keep, name: "灯台グリルなど" } };
+      expect(keeping(undefined, named).failed).toContain("灯台グリル");
+    });
+    it("is filled anew", () => {
+      const desk = again();
+      expect(desk.overview()).toContain(
+        "f1「点で比べる」 候補を点で比べる時。tables: p{name, score, why}",
+      );
+      const filled = (given: unknown[]) =>
+        desk.show({ blocks: [{ type: "form", id: "f1", tables: { p: { rows: given } } }] });
+      const shown = filled([{ name: "白い皿", score: 3, why: "軽い" }]);
+      expect(shown).toMatchObject({ blocks: [{ type: "screen" }] });
+      expect(JSON.stringify(shown)).toContain("白い皿");
+      expect(filled([{ name: "白い皿", score: 3 }])).toEqual({
+        failed: expect.stringContaining("why"),
+      });
+      expect(desk.show({ blocks: [{ type: "form", id: "f1" }] })).toEqual({
+        failed: expect.stringContaining("tables の p"),
+      });
+    });
+    it("is mended, listed and dropped under the id it is kept by", async () => {
+      const desk = again();
+      expect(await run(`return perula.form("f1").name`, desk)).toBe(keep.name);
+      expect(keeping(desk).failed).toContain("もう f1 に");
+      const mended = keeping(desk, { keep: { id: "f1", ...keep, when: "皿を比べる時" } });
+      expect(mended.changes).toMatchObject([{ does: "keepForm", id: "LONG" }]);
+      expect(desk.show({ blocks: [{ type: "forms" }] })).toEqual({
+        blocks: [{ type: "forms", forms: [{ id: "LONG", ...keep, when: "皿を比べる時" }] }],
+      });
+      const thrown = await desk.run(`perula.dropForm("f1"); throw new Error("x")`);
+      expect(thrown.changes).toEqual([]);
+      const { changes } = await desk.run(`perula.dropForm("f1")`);
+      expect(changes).toEqual([{ does: "dropForm", id: "LONG" }]);
+      expect(desk.show({ blocks: [{ type: "forms" }] })).toHaveProperty("failed");
+    });
+  });
+
   describe("on a map", () => {
     const placed = (...blocks: unknown[]) =>
       openWith(

@@ -5,7 +5,8 @@ const no = (why) => {
   throw new Unusable(why);
 };
 const MOST_LETTERS = 12_000,
-  MOST_MEMORY = 200;
+  MOST_MEMORY = 200,
+  MOST_FORMS = 20;
 /** Anything can be thrown, also what can't be put in words. */
 const wordsOf = (error) => {
   try {
@@ -167,8 +168,17 @@ function typeOf(value) {
  * writes.
  */
 export function open(given, distanceOf, screens) {
+  /** The looks of screens that were kept, by short ids. What was shown in one is never in it. */
+  let forms = (given.forms ?? []).map(({ id, name, when, design }, at) => ({
+    id: `f${at + 1}`,
+    long: id,
+    name,
+    when,
+    ...JSON.parse(design),
+  }));
   let memories = copy(given.memories ?? []),
     made = 0,
+    madeForms = 0,
     // The cards as they were before the script that runs, once it changes any.
     unwritten;
   const long = new Map(given.cards.map(({ id }, index) => [`c${index + 1}`, id]));
@@ -863,6 +873,17 @@ export function open(given, distanceOf, screens) {
       changes.push({ does: "forget", id });
       return { forgot: id };
     },
+    form(id) {
+      const { long: _, ...form } = formOf(id);
+      return copy(form);
+    },
+    dropForm(id) {
+      if (isDone()) no(LATE);
+      const gone = formOf(id);
+      forms = forms.filter((form) => form !== gone);
+      changes.push({ does: "dropForm", id: gone.long });
+      return { dropped: id };
+    },
   });
 
   const putBack = (old) => {
@@ -878,7 +899,7 @@ export function open(given, distanceOf, screens) {
   /** Runs what Claude wrote, one script after another. All of its changes are given back, or none. */
   const run = (code) => (last = last.then(() => runOne(code)));
   async function runOne(code) {
-    const before = [copy(memories), made],
+    const before = [copy(memories), made, forms],
       changes = [],
       logs = [];
     unwritten = undefined;
@@ -895,7 +916,7 @@ export function open(given, distanceOf, screens) {
       );
       return { failed: false, output: cut(`${JSON.stringify(value) ?? "null"}${told()}`), changes };
     } catch (error) {
-      [memories, made] = before;
+      [memories, made, forms] = before;
       if (unwritten) putBack(unwritten);
       return { failed: true, output: cut(`誤り: ${wordsOf(error)}${told()}`), changes: [] };
     } finally {
@@ -935,6 +956,10 @@ export function open(given, distanceOf, screens) {
       return `- ${kind} ${all.length} 枚: ${[...fields].map(([key, type]) => `${key}(${type})`).join("、")}`;
     });
     const others = cards.filter((card) => !isNote(card) && told(card.id));
+    const looks = forms.map(({ id, name, when, tables }) => {
+      const needs = Object.entries(tables).map(([table, keys]) => `${table}{${keys.join(", ")}}`);
+      return `- ${id}「${name}」 ${when}。tables: ${needs.join(" ") || "なし"}`;
+    });
     // Each has room of its own, so that much of one never takes the place of another.
     return [
       cut(`本人(me)${told("me")}`, 5000),
@@ -951,6 +976,7 @@ export function open(given, distanceOf, screens) {
             ),
           ]
         : []),
+      ...(looks.length > 0 ? [cut(["残した見せ方:", ...looks].join("\n"), 4000)] : []),
     ].join("\n");
   }
 
@@ -1041,6 +1067,22 @@ export function open(given, distanceOf, screens) {
       };
     },
     screen: (block) => screenOf(block),
+    form({ id, tables = {} }) {
+      const form = formOf(id);
+      const data = dataFor(tables);
+      for (const [table, keys] of Object.entries(form.tables)) {
+        if (!Array.isArray(data[table])) no(`${id} には tables の ${table} が要ります`);
+        const lacking = keys.filter((key) => data[table].some((row) => !Object.hasOwn(row, key)));
+        if (lacking.length > 0) no(`${id} の ${table} には ${lacking.join("、")} も要ります`);
+      }
+      return { type: "screen", ...screenOf({ tables, state: form.state, groups: form.groups }) };
+    },
+    forms({ ids }) {
+      if (ids !== undefined && !list(ids, isWords)) return false;
+      const all = ids?.map(formOf) ?? forms;
+      if (all.length === 0) no("残した見せ方はまだありません。言葉で答えてください");
+      return { forms: all.map(({ long: id, name, when }) => ({ id, name, when })) };
+    },
     memories: ({ ids }) =>
       list(ids, isWords) && {
         memories: ids.map((id) => {
@@ -1134,11 +1176,85 @@ export function open(given, distanceOf, screens) {
   function screenOf(written) {
     const design = renamed(written, long);
     delete design.type;
+    delete design.keep;
     // The tables are looked up with the short ones, as a script would.
     const data = dataFor(written.tables);
     const faults = screens.faultsIn(design, data);
     if (faults.length > 0) no(swapped(faults.join("\n"), short));
     return { design: JSON.stringify(design) };
+  }
+  function formOf(id) {
+    return forms.find((form) => form.id === id) ?? no(`${id} という見せ方は残っていません`);
+  }
+  /** Every string in it, wherever it stands. */
+  const stringsIn = (it) =>
+    typeof it === "string"
+      ? [it]
+      : typeof it === "object" && it !== null
+        ? Object.values(it).flatMap(stringsIn)
+        : [];
+  /**
+   * The look of a screen that was found right, to be filled anew another time. It holds nothing of what it was filled
+   * with, since it outlives that.
+   */
+  function keptForm({ keep, tables = {}, state = {}, groups }) {
+    if (!isObject(keep)) no("keep は {name, when} の形です");
+    const { id, name, when, ...rest } = keep;
+    if (Object.keys(rest).length > 0 || !isWords(name) || !isWords(when))
+      no("keep は {name, when} か、直す時の {id, name, when} です");
+    if (name.length > 20 || when.length > 80)
+      no("keep の name は 20 文字、when は 80 文字までです");
+    const old = id === undefined ? undefined : formOf(id);
+    const same = forms.find((form) => form !== old && form.name === name.trim());
+    if (same)
+      no(`「${same.name}」はもう ${same.id} にあります。直すなら keep に id を付けてください`);
+    if (!old && forms.length >= MOST_FORMS)
+      no(`残せる見せ方は ${MOST_FORMS} 個までです。keep を外して出してください`);
+    const data = dataFor(tables);
+    const rows = Object.values(data).filter(Array.isArray).flat();
+    const inside = new Set(
+      rows.flatMap((row) =>
+        Object.entries(row)
+          .filter(([key]) => key !== "id")
+          .map(([, value]) => String(value ?? "").trim())
+          .filter((value) => value.length > 1 && !/^(?:\d{1,2}|true|false)$/.test(value)),
+      ),
+    );
+    for (const words of [name, when, ...stringsIn([state, groups])]) {
+      const held =
+        [...inside].find((value) => words.includes(value)) ??
+        words.match(/https?:\/\/\S+|\d{4}-\d{2}-\d{2}/)?.[0] ??
+        words.match(/(?<![\w-])[\w-]+(?![\w-])/g)?.find((word) => long.has(word));
+      if (held)
+        no(
+          `残す見せ方に、今回の中身「${held}」が入っています(${words})。{i.name} のように行から出すか、keep を外してください`,
+        );
+    }
+    const form = {
+      name: name.trim(),
+      when: when.trim(),
+      tables: Object.fromEntries(
+        Object.keys(tables).map((table) => [
+          table,
+          [...new Set(data[table].flatMap((row) => Object.keys(row)))].filter(
+            (key) => key !== "id",
+          ),
+        ]),
+      ),
+      state: copy(state),
+      groups: copy(groups),
+    };
+    return { old, form };
+  }
+  /** Puts it among the others, and tells what the iPhone is to keep. */
+  function keepForm({ old, form }) {
+    if (!old) madeForms += 1;
+    const { name, when, ...design } = form;
+    const kept = old
+      ? { id: old.id, long: old.long, ...form }
+      : { id: `f${(given.forms ?? []).length + madeForms}`, long: `newForm${madeForms}`, ...form };
+    forms = old ? forms.map((one) => (one === old ? kept : one)) : [...forms, kept];
+    return { does: "keepForm", id: kept.long, name, when, design: JSON.stringify(design) };
   }
   /** The number at the head of a pocket with every id a long one, and what it comes to, once nothing is wrong with it. */
   function tallyOf(written) {
@@ -1187,15 +1303,23 @@ export function open(given, distanceOf, screens) {
       if (blocks.length > 12) no("blocks は 12 個までです");
       if (blocks.every((block) => block?.type === "words"))
         no("言葉だけなら、show を使わずに書いてください");
-      return {
-        blocks: blocks.map((block, index) => {
-          const at = `blocks[${index}]`;
-          if (!Object.hasOwn(PARTS, block?.type))
-            no(`${at}: 「${block?.type}」という部品はありません`);
-          const drawn = PARTS[block.type](block);
-          return drawn ? { type: block.type, ...drawn } : no(`${at}: ${block.type} の形が違います`);
-        }),
-      };
+      const all = blocks.map((block, index) => {
+        const at = `blocks[${index}]`;
+        if (!Object.hasOwn(PARTS, block?.type))
+          no(`${at}: 「${block?.type}」という部品はありません`);
+        const drawn = PARTS[block.type](block);
+        return drawn ? { type: block.type, ...drawn } : no(`${at}: ${block.type} の形が違います`);
+      });
+      const keeping = blocks.filter(({ type, keep }) => type === "screen" && keep !== undefined);
+      if (keeping.length > 1) no("一度に残せる見せ方は 1 つです");
+      // Only once nothing of the answer is wrong, since all of it comes again otherwise.
+      const changes = keeping.map(keptForm).map(keepForm);
+      if (changes.length > 0)
+        all.push({
+          type: "forms",
+          forms: changes.map(({ id, name, when }) => ({ id, name, when })),
+        });
+      return { blocks: all, ...(changes.length > 0 && { changes }) };
     } catch (error) {
       if (!(error instanceof Unusable)) throw error;
       return { failed: error.message };

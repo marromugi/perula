@@ -9,6 +9,8 @@ public final class Vault {
   public enum Shelf: String, CaseIterable, Sendable {
     /// What the person had the agent remember.
     case memory
+    /// The looks of screens that the agent keeps to fill again.
+    case form
     /// The pages of the diary that builds before wrote.
     case day
     /// What the companion did, for the person to read.
@@ -67,7 +69,10 @@ public final class Vault {
     ]
       + ["memory", "day", "deed", "pocket", "reading", "call", "place"].map {
         "CREATE TABLE \($0) (id TEXT PRIMARY KEY, place INTEGER NOT NULL, body TEXT NOT NULL) WITHOUT ROWID"
-      }
+      },
+    [
+      "CREATE TABLE form (id TEXT PRIMARY KEY, place INTEGER NOT NULL, body TEXT NOT NULL) WITHOUT ROWID"
+    ],
   ]
 
   private let database: Database

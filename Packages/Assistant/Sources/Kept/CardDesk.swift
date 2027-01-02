@@ -26,7 +26,14 @@
     private struct Told: Decodable {
       var failed: Bool, output: String, changes: [Did]
     }
-    private struct Shown: Decodable { var blocks: [Block]?, failed: String? }
+    public struct Shown: Equatable, Sendable {
+      public var blocks: [Block]
+      /// The look that is to be kept of one of them.
+      public var changes: [Remembered.Change]
+    }
+    private struct Drawn: Decodable {
+      var blocks: [Block]?, changes: [Remembered.Change]?, failed: String?
+    }
 
     // Everything of the engine is touched on this queue alone. One whose script has no end is left behind with it.
     private let queue = DispatchQueue(label: "cards", qos: .userInitiated)
@@ -93,14 +100,15 @@
         edits: ran.changes.compactMap { if case .card(let one) = $0 { one } else { nil } })
     }
     /// The pieces, or why they can't be shown.
-    public func show(_ input: String) async -> Result<[Block], Unshown> {
+    public func show(_ input: String) async -> Result<Shown, Unshown> {
       let told = await ask { theirs, done in
         let told = theirs.invokeMethod("show", withArguments: [input])
         done(told.flatMap { $0.isString ? $0.toString() : nil })
       }
-      guard let told, let shown = try? JSONDecoder().decode(Shown.self, from: Data(told.utf8))
+      guard let told, let drawn = try? JSONDecoder().decode(Drawn.self, from: Data(told.utf8))
       else { return .failure(Unshown(why: "部品を出せませんでした。言葉で答えてください")) }
-      return shown.blocks.map { .success($0) } ?? .failure(Unshown(why: shown.failed ?? ""))
+      return drawn.blocks.map { .success(Shown(blocks: $0, changes: drawn.changes ?? [])) }
+        ?? .failure(Unshown(why: drawn.failed ?? ""))
     }
     public struct Unshown: Error, Equatable { public var why: String }
 

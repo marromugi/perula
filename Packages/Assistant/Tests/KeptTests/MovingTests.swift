@@ -85,6 +85,9 @@ struct MovingTests {
     files.remembered.memories = CarryingTests.some(&dice) {
       .init(about: "me", text: CarryingTests.words(&$0), at: CarryingTests.date(&$0))
     }
+    files.remembered.forms = CarryingTests.some(&dice) {
+      .init(name: CarryingTests.words(&$0), when: CarryingTests.words(&$0), design: "{}")
+    }
     return files
   }
 

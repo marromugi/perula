@@ -27,6 +27,8 @@ export type Given = {
   memories?: { id: string; about: string; text: string }[];
   /** The page of each pocket. `ids` is its note, or the loose things in it. */
   layouts?: { ids: string[]; parts: LaidPart[]; more: string[]; tally?: string }[];
+  /** The looks of screens that were kept. `design` is as `keepForm` gave it. */
+  forms?: { id: string; name: string; when: string; design: string }[];
   /** Left out when the person has not let them go to Claude. */
   visits?: { place: string; card?: string; from: string; to?: string }[];
 };
@@ -35,6 +37,10 @@ export type LaidPart = { id?: string; part: string; size: string; card?: string;
 export type MemoryChange =
   | { does: "remember"; id: string; about: string; text: string }
   | { does: "forget"; id: string };
+/** What becomes of the looks of screens that are kept. `design` is JSON, and holds nothing of what it was filled with. */
+export type FormChange =
+  | { does: "keepForm"; id: string; name: string; when: string; design: string }
+  | { does: "dropForm"; id: string };
 /** What a script would have of the cards. The iPhone does it, and asks the person first where it has to. */
 export type CardChange =
   | {
@@ -96,10 +102,16 @@ export function open(
 ): {
   run(
     code: string,
-  ): Promise<{ failed: boolean; output: string; changes: (MemoryChange | CardChange)[] }>;
+  ): Promise<{
+    failed: boolean;
+    output: string;
+    changes: (MemoryChange | FormChange | CardChange)[];
+  }>;
   show(
     input: unknown,
-  ): { blocks: ({ type: string } & Record<string, unknown>)[] } | { failed: string };
+  ):
+    | { blocks: ({ type: string } & Record<string, unknown>)[]; changes?: FormChange[] }
+    | { failed: string };
   draw(
     design: string,
     state?: World["state"] | null,

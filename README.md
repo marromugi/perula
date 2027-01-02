@@ -117,6 +117,8 @@ iPhone の通信コード(`Packages/Assistant/Sources/ServerAPI`)は `openapi.js
 
 ウェブで見つけたものは、`show` の `found` で見せる。場所、品物、催し、比べる、ひとつの答え、手順の 6 つの形があり、`Server/src/turn/templates.ts` が、Claude も使う `screen` の部品に直してから iPhone へ渡す。形を足すだけなら、アプリは変えなくてよい。合う形が無い時は、Claude が同じ部品で組む。画面から開けるのは、読んだことのあるアドレスだけで、ほかは渡す前に外す。描けない版の iPhone(`drawsFound` を送らないもの)には、この道具を教えない。
 
+Claude が自分で組んだ `screen` は、`keep` を付けると、並べ方だけが iPhone に残り、次から `form` で中身を入れ替えて使える。中身(名前、値段、アドレス)が混ざったものは `Server/src/turn/cards.mjs` が断る。サーバーには残さない。できない版の iPhone(`keepsForms` を送らないもの)と、ほかの人がいる会話には教えない。
+
 検索は Tavily で行う。検索サービスについてほかのコードが知るのは `Server/src/web/search.ts` の `Search` だけで、替える時は、`tavily.ts` と同じ形のものを足し、`searchOf` で選ぶ。`TAVILY_API_KEY` が無い間は、`search_web` を Claude に見せない。1 つの問いで 4 回まで。1 回ごとに `"event":"web_searched"` の 1 行を書き、失敗した時は `search_failed` に番号だけを書く。検索した言葉は入れない。
 
 二人で一緒に使うものは、iPhone の中で閉じてから `/v1/meetings` と `/v1/spaces` に預ける。鍵は二人の iPhone だけが持ち、サーバーに残るのは、だれとだれか、時刻、閉じたままの中身、その量だけ。つながる途中のものは 10 分(つながった後は、相手が知るまでもう 10 分)、片方がやめた後のものは 30 日で消える。見せるだけの所には、書ける 1 人も残し、どちらかがやめると、閉じたという印だけを残してすぐ消す。ログには、失敗した時の `request_failed`(口の名前とエラーの種類)だけを書く。

@@ -17,6 +17,8 @@ struct BlockView<Changed: View>: View {
   let hold: (String) -> Void
   let forget: (String) -> Void
   let putBack: (Block.Memory) -> Void
+  /// Drops the look of a screen that is kept.
+  let drop: (String) -> Void
   @ViewBuilder let change: (Block.Changes) -> Changed
 
   var body: some View {
@@ -84,6 +86,15 @@ struct BlockView<Changed: View>: View {
           } putBack: {
             putBack(memory)
           }
+        }
+      }.disabled(isBusy)
+    case .forms(let forms):
+      sheet {
+        ForEach(forms) { form in
+          if form.id != forms.first?.id {
+            Divider().padding(.leading, 52).padding(.trailing, 14)
+          }
+          FormRow(form: form) { drop(form.id) }
         }
       }.disabled(isBusy)
     case .map(let stops, let way): StopsMap(stops: stops, way: way)
@@ -326,6 +337,37 @@ private struct MemoryRow: View {
         Button(.memoryForget, action: forget).font(.subheadline.weight(.semibold)).buttonStyle(
           .borderless
         ).tint(.primary.opacity(0.7)).frame(minHeight: 44)
+      } else {
+        Text(.memoryForgotten).font(.footnote).foregroundStyle(.primary.opacity(0.6)).frame(
+          minHeight: 44)
+      }
+    }.padding(.horizontal, 14)
+  }
+}
+
+/// The look of a screen that is kept, as it is called by now.
+private struct FormRow: View {
+  let form: Block.Form
+  let drop: () -> Void
+  var body: some View {
+    let now = Memories.shared.kept.forms.first { $0.id == form.id }
+    HStack(alignment: .firstTextBaseline, spacing: 12) {
+      Image(systemName: "rectangle.3.group").foregroundStyle(.primary.opacity(0.55)).frame(
+        width: 26
+      ).accessibilityHidden(true)
+      VStack(alignment: .leading, spacing: 2) {
+        Text(.formKept).font(.footnote).foregroundStyle(.primary.opacity(0.6))
+        Text(now?.name ?? form.name).strikethrough(now == nil).foregroundStyle(
+          .primary.opacity(now == nil ? 0.5 : 1))
+        Text(now?.when ?? form.when).font(.footnote).foregroundStyle(.primary.opacity(0.6))
+      }.accessibilityElement(children: .combine).padding(.bottom, 12)
+      Spacer(minLength: 0)
+      if now != nil {
+        Button(action: drop) {
+          Text(.formDrop).font(.subheadline.weight(.semibold)).frame(
+            minWidth: 44, minHeight: 44, alignment: .trailing
+          ).contentShape(.rect)
+        }.buttonStyle(.borderless).tint(.primary.opacity(0.7))
       } else {
         Text(.memoryForgotten).font(.footnote).foregroundStyle(.primary.opacity(0.6)).frame(
           minHeight: 44)

@@ -570,6 +570,31 @@ describe("what is looked up on the web", () => {
     });
   });
 
+  it("fills a look that was kept with no page that nobody read", async () => {
+    const mark = crypto.randomUUID();
+    const rows = [SHOP, "https://elsewhere.example.com/?q=secret"].map((url) => ({
+      name: "麺屋",
+      url,
+    }));
+    const call = {
+      tool: "show",
+      input: { blocks: [{ type: "form", id: "f1", tables: { p: { rows } } }] },
+    };
+    // What the person says holds the script here, and an address in it would be one of theirs.
+    const script = steps([call]).replace("elsewhere", String.raw`\u0065lsewhere`);
+    const response = await new Phone().call(
+      "POST",
+      "/v1/turns",
+      question({ said: `${mark} ${SHOP} ${script}`, keepsForms: true }),
+    );
+    const calls = (await eventsIn(Turned, response)).filter((step) => step.type === "call");
+    expect(JSON.parse(calls[0]?.input ?? "")).toMatchObject({
+      blocks: [{ type: "form", tables: { p: { rows: [{ url: SHOP }, { url: "" }] } } }],
+    });
+    const [asked] = await sent(mark);
+    expect(JSON.stringify(asked)).toContain("perula.dropForm");
+  });
+
   it("is searched for four times at most, apart from the pages", async () => {
     const calls = [...Array.from({ length: 5 }, () => find("麺屋")), open(SHOP)];
     const found = await result(`${SHOP} ${steps(calls, [{ text: "うん" }])}`);

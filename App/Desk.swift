@@ -91,7 +91,10 @@ final class Desk: CardWork {
       UUID(uuidString: card).map { Sharing.shared.writer(ofNote: note, on: $0) != nil } ?? false
     }
     // How the person laid their pockets is no one else's.
-    if company == nil { tellPages(&telling) }
+    if company == nil {
+      tellPages(&telling)
+      telling.tell(Memories.shared.kept.forms)
+    }
     return telling
   }
 
@@ -150,7 +153,7 @@ final class Desk: CardWork {
       // Until Claude goes on, the person sees what the script turned out to do.
       if !ran.edits.isEmpty {
         does(Doing(.write))
-      } else if !ran.changes.isEmpty {
+      } else if ran.changes.contains(where: { [.remember, .forget].contains($0.does) }) {
         does(Doing(.remember))
       }
     }
@@ -159,9 +162,10 @@ final class Desk: CardWork {
   func show(_ pieces: String) async -> String? {
     switch await cards.show(pieces) {
     case .failure(let unshown): return unshown.why
-    case .success(let blocks):
+    case .success(let drawn):
       if !Task.isCancelled {
-        let shown = doings.show(blocks)
+        doings.take(drawn.changes)
+        let shown = doings.show(drawn.blocks)
         keep()
         show(shown)
       }
@@ -176,6 +180,7 @@ final class Desk: CardWork {
     doings.untold { about in telling.cards.first { $0.id == about }?.name }
   }
   var forgotten: [Remembered.Memory] { doings.forgotten }
+  var dropped: [Remembered.Form] { doings.dropped }
 
   /// The scripts, the same as the server's checks run.
   static let script: DeskScript = {
