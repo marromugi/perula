@@ -79,7 +79,6 @@ struct PerulaApp: App {
             Watch.shared.opened()
             Notebooks.shared.load()
             Projects.shared.load()
-            Diary.shared.load()
             Pockets.shared.load()
             await Now.shared.check()
             await Handing.shared.opened()
