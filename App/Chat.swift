@@ -502,7 +502,8 @@ import SwiftUI
     guard let desk else { return }
     self.desk = nil
     desk.keep()
-    let untold = desk.untold(), gone = desk.forgotten, changing = Changing(desk.edits)
+    let untold = desk.untold(), gone = desk.forgotten, dropped = desk.dropped
+    let changing = Changing(desk.edits)
     if !untold.isEmpty {
       answer(anew: isElsewhere) { $0.append(.block(.memories(untold))) }
     }
@@ -512,6 +513,7 @@ import SwiftUI
       answer { $0.append(.block(.changes(.init(rows: changing.rows, state: .dropped)))) }
     }
     if !gone.isEmpty { didForget(gone) }
+    if !dropped.isEmpty { didDrop(dropped) }
   }
 
   // MARK: Changing the cards
@@ -642,6 +644,18 @@ import SwiftUI
     guard !gone.isEmpty else { return }
     Memories.shared.change { $0.memories.removeAll { $0.id == id } }
     didForget(gone)
+  }
+  private func didDrop(_ gone: [Remembered.Form]) {
+    did(String(localized: .formDropped), note: gone.map(\.name).joined(separator: "\n")) {
+      Memories.shared.change { $0.restore(gone) }
+    }
+  }
+  /// The person's own word on a look that is kept.
+  func drop(form id: String) {
+    let gone = Memories.shared.kept.forms.filter { $0.id == id }
+    guard !gone.isEmpty else { return }
+    Memories.shared.change { $0.forms.removeAll { $0.id == id } }
+    didDrop(gone)
   }
   /// Puts back what a memory said before it was written over.
   func putBack(_ memory: Block.Memory) {

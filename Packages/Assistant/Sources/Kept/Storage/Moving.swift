@@ -259,6 +259,7 @@ struct Moving {
   }
   mutating func shelve(_ remembered: Remembered) throws {
     for memory in remembered.memories { try put(memory, memory.id, on: .memory) }
+    for form in remembered.forms { try put(form, form.id, on: .form) }
   }
   mutating func joinSames(_ books: [Notebook]) {
     for (from, to) in Self.sames(books, catalog).sorted(by: { $0.key < $1.key }) {

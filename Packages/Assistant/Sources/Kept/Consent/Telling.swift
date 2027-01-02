@@ -7,6 +7,7 @@ import Vault
 public struct Telling {
   public private(set) var cards: [Told]
   public let memories: [Memory]
+  public private(set) var forms: [Form] = []
   public let spots: Spots
   public private(set) var layouts: [Layout] = []
   private let today: String
@@ -27,6 +28,10 @@ public struct Telling {
     public struct Column: Encodable, Equatable { public var name: String, type: String }
   }
   public struct Memory: Encodable, Equatable { public var id: String, about: String, text: String }
+  /// The look of a screen that is kept, which holds nothing of any card.
+  public struct Form: Encodable, Equatable {
+    public var id: String, name: String, when: String, design: String
+  }
   /// What the page of a pocket shows, and what else it could. `ids` is the note, or the loose things in the pocket.
   public struct Layout: Encodable, Equatable {
     public struct Part: Encodable, Equatable {
@@ -93,6 +98,11 @@ public struct Telling {
       }
     }
     self.spots = Spots(all: spots)
+  }
+
+  /// Not for a conversation with others, where no screen is shown.
+  public mutating func tell(_ kept: [Remembered.Form]) {
+    forms = kept.map { Form(id: $0.id, name: $0.name, when: $0.when, design: $0.design) }
   }
 
   /// Tells of a page as well, as far as its cards are told. `nameOf` tells what a label is called.
@@ -195,12 +205,12 @@ public struct Telling {
   /// As the scripts take it.
   public var given: String {
     struct Given: Encodable {
-      var today: String, cards: [Told], memories: [Memory], layouts: [Layout]
+      var today: String, cards: [Told], memories: [Memory], forms: [Form], layouts: [Layout]
     }
     let encoder = JSONEncoder()
     encoder.outputFormatting = .sortedKeys
     let written = try? encoder.encode(
-      Given(today: today, cards: cards, memories: memories, layouts: layouts))
+      Given(today: today, cards: cards, memories: memories, forms: forms, layouts: layouts))
     guard let written else { preconditionFailure("Words and numbers can always be written") }
     return String(decoding: written, as: UTF8.self)
   }

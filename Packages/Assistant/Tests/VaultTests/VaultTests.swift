@@ -81,8 +81,18 @@ struct VaultTests {
       "SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name")
     #expect(
       tables.compactMap { $0.first?.text }
-        == ["call", "day", "deed", "memory", "place", "pocket", "reading", "side", "word"])
-    #expect(try database.run("PRAGMA user_version") == [[.whole(1)]])
+        == ["call", "day", "deed", "form", "memory", "place", "pocket", "reading", "side", "word"])
+    #expect(try database.run("PRAGMA user_version") == [[.whole(2)]])
+  }
+  @Test func whatAnOlderVersionWroteIsStillThere() throws {
+    let old = [Vault.Record(id: "a", body: "1")]
+    try Vault(at: file).replace(
+      with: .init(book: Book(), catalog: Catalog(), shelves: [.memory: old]))
+    let database = try Database(file.path())
+    try database.run("DROP TABLE form")
+    try database.run("PRAGMA user_version = 1")
+    let shelves = try Vault(at: file).contents()?.shelves
+    #expect(shelves?[.memory] == old && shelves?[.form] == [])
   }
 
   /// Prints how long thousands of cards take. The limits are wide, for a busy machine.

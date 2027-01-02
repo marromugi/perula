@@ -25,6 +25,13 @@ public nonisolated enum Block: Codable, Equatable, Sendable {
       (self.id, self.text, self.of, self.was) = (id, text, of, was)
     }
   }
+  /// The look of a screen that is kept.
+  public struct Form: Codable, Equatable, Sendable, Identifiable {
+    public var id: String, name: String, when: String
+    public init(id: String, name: String, when: String) {
+      (self.id, self.name, self.when) = (id, name, when)
+    }
+  }
   /// Somewhere on a map. Where it is stays out of what is said and kept here.
   public struct Stop: Codable, Equatable, Sendable {
     public var id: Card.ID, name: String
@@ -97,7 +104,7 @@ public nonisolated enum Block: Codable, Equatable, Sendable {
   case words(String), cards([Shown]), times([Time]), bars([Bar], unit: String?)
   /// Which of them the person ticked off is told by where they stand.
   case check([String], ticked: Set<Int>)
-  case choice([String]), memories([Memory]), changes(Changes)
+  case choice([String]), memories([Memory]), forms([Form]), changes(Changes)
   /// With a way, they are gone to one after another.
   case map([Stop], by: Way?)
   /// Drawn from the cards by `screens.mjs`, which wrote both. `state` is what the person set in it.
@@ -106,7 +113,7 @@ public nonisolated enum Block: Codable, Equatable, Sendable {
   case unknown
 
   private enum Key: String, CodingKey {
-    case type, text, cards, pockets, items, unit, ticked, options, memories, changes, stops, by,
+    case type, text, cards, pockets, items, unit, ticked, options, memories, forms, changes, stops, by,
       design,
       state
   }
@@ -129,6 +136,7 @@ public nonisolated enum Block: Codable, Equatable, Sendable {
           ticked: try box.decodeIfPresent(Set<Int>.self, forKey: .ticked) ?? [])
       case "choice": .choice(try box.decode([String].self, forKey: .options))
       case "memories": .memories(try box.decode([Memory].self, forKey: .memories))
+      case "forms": .forms(try box.decode([Form].self, forKey: .forms))
       case "map":
         .map(
           try box.decode([Stop].self, forKey: .stops),
@@ -163,6 +171,7 @@ public nonisolated enum Block: Codable, Equatable, Sendable {
       if !ticked.isEmpty { try box.encode(ticked.sorted(), forKey: .ticked) }
     case .choice(let options): try put("choice", .options, options)
     case .memories(let memories): try put("memories", .memories, memories)
+    case .forms(let forms): try put("forms", .forms, forms)
     case .changes(let changes): try put("changes", .changes, changes)
     case .map(let stops, let way):
       try put("map", .stops, stops)
@@ -190,6 +199,8 @@ public nonisolated enum Block: Codable, Equatable, Sendable {
     case .choice(let options): "[選んでもらうもの: \(options.joined(separator: "、"))]"
     case .memories(let memories):
       "[見せた、覚えていること: \(memories.map(\.text).joined(separator: "、"))]"
+    case .forms(let forms):
+      "[見せた、残してある見せ方: \(forms.map(\.name).joined(separator: "、"))]"
     case .changes(let changes): changes.told
     case .screen(let design, let state):
       "[見せた画面: \((Self.names(in: design) + Self.found(in: design)).joined(separator: "、"))\(Self.settled(state))]"

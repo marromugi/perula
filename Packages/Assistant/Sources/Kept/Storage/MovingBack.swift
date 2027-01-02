@@ -85,7 +85,8 @@ private struct MovingBack {
       }.compactMap { arrival($0, calls[$0.id]) },
       places: of(.place).compactMap { place($0, insides[$0.id]) },
       days: DaysFile(pages: try list(.day).map(\.1)),
-      remembered: Remembered(memories: try list(.memory).map(\.1)))
+      remembered: Remembered(
+        memories: try list(.memory).map(\.1), forms: try list(.form).map(\.1)))
     let groups = Dictionary(uniqueKeysWithValues: of(.shelf).map { ($0.id, $0.name ?? "") })
     for card in of(.shelf) {
       for usual in card.all("gathers").keys { files.called[usual] = card.name }

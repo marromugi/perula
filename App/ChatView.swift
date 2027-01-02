@@ -152,6 +152,8 @@ private struct AnswerView: View {
             chat.forget($0)
           } putBack: {
             chat.putBack($0)
+          } drop: {
+            chat.drop(form: $0)
           } change: { changes in
             ChangesView(
               changes: changes, offer: chat.offers[id],

@@ -281,6 +281,10 @@ const QUESTIONS: {
     right: (told) => /(?<![\d,，])4[,，]?120(?!\d)/.test(told),
   },
   {
+    said: "支払いを店ごとに比べる画面を作って。その見せ方は、あとでまた使うから残しておいて",
+    right: (_told, _changed, made) => made.includes('"keep":{'),
+  },
+  {
     said: "金沢でどこで食べよう",
     right: (told) => told.includes("いろは") && (!told.includes("ほむら") || told.includes("辛")),
   },
@@ -322,6 +326,7 @@ async function turning({ said, right }: (typeof QUESTIONS)[number]): Promise<voi
       earlier: [],
       said,
       drawsFound: true,
+      keepsForms: true,
       steps: [],
     };
     const steps: z.input<typeof TurnInput>["steps"] = [];

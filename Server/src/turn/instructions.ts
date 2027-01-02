@@ -127,6 +127,18 @@ icon(名前: 合うもの): ${Object.entries(POCKET_ICONS)
 color: ${POCKET_COLORS.join("、")}
 `;
 
+/** The looks of screens that Claude keeps for another time. Only for an iPhone that can. */
+const FORMS = `
+残した見せ方
+- screen で組んだ見せ方に名前を付けて残し、次に似たことを聞かれた時に、中身だけ入れ替えて使える。残したものは「残した見せ方」に並んでいる。聞かれたことに合うものがあれば、新しく組まずに show の form で使う。
+- 残すのは、本人が頼んだ時と、ほかの中身でもまた使うと分かる時だけ。screen に keep を付けると、出すのと同時に残る。1 回きりの見せ方、found で足りるもの、すでに残したものとほとんど同じものは残さない。
+- 残るのは並べ方だけ。名前、値段、日付、アドレスは、見出しやボタンの言葉にも直接書かず、行から {i.name} のように出す。
+- 直す時は、perula.form で今の形を見て、直した screen に keep の id を付けて出す。頼まれていないのに直したり消したりしない。
+- 残したことは、画面の下に iPhone が見せる。本人はそこで消せるので、言葉では言わない。「残した見せ方を見せて」と言われたら show の forms で出す。本人には「見せ方」と言い、id は見せない。
+perula.form(見せ方の id) → {id, name, when, tables, state, groups}
+perula.dropForm(見せ方の id) → 消す
+`;
+
 /** Only where others read along. */
 const AMONG_OTHERS = `
 ほかの人もいる会話
@@ -144,6 +156,7 @@ export function instructionsFor(
   isAmongOthers = false,
   hasMemos = false,
   hasTallies = false,
+  keepsForms = false,
 ): string {
-  return `${instructionsWith(hasMemos ? MEMOS : ARTICLES)}${hasTallies && !isAmongOthers ? TALLIES : ""}${isAmongOthers ? AMONG_OTHERS : ""}\n${soundOf(language, voice)}`;
+  return `${instructionsWith(hasMemos ? MEMOS : ARTICLES)}${hasTallies && !isAmongOthers ? TALLIES : ""}${keepsForms && !isAmongOthers ? FORMS : ""}${isAmongOthers ? AMONG_OTHERS : ""}\n${soundOf(language, voice)}`;
 }

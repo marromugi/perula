@@ -2612,6 +2612,27 @@
         "ja" : { "stringUnit" : { "state" : "translated", "value" : "数字" } }
       }
     },
+    "form.drop" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Delete" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "消す" } }
+      }
+    },
+    "form.dropped" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Deleted view" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "消した見せ方" } }
+      }
+    },
+    "form.kept" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Saved view" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "残した見せ方" } }
+      }
+    },
     "form.map" : {
       "extractionState" : "manual",
       "localizations" : {

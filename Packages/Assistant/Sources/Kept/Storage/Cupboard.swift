@@ -100,7 +100,8 @@ public struct Cupboard {
     for (shelf, isNew) in [
       (Vault.Shelf.pocket, files.pockets != new.pockets),
       (.deed, files.projects.deeds != new.projects.deeds), (.day, files.days != new.days),
-      (.memory, files.remembered != new.remembered),
+      (.memory, files.remembered.memories != new.remembered.memories),
+      (.form, files.remembered.forms != new.remembered.forms),
     ] where isNew {
       changes.whole[shelf] = next.shelves[shelf] ?? []
       after.shelves[shelf] = changes.whole[shelf]

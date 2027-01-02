@@ -36,7 +36,7 @@
     @Test func drawsAScreenAndKeepsWhatIsSetInIt() async throws {
       let shown = try await desk().show(
         #"{"blocks":[{"type":"screen","tables":{"r":{}},"state":{"n":{"start":2}},"groups":[{"title":"店","children":[{"t":"number","value":"{len(r) * $n}"},{"t":"slider","bind":"n","min":0,"max":9}]}]}]}"#
-      ).get()
+      ).get().blocks
       guard case .screen(let design, nil)? = shown.first else {
         Issue.record("\(shown)")
         return
@@ -85,14 +85,47 @@
       let shown = await desk.show(#"{"blocks":[{"type":"cards","ids":["c1"],"fields":["分類"]}]}"#)
       #expect(
         shown
-          == .success([
-            .cards([.init(id: "SOBA", name: "そば処", facts: [.init(name: "分類", value: .words("店"))])])
-          ]))
+          == .success(
+            .init(
+              blocks: [
+                .cards([
+                  .init(id: "SOBA", name: "そば処", facts: [.init(name: "分類", value: .words("店"))])
+                ])
+              ], changes: [])))
       guard case .failure(let why) = await desk.show(#"{"blocks":[]}"#) else {
         Issue.record("shown"); return
       }
       #expect(why.why.contains("blocks"))
       guard case .failure = await desk.show("{") else { Issue.record("shown"); return }
+    }
+    @Test func keepsTheLookOfAScreenAndFillsItAgain() async throws {
+      let drawn = try await desk().show(
+        #"{"blocks":[{"type":"screen","keep":{"name":"一覧","when":"並べる時"},"tables":{"p":{"rows":[{"name":"白い皿"}]}},"groups":[{"children":[{"t":"list","of":"p","as":"i","child":{"t":"text","text":"{i.name}"}}]}]}]}"#
+      ).get()
+      let form = try #require(drawn.changes.first)
+      #expect(form.does == .keepForm && form.design?.contains("白い皿") == false)
+      #expect(drawn.blocks.last == .forms([.init(id: form.id, name: "一覧", when: "並べる時")]))
+
+      var doings = Doings(Remembered())
+      doings.take(drawn.changes)
+      let kept = doings.after.forms
+      #expect(
+        doings.show(drawn.blocks).last
+          == .forms([.init(id: kept[0].id, name: "一覧", when: "並べる時")]))
+      var telling = Telling(
+        Carried([], ProjectsFile(), NotebooksFile(), [], [], me: "a"), [], permits: Permits { _ in true })
+      telling.tell(kept)
+      let next = CardDesk(script: try Self.script(), given: telling.given) { _, _ in nil }
+      let again = try await next.show(
+        #"{"blocks":[{"type":"form","id":"f1","tables":{"p":{"rows":[{"name":"青い皿"}]}}}]}"#
+      ).get()
+      guard case .screen(let design, nil)? = again.blocks.first else {
+        Issue.record("\(again)")
+        return
+      }
+      #expect(design.contains("青い皿") && again.changes.isEmpty)
+      let ran = await next.run(#"perula.dropForm("f1")"#)
+      #expect(ran.changes == [.init(does: .dropForm, id: kept[0].id)])
     }
     @Test func givesAScriptNothingOfTheApp() async throws {
       let names = ["far", "given", "fetch", "XMLHttpRequest", "WebSocket", "process", "webkit"]
