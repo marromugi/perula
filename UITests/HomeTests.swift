@@ -222,6 +222,57 @@ import XCTest
     }
   }
 
+  /// What is said is kept on the server only from when the person turns it on until they turn it off.
+  func testKeepsATalkForDebuggingOnlyWhileItIsOn() throws {
+    for (language, leaving, menu, sheet, name, closing) in [
+      ("ja", "会話を閉じる", "メニュー", "Claude に送るもの", "デバッグ用に残す", ["もどる", "閉じる"]),
+      (
+        "en", "Close the Conversation", "Menu", "What goes to Claude", "Keep for Debugging",
+        ["Back", "Close"]
+      ),
+    ] {
+      speak(language)
+      // A run that stopped halfway leaves it on.
+      app.launchArguments += ["-keepsForDebugging", "<false/>"]
+      server.give(
+        "/v1/turns",
+        steps: [{ _ in Self.step("OK1") }, { _ in Self.step("OK2") }, { _ in Self.step("OK3") }])
+      try begin(kept: false)
+      func turn(to value: String) {
+        press(leaving)
+        press(menu)
+        choose(sheet)
+        let keep = app.switches.matching(NSPredicate(format: "label CONTAINS %@", name)).firstMatch
+        app.raise(keep, name)
+        XCTAssertEqual(keep.value as? String, value == "1" ? "0" : "1")
+        shot("\(language)-keep-before-\(value)")
+        keep.switches.firstMatch.tap()
+        sleep(1)
+        XCTAssertEqual(keep.value as? String, value)
+        shot("\(language)-keep-\(value)")
+        app.buttons.matching(NSPredicate(format: "label IN %@", closing)).firstMatch.tap()
+        XCTAssertTrue(keep.waitForNonExistence(timeout: 5))
+      }
+      func mayKeep() throws -> Bool {
+        let sent = try JSONSerialization.jsonObject(
+          with: try XCTUnwrap(server.sent(to: "/v1/turns").last))
+        return (sent as? [String: Any])?["mayKeep"] as? Bool ?? false
+      }
+      say("?")
+      shows("OK1")
+      XCTAssertFalse(try mayKeep())
+      turn(to: "1")
+      say("?")
+      shows("OK2")
+      XCTAssertTrue(try mayKeep())
+      turn(to: "0")
+      say("?")
+      shows("OK3")
+      XCTAssertFalse(try mayKeep())
+      app.terminate()
+    }
+  }
+
   /// The face on the first screen leads to its name, and the agent takes the one it is given.
   func testNamesTheAgent() throws {
     try begin(kept: true)

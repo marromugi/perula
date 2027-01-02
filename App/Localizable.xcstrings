@@ -6431,6 +6431,20 @@
         "ja" : { "stringUnit" : { "state" : "translated", "value" : "いまいる場所と、行った所は、どれを入れても送りません。写真を切っても、ノートには手で書けます。" } }
       }
     },
+    "sending.keep" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Keep for Debugging" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "デバッグ用に残す" } }
+      }
+    },
+    "sending.keep.note" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Keeps what you say here on perula's test server for 7 days, with everything Claude looked up and answered, to find out why it answered as it did. That can include plans from your calendar, and things others share with you. It can't be deleted sooner. Conversations with other people in them are never kept. Turn this off, and nothing you say from then on is kept." } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "perula での会話を、Claude が調べたものと答えごと、検証用のサーバーに 7 日間残します。思わぬ答え方をした理由を調べるためです。カレンダーの予定や、ほかの人が共有したものの中身が入ることもあります。7 日より前には消せません。ほかの人がいる会話は残しません。切ると、その後に話したことは残しません。" } }
+      }
+    },
     "sending.later" : {
       "extractionState" : "manual",
       "localizations" : {
