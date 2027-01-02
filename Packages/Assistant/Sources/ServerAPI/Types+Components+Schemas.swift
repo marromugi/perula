@@ -2933,6 +2933,10 @@ extension Components {
             ///
             /// - Remark: Generated from `#/components/schemas/TurnInput/hasMemos`.
             package var hasMemos: Swift.Bool?
+            /// Whether its cards.mjs has tally, and it shows the number at the head of a pocket
+            ///
+            /// - Remark: Generated from `#/components/schemas/TurnInput/hasTallies`.
+            package var hasTallies: Swift.Bool?
             /// Whether its screens.mjs draws what was found on the web. One that leaves it out is told of it in words
             ///
             /// - Remark: Generated from `#/components/schemas/TurnInput/drawsFound`.
@@ -3021,6 +3025,7 @@ extension Components {
             ///   - company:
             ///   - hearsDoing: Whether TurnedDoing is understood. An iPhone that leaves it out is sent none
             ///   - hasMemos: Whether its cards.mjs has addMemo and changeMemo. One that leaves it out has write instead
+            ///   - hasTallies: Whether its cards.mjs has tally, and it shows the number at the head of a pocket
             ///   - drawsFound: Whether its screens.mjs draws what was found on the web. One that leaves it out is told of it in words
             ///   - mayKeep: Whether the person lets all of this be kept for a week, to find out why Claude answered as it did. Only staging keeps it, and never with others in the conversation
             ///   - steps: What was made and done for this question so far, oldest first
@@ -3038,6 +3043,7 @@ extension Components {
                 company: Components.Schemas.Company? = nil,
                 hearsDoing: Swift.Bool? = nil,
                 hasMemos: Swift.Bool? = nil,
+                hasTallies: Swift.Bool? = nil,
                 drawsFound: Swift.Bool? = nil,
                 mayKeep: Swift.Bool? = nil,
                 steps: Components.Schemas.TurnInput.StepsPayload
@@ -3055,6 +3061,7 @@ extension Components {
                 self.company = company
                 self.hearsDoing = hearsDoing
                 self.hasMemos = hasMemos
+                self.hasTallies = hasTallies
                 self.drawsFound = drawsFound
                 self.mayKeep = mayKeep
                 self.steps = steps
@@ -3073,6 +3080,7 @@ extension Components {
                 case company
                 case hearsDoing
                 case hasMemos
+                case hasTallies
                 case drawsFound
                 case mayKeep
                 case steps

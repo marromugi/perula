@@ -1,5 +1,6 @@
 import Assistant
 import Foundation
+import JavaScriptCore
 import Kept
 
 /// What the agent was told to remember, kept on this iPhone.
@@ -98,23 +99,44 @@ final class Desk: CardWork {
     let pockets = Pockets.shared, listed = Safekeeping.shared.keeper?.contents.catalog.reading()
     for project in Projects.shared.all {
       let id = project.id.uuidString, pocket = Pocket(id: id, name: project.name)
-      telling.tell([id], shows: pockets.page(pocket), more: pockets.more(pocket)) {
+      telling.tell(
+        [id], shows: pockets.page(pocket), more: pockets.more(pocket),
+        tally: pockets.tally(pocket)
+      ) {
         listed?.label($0)?.name
       }
     }
     for book in Notebooks.shared.books {
       let id = book.id.uuidString, pocket = Pocket(id: id, name: book.name)
-      telling.tell([id], shows: pockets.page(pocket), more: pockets.more(pocket)) {
+      telling.tell(
+        [id], shows: pockets.page(pocket), more: pockets.more(pocket),
+        tally: pockets.tally(pocket)
+      ) {
         listed?.label($0)?.name
       }
     }
     for group in Bag.shared.groups {
       let pocket = Pocket.shelf(group.name)
       let ids = Bag.shared.loose.filter { $0.group == group.name }.map(\.id.uuidString)
-      telling.tell(ids, shows: pockets.page(pocket), more: pockets.more(pocket)) {
+      telling.tell(
+        ids, shows: pockets.page(pocket), more: pockets.more(pocket),
+        tally: pockets.tally(pocket)
+      ) {
         listed?.label($0)?.name
       }
     }
+  }
+
+  /// The number at the head of a pocket as of a day. Nothing when it can't be worked out any more.
+  static func count(_ tally: String, on day: Date) -> Tally? {
+    let js = JSContext()
+    js?.evaluateScript(script.counting)
+    let given = [
+      telling(Sending.shared.permits).given, tally,
+      String(KeptItem.moment(day, in: .current).prefix(10)),
+    ]
+    let told = js?.objectForKeyedSubscript("count")?.call(withArguments: given)
+    return told?.toString().flatMap(Tally.init(told:))
   }
 
   func overview() async -> String? { await cards.overview() }

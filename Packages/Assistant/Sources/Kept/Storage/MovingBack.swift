@@ -96,6 +96,7 @@ private struct MovingBack {
       files.pockets.lays[old] = record.lay
       files.pockets.screens[old] = record.screens
       files.pockets.laid[old] = record.parts
+      files.pockets.tallies[old] = record.tally
     }
     return files
   }

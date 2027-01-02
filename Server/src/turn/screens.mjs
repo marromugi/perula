@@ -29,7 +29,17 @@ const wideOf = (words, size) =>
     0,
   ) * size;
 
-export function screensWith({ begin, work, set, inputs, parts, pressed, stepsFor, Unreadable }) {
+export function screensWith({
+  begin,
+  work,
+  set,
+  inputs,
+  parts,
+  pressed,
+  stepsFor,
+  traced,
+  Unreadable,
+}) {
   const no = (why) => {
     throw new Unreadable(why);
   };
@@ -273,15 +283,61 @@ export function screensWith({ begin, work, set, inputs, parts, pressed, stepsFor
       if (!used.has(name)) found.add(`state の ${name} を変える部品がありません`);
   }
 
+  /** The one number at the head of a pocket, as a screen that has nothing else. */
+  const screenOfTally = ({ label, value, unit }) => ({
+    groups: [{ children: [{ t: "number", label, value: `{num(${value})}`, unit, huge: true }] }],
+  });
+  function checkTally(tally) {
+    const words = (what, most) => {
+      const it = tally[what];
+      if (typeof it !== "string" || it.trim() === "" || it.length > most || /[{}]/.test(it))
+        no(`${what} は ${most} 文字までの言葉です。{ } は使えません`);
+    };
+    const keys = ["label", "tables", "value", "unit", "how"];
+    if (!isObject(tally) || Object.keys(tally).some((key) => !keys.includes(key)))
+      no(`渡せるのは {${keys.join(", ")}} です`);
+    words("label", 20);
+    words("how", 100);
+    words("value", 1000);
+    if (tally.unit !== undefined) words("unit", 8);
+    const tables = isObject(tally.tables) ? Object.keys(tally.tables) : [];
+    if (tables.length === 0) no("tables が要ります。数は必ずカードから出します");
+    for (const name of tables)
+      if (!/^[a-z][A-Za-z_]*$/.test(name) || !new RegExp(`\\b${name}\\b`).test(tally.value))
+        no(`tables の ${name} は、英字だけの名前にして、value の式で使ってください`);
+  }
+
   return {
+    /** What Claude should mend in the number at the head of a pocket. It may go over more rows than a screen shows. */
+    faultsInTally(tally, data) {
+      try {
+        checkTally(tally);
+      } catch (error) {
+        if (!(error instanceof Unreadable)) throw error;
+        return [error.message];
+      }
+      return this.faultsIn(screenOfTally(tally), data, Infinity);
+    },
+    /** That number as it stands now, with the ids of the cards it is made of and of those that lack what it takes. */
+    tallied(tally, data) {
+      try {
+        const world = worldOf({}, data);
+        const [group] = draw(screenOfTally(tally), world).children;
+        const { counted, lacking } = traced(tally.value, world);
+        return { text: group.children[0].text, counted, lacking };
+      } catch (error) {
+        if (!(error instanceof Unreadable)) throw error;
+        return { failed: error.message };
+      }
+    },
     /** What Claude should mend, in words, or nothing. */
-    faultsIn(design, data) {
+    faultsIn(design, data, most = MOST_ROWS) {
       const found = new Set();
       try {
         checkShape(design);
         for (const [name, rows] of Object.entries(data))
-          if (Array.isArray(rows) && rows.length > MOST_ROWS)
-            no(`${name} が ${rows.length} 件あります。find で ${MOST_ROWS} 件までに絞ってください`);
+          if (Array.isArray(rows) && rows.length > most)
+            no(`${name} が ${rows.length} 件あります。find で ${most} 件までに絞ってください`);
         press(design, data, found);
         if (draw(design, worldOf(design, data)).children.length === 0)
           found.add("今は 1 つも出るものがありません");

@@ -51,6 +51,15 @@ struct Changing {
       return look.taking(new) == look ? nil : (pocket, new)
     }
   }
+  /// The pockets that get another number at their head.
+  private var tallied: [(pocket: Pocket, tally: String?)] {
+    edits.tallyings.compactMap { new in
+      guard let pocket = Pockets.holding(new.id), pockets.tally(pocket) != new.tally else {
+        return nil
+      }
+      return (pocket, new.tally)
+    }
+  }
   /// The articles that come out otherwise than they are.
   private var articles: [(id: UUID, article: Article)] {
     edits.writings.compactMap { writing in
@@ -79,7 +88,8 @@ struct Changing {
   private var ofPockets: [Block.Changes.Row] {
     let laid = pages.map { ($0.pocket, Block.Changes.laid) }
     let looks = dressed.map { ($0.pocket, Block.Changes.look) }
-    return (laid + looks).map { .init(card: $0.id, name: $0.name, what: $1) }
+    let tallies = tallied.map { ($0.pocket, Block.Changes.tally) }
+    return (laid + looks + tallies).map { .init(card: $0.id, name: $0.name, what: $1) }
   }
 
   /// What it comes to by now.
@@ -270,6 +280,7 @@ struct Changing {
     let isWritten = unwrite != nil
     let relaid = pages.map { pockets.lay($0.parts, in: $0.pocket) }
     let undress = dressed.map { pockets.dress($0.pocket, $0.new) }
+    let untally = tallied.map { pockets.tally($0.pocket, $0.tally) }
     let wrote = bag.items
     let todos = additions.filter { $0.starts == nil }.map { new in
       Arrival(
@@ -298,6 +309,7 @@ struct Changing {
       // One the person laid since is theirs.
       relaid.forEach { _ = $0() }
       undress.forEach { $0() }
+      untally.forEach { $0() }
       for item in bag.items where new.map(\.id).contains(item.id) { bag.remove(item) }
       // One that has a time by now is the person's.
       for todo in now.arrivals where todos.map(\.id).contains(todo.id) && todo.event == nil {

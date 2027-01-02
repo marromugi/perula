@@ -7,7 +7,7 @@ public nonisolated struct CardEdits: Equatable, Sendable {
   /// One thing a script did, as `cards.mjs` tells it.
   public enum Edit: Equatable, Sendable {
     case change(Change), add(Addition), arrange(Arrangement), thing(Thing), rework(Rework),
-      lay(Laying), dress(Dressing), write(Writing)
+      lay(Laying), dress(Dressing), write(Writing), tally(Tallying)
   }
   public struct Change: Equatable, Sendable {
     public enum Home: Equatable, Sendable { case note(Card.ID), outside }
@@ -50,6 +50,8 @@ public nonisolated struct CardEdits: Equatable, Sendable {
   public private(set) var layings: [Laying] = []
   /// One for each pocket.
   public private(set) var dressings: [Dressing] = []
+  /// The last one for each pocket.
+  public private(set) var tallyings: [Tallying] = []
   /// The last one for each card.
   public private(set) var writings: [Writing] = []
   /// The ids that new cards get, by what the script calls them.
@@ -59,6 +61,7 @@ public nonisolated struct CardEdits: Equatable, Sendable {
   public var isEmpty: Bool {
     changes.isEmpty && additions.isEmpty && arrangements.isEmpty && things.isEmpty
       && reworks.isEmpty && layings.isEmpty && dressings.isEmpty && writings.isEmpty
+      && tallyings.isEmpty
   }
   /// What is put into a pocket may go into one that is made with it.
   private func home(_ id: Card.ID?) -> Card.ID? { id.map { made[$0]?.uuidString ?? $0 } }
@@ -89,6 +92,9 @@ public nonisolated struct CardEdits: Equatable, Sendable {
         } else {
           dressings.append(new)
         }
+      case .tally(let new):
+        tallyings.removeAll { $0.id == new.id }
+        tallyings.append(new)
       case .write(var new):
         // It may be on a card that is new as well.
         new.id = home(new.id) ?? new.id
@@ -123,7 +129,7 @@ public nonisolated struct CardEdits: Equatable, Sendable {
 nonisolated extension CardEdits.Edit: Decodable {
   private enum Key: String, CodingKey {
     case does, id, kind, name, `in`, about, at, fields, link, done, date, away, parts,
-      memos, gone, icon, color
+      memos, gone, icon, color, tally
   }
 
   public init(from decoder: any Decoder) throws {
@@ -153,6 +159,11 @@ nonisolated extension CardEdits.Edit: Decodable {
         return hue
       }
       self = .dress(.init(id: id, icon: icon, hue: hue))
+      return
+    }
+    if does == "tally" {
+      let tally = try box.decodeIfPresent(String.self, forKey: .tally)
+      self = .tally(.init(id: id, tally: tally))
       return
     }
     if does == "write" {

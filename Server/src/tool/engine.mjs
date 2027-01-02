@@ -255,6 +255,34 @@ export function value(tree, world, names) {
       return call(a, b, world, names);
   }
 }
+/** Whether it asks for something of the row called `name` that the row doesn't have. */
+const asksForNone = (tree, name, row) =>
+  Array.isArray(tree) &&
+  (tree[0] === "field" && tree[1]?.[0] === "name" && tree[1][1] === name
+    ? (row[tree[2]] ?? "") === ""
+    : tree.some((part) => asksForNone(part, name, row)));
+/** Whether the row would be gone over if what it lacks were filled in. */
+function might(tree, name, row, world, names) {
+  const go = (part) => might(part, name, row, world, names);
+  if (tree[0] === "op" && tree[1] === "and") return go(tree[2]) && go(tree[3]);
+  if (tree[0] === "op" && tree[1] === "or") return go(tree[2]) || go(tree[3]);
+  return asksForNone(tree, name, row) || Boolean(value(tree, world, names));
+}
+/** Works an expression out, and tells by their ids which rows went into it, and which are left out only for what they lack. */
+export function traced(source, { data, state }) {
+  const [counted, lacking] = [new Set(), new Set()];
+  const world = {
+    data,
+    state,
+    saw(row, isIn, isBlank) {
+      if (isBlank) lacking.add(row.id);
+      else if (isIn) counted.add(row.id);
+    },
+  };
+  const result = value(read(source, world), world, {});
+  for (const id of counted) lacking.delete(id);
+  return { value: result, counted: [...counted], lacking: [...lacking] };
+}
 function rowsOf([, name, table], world, names) {
   if (!Object.hasOwn(world.data, table) || !Array.isArray(world.data[table]))
     BAD(`no table called ${table}`);
@@ -280,8 +308,11 @@ function call(name, args, world, names) {
     args[0]?.[0] === "name" &&
     !Object.hasOwn(names, args[0][1]) &&
     Array.isArray(world.data[args[0][1]])
-  )
-    return world.data[args[0][1]].length;
+  ) {
+    const all = world.data[args[0][1]];
+    if (world.saw) for (const row of all) world.saw(row, true, false);
+    return all.length;
+  }
   if (name === "scale") {
     const [over, what, id] = args;
     if (over?.[0] !== "in" || !what || !id) BAD("scale is scale(x in table, what, id)");
@@ -300,6 +331,17 @@ function call(name, args, world, names) {
     const rows = rowsOf(args[0], world, names),
       where = name === "count" ? args[1] : args[2];
     const kept = where ? rows.filter(([, inside]) => value(where, world, inside)) : rows;
+    if (world.saw) {
+      const [as, isIn] = [args[0][1], new Set(kept.map(([row]) => row))];
+      for (const [row, inside] of rows)
+        world.saw(
+          row,
+          isIn.has(row),
+          isIn.has(row)
+            ? name !== "count" && asksForNone(args[1], as, row)
+            : might(where, as, row, world, inside),
+        );
+    }
     if (name === "count") return kept.length;
     if (!args[1]) BAD(`${name} needs what to take of each row`);
     const got = kept.map(([, inside]) => value(args[1], world, inside));
