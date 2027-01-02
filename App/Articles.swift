@@ -1,7 +1,8 @@
 import Kept
 import SwiftUI
 
-/// The memos and pictures on the things that are kept, and the articles there were before. It lies on their cards, which the stores know nothing of.
+/// The memos on the things that are kept, and what was in the articles there were before. All of it lies on their cards,
+/// which the stores know nothing of.
 @Observable final class Articles {
   static let shared = Articles()
   /// Goes up with every change, as the cards tell no one.
