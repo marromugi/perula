@@ -304,31 +304,45 @@ import XCTest
     app.buttons["できた"].firstMatch.tap()
   }
 
-  /// What is written on a thing reaches the one it is used with, who can write it anew.
-  func testBothWriteTheArticleTheyUseTogether() throws {
+  /// A memo reaches the one it is used with, under the name of who wrote it, and only they can change it.
+  func testBothWriteMemosOnWhatTheyUseTogether() throws {
     be("sora", "ソラ")
     share("春の結婚式", "ゆき", "一緒に")
     press("川辺のホール")
-    writeArticle("駅から歩いて5分")
-    shows("ゆきにも見える")
-    shot("ja-article-sora")
+    // What was there before the memo goes first.
     waits(for: "yuki", 4)
+    let before = server.waiting(for: "yuki")
+    writeMemo("駅から歩いて5分")
+    shows("ゆきにも見える")
+    shot("ja-memo-sora")
+    waits(for: "yuki", before + 1)
 
     be("yuki", "ゆき")
     press("春の結婚式")
     press("川辺のホール")
+    app.buttons["memos"].firstMatch.tap()
     shows("駅から歩いて5分")
-    let words = any("駅から歩いて5分")
-    app.raise(words, "駅から歩いて5分")
-    words.coordinate(withNormalizedOffset: CGVector(dx: 0.98, dy: 0.9)).tap()
-    app.typeText("。坂がある")
-    press("完了")
+    showsWriter("ソラ")
+    XCTAssertFalse(app.buttons["memoMenu"].exists)
+    writeMemo("坂がある")
+    shot("ja-memo-yuki")
     waits(for: "sora", 1)
 
     be("sora", "ソラ")
     press("春の結婚式")
     press("川辺のホール")
+    app.buttons["memos"].firstMatch.tap()
     shows("坂がある")
+    showsWriter("ゆき")
+    sleep(2)
+    shot("ja-memo-both")
+    // The words the sample came with are the person's own too.
+    let menus = app.buttons.matching(identifier: "memoMenu").allElementsBoundByIndex.map(\.frame)
+    XCTAssertEqual(menus.count, 2)
+    for (words, isOwn) in [("駅から歩いて5分", true), ("見学したい", true), ("坂がある", false)] {
+      let line = app.staticTexts[words].firstMatch.frame
+      XCTAssertEqual(menus.contains { $0.minY < line.midY && line.midY < $0.maxY }, isOwn, words)
+    }
   }
   /// What was written while only the person could see it is shown to the other once they say so.
   func testWhatWasWrittenBeforeIsHeldBack() throws {
@@ -336,7 +350,7 @@ import XCTest
     be("sora", "ソラ")
     share("春の結婚式", "ゆき", "一緒に", says: "ゆきには、まだ届いていない")
     press("川辺のホール")
-    writeArticle("前に書いたこと")
+    writeMemo("前に書いたこと")
     app.terminate()
     // As a version before this one left it.
     try forgetWhatIsHeldBack()
@@ -347,34 +361,52 @@ import XCTest
     be("yuki", "ゆき")
     press("春の結婚式")
     press("川辺のホール")
+    app.buttons["memos"].firstMatch.tap()
     sleep(5)
     XCTAssertFalse(any("前に書いたこと").exists)
 
     be("sora", "ソラ")
     press("春の結婚式")
     press("川辺のホール")
+    app.buttons["memos"].firstMatch.tap()
     shows("ゆきにはまだ見えないよ")
     app.raise(any("ゆきにも見せる"), "ゆきにも見せる")
-    shot("ja-article-held")
+    shot("ja-memo-held")
     press("ゆきにも見せる")
     XCTAssertTrue(any("ゆきにはまだ見えないよ").waitForNonExistence(timeout: 10))
     shows("ゆきにも見える")
-    shot("ja-article-shown")
+    shot("ja-memo-shown")
     waits(for: "yuki", 1)
 
     be("yuki", "ゆき")
     press("春の結婚式")
     press("川辺のホール")
+    app.buttons["memos"].firstMatch.tap()
     shows("前に書いたこと")
   }
-  private func writeArticle(_ words: String) {
-    let add = app.descendants(matching: .any).matching(identifier: "addToArticle").firstMatch
-    app.raise(add, "addToArticle")
-    add.tap()
-    press("文章")
-    XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 10))
-    app.typeText(words)
-    press("完了")
+  /// The sheet goes once the memo is kept. Until then the words are on the screen without being written anywhere.
+  private func keepMemo() {
+    let keep = app.buttons["keepMemo"].firstMatch
+    XCTAssertTrue(keep.canBeHit(within: 10))
+    keep.tap()
+    XCTAssertTrue(app.textViews["memo"].waitForNonExistence(timeout: 10))
+  }
+  /// On the line of a memo, after the time it was written at.
+  private func showsWriter(_ name: String) {
+    let line = app.descendants(matching: .any).matching(
+      NSPredicate(format: "label LIKE %@", "*:*\(name)"))
+    XCTAssertTrue(line.firstMatch.waitForExistence(timeout: 10), name)
+  }
+  /// On the thing that is open.
+  private func writeMemo(_ words: String) {
+    app.buttons["memos"].firstMatch.tap()
+    let write = app.buttons["writeMemo"].firstMatch
+    XCTAssertTrue(write.comes(within: 10))
+    write.tap()
+    let editor = app.textViews["memo"]
+    XCTAssertTrue(editor.comes(within: 10))
+    editor.typeText(words)
+    keepMemo()
     shows(words)
   }
   /// The app's files lie beside the test's own.
@@ -391,7 +423,7 @@ import XCTest
       var all = try XCTUnwrap(
         JSONSerialization.jsonObject(with: Data(contentsOf: file)) as? [String: Any])
       let spaces = try XCTUnwrap(all["spaces"] as? [[String: Any]])
-      all["spaces"] = spaces.map { $0.filter { $0.key != "heldBack" } }
+      all["spaces"] = spaces.map { $0.filter { !["heldBack", "theirMemos"].contains($0.key) } }
       try JSONSerialization.data(withJSONObject: all).write(to: file)
       count += spaces.count
     }

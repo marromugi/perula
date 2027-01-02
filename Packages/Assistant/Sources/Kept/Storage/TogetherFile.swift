@@ -91,6 +91,8 @@ public struct SharedProject: Codable, Identifiable {
   /// What of each thing was written before the other was told of `OwnWords`, and is kept from them. Nothing until that
   /// was made out, and as long as it was not none of it is told.
   public var heldBack: [UUID: [String: String]]?
+  /// The memos that the other wrote. Nothing until the first came after this version, and then the stamps tell.
+  public var theirMemos: Set<String>?
 
   public init(
     id: String, companion: Companion.ID, project: Project.ID, hidden: Set<UUID> = [],
@@ -101,7 +103,7 @@ public struct SharedProject: Codable, Identifiable {
     (self.isMade, self.isHosted, isEnded) = (isMade, isHosted, false)
     (replica, seen, outbox) = (Replica(), 0, [])
     own = isHosted ? nil : hidden
-    heldBack = [:]
+    (heldBack, theirMemos) = ([:], [])
   }
 }
 

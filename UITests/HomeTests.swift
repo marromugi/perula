@@ -74,6 +74,13 @@ import XCTest
     field.tap()
     field.typeText(words + "\n")
   }
+  /// The sheet goes once the memo is kept.
+  private func keepMemo() {
+    let keep = app.buttons["keepMemo"].firstMatch
+    XCTAssertTrue(keep.canBeHit(within: 10))
+    keep.tap()
+    XCTAssertTrue(app.textViews["memo"].waitForNonExistence(timeout: 10))
+  }
   /// A picture behind a pocket takes a moment to be drawn, and what comes in to come to rest.
   private func shotAtRest(_ name: String) {
     sleep(3)
@@ -399,7 +406,7 @@ import XCTest
     pressInside("これにする")
     shows("3人で決まり")
     app.buttons["会話を閉じる"].firstMatch.tap()
-    press("この画面を変える")
+    pressInside("この画面を変える")
     choose("外す")
     XCTAssertTrue(any("合わせて").waitForNonExistence(timeout: 10))
   }
@@ -842,12 +849,12 @@ import XCTest
     XCTAssertTrue(try Self.output(XCTUnwrap(server.sent(to: "/v1/turns").last)).contains("DEF"))
   }
 
-  /// What a talk wrote on a thing is read there and put right where it stands, and a pocket is laid as it was asked.
-  func testWritesAnArticleAndLaysAPocket() throws {
+  /// What a talk wrote on a thing is among its memos and can be put right there, and a pocket is laid as it was asked.
+  func testWritesMemosAndLaysAPocket() throws {
     let find = "const it = perula.find({text: '川辺', kind: 'もの'})[0]; "
     let steps = [
       find
-        + "perula.write(it.id, [{heading: 'ABC'}, {text: 'DEF'}, {card: perula.find({text: '席順'})[0].id}])",
+        + "perula.addMemo(it.id, 'ABC'); perula.addMemo(it.id, 'DEF')",
       find
         + "perula.lay(it.in, [{part: 'value', card: it.id, label: '費用', size: 'large'}, {part: 'notes', size: 'small'}, {part: 'album', size: 'small'}])",
       "return JSON.stringify(perula.find({text: '川辺', kind: 'もの'})[0].fields.記事)",
@@ -857,11 +864,14 @@ import XCTest
     server.give("/v1/turns", steps: steps)
     try begin(kept: true)
     say("1")
-    shows("記事を書いたよ")
+    // The pocket is seen by someone else too.
+    shows("ハルが見ているものも変わるよ")
+    app.buttons["change"].tap()
+    shows("メモを書きました")
     say("2")
     shows("並べ方を変える")
     sleep(2)
-    shot("ja-article-written")
+    shot("ja-memo-by-talk")
     app.buttons["会話を閉じる"].firstMatch.tap()
     list()
     press("春の結婚式")
@@ -879,13 +889,42 @@ import XCTest
       NSPredicate(format: "identifier == 'value' AND label CONTAINS 'JKL'"))
     XCTAssertTrue(value.firstMatch.comes(within: 5))
     pressInside("川辺のホール")
-    let words = any("DEF")
-    app.raise(words, "DEF")
-    shot("ja-article")
-    words.tap()
-    words.typeText("GHI")
-    shot("ja-article-typed")
-    app.buttons["完了"].firstMatch.tap()
+    app.buttons["memos"].firstMatch.tap()
+    shows("DEF")
+    shotAtRest("ja-memos")
+    // The newest stands first.
+    app.buttons["memoMenu"].firstMatch.tap()
+    // The button at the top of the page has the same name.
+    let edit = app.buttons.matching(NSPredicate(format: "label == '直す' AND identifier == 'pencil'"))
+    XCTAssertTrue(edit.firstMatch.canBeHit(within: 10))
+    edit.firstMatch.tap()
+    let editor = app.textViews["memo"]
+    XCTAssertTrue(editor.comes(within: 5))
+    XCTAssertEqual(editor.value as? String, "DEF")
+    editor.typeText("GHI")
+    shot("ja-memo-typed")
+    keepMemo()
+    shows("DEFGHI")
+    app.buttons["writeMemo"].firstMatch.tap()
+    XCTAssertTrue(editor.comes(within: 5))
+    XCTAssertFalse(app.buttons["keepMemo"].firstMatch.isEnabled)
+    editor.typeText("JKL https://example.com/a")
+    keepMemo()
+    // The card of the link, and not the words it is in.
+    let card = NSPredicate(format: "label CONTAINS 'example.com' AND NOT label CONTAINS 'JKL'")
+    XCTAssertTrue(
+      app.descendants(matching: .any).matching(card).firstMatch.waitForExistence(timeout: 10))
+    shotAtRest("ja-memo-link")
+    // One that was taken away comes back.
+    app.buttons["memoMenu"].firstMatch.tap()
+    choose("消す")
+    shows("メモを消しました")
+    XCTAssertFalse(any("JKL https").exists)
+    shot("ja-memo-gone")
+    app.buttons["元に戻す"].firstMatch.tap()
+    shows("JKL https")
+    app.buttons["facts"].firstMatch.tap()
+    shotAtRest("ja-memo-facts")
     XCTAssertTrue(app.wordField.comes(within: 5))
     say("3")
     let asked = Date.now

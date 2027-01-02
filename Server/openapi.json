@@ -2062,6 +2062,10 @@
             "type": "boolean",
             "description": "Whether TurnedDoing is understood. An iPhone that leaves it out is sent none"
           },
+          "hasMemos": {
+            "type": "boolean",
+            "description": "Whether its cards.mjs has addMemo and changeMemo. One that leaves it out has write instead"
+          },
           "steps": {
             "type": "array",
             "items": {

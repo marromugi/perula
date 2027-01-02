@@ -2858,6 +2858,10 @@ extension Components {
             ///
             /// - Remark: Generated from `#/components/schemas/TurnInput/hearsDoing`.
             package var hearsDoing: Swift.Bool?
+            /// Whether its cards.mjs has addMemo and changeMemo. One that leaves it out has write instead
+            ///
+            /// - Remark: Generated from `#/components/schemas/TurnInput/hasMemos`.
+            package var hasMemos: Swift.Bool?
             /// - Remark: Generated from `#/components/schemas/TurnInput/StepsPayload`.
             package struct StepsPayloadPayload: Codable, Hashable, Sendable {
                 /// What the step before ended with, as it came
@@ -2937,6 +2941,7 @@ extension Components {
             ///   - name: What the person calls the agent. perula when left out
             ///   - company:
             ///   - hearsDoing: Whether TurnedDoing is understood. An iPhone that leaves it out is sent none
+            ///   - hasMemos: Whether its cards.mjs has addMemo and changeMemo. One that leaves it out has write instead
             ///   - steps: What was made and done for this question so far, oldest first
             package init(
                 id: Components.Schemas.TurnInput.IdPayload,
@@ -2951,6 +2956,7 @@ extension Components {
                 name: Swift.String? = nil,
                 company: Components.Schemas.Company? = nil,
                 hearsDoing: Swift.Bool? = nil,
+                hasMemos: Swift.Bool? = nil,
                 steps: Components.Schemas.TurnInput.StepsPayload
             ) {
                 self.id = id
@@ -2965,6 +2971,7 @@ extension Components {
                 self.name = name
                 self.company = company
                 self.hearsDoing = hearsDoing
+                self.hasMemos = hasMemos
                 self.steps = steps
             }
             package enum CodingKeys: String, CodingKey {
@@ -2980,6 +2987,7 @@ extension Components {
                 case name
                 case company
                 case hearsDoing
+                case hasMemos
                 case steps
             }
         }

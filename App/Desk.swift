@@ -74,7 +74,21 @@ final class Desk: CardWork {
     }
     var telling = Telling(
       carried, Memories.shared.kept.memories, calendar: calendar, permits: permits, among: seen)
-    if let contents = Safekeeping.shared.keeper?.contents { telling.tell(articlesIn: contents) }
+    if let contents = Safekeeping.shared.keeper?.contents {
+      let homes = Dictionary(
+        Bag.shared.items.compactMap { item in
+          item.filed.map { (item.id.uuidString, (item.id, $0.project)) }
+        }, uniquingKeysWith: { a, _ in a })
+      telling.tell(articlesIn: contents, isTheirs: Sharing.shared.isTheirs) { card, memo in
+        guard let company else { return true }
+        return homes[card].map {
+          Sharing.shared.stored.isTold(memo, on: $0.0, in: $0.1, to: company)
+        } ?? false
+      }
+    }
+    telling.tell { note, card in
+      UUID(uuidString: card).map { Sharing.shared.writer(ofNote: note, on: $0) != nil } ?? false
+    }
     // How the person laid their pockets is no one else's.
     if company == nil { tellPages(&telling) }
     return telling
