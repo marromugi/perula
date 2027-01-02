@@ -2,7 +2,7 @@ import Cards
 import Foundation
 
 /// What is written on a card: memos, and the headings, words, pictures and other cards of the articles there were before
-/// them. Each is a row of its own, so that one can be put right without the others.
+/// them. A memo is a card of its own, and a piece of an article a row, so that one can be put right without the others.
 public struct Article: Equatable, Sendable {
   public struct Piece: Hashable, Identifiable, Sendable {
     public enum What: Hashable, Sendable {
@@ -47,6 +47,7 @@ public struct Article: Equatable, Sendable {
 
   private static let label = AppLabel.body.id
 
+  /// The card is to be as `Book.withMemos` has it.
   public init(on card: Card) {
     pieces = card.table(Self.label).rows.map(Piece.init)
   }
@@ -57,36 +58,65 @@ public struct Article: Equatable, Sendable {
   public func edits(on card: Card) -> [CardEdit] {
     let rows = card.table(Self.label).rows, old = Article(on: card).pieces
     let before = Dictionary(old.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+    let orders = Dictionary(rows.map { ($0.id, $0.order) }, uniquingKeysWith: { a, _ in a })
     let kept = Set(pieces.map(\.id))
-    var edits = rows.filter { !kept.contains($0.id) }.map {
-      CardEdit.removeRow(card.id, Self.label, row: $0.id)
-    }
-    var values: [Slot: Cards.Value?] = [:]
-    for (index, piece) in pieces.enumerated() {
+    var edits = rows.filter { !kept.contains($0.id) }.flatMap { Self.removal(of: $0.id, on: card) }
+    for (index, piece) in pieces.enumerated() where before[piece.id]?.what != piece.what {
       // What is there keeps its place, or the other would be told of it as if it was written anew.
-      if before[piece.id] == nil {
-        let row = CardTable.Row(
-          id: piece.id, order: piece.at.map(Piece.place) ?? Decimal(index))
-        values.merge(CardTable.written(row, under: Self.label).mapValues(Optional.some)) { $1 }
-      }
-      guard before[piece.id]?.what != piece.what, let (column, value) = Self.cell(piece.what) else {
-        continue
-      }
-      for other in Self.columns {
-        let slot = CardTable.cell(Self.label, row: piece.id, column: other.id)
-        if other == column {
-          values[slot] = value
-        } else if card[slot] != nil {
-          values[slot] = .some(nil)
-        }
-      }
+      let order = orders[piece.id] ?? piece.at.map(Piece.place) ?? Decimal(index)
+      edits += Self.writing(piece.what, of: piece.id, at: order, on: card)
     }
     // A thing with memos is what it was without them.
     if pieces.isEmpty, card[.template] == OwnTemplate.article.value {
-      values[.template] = .some(nil)
+      edits.append(.set(card.id, [.template: nil]))
     }
-    if !values.isEmpty { edits.append(.set(card.id, values)) }
     return edits
+  }
+
+  // MARK: Where it lies
+
+  /// A card of its own is made for what was written at a time. Whatever lies as a row already stays one here.
+  static func writing(
+    _ what: Piece.What, of id: Piece.ID, at order: Decimal, on card: Card
+  ) -> [CardEdit] {
+    guard let (column, value) = cell(what) else { return [] }
+    let pointer = OwnSlot.memo(id)
+    if case .card(let memo) = card[pointer] {
+      var values: [Slot: Cards.Value?] = [.order: .number(order, unit: nil)]
+      for other in columns { values[other.slot] = .some(other == column ? value : nil) }
+      return [.set(memo, values)]
+    }
+    let isThere = card.table(label).rows.contains { $0.id == id }
+    if !isThere, let memo = memo(what, of: id, at: order, on: card.id) {
+      return [.add(memo.id, to: nil, memo.values), .set(card.id, [pointer: .card(memo.id)])]
+    }
+    let row = CardTable.Row(id: id, order: order, cells: [column.id: ["": value]])
+    var values = CardTable.written(row, under: label).mapValues(Optional.some)
+    for other in columns where other != column {
+      let slot = CardTable.cell(label, row: id, column: other.id)
+      if card[slot] != nil { values[slot] = .some(nil) }
+    }
+    return [.set(card.id, values)]
+  }
+  static func removal(of id: Piece.ID, on card: Card) -> [CardEdit] {
+    let pointer = OwnSlot.memo(id)
+    guard case .card(let memo) = card[pointer] else { return [.removeRow(card.id, label, row: id)] }
+    return [.set(card.id, [pointer: nil]), .remove(memo, withContents: false)]
+  }
+  /// The card of a memo. Nothing for what is no memo.
+  static func memo(
+    _ what: Piece.What, of id: Piece.ID, at order: Decimal, on thing: Card.ID
+  ) -> (id: Card.ID, values: [Slot: Cards.Value])? {
+    guard order >= Piece.firstTime, let (column, value) = cell(what) else { return nil }
+    switch what {
+    case .heading, .words: break
+    case .picture, .card, .unknown: return nil
+    }
+    // Someone else may have given the piece its id, and it must never come to be that of another card.
+    return (
+      "\(thing)/\(id)",
+      [OwnSlot.was: Was.memo.value, .order: .number(order, unit: nil), column.slot: value]
+    )
   }
   static func cell(_ what: Piece.What) -> (AppLabel, Cards.Value)? {
     switch what {
@@ -96,6 +126,30 @@ public struct Article: Equatable, Sendable {
     case .card(let id): (.about, .card(id))
     case .unknown: nil
     }
+  }
+}
+
+extension Book {
+  /// A card with the memos on it, each as a row of what is written on it.
+  public func withMemos(_ id: Card.ID) -> Card? {
+    guard var card = own(id) else { return nil }
+    for (piece, pointer) in card.all(OwnSlot.memos) {
+      guard case .card(let id) = pointer, let memo = own(id),
+        case .number(let order, _) = memo[.order]
+      else { continue }
+      var row = CardTable.Row(id: piece, order: order)
+      for column in Article.columns {
+        if let value = memo[column.slot] { row.cells[column.id] = ["": value] }
+      }
+      card.values.merge(CardTable.written(row, under: AppLabel.body.id)) { $1 }
+    }
+    return card
+  }
+  /// The cards of the memos on one.
+  func memos(on id: Card.ID) -> [Card.ID] {
+    (own(id)?.all(OwnSlot.memos) ?? [:]).values.compactMap {
+      if case .card(let memo) = $0 { memo } else { nil }
+    }.sorted()
   }
 }
 

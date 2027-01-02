@@ -115,7 +115,7 @@ struct KeptView: View {
     ScrollView {
       VStack(alignment: .leading, spacing: 12) {
         head(item)
-        if desk.side == .memos { MemoList(item: item, desk: desk) } else { facts(item) }
+        MemoSides(item: item, desk: desk) { facts(item) }
       }.padding(.horizontal, 14).padding(.vertical, 16)
     }
     .safeAreaInset(edge: .bottom) {

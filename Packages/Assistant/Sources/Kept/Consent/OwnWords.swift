@@ -15,7 +15,7 @@ public struct OwnWords: Equatable {
       || field.hasPrefix(fact) && !Filed.names.contains(String(field.dropFirst(fact.count)))
   }
 
-  /// No `card` while the cards can't be read, or are not yet as the two have them.
+  /// The card is to be as `Book.withMemos` has it. None while the cards can't be read, or are not yet as the two have them.
   public init(_ item: KeptItem, on card: Card?) {
     isCardRead = card != nil
     for fact in item.filed?.facts ?? [] where Self.has(Self.fact + fact.name) {
@@ -181,16 +181,15 @@ extension SharedProject {
     let label = AppLabel.body.id
     let rows = Dictionary(
       card.table(label).rows.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
-    var edits: [CardEdit] = [], values: [Slot: Cards.Value?] = [:]
+    var edits: [CardEdit] = []
     for (field, word) in (replica.items["item:\(card.id)"] ?? [:]).sorted(by: { $0.key < $1.key })
     where field.hasPrefix(OwnWords.piece) {
       let id = String(field.dropFirst(OwnWords.piece.count))
       guard let text = word.text else {
-        if rows[id] != nil { edits.append(.removeRow(card.id, label, row: id)) }
+        if rows[id] != nil { edits += Article.removal(of: id, on: card) }
         continue
       }
-      guard let piece = Piece(written: text), let (column, value) = Article.cell(piece.what)
-      else { continue }
+      guard let piece = Piece(written: text) else { continue }
       if case .card(let to) = piece.what, !isThere(to) { continue }
       var order = piece.order
       // A version that knows of no memos gives them other places when it writes, and they keep their time here.
@@ -199,15 +198,7 @@ extension SharedProject {
         order = old
       }
       if rows[id].flatMap(Piece.init)?.written == piece.written(at: order) { continue }
-      for other in Article.columns where other != column {
-        let slot = CardTable.cell(label, row: id, column: other.id)
-        if card[slot] != nil { values[slot] = .some(nil) }
-      }
-      let row = CardTable.Row(id: id, order: order, cells: [column.id: ["": value]])
-      values.merge(CardTable.written(row, under: label).mapValues(Optional.some)) { $1 }
-    }
-    if !values.isEmpty {
-      edits.append(.set(card.id, values))
+      edits += Article.writing(piece.what, of: id, at: order, on: card)
     }
     return edits
   }

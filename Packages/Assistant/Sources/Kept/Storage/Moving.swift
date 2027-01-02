@@ -106,8 +106,11 @@ enum OwnSlot {
   static let was = Slot("was")
   /// Those that the app may write for an agent, once it has made sure of what they say.
   static let written: Set<String> = [
-    at.field, away.field, was.field, shop.field,
+    at.field, away.field, was.field, shop.field, memos,
   ]
+  /// A thing points to each memo on it, by the id that others know the memo by.
+  static let memos = "memos"
+  static func memo(_ id: Article.Piece.ID) -> Slot { Slot(memos, id) }
   /// Where things of a sort go by themselves.
   static func gathers(_ usual: String) -> Slot { Slot("gathers", usual) }
   /// The id that the only shop of a thing goes by, which is on the thing itself.
@@ -116,9 +119,9 @@ enum OwnSlot {
   static func template(_ id: CardTemplate.ID) -> Slot { Slot("templates", id) }
 }
 
-/// What a card or a pocket was before. Written down.
+/// What a card or a pocket was before. Written down. A memo was in none of the files, which is why they know nothing of it.
 enum Was: String {
-  case project, notebook, shelf, day, item, shop, entry, todo, plan, place
+  case project, notebook, shelf, day, item, shop, entry, todo, plan, place, memo
   var value: Cards.Value { .text(rawValue) }
 }
 

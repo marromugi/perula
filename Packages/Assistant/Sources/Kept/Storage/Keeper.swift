@@ -116,7 +116,10 @@ public final class Keeper {
       try vault.write(left, in: cupboard.contents)
     }
     let keeper = Keeper(vault, cupboard)
-    do { try keeper.reshape(place) } catch let error as Cupboard.Unlike {
+    do {
+      try keeper.reform(place, before: place.unshaped) { try $0.reshape() }
+      try keeper.reform(place, before: place.unparted) { try $0.partMemos() }
+    } catch let error as Cupboard.Unlike {
       keeper.trouble = "not the same again: \(error.names.joined(separator: ", "))"
     } catch let error as VaultError { keeper.trouble = error.description } catch {
       keeper.trouble = "\((error as NSError).domain) \((error as NSError).code)"
@@ -124,17 +127,21 @@ public final class Keeper {
     return keeper
   }
   /// Tried on a copy first, and only when that comes out the same is it done.
-  private func reshape(_ place: Shelter) throws {
+  private func reform(
+    _ place: Shelter, before copy: URL, _ make: (inout Cupboard) throws -> Vault.Changes?
+  ) throws {
     var next = cupboard
-    guard let changes = try next.reshape() else { return }
-    try place.clear(place.unshaped)
-    try Vault(at: place.unshaped).replace(with: cupboard.contents)
+    guard let changes = try make(&next) else { return }
+    try place.clear(copy)
+    try Vault(at: copy).replace(with: cupboard.contents)
     try place.clear(place.making)
     try Vault(at: place.making).replace(with: cupboard.contents)
     try Vault(at: place.making).write(changes, in: next.contents)
-    for (copy, files) in [(place.unshaped, cupboard.files), (place.making, next.files)] {
-      let back = try Vault(at: copy).contents().map { try KeptFiles($0).evened }
-      let other = back.map { $0.different(from: files.evened) } ?? ["all"]
+    for (url, was) in [(copy, cupboard), (place.making, next)] {
+      let back = try Vault(at: url).contents()
+      var other =
+        try back.map { try KeptFiles($0).evened.different(from: was.files.evened) } ?? ["all"]
+      if let back, back.articles != was.contents.articles { other.append("articles") }
       guard other.isEmpty else { throw Cupboard.Unlike(names: other) }
     }
     try place.clear(place.making)
@@ -212,6 +219,8 @@ private struct Shelter {
   var making: URL { folder.appending(path: "making.sqlite") }
   /// A copy of all there was before the shops were put on their things.
   var unshaped: URL { folder.appending(path: "unshaped.sqlite") }
+  /// The same from before each memo was a card of its own.
+  var unparted: URL { folder.appending(path: "unparted.sqlite") }
   private var before: URL { folder.appending(path: "before") }
   init(_ folder: URL) { self.folder = folder.appending(path: "cards") }
 
@@ -256,8 +265,8 @@ private struct Shelter {
   /// Takes away the files that were taken over, and their copies once enough days went by. A file that is no longer
   /// as it was copied is an older version's, and stays.
   func tidy(_ files: URL, now: Date, days: Double) throws {
-    if let made = try made(unshaped), now.timeIntervalSince(made) > days * 86400 {
-      try clear(unshaped)
+    for copy in [unshaped, unparted] {
+      if let made = try made(copy), now.timeIntervalSince(made) > days * 86400 { try clear(copy) }
     }
     guard isThere(before) else { return }
     for copy in try FileManager.default.contentsOfDirectory(

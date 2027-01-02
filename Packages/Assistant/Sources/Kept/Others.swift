@@ -94,6 +94,8 @@ extension Others {
         edits.append(.set(other.id, Self.thing(other, from: old)))
       }
     }
+    let along = withOthers ? all.filter { !$0.isHeld }.map(\.id) : []
+    edits += (ids + along).flatMap(contents.book.memos).map { .remove($0, withContents: false) }
     return edits + ids.map { .remove($0, withContents: false) }
   }
   /// What makes a thing of a shop, where the one it was found for is.
