@@ -65,8 +65,6 @@ import Together
   private(set) var asked: String?
   private(set) var done: Done?
   var sheet: Sheet?
-  /// A word that passes, on the quiet screen.
-  var passing: String?
   /// How many of the moments were put behind the others.
   var turned = 0
   /// The month whose records are shown, and what is looked for among those of every month.
@@ -241,8 +239,7 @@ import Together
     if there != place, !isJoining { chat.follow(place, to: there) }
     path = path.map { $0 == place ? there : $0 }
     done = Done(
-      words: isJoining
-        ? String(localized: .groupJoined(new)) : String(localized: .groupRenamed(new)),
+      words: String(localized: .quote(new)),
       undo: { [self] in
         if case .project(let id) = place {
           if var project = projects.project(id) { project.name = old; projects.put(project) }
@@ -461,7 +458,7 @@ import Together
     let isHidden = sharing.isHidden(item, in: project), name = sharing.partner(of: project) ?? ""
     let back = sharing.hide(item, !isHidden, in: project)
     let words =
-      isHidden ? String(localized: .stillShown(name)) : String(localized: .stillHidden)
+      isHidden ? String(localized: .tileSeenToo(name)) : String(localized: .tileOnlyYou)
     done = Done(words: words, undo: back)
     Task {
       await sharing.reach()
@@ -471,13 +468,14 @@ import Together
   }
   /// Something loose goes into a project, from its own screen.
   func put(_ item: UUID, in project: Project) {
+    let words = String(localized: .chatPutInProject(self.item(item)?.title ?? "", project.name))
     let back = bag.moving([item], to: project.id)
     settle()
     if chat.isOpen {
-      chat.did(String(localized: .stillPutIn(project.name)), at: .project(project.id), undo: back)
+      chat.did(words, at: .project(project.id), undo: back)
     } else {
       withAnimation(.smooth) {
-        done = Done(words: seen(String(localized: .stillPutIn(project.name)), project), undo: back)
+        done = Done(words: seen(words, project), undo: back)
       }
     }
   }
@@ -498,7 +496,7 @@ import Together
     said.undo?()
     if done?.id == said.id { done = nil }
   }
-  func asMemo(_ said: Done) { said.asMemo?(); done = Done(words: String(localized: .stillAsMemo)) }
+  func asMemo(_ said: Done) { said.asMemo?(); done = nil }
 
   static func link(in words: String) -> URL? {
     guard

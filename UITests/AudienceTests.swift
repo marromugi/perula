@@ -128,14 +128,17 @@ import XCTest
 
   /// Shows a project to one person, with what is in it already.
   private func share(
-    _ project: String, _ name: String, _ what: String, says: String = "見せる人を決めました"
+    _ project: String, _ name: String, _ what: String
   ) {
     press(project)
     press("未公開")
     may(name, what)
     press("いまある分も")
+    decide()
+  }
+  private func decide() {
     press("これで決める")
-    shows(says)
+    XCTAssertTrue(app.buttons["これで決める"].waitForNonExistence(timeout: 10))
   }
   private func alter(_ person: String, _ file: String, _ old: String, _ new: String) throws {
     let url = folder.appending(path: "\(person)/\(file).json")
@@ -153,8 +156,7 @@ import XCTest
     press("いまある分も")
     shows("これから入れるものが見えます。")
     shot("ja-choose")
-    press("これで決める")
-    shows("見せる人を決めました")
+    decide()
     shows("一部に公開・あお")
     shot("ja-chosen")
     waits(for: "ao", 3)
@@ -208,8 +210,8 @@ import XCTest
     may("ゆき", "見せない")
     shows("には見えなくなります。もう見たかもしれません。")
     shot("ja-stop")
-    press("これで決める")
-    shows("未公開にしました")
+    decide()
+    shows("未公開")
     sleep(5)
 
     be("ao", "あお")
@@ -301,7 +303,7 @@ import XCTest
     field.coordinate(withNormalizedOffset: CGVector(dx: 0.98, dy: 0.9)).tap()
     field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: old.count) + new)
     meanwhile()
-    app.buttons["できました"].firstMatch.tap()
+    app.buttons["完了"].firstMatch.tap()
   }
 
   /// What is written on a thing reaches the one it is used with, who can write it anew.
@@ -334,7 +336,8 @@ import XCTest
   func testWhatWasWrittenBeforeIsHeldBack() throws {
     server.mood = .silent
     be("sora", "ソラ")
-    share("春の結婚式", "ゆき", "一緒に", says: "ゆきには、まだ届いていません")
+    share("春の結婚式", "ゆき", "一緒に")
+    shows("ゆきには、まだ届いていません")
     press("川辺のホール")
     writeArticle("前に書いたこと")
     app.terminate()
@@ -433,7 +436,7 @@ import XCTest
     // The other one is for them to see.
     shows("にも見えるようになります")
     app.buttons["入れる"].tap()
-    shows("「夏の旅行」に入れました")
+    shows("→ 夏の旅行")
     shot("ja-moved")
     sleep(8)
 
@@ -695,8 +698,8 @@ import XCTest
     press("あおも足す")
     XCTAssertTrue(any("あおも足す").waitForNonExistence(timeout: 5))
     shot("ja-split-added")
-    press("これで決める")
-    shows("この分け方で残しました")
+    decide()
+    shows("元に戻す")
     XCTAssertFalse(server.requests.contains { $0.contains("tools") })
 
     be("ao", "あお")
@@ -732,8 +735,8 @@ import XCTest
     may("ゆき", "見せない")
     sleep(1)
     shot("ja-notebook-stop")
-    press("これで決める")
-    shows("未公開にしました")
+    decide()
+    shows("未公開")
     sleep(5)
     be("ao", "あお")
     sleep(5)
@@ -784,7 +787,7 @@ import XCTest
     be("sora", "ソラ", isHanding: true)
     hand("ビストロ ハル", "2480 JPY")
     shows("これで残しますか？")
-    XCTAssertFalse(any("会計ノートに残しました").exists)
+    XCTAssertFalse(any("会計ノートの新しい記録").exists)
   }
   func testAReceiptIsShownBeforeOthersSeeIt() throws {
     app.launchEnvironment["PERULA_PICTURE"] = try HandedTests.receipt().path
@@ -900,15 +903,14 @@ import XCTest
     press("未公開")
     may("ゆき", "一緒に")
     press("いまある分も")
-    press("これで決める")
-    shows("見せる人を決めました")
+    decide()
     waits(for: "yuki", 3)
     press("一部に公開")
     may("ゆき", "見せない")
     shows("ゆきには、もう届かなくなります。いまあるものは、ゆきの iPhone にも残ります。")
     shot("ja-stop-editor")
-    press("これで決める")
-    shows("未公開にしました")
+    decide()
+    shows("未公開")
     sleep(5)
 
     be("yuki", "ゆき")

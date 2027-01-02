@@ -349,7 +349,7 @@ import SwiftUI
     entry.split = shares
     books.put(entry)
     did(
-      String(localized: .splitKept),
+      String(localized: .entrySplit),
       note: shares.map { "\($0.name) \(yen($0.amount))" }.formatted(.list(type: .and))
     ) {
       [books] in
@@ -787,9 +787,8 @@ import SwiftUI
     offers[id]?.undo?()
     offers[id] = nil
     _ = deeds.popLast()
-    guard let index = talk.messages.firstIndex(where: { $0.id == id }) else { return }
     withAnimation(.spring(duration: 0.6, bounce: 0.16)) {
-      talk.messages[index].kind = .note(String(localized: .undoDone), nil)
+      talk.messages.removeAll { $0.id == id }
     }
     write()
   }
@@ -817,10 +816,7 @@ import SwiftUI
     let before = bag.items, called = bag.called
     bag.rename(old, to: new)
     follow(.shelf(old), to: .shelf(new))
-    did(
-      String(localized: .chatRenamed(old, new)), note: String(localized: .chatRenamedNote),
-      at: .shelf(new)
-    ) {
+    did(String(localized: .chatRenamed(old, new)), at: .shelf(new)) {
       self.bag.called = called
       self.bag.restore(Array(ids), from: before)
       self.follow(.shelf(new), to: .shelf(old))

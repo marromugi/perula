@@ -157,7 +157,7 @@ import XCTest
     XCTAssertTrue(name.hasKeyboard(within: 5))
     name.typeText("と旅")
     shotAtRest("ja-pocket-name")
-    press("できました")
+    press("完了")
     shows("春の結婚式と旅")
     app.buttons["day"].firstMatch.tap()
     shows("日にちをなくす")
@@ -170,7 +170,7 @@ import XCTest
     press("このポケットのメニュー")
     choose("日にちを決める")
     XCTAssertTrue(app.buttons["day"].firstMatch.comes(within: 5))
-    press("できました")
+    press("完了")
     app.swipeUp(velocity: .slow)
     shotAtRest("ja-pocket-up")
     app.swipeUp()
@@ -724,9 +724,9 @@ import XCTest
   /// What the agent wrote down or over is shown even where it says nothing of it, and the person can take it back.
   func testShowsWhatIsRememberedAndTakesItBack() throws {
     for (language, words, memory, forget, gone, undo, other, was) in [
-      ("ja", "わかった。", "辛いものは苦手", "忘れる", "覚えていたことを忘れました", "元に戻す", "辛いのも平気", "前は: 辛いものは苦手"),
+      ("ja", "わかった。", "辛いものは苦手", "忘れる", "忘れたこと", "元に戻す", "辛いのも平気", "前は: 辛いものは苦手"),
       (
-        "en", "Got it.", "No spicy food", "Forget", "Forgot what I remembered", "Undo",
+        "en", "Got it.", "No spicy food", "Forget", "Forgotten", "Undo",
         "Spicy is fine", "Before: No spicy food"
       ),
     ] {
@@ -797,7 +797,7 @@ import XCTest
     say("辛いものは苦手")
     XCTAssertTrue(app.buttons["忘れる"].comes(within: 10))
     say("?!")
-    shows("覚えていたことを忘れました")
+    shows("忘れたこと")
     XCTAssertFalse(app.buttons["忘れる"].exists)
     press("元に戻す")
     XCTAssertTrue(app.buttons["忘れる"].comes(within: 5))
@@ -805,9 +805,9 @@ import XCTest
 
   /// What the person alone sees is changed at once, shown as it was and as it is, and put back with one press.
   func testChangesACardAndPutsItBack() throws {
-    for (language, done, was, undo, undone) in [
-      ("ja", "変えました", "前は: ", "元に戻す", "元に戻しました"),
-      ("en", "Changed", "Before: ", "Undo", "Put back as it was"),
+    for (language, was, undo, undone) in [
+      ("ja", "前は: ", "元に戻す", "取り消し済み"),
+      ("en", "Before: ", "Undo", "Undone"),
     ] {
       speak(language)
       server.give(
@@ -830,7 +830,7 @@ import XCTest
         ])
       try begin(kept: true)
       say("?")
-      shows(done)
+      shows(undo)
       shows("80")
       shows("席順を決める")
       shows(was + "席順を考える")
@@ -839,7 +839,7 @@ import XCTest
       shot("\(language)-changed")
       press(undo)
       shows(undone)
-      XCTAssertFalse(any(done).exists)
+      XCTAssertFalse(app.buttons[undo].exists)
       say("?!")
       shows("OK!")
       let next = try XCTUnwrap(
@@ -878,7 +878,7 @@ import XCTest
     XCTAssertTrue(app.buttons["元に戻す"].comes(within: 5))
     XCTAssertFalse(app.buttons["change"].exists)
     press("元に戻す")
-    shows("元に戻しました")
+    shows("取り消し済み")
   }
 
   /// Lets it at the calendar, and then at the notice an hour before. Each asks once on a simulator.
@@ -910,8 +910,8 @@ import XCTest
     try begin(kept: true)
     say("1")
     app.buttons["change"].firstMatch.tap()
-    allowCalendar(until: "変えました")
-    shows("予定に入れました")
+    allowCalendar(until: "元に戻す")
+    shows("新しい予定")
     say("2")
     XCTAssertTrue(app.buttons["change"].comes(within: 10))
     shows("https://example.com/a")
@@ -923,11 +923,11 @@ import XCTest
     shows("予定から消す")
     shot("ja-plan-remove-asked")
     app.buttons["change"].tap()
-    shows("予定から消しました")
+    shows("予定から削除")
     shot("ja-plan-removed")
     app.buttons.matching(NSPredicate(format: "label CONTAINS '元に戻す'")).allElementsBoundByIndex
       .last?.tap()
-    shows("元に戻しました")
+    shows("取り消し済み")
     say("4")
     // The answers before said "OK" too, so that it shows says nothing of this one.
     let asked = Date.now
@@ -953,7 +953,7 @@ import XCTest
     server.give("/v1/turns", steps: steps)
     try begin(kept: true)
     say("1")
-    shows("記事を書きました")
+    shows("記事")
     say("2")
     shows("並べ方を変える")
     sleep(2)
@@ -970,7 +970,7 @@ import XCTest
     cost.tap()
     cost.typeText("JKL")
     shot("ja-value-changed")
-    press("できました")
+    press("完了")
     let value = app.buttons.matching(
       NSPredicate(format: "identifier == 'value' AND label CONTAINS 'JKL'"))
     XCTAssertTrue(value.firstMatch.comes(within: 5))
@@ -1030,7 +1030,7 @@ import XCTest
     try XCTUnwrap(facts.allElementsBoundByIndex.first { $0.isHittable }).tap()
     XCTAssertTrue(app.keyboards.firstMatch.comes(within: 10))
     app.typeText("よ")
-    press("できました")
+    press("完了")
     shotAtRest("ja-sort-changed")
     let keep = app.buttons["残す"].firstMatch
     keep.tap()
@@ -1067,8 +1067,8 @@ import XCTest
     server.give("/v1/turns", steps: steps)
     try begin(kept: true)
     say("1")
-    shows("ポケットを作りました")
-    shows("ものを足しました")
+    shows("新しいポケット")
+    shows("新しいもの")
     sleep(2)
     shot("ja-pocket-made")
     say("2")
@@ -1077,7 +1077,7 @@ import XCTest
     XCTAssertTrue(app.buttons["change"].comes(within: 10))
     shot("ja-thing-remove-asked")
     app.buttons["change"].tap()
-    shows("消しました")
+    shows("削除")
     say("4")
     let asked = Date.now
     while server.sent(to: "/v1/turns").count < 8, asked.timeIntervalSinceNow > -20 {
@@ -1094,9 +1094,9 @@ import XCTest
         ("run", ["code": "perula.add({kind: '予定', name: 'ABC', at: '2031-01-16T12:00'})"])
       ])
     }
-    for (language, yes, no, dropped, done, undo, undone) in [
-      ("ja", "この内容にする", "やめる", "変えていません", "変えました", "元に戻す", "元に戻しました"),
-      ("en", "Do this", "Cancel", "Nothing was changed", "Changed", "Undo", "Put back as it was"),
+    for (language, yes, no, dropped, undo, undone) in [
+      ("ja", "この内容にする", "やめる", "取りやめ", "元に戻す", "取り消し済み"),
+      ("en", "Do this", "Cancel", "Canceled", "Undo", "Undone"),
     ] {
       speak(language)
       server.give(
@@ -1113,8 +1113,8 @@ import XCTest
       say("?!")
       XCTAssertTrue(app.buttons[yes].comes(within: 10))
       press(yes)
-      allowCalendar(until: done)
-      shows(done)
+      allowCalendar(until: undo)
+      shows(undo)
       shot("\(language)-planned")
       press(undo)
       shows(undone)
@@ -1144,8 +1144,8 @@ import XCTest
     server.delay = 0
     say("?!")
     shows("OK!")
-    shows("変えていません")
-    XCTAssertFalse(any("変えました").exists)
+    shows("取りやめ")
+    XCTAssertFalse(app.buttons["元に戻す"].exists)
   }
 
   /// Left for a new talk while the answer still comes, what was changed until then is shown there.
@@ -1213,7 +1213,7 @@ import XCTest
         card(["part": "text", "text": "会場に電話"]),
         [["text": "やることに入れる", "deed": ["does": "todo", "title": "会場に電話"]]]))
     press("やることに入れる")
-    shows("やることに入れました")
+    shows("新しいやること")
     shot("ja-talk")
   }
 
@@ -1406,7 +1406,7 @@ import XCTest
     let name = app.textFields["name"].firstMatch
     XCTAssertTrue(name.comes(within: 5) && name.hasKeyboard(within: 5))
     name.typeText("と旅")
-    press("できました")
+    press("完了")
     shows("会計と旅")
     press("前の月")
     XCTAssertTrue(any("マルヤマ").waitForNonExistence(timeout: 5))

@@ -152,7 +152,7 @@ import XCTest
     XCTAssertTrue(app.images["spot"].comes(within: 15))
     shot("\(language)-is-amount")
     press(say("合っている", "Yes"))
-    shows(say("会計ノートに残しました", "Added to 会計"))
+    shows(say("会計ノートの新しい記録", "New in 会計"))
     shot("\(language)-kept")
     press(say("わかりました", "Got It"))
 
@@ -173,7 +173,7 @@ import XCTest
     hand(language)
     XCTAssertTrue(app.images["spot"].comes(within: 15))
     press(say("残さない", "Don't keep"))
-    shows(say("残しませんでした", "Not kept"))
+    XCTAssertTrue(any(say("残さない", "Don't keep")).waitForNonExistence(timeout: 15))
 
     reads("write", "2480 JPY", "2036-12-30T12:31")
     hand(language)
@@ -207,7 +207,7 @@ import XCTest
     shows(say("ほかに 1 つ", "1 more"))
     shot("\(language)-make")
     press(say("作る", "Make it"))
-    shows(say("読書ノートに残しました", "Added to 読書"))
+    shows(say("読書ノートの新しい記録", "New in 読書"))
     press(say("わかりました", "Got It"))
     shows(say("読書ノートに残しますか？", "Add to 読書?"))
     shot("\(language)-add")
@@ -227,7 +227,7 @@ import XCTest
     app.typeText("ノートに")
     reads("write")
     press("送る")
-    shows("会計ノートに残しました")
+    shows("会計ノートの新しい記録")
   }
 
   func testDoesWhatTheOtherAnswersSayInJapanese() throws { try giveTheOtherAnswers(in: "ja") }
@@ -236,7 +236,7 @@ import XCTest
   private func giveTheOtherAnswers(in language: String) throws {
     func say(_ ja: String, _ en: String) -> String { language == "ja" ? ja : en }
     func isKept(in book: String, _ name: String) {
-      shows(say("\(book)ノートに残しました", "Added to \(book)"))
+      shows(say("\(book)ノートの新しい記録", "New in \(book)"))
       shot("\(language)-\(name)")
       openLine()
       press(say("わかりました", "Got It"))
@@ -307,15 +307,13 @@ import XCTest
     reads("write")
     server.delay = 4
     hand()
-    shows("預かりました", 3)
-    // Beside the picture it takes two lines.
-    XCTAssertGreaterThan(app.staticTexts["預かりました。読めたら知らせます"].frame.height, 30)
+    shows("読めたら知らせます", 3)
     shot("ja-taken")
     letNotify()
     hand()
     hand()
     // Two of the three are the same receipt as the first.
-    shows("会計ノートに残しました", 30)
+    shows("会計ノートの新しい記録", 30)
     openLine()
     press("わかりました")
     shows("先ほどのものと同じレシート", 30)
@@ -370,7 +368,7 @@ import XCTest
     server.mood = .answering
     reopen()
     // One whose connection was lost waits a minute.
-    shows("会計ノートに残しました", 90)
+    shows("会計ノートの新しい記録", 90)
   }
 
   func testSendsNothingBeforeAYes() throws {
@@ -385,14 +383,14 @@ import XCTest
     shot("ja-refused")
     hand()
     shows("ほかに 1 つ")
-    XCTAssertFalse(any("預かりました").exists)
+    XCTAssertFalse(any("読めたら知らせます").exists)
     XCTAssertEqual(readings, 0)
     press("手で書く")
     XCTAssertTrue(app.staticTexts["店"].comes(within: 5))
     write("1200", in: "金額")
     shot("ja-by-hand")
     press("これで残す")
-    shows("会計ノートに残しました")
+    shows("会計ノートの新しい記録")
     shows("¥1,200")
     shot("ja-by-hand-kept")
     XCTAssertEqual(readings, 0)
@@ -404,7 +402,7 @@ import XCTest
     hand()
     press("送っていい")
     letNotify()
-    shows("会計ノートに残しました", 30)
+    shows("会計ノートの新しい記録", 30)
     XCTAssertEqual(readings, 1)
   }
 
@@ -427,8 +425,8 @@ import XCTest
     // Whether it may notify is settled with this one, since the way to take one back goes after 8 seconds.
     hand()
     letNotify()
-    XCTAssertTrue(any("預かりました").waitForNonExistence(timeout: 15))
-    shows("会計ノートに残しました", 30)
+    XCTAssertTrue(any("読めたら知らせます").waitForNonExistence(timeout: 15))
+    shows("会計ノートの新しい記録", 30)
     let kept = try notebookPictures()
     openLine()
     press("取り消す")
@@ -439,7 +437,7 @@ import XCTest
     hand()
     press("取り消す")
     hand()
-    shows("預かりました")
+    shows("読めたら知らせます")
     press("メニュー")
     press("Claude に送るもの")
     let pictures = app.switches.matching(NSPredicate(format: "label CONTAINS '写真'")).firstMatch
@@ -451,7 +449,7 @@ import XCTest
     openLine()
     shows("送っていないので、まだ読めていません")
     sleep(40)
-    XCTAssertFalse(any("会計ノートに残しました").exists)
+    XCTAssertFalse(any("会計ノートの新しい記録").exists)
     XCTAssertFalse(any("同じレシート").exists)
     shows("送っていないので、まだ読めていません")
     XCTAssertFalse(any("ほかに 1 つ").exists)
@@ -462,13 +460,13 @@ import XCTest
     reads("write")
     hand()
     letNotify()
-    shows("会計ノートに残しました")
+    shows("会計ノートの新しい記録")
     openLine()
     press("わかりました")
     reads("write", "900 JPY")
     hand()
     press("合っている")
-    shows("会計ノートに残しました")
+    shows("会計ノートの新しい記録")
     press("取り消す")
     reads("ask", words: "これは何の写真？")
     hand()
@@ -536,9 +534,9 @@ import XCTest
     press("ほか")
     press("この写真をノートに残す")
     press("読んでもらう")
-    shows("預かりました")
+    shows("読めたら知らせます")
     shot("ja-from-kept")
-    shows("会計ノートに残しました", 30)
+    shows("会計ノートの新しい記録", 30)
     XCTAssertEqual(readings, 1)
   }
 }

@@ -202,9 +202,7 @@ struct ShareView: View {
   }
   private func publish() {
     guard let back = sharing.publish(thing, to: wish) else { return }
-    done(
-      wish.range == .nobody
-        ? String(localized: .audienceDonePrivate) : String(localized: .audienceDone), back)
+    done(sharing.said(thing.id).title, back)
     dismiss()
   }
 

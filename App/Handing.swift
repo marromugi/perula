@@ -101,10 +101,9 @@ import UserNotifications
   }
 
   /// Changes the pictures and what they are kept in. The notebooks and what `keep` writes go first, and the pictures
-  /// last, and `done` is called once those are written too. Nil when what goes first could not be written, and then
-  /// nothing has changed.
+  /// last. Nil when what goes first could not be written, and then nothing has changed.
   private func change<T>(
-    keep: (T) throws -> Void = { _ in }, done: () -> Void = {},
+    keep: (T) throws -> Void = { _ in },
     _ make: (inout HandedPictures, inout NotebooksFile) -> T
   ) -> T? {
     guard load() else { return nil }
@@ -113,7 +112,7 @@ import UserNotifications
       let made = try Notebooks.shared.change(picturesFrom: Self.folder) { make(&new, &$0) }
       try keep(made)
       pictures = new
-      if store() { done() }
+      store()
       return made
     } catch {
       trouble = String(localized: .bagNotSaved)
@@ -380,14 +379,14 @@ import UserNotifications
     await go()
   }
 
-  /// Does what the person said about one, and tells the next there is to ask. `done` is called once it is written.
+  /// Does what the person said about one, and tells the next there is to ask.
   func answer(
-    _ answer: HandedPicture.Answer, about id: UUID, isUndo: Bool = false, done: () -> Void = {}
+    _ answer: HandedPicture.Answer, about id: UUID, isUndo: Bool = false
   ) async {
     guard let before = picture(id) else { return }
     guard
       let rest = change(
-        keep: { if case .words(let item)? = $0 { try Bag.shared.keep(item) } }, done: done,
+        keep: { if case .words(let item)? = $0 { try Bag.shared.keep(item) } },
         { pictures, books in pictures.answer(answer, about: id, in: &books, seen: seen) })
     else { return }
     switch rest {
