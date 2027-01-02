@@ -15,7 +15,7 @@ const rows = (properties: Record<string, unknown>, ...required: string[]) => ({
 });
 
 const FOUND = `found: ウェブで調べて分かったことを、決まった形で見せる。店や品物を 2 つ以上すすめる時、比べる時、手順を答える時は、文で並べずにこれを使う。kind は、聞かれたことと、見つかった中身で決める。合う形が無ければ screen で組むか、言葉で答える。前に words でひとこと、答えの要点を言う
-  places: 店や場所。items は {name, why, address, url}。address は番地まで分かった時だけ。付けると地図にも出るので、検索の結果に無ければ、出す店のページを read_page で読んで確かめる。読んでも無ければ空のまま出す
+  places: 店や場所。items は {name, why, address, url}。address は番地まで分かった時だけ。付けると地図にも出るので、検索の結果に無ければ、店のページを read_page で読んで確かめる。それでも分からない店は、空のまま一緒に出す。住所が分からないことを理由に、すすめる店を減らさない
   goods: 品物、本、映画など。items は {name, price, why, url}。price は「4,980円」のように
   events: 日にちの決まった催し。items は {name, date: 2027-01-09, time: 始まる時刻 07:00, why, address, url}。time は分かる時だけ
   compare: 2 つを比べる。options は 2 つの名前、rows は {label, values: 2 つの値, best: 良い方の 0 か 1}。差が無ければ best を付けない。3 つ以上なら places か goods
