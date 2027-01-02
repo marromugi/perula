@@ -3,6 +3,7 @@ import { momentIn } from "../clock";
 import { type MadeStep, MOST_CALLS, MOST_STEPS, type Turned, type TurnInput } from "../contract";
 import { instructionsFor } from "./instructions";
 import { doingIn } from "./doing";
+import { type Keep, legible } from "./keeping";
 import { TOOLS } from "./tools";
 import { isOnTheWeb, onTheWeb, type Web, webDoing, webTools } from "./web";
 
@@ -51,18 +52,43 @@ export async function* turn(
   apiKey: string,
   web: Web,
   signal?: AbortSignal,
+  keep?: Keep,
+): AsyncGenerator<Turned> {
+  const { steps, ...question } = input;
+  const before = steps.at(-1);
+  keep?.(before ? { what: "found", results: before.results } : { what: "asked", input: question });
+  try {
+    yield* answer(input, model, apiKey, web, signal, keep);
+  } catch (error) {
+    const { name, message } = error instanceof Error ? error : new Error(String(error));
+    keep?.({ what: "broke", error: name, message });
+    throw error;
+  }
+}
+
+async function* answer(
+  input: TurnInput,
+  model: string,
+  apiKey: string,
+  web: Web,
+  signal?: AbortSignal,
+  keep?: Keep,
 ): AsyncGenerator<Turned> {
   const done: MadeStep = [];
   for (let round = 0; ; round++) {
     const hasToAnswer = round >= MOST_ROUNDS || JSON.stringify(done).length > LONGEST_MADE;
-    let asked = yield* ask(input, done, web, hasToAnswer, model, apiKey, signal);
+    let asked = yield* ask(input, done, web, hasToAnswer, model, apiKey, signal, keep);
     if (asked === "silent" && input.steps.length + done.length > 0)
-      asked = yield* ask(input, done, web, true, model, apiKey, signal, true);
+      asked = yield* ask(input, done, web, true, model, apiKey, signal, keep, true);
     if (asked === "silent" || asked === "broken") return;
     done.push(...asked.made);
     const onWeb = asked.calls.filter(isOnTheWeb);
     const onPhone = asked.calls.filter((call) => !isOnTheWeb(call));
-    if (onWeb.length > 0) done.push(await onTheWeb(onWeb, input, done, web, signal));
+    if (onWeb.length > 0) {
+      const found = await onTheWeb(onWeb, input, done, web, signal);
+      keep?.({ what: "found", results: found.results });
+      done.push(found);
+    }
     if (onWeb.length > 0 && onPhone.length === 0) continue;
     yield* onPhone.flatMap(phoneCall);
     yield { type: "end", made: JSON.stringify(done) };
@@ -79,6 +105,7 @@ async function* ask(
   model: string,
   apiKey: string,
   signal?: AbortSignal,
+  keep?: Keep,
   again = false,
 ): AsyncGenerator<Turned, Asked> {
   const startedAt = Date.now();
@@ -131,6 +158,7 @@ async function* ask(
     }
   }
   const { content, usage, stop_reason: stopped, model: answered } = await stream.finalMessage();
+  keep?.({ what: "answered", again, stopped, content: legible(content) });
   const made = content.flatMap(kept);
   const calls = made.filter((block) => block.type === "tool_use");
   console.log(

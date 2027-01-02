@@ -55,6 +55,7 @@ import { readShared } from "./shared/reading";
 import { eventsOf } from "./talk/events";
 import { talk } from "./talk/talking";
 import { makeTool } from "./tool/making";
+import { keeperFor } from "./turn/keeping";
 import { turn } from "./turn/turning";
 import { searchOf } from "./web/search";
 import { CHECKER, personFromApple, personFromSession, sessionFor } from "./signin";
@@ -446,6 +447,7 @@ app.openapi(
           c.env.ANTHROPIC_API_KEY,
           { browser: c.env.BROWSER, search: searchOf(c.env) },
           signal,
+          keeperFor(c.var.person, c.env, asked),
         ),
       ),
     );

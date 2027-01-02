@@ -111,6 +111,8 @@ iPhone の通信コード(`Packages/Assistant/Sources/ServerAPI`)は `openapi.js
 
 `/v1/turns` は、道具を使いながら答えるエージェントの 1 歩を進める。アプリの会話はこれを使う。Claude が使える道具は、短い JavaScript でカードを調べ、変える `run`、部品を出す `show`、ウェブを検索する `search_web`、ウェブのページを読む `read_page` の 4 つ。`run` と `show` は iPhone が `Server/src/turn/cards.mjs` で行い、結果と、それまでに Claude が書いたものを添えて次の 1 歩を頼む。サーバーは何も残さず、Claude が書いたコードも動かさない。カードを変えるのは答えが最後まで届いてからで、カレンダーに入るものと、ほかの人にも見えるものは、本人が押すまで変えない。押してもらうかどうかは iPhone が決める。1 つの問いは 8 歩までで、何歩かかっても 1 日の回数では 1 回と数える。1 歩ごとに `"event":"turned"` の 1 行を書く。項目は、かかった時間、モデル、何歩目か、トークンの量、道具の数、終わり方だけ。Claude が途中で失敗した時は、`/v1/talks` と同じ `talk_broke` だけを書く。
 
+検証用だけは、置いた後の確認が `/v1/turns` で話した作り物の会話を、中身ごと `"event":"kept"` の行に残す。1 つの問いの行は `question` の ID でたどれる。`what` が、問い(`asked`)、道具の結果(`found`)、Claude が返したものと終わり方(`answered`)、途中の失敗(`broke`)を分ける。`KEEPS_TALKS` が `yes` の時だけ残し、ほかの人の会話は検証用でも残さない。Cloudflare のログは 7 日で消える。
+
 `search_web` と `read_page` はサーバーが 1 歩の中で行い、読んだ文は Claude が書いたものと一緒に iPhone へ渡す。サーバーには残さない。開けるのは、本人の言葉、カード、検索の結果、前に開いたページに出てきた、外から見られるアドレスだけ。1 つの問いで 6 ページ、1 ページ 2 MiB、8 秒まで。まず普通に取得し、文がほとんど無くスクリプトがあるページだけ、Cloudflare の Browser Run の Kitesurf(ベータの間は無料)で開く。1 ページごとに `"event":"page_read"` の 1 行を書く。項目は、かかった時間、ブラウザを使ったか、結果だけで、アドレスは入れない。ブラウザで開けなかった時は `page_not_drawn` に種類だけを書き、取得した文で続ける。
 
 検索は Tavily で行う。検索サービスについてほかのコードが知るのは `Server/src/web/search.ts` の `Search` だけで、替える時は、`tavily.ts` と同じ形のものを足し、`searchOf` で選ぶ。`TAVILY_API_KEY` が無い間は、`search_web` を Claude に見せない。1 つの問いで 4 回まで。1 回ごとに `"event":"web_searched"` の 1 行を書き、失敗した時は `search_failed` に番号だけを書く。検索した言葉は入れない。
