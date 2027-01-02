@@ -1442,7 +1442,7 @@ import XCTest
       XCTAssertEqual(button.exists, isClaude)
       if isClaude {
         XCTAssertEqual(button.label, "Claude で開く")
-        shot("ja-talk-app")
+        shotAtRest("ja-talk-app")
       }
       app.terminate()
     }
