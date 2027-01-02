@@ -769,8 +769,13 @@ struct StillView<Conversation: View>: View {
           }.scrollIndicators(.hidden).scrollClipDisabled().transition(
             .opacity.combined(with: .offset(y: 10)))
         }
-        // Nothing covers what is written in an article or a laid value, or what a search finds.
+        // Nothing covers a name or a value that is being changed, or what a search finds.
         let isWriting = Articles.shared.isWriting && !chat.isOpen
+        if !isWriting, !chat.isOpen, !isAsking, pull == 1, isOnPage, chat.about == nil,
+          case .item(let id) = still.place, let item = still.item(id)
+        {
+          MemoBar(item: item, desk: still.memos).padding(.horizontal, 16)
+        }
         if !isWriting { field.padding(.horizontal, 16) }
         if !chat.isOpen, pull == 1, !isWriting {
           Button(action: close) {
@@ -1203,6 +1208,7 @@ private struct Bento: View {
     .scrollPosition($position)
     .onChange(of: still.place) { old, new in
       isLaying = false
+      still.memos.reset()
       gone[old] = offset
       // A card begins at its top. What one comes back to is where one left it.
       if case .item = new {

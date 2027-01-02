@@ -65,7 +65,7 @@ struct TurnsTests {
     #expect(work.ran == ["return 1", "throw", "return 1"])
 
     let sent = try await bodies()
-    #expect(sent.count == 3)
+    #expect(sent.count == 3 && sent.allSatisfy { $0["hasMemos"] as? Bool == true })
     for key in ["id", "askedAt", "overview", "about", "said", "timeZone", "language"] {
       #expect(Set(sent.map { $0[key] as? String ?? "" }).count == 1, "\(key)")
     }
@@ -166,8 +166,10 @@ struct TurnsTests {
       .events([Self.words("これ"), Self.end("1")]))
     #expect(try await answer() == "これ")
     #expect(work.ran.isEmpty)
-    let sent = try await bodies()
-    #expect(sent.count == 2 && NSDictionary(dictionary: sent[0]).isEqual(to: sent[1]))
+    let sent = try await bodies().map {
+      try JSONSerialization.data(withJSONObject: $0, options: .sortedKeys)
+    }
+    #expect(sent.count == 2 && sent[0] == sent[1])
   }
 
   @Test func aStepThatCameToItsEndIsWholeThoughTheConnectionBreaks() async throws {
