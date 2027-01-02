@@ -4,6 +4,16 @@ import Testing
 @testable import Kept
 
 struct BlockTests {
+  @Test func tellsWhatWasFoundOnTheWebWithItsAddress() {
+    let design =
+      #"{"tables":{"found":{"rows":[{"name":"みなと食堂","why":"席が多い","best":0,"url":"https://a.example.com"}]}},"groups":[]}"#
+    #expect(Block.isFound(design))
+    #expect(!Block.isFound(#"{"tables":{"r":{"find":{}}},"groups":[]}"#))
+    #expect(
+      Block.screen(design: design, state: nil).told
+        == "[見せた画面: みなと食堂 席が多い https://a.example.com]")
+  }
+
   /// As `cards.mjs` writes them.
   private nonisolated static let written: [(String, Block)] = [
     (#"{"type":"words","text":"ここ"}"#, .words("ここ")),

@@ -9,6 +9,8 @@ struct ScreenView: View {
   let isLive: Bool
   /// Changes when what it is drawn from may have.
   var moment = 0
+  /// Adds what a button names to the person's own things.
+  var take: (([String: String]) -> Void)? = nil
   let say: (String) -> Void
   let hold: (String) -> Void
   @State private var world: Composed?
@@ -24,6 +26,7 @@ struct ScreenView: View {
     .frame(maxWidth: .infinity, alignment: .leading)
     .environment(world)
     .environment(\.keep) { does in if let words = does["say"], !words.isEmpty { say(words) } }
+    .environment(\.take, take)
     .disabled(!isLive)
     .onAppear { if world == nil { draw() } }
     // An answer may have changed what it is drawn from.
@@ -74,6 +77,7 @@ private struct ScreenPart: View {
   let node: Node
   @Environment(\.keep) private var keep
   @Environment(\.isInRow) private var isInRow
+  @Environment(\.isStacked) private var isStacked
   @State private var isWhole = false
   private static let most = 20
 
@@ -106,6 +110,22 @@ private struct ScreenPart: View {
           Button(.screenAll(kids.count)) { isWhole = true }.buttonStyle(Small())
         }
       }
+    case "stack":
+      VStack(alignment: .leading, spacing: 8) {
+        ForEach(kids, id: \.id) { ScreenPart(node: $0.node) }
+      }.environment(\.isStacked, true).frame(maxWidth: .infinity, alignment: .leading)
+    case "scroll" where node.look == "cards":
+      ScrollView(.horizontal) {
+        HStack(alignment: .top, spacing: 12) {
+          ForEach(kids, id: \.id) { kid in
+            // As wide inside as `screens.mjs` takes it to be.
+            ScreenPart(node: kid.node).frame(width: 216).padding(16)
+              .frame(maxHeight: .infinity, alignment: .top)
+              .background(.primary.opacity(0.055), in: .rect(cornerRadius: 26, style: .continuous))
+              .accessibilityElement(children: .contain)
+          }
+        }.fixedSize(horizontal: false, vertical: true).scrollTargetLayout()
+      }.scrollIndicators(.hidden).scrollClipDisabled().scrollTargetBehavior(.viewAligned)
     case "scroll":
       ScrollView(.horizontal) {
         LazyHStack(alignment: .top, spacing: 8) {
@@ -115,6 +135,12 @@ private struct ScreenPart: View {
     case "number": number
     case "ratio": Ratio(items: node.items ?? [], unit: node.unit ?? "")
     case "bars": Columns(items: node.items ?? [], unit: node.unit ?? "")
+    case "photo" where node.page != nil:
+      PagePhoto(page: node.page ?? "", name: node.name ?? "", shape: node.shape)
+    case "source": PageLink(page: node.page ?? "")
+    case "button" where node.does?["add"] != nil:
+      AddButton(words: node.text ?? "", does: node.does ?? [:])
+    case "map" where node.places != nil: FoundMap(places: node.places ?? [])
     case "photo": Photo(id: node.id ?? "", shape: node.shape)
     case "map":
       StopsMap(
@@ -126,6 +152,13 @@ private struct ScreenPart: View {
     case "button" where isInRow:
       Button(node.text ?? "") { keep(node.does ?? [:]) }.buttonStyle(Small())
         .disabled(node.ready == false).opacity(node.ready == false ? 0.5 : 1)
+    // As high as the one that adds, which stands in the next card.
+    case "button" where isStacked && !node.isMain:
+      Button {
+        keep(node.does ?? [:])
+      } label: {
+        Text(node.text ?? "").frame(maxWidth: .infinity)
+      }.buttonStyle(Small()).disabled(node.ready == false).opacity(node.ready == false ? 0.5 : 1)
     default: Piece(node: node)
     }
   }
@@ -152,6 +185,10 @@ private struct ScreenPart: View {
     "food": "fork.knife", "star": "star.fill", "home": "house.fill", "music": "music.note",
     "leaf": "leaf.fill",
   ]
+}
+
+extension EnvironmentValues {
+  @Entry fileprivate var isStacked = false
 }
 
 /// What a whole is made up of, the largest first.

@@ -545,6 +545,31 @@ describe("what is looked up on the web", () => {
     });
   });
 
+  it("is shown in a form, which Claude mends when it is not right", async () => {
+    const mark = crypto.randomUUID();
+    const form = (kind: string) => ({
+      tool: "show",
+      input: {
+        blocks: [{ type: "found", kind, items: [{ name: "麺屋", why: "近い", url: SHOP }] }],
+      },
+    });
+    const said = `${mark} ${SHOP} ${steps([form("shops")], [form("goods")])}`;
+    const response = await new Phone().call(
+      "POST",
+      "/v1/turns",
+      question({ said, drawsFound: true }),
+    );
+    const calls = (await eventsIn(Turned, response)).filter((step) => step.type === "call");
+    expect(calls).toHaveLength(1);
+    expect(JSON.parse(calls[0]?.input ?? "")).toMatchObject({
+      blocks: [{ type: "screen", tables: { found: { rows: [{ name: "麺屋", url: SHOP }] } } }],
+    });
+    expect(foundIn((await sent(mark)).at(-1)?.messages[2])[0]).toEqual({
+      content: expect.stringContaining("places、goods"),
+      is_error: true,
+    });
+  });
+
   it("is searched for four times at most, apart from the pages", async () => {
     const calls = [...Array.from({ length: 5 }, () => find("麺屋")), open(SHOP)];
     const found = await result(`${SHOP} ${steps(calls, [{ text: "うん" }])}`);

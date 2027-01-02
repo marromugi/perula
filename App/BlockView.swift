@@ -10,6 +10,8 @@ struct BlockView<Changed: View>: View {
   let isBusy: Bool
   let open: (String) -> Void
   let say: (String) -> Void
+  /// Adds what a button of a screen names.
+  let take: ([String: String]) -> Void
   let tick: (Int) -> Void
   /// Keeps what was set in a screen.
   let hold: (String) -> Void
@@ -87,8 +89,10 @@ struct BlockView<Changed: View>: View {
     case .map(let stops, let way): StopsMap(stops: stops, way: way)
     case .screen(let design, let state):
       VStack(alignment: .leading, spacing: 8) {
-        ScreenView(design: design, state: state, isLive: isLast && !isBusy, say: say, hold: hold)
-        LayInPocket(design: design, state: state)
+        ScreenView(
+          design: design, state: state, isLive: isLast && !isBusy, take: take, say: say, hold: hold)
+        // What was found on the web stays as it was found, so there is nothing to follow in a pocket.
+        if !Block.isFound(design) { LayInPocket(design: design, state: state) }
       }
     case .changes(let changes): sheet { change(changes) }.disabled(isBusy)
     case .unknown:
