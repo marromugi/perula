@@ -420,7 +420,8 @@ import SwiftUI
         let question = Question(
           said: words, about: about, overview: overview, earlier: earlier,
           voice: Speaking.shared.choice.voice,
-          name: Agent.shared.name == .usual ? nil : Agent.shared.name.words)
+          name: Agent.shared.name == .usual ? nil : Agent.shared.name.words,
+          mayKeep: Sending.shared.mayKeep)
         try await reader.answer(
           question, with: desk,
           doing: { doing in if !Task.isCancelled, key == self.key { self.tell(doing) } }
