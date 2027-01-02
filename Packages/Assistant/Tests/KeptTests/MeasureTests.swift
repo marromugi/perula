@@ -89,6 +89,11 @@ struct NamesTests {
     #expect(only("まる 港店", [("まる食堂 港店", here)]) == 0)
     #expect(only("まる公園", [("まる公園 駐車場", here), ("まる公園", here)]) == 1)
     #expect(only("Maru Park", [("Maru Park", "Aoba, Kakuu, Japan")], in: "Aoba, Kakuu") == 0)
+    #expect(only("まる市場", [("まる市場寿し 支店", here), ("まる市場", here)]) == 1)
+    // Only a branch, or only something near it, came back.
+    #expect(only("まる食堂", [("まる食堂 港店", here)]) == nil)
+    #expect(only("まる食堂", [("まる食堂港店", here), ("まる食堂", here)]) == nil)
+    #expect(only("Maru Park", [("Hotel Maru Park Mae", "Aoba, Kakuu")], in: "Aoba") == nil)
     // One of its branches, another branch, a name without its branch, two that fit, and another town.
     #expect(only("まる食堂", [("まる食堂 港店", here), ("まる食堂", here)]) == nil)
     #expect(only("まる食堂 東店", [("まる食堂 西店", here), ("まる食堂", here)]) == nil)

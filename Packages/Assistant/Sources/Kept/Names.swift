@@ -36,16 +36,27 @@ public enum Names {
       return asked.allSatisfy { known.contains($0) } && town.allSatisfy { address.contains($0) }
     }
   }
-  /// Which of the names that fit is surely the one. Nothing when more than one could be meant.
+  /// Which of the names that fit is surely the one. Nothing when another could be meant.
   public static func only(_ name: String, of fitting: [String?]) -> Int? {
-    if fitting.count == 1 { return 0 }
-    let asked = bare(name), names = fitting.map(bare)
-    let exact = names.indices.filter { names[$0] == asked }
-    // 「まる食堂」 alone may be any of its branches, but 「まる公園 駐車場」 takes nothing from 「まる公園」.
-    let hasBranches = names.contains {
-      $0 != asked && $0.hasPrefix(asked) && ($0.hasSuffix("店") || $0.allSatisfy(\.isASCII))
+    let asked = bare(name), same = fitting.indices.filter { bare(fitting[$0]) == asked }
+    if same.count == 1, !fitting.contains(where: { isBranch($0, of: asked) }) { return same[0] }
+    // 「まる 港店」 says which branch, so the map may write the rest of the name its own way.
+    let words = parts(name)
+    return fitting.count == 1 && words.count > 1 && words.last?.hasSuffix("店") == true ? 0 : nil
+  }
+  /// 「まる食堂 港店」 is a branch of 「まる食堂」. 「まる食堂寿し 支店」 and 「まる食堂 駐車場」 are not.
+  private static func isBranch(_ known: String?, of name: String) -> Bool {
+    let words = parts(known ?? "")
+    var start = ""
+    for (index, word) in words.enumerated() {
+      start += word
+      guard start.count >= name.count else { continue }
+      guard start.hasPrefix(name) else { return false }
+      if start != name { return start.hasSuffix("店") }
+      let rest = words[(index + 1)...]
+      return rest.last.map { $0.hasSuffix("店") || rest.joined().allSatisfy(\.isASCII) } ?? false
     }
-    return exact.count == 1 && !hasBranches ? exact[0] : nil
+    return false
   }
   private static func parts(_ words: String) -> [String] {
     words.split { !$0.isLetter && !$0.isNumber }.map { bare(String($0)) }
