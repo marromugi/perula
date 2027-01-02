@@ -46,17 +46,20 @@ extension KeptItem {
       // A page that could not be reached says nothing of its icon, so it is asked again later.
       guard let found = try? await provider.startFetchingMetadata(for: link) else { continue }
       var icon: Data?
-      if let source = found.iconProvider { icon = await Self.load(source) }
+      // The icon of where a short address leads is not that of the address.
+      if let source = found.iconProvider, found.url.flatMap(Site.init)?.isSame(as: site) != false {
+        guard let data = await Self.load(source) else { continue }
+        icon = await Self.draw(data)
+      }
       await Self.write(icon ?? Data(), as: site.file)
       if let icon { icons[site] = UIImage(data: icon) }
     }
   }
 
   private static func load(_ source: NSItemProvider) async -> Data? {
-    let data = await withCheckedContinuation { done in
+    await withCheckedContinuation { done in
       _ = source.loadDataRepresentation(for: .image) { data, _ in done.resume(returning: data) }
     }
-    return if let data { await draw(data) } else { nil }
   }
 
   /// The largest that the file holds, small and as it is seen through. Nothing when the mark could not show it.
@@ -131,11 +134,12 @@ struct SourceMark: View {
         .overlay { Circle().stroke(.black.opacity(0.12), lineWidth: 0.5) }
         .accessibilityElement().accessibilityLabel(site.name)
         // A page that this iPhone has not opened yet, such as one from someone else, is not opened for its icon.
-        .task(id: item.preview != nil) {
+        .task(id: Sought(site: site, link: item.preview == nil ? nil : item.link)) {
           SiteIcons.shared.seek(site, from: item.preview == nil ? nil : item.link)
         }
     }
   }
+  private struct Sought: Equatable { let site: Site, link: URL? }
   @ViewBuilder private func mark(_ site: Site) -> some View {
     if site.isInstagram {
       ZStack {

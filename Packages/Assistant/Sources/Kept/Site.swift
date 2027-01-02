@@ -23,6 +23,11 @@ public nonisolated struct Site: Hashable, Sendable {
     return (name.addingPercentEncoding(withAllowedCharacters: plain) ?? "") + ".icon"
   }
 
+  /// Whether a page that led on to the other is still at the same site. A short address leads to many.
+  public func isSame(as other: Site) -> Bool {
+    name == other.name || name.hasSuffix("." + other.name) || other.name.hasSuffix("." + name)
+  }
+
   /// Whether an icon is fine enough to be told apart in the mark.
   public static func isFine(width: Int, height: Int) -> Bool { min(width, height) >= 32 }
   /// Whether anything of an icon is left on the white of the mark, by its pixels there as red, green, blue and one more.

@@ -33,6 +33,18 @@ struct SiteTests {
     #expect(Site(link)?.file.contains("/") != true)
   }
 
+  @Test(arguments: [
+    ("https://example.com", "https://www.example.com/a", true),
+    ("https://example.com", "https://ja.example.com", true),
+    ("https://ja.example.com", "https://example.com", true),
+    ("https://short.example", "https://example.com", false),
+    ("https://example.com", "https://notexample.com", false),
+  ])
+  func staysTheSameSiteOnlyUnderItsName(from: String, to: String, isSame: Bool) throws {
+    let from = try #require(try site(from)), to = try #require(try site(to))
+    #expect(from.isSame(as: to) == isSame)
+  }
+
   @Test func isTooCoarseBelow32() {
     #expect(Site.isFine(width: 32, height: 32))
     #expect(!Site.isFine(width: 31, height: 64))
