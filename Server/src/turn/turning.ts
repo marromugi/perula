@@ -3,19 +3,20 @@ import { momentIn } from "../clock";
 import { type MadeStep, MOST_CALLS, MOST_STEPS, type Turned, type TurnInput } from "../contract";
 import { instructionsFor } from "./instructions";
 import { doingIn } from "./doing";
+import { type Keep, legible } from "./keeping";
 import { TOOLS } from "./tools";
 import { isOnTheWeb, onTheWeb, type Web, webDoing, webTools } from "./web";
 
 /** What the iPhone shows by itself once the answer is whole, so that nothing needs to be said of it. */
 const CHANGING =
-  /\bperula\s*\.\s*(?:change|add|write|lay|remove|remember|forget|addMemo|changeMemo)\s*\(/;
-/** Whether the last thing done was a change, and it went well. */
-function hasChanged({ steps }: TurnInput): boolean {
-  const last = steps.at(-1);
+  /\bperula\s*\.\s*(?:change|add|write|lay|dress|remove|remember|forget|addMemo|changeMemo)\s*\(/;
+type Step = TurnInput["steps"][number];
+/** Whether the step changed anything, and all of it went well. */
+function hasChanged(step: Step | undefined): boolean {
   return (
-    last !== undefined &&
-    last.results.every(({ failed }) => !failed) &&
-    last.made.some(
+    step !== undefined &&
+    step.results.every(({ failed }) => !failed) &&
+    step.made.some(
       (block) =>
         block.type === "tool_use" &&
         block.name === "run" &&
@@ -23,6 +24,10 @@ function hasChanged({ steps }: TurnInput): boolean {
     )
   );
 }
+
+/** Said right after a change, as the rule alone, far above, is forgotten by the time of the answer. */
+const SHOWN =
+  "アプリからの知らせ: 変えたこと、覚えたこと、忘れたことは、答えの後に iPhone が本人に見せる。「入れたよ」「移すね」「覚えたよ」「外れている」のように、何をどうしたか、前はどうだったかは書かず、show でも見せない。頼まれたことがこれで全部で、ほかに伝えることも無ければ、何も書かずに終わる。まだ残っていれば続ける。";
 
 /** Now and then Claude stops without a word once it saw what its calls came to, as if all were said. */
 const SILENT =
@@ -47,18 +52,43 @@ export async function* turn(
   apiKey: string,
   web: Web,
   signal?: AbortSignal,
+  keep?: Keep,
+): AsyncGenerator<Turned> {
+  const { steps, ...question } = input;
+  const before = steps.at(-1);
+  keep?.(before ? { what: "found", results: before.results } : { what: "asked", input: question });
+  try {
+    yield* answer(input, model, apiKey, web, signal, keep);
+  } catch (error) {
+    const { name, message } = error instanceof Error ? error : new Error(String(error));
+    keep?.({ what: "broke", error: name, message });
+    throw error;
+  }
+}
+
+async function* answer(
+  input: TurnInput,
+  model: string,
+  apiKey: string,
+  web: Web,
+  signal?: AbortSignal,
+  keep?: Keep,
 ): AsyncGenerator<Turned> {
   const done: MadeStep = [];
   for (let round = 0; ; round++) {
     const hasToAnswer = round >= MOST_ROUNDS || JSON.stringify(done).length > LONGEST_MADE;
-    let asked = yield* ask(input, done, web, hasToAnswer, model, apiKey, signal);
+    let asked = yield* ask(input, done, web, hasToAnswer, model, apiKey, signal, keep);
     if (asked === "silent" && input.steps.length + done.length > 0)
-      asked = yield* ask(input, done, web, true, model, apiKey, signal, true);
+      asked = yield* ask(input, done, web, true, model, apiKey, signal, keep, true);
     if (asked === "silent" || asked === "broken") return;
     done.push(...asked.made);
     const onWeb = asked.calls.filter(isOnTheWeb);
     const onPhone = asked.calls.filter((call) => !isOnTheWeb(call));
-    if (onWeb.length > 0) done.push(await onTheWeb(onWeb, input, done, web, signal));
+    if (onWeb.length > 0) {
+      const found = await onTheWeb(onWeb, input, done, web, signal);
+      keep?.({ what: "found", results: found.results });
+      done.push(found);
+    }
     if (onWeb.length > 0 && onPhone.length === 0) continue;
     yield* onPhone.flatMap(phoneCall);
     yield { type: "end", made: JSON.stringify(done) };
@@ -75,6 +105,7 @@ async function* ask(
   model: string,
   apiKey: string,
   signal?: AbortSignal,
+  keep?: Keep,
   again = false,
 ): AsyncGenerator<Turned, Asked> {
   const startedAt = Date.now();
@@ -127,6 +158,7 @@ async function* ask(
     }
   }
   const { content, usage, stop_reason: stopped, model: answered } = await stream.finalMessage();
+  keep?.({ what: "answered", again, stopped, content: legible(content) });
   const made = content.flatMap(kept);
   const calls = made.filter((block) => block.type === "tool_use");
   console.log(
@@ -151,7 +183,7 @@ async function* ask(
   const isSilent =
     stopped === "end_turn" && !made.some(({ type }) => type === "text" || type === "tool_use");
   // What was looked up since the change is still to be told.
-  const needsNoWords = isSilent && done.length === 0 && hasChanged(input);
+  const needsNoWords = isSilent && done.length === 0 && hasChanged(input.steps.at(-1));
   if (isWhole || needsNoWords) return { made, calls };
   return isSilent ? "silent" : "broken";
 }
@@ -205,13 +237,22 @@ function messagesOf(input: TurnInput, done: MadeStep): Anthropic.MessageParam[] 
         { type: "text", text: input.said },
       ],
     },
-    ...input.steps.flatMap(({ made, results }) => madeAndFound(made, results)),
+    ...input.steps.flatMap((step) =>
+      madeAndFound(step.made, step.results, hasChanged(step) ? SHOWN : undefined),
+    ),
     ...madeAndFound(done),
   ];
 }
 
-/** Claude's own words and what came of its calls take turns. All that came of one turn's calls goes back at once. */
-function madeAndFound(made: MadeStep, onPhone: Result[] = []): Anthropic.MessageParam[] {
+/**
+ * Claude's own words and what came of its calls take turns. All that came of one turn's calls goes back at once, and
+ * `note` after the last of it.
+ */
+function madeAndFound(
+  made: MadeStep,
+  onPhone: Result[] = [],
+  note?: string,
+): Anthropic.MessageParam[] {
   const turns: { own: Anthropic.ContentBlockParam[]; found: Result[] }[] = [];
   for (const block of made) {
     const last = turns.at(-1);
@@ -220,16 +261,21 @@ function madeAndFound(made: MadeStep, onPhone: Result[] = []): Anthropic.Message
     else turns.push({ own: [block], found: [] });
   }
   turns.at(-1)?.found.push(...onPhone);
-  return turns.flatMap(({ own, found }): Anthropic.MessageParam[] => [
+  return turns.flatMap(({ own, found }, index): Anthropic.MessageParam[] => [
     { role: "assistant", content: own },
     {
       role: "user",
-      content: found.map(({ id, output, failed }) => ({
-        type: "tool_result",
-        tool_use_id: id,
-        content: output,
-        is_error: failed,
-      })),
+      content: [
+        ...found.map(({ id, output, failed }) => ({
+          type: "tool_result" as const,
+          tool_use_id: id,
+          content: output,
+          is_error: failed,
+        })),
+        ...(note !== undefined && index === turns.length - 1
+          ? [{ type: "text" as const, text: note }]
+          : []),
+      ],
     },
   ]);
 }

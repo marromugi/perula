@@ -1863,7 +1863,7 @@ package struct Client: APIProtocol {
             }
         )
     }
-    /// Takes one step of an answer. Claude can call on what the iPhone keeps, which carries it out and asks for the next step with all that was done so far. Nothing of it is kept.
+    /// Takes one step of an answer. Claude can call on what the iPhone keeps, which carries it out and asks for the next step with all that was done so far. Nothing of it is kept, unless mayKeep says so.
     ///
     /// - Remark: HTTP `POST /v1/turns`.
     /// - Remark: Generated from `#/paths//v1/turns/post(takeTurn)`.

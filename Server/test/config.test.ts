@@ -6,12 +6,12 @@ const text = (value: string) => bindings.text<string>(value);
 
 /** What nothing else would notice: a wrong name overwrites another Worker, and the rest is what people pay and share. */
 it.each([
-  ["development", "100"],
-  ["staging", "300"],
-  ["production", "100"],
+  ["development", "100", "no"],
+  ["staging", "300", "yes"],
+  ["production", "100", "no"],
 ])(
   "%s has its own Worker, the agreed limits and model, and keeps no plans in its logs",
-  (mode, checker) => {
+  (mode, checker, keeps) => {
     if (typeof config !== "function") throw new Error("The settings depend on the mode");
     const { worker } = config({ mode, isPreview: false });
     expect(worker).toMatchObject({
@@ -21,6 +21,7 @@ it.each([
         MODEL: text("claude-haiku-5-5"),
         DAILY_LIMIT: text("100"),
         CHECKER_DAILY_LIMIT: text(checker),
+        KEEPS_TALKS: text(keeps),
         PICTURES: bindings.r2({ name: `perula-pictures-${mode}` }),
         PICTURE_CALLS: { simple: { limit: 300, period: 60 } },
       },
