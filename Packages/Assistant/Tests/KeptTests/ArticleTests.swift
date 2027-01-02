@@ -77,23 +77,67 @@ struct ArticleTests {
     #expect(now.map(\.what) == [.picture("p"), .words("三"), .heading("四")])
     #expect(now.prefix(2).map(\.id) == ["c", "b"])
   }
+  @Test func memosComeNewestFirstAndBeforeWhatWasInAnArticle() throws {
+    let day = Date(timeIntervalSince1970: 1_790_000_000.1234)
+    var cupboard = try cupboard()
+    let old = Article([
+      .init(id: "a", .heading("一")), .init(id: "p", .picture("p")), .init(id: "b", .words("二")),
+    ])
+    _ = try cupboard.apply(old.edits(on: card(cupboard)))
+    for (index, words) in ["三", "四"].enumerated() {
+      var article = try Article(on: card(cupboard))
+      article.pieces.append(
+        .init(id: words, at: day.addingTimeInterval(Double(index)), .words(words)))
+      _ = try cupboard.apply(article.edits(on: card(cupboard)))
+      #expect(try Article(on: card(cupboard)) == article)
+    }
+    var article = try Article(on: card(cupboard))
+    #expect(article.memos.map(\.words) == ["四", "三", "一", "二"])
+    #expect(article.memos.map { $0.at == nil } == [false, false, true, true])
+    // Put right, it stays where it is.
+    article.pieces[3] = article.pieces[3].saying("五")
+    _ = try cupboard.apply(article.edits(on: card(cupboard)))
+    #expect(try Article(on: card(cupboard)).memos.map(\.words) == ["四", "五", "一", "二"])
+    #expect(try Article(on: card(cupboard)).pieces.prefix(3) == old.pieces.prefix(3))
+  }
+  @Test func aScriptAddsMemosAndLeavesThoseOfTheOther() throws {
+    let day = Date(timeIntervalSince1970: 1_790_000_000)
+    var cupboard = try cupboard()
+    let old = Article([
+      .init(id: "a", at: day, .words("相手の")), .init(id: "b", at: day + 1, .words("二")),
+    ])
+    _ = try cupboard.apply(old.edits(on: card(cupboard)))
+    let writing = CardEdits.Writing(
+      id: note.id.uuidString,
+      body: [.init(id: "b", text: "直した"), .init(text: "三"), .init(text: "四")])
+    let new = try writing.article(on: card(cupboard), at: day + 9) { $0 == "a" }
+    _ = try cupboard.apply(new.edits(on: card(cupboard)))
+    let memos = try Article(on: card(cupboard)).memos
+    #expect(memos.map(\.words) == ["四", "三", "直した", "相手の"])
+    #expect(memos.last == old.pieces[0] && memos[2].at == day + 1)
+  }
   @Test func isToldWithTheCardItIsOn() throws {
     var cupboard = try cupboard()
     let article = Article([
       .init(id: "a", .heading("一日目")), .init(id: "p", .picture("a.jpg")),
       .init(id: "c", .card(other.id.uuidString)),
+      .init(id: "m", at: .init(timeIntervalSince1970: 1_790_000_000), .words("晴れ")),
     ])
     _ = try cupboard.apply(article.edits(on: card(cupboard)))
     let carried = Carried(
       [note], ProjectsFile(projects: [trip]), NotebooksFile(), [], [], me: "a")
     var telling = Telling(carried, [], permits: Permits { _ in true })
-    telling.tell(articlesIn: cupboard.contents)
+    telling.tell(articlesIn: cupboard.contents) { $1 == "m" }
+    let at = KeptItem.moment(.init(timeIntervalSince1970: 1_790_000_000), in: .current)
     let told = telling.cards.first { $0.id == note.id.uuidString }?.fields["記事"]
     #expect(
       told
         == .list([
           .parts(["id": .words("a"), "見出し": .words("一日目")]),
           .parts(["id": .words("p"), "写真": .flag(true)]), .parts(["id": .words("c")]),
+          .parts([
+            "id": .words("m"), "文章": .words("晴れ"), "書いた時": .words(at), "相手が書いた": .flag(true),
+          ]),
         ]))
     var none = Telling(carried, [], permits: Permits { _ in false })
     none.tell(articlesIn: cupboard.contents)

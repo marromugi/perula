@@ -304,31 +304,33 @@ import XCTest
     app.buttons["できた"].firstMatch.tap()
   }
 
-  /// What is written on a thing reaches the one it is used with, who can write it anew.
-  func testBothWriteTheArticleTheyUseTogether() throws {
+  /// A memo reaches the one it is used with, under the name of who wrote it, and only they can change it.
+  func testBothWriteMemosOnWhatTheyUseTogether() throws {
     be("sora", "ソラ")
     share("春の結婚式", "ゆき", "一緒に")
     press("川辺のホール")
-    writeArticle("駅から歩いて5分")
+    writeMemo("駅から歩いて5分")
     shows("ゆきにも見える")
-    shot("ja-article-sora")
+    shot("ja-memo-sora")
     waits(for: "yuki", 4)
 
     be("yuki", "ゆき")
     press("春の結婚式")
     press("川辺のホール")
+    app.buttons["memos"].firstMatch.tap()
     shows("駅から歩いて5分")
-    let words = any("駅から歩いて5分")
-    app.raise(words, "駅から歩いて5分")
-    words.coordinate(withNormalizedOffset: CGVector(dx: 0.98, dy: 0.9)).tap()
-    app.typeText("。坂がある")
-    press("完了")
+    shows("ソラ")
+    XCTAssertFalse(app.buttons["memoMenu"].exists)
+    writeMemo("坂がある")
+    shot("ja-memo-yuki")
     waits(for: "sora", 1)
 
     be("sora", "ソラ")
     press("春の結婚式")
     press("川辺のホール")
+    app.buttons["memos"].firstMatch.tap()
     shows("坂がある")
+    XCTAssertEqual(app.buttons.matching(identifier: "memoMenu").count, 1)
   }
   /// What was written while only the person could see it is shown to the other once they say so.
   func testWhatWasWrittenBeforeIsHeldBack() throws {
@@ -336,7 +338,7 @@ import XCTest
     be("sora", "ソラ")
     share("春の結婚式", "ゆき", "一緒に", says: "ゆきには、まだ届いていない")
     press("川辺のホール")
-    writeArticle("前に書いたこと")
+    writeMemo("前に書いたこと")
     app.terminate()
     // As a version before this one left it.
     try forgetWhatIsHeldBack()
@@ -347,34 +349,39 @@ import XCTest
     be("yuki", "ゆき")
     press("春の結婚式")
     press("川辺のホール")
+    app.buttons["memos"].firstMatch.tap()
     sleep(5)
     XCTAssertFalse(any("前に書いたこと").exists)
 
     be("sora", "ソラ")
     press("春の結婚式")
     press("川辺のホール")
+    app.buttons["memos"].firstMatch.tap()
     shows("ゆきにはまだ見えないよ")
     app.raise(any("ゆきにも見せる"), "ゆきにも見せる")
-    shot("ja-article-held")
+    shot("ja-memo-held")
     press("ゆきにも見せる")
     XCTAssertTrue(any("ゆきにはまだ見えないよ").waitForNonExistence(timeout: 10))
     shows("ゆきにも見える")
-    shot("ja-article-shown")
+    shot("ja-memo-shown")
     waits(for: "yuki", 1)
 
     be("yuki", "ゆき")
     press("春の結婚式")
     press("川辺のホール")
+    app.buttons["memos"].firstMatch.tap()
     shows("前に書いたこと")
   }
-  private func writeArticle(_ words: String) {
-    let add = app.descendants(matching: .any).matching(identifier: "addToArticle").firstMatch
-    app.raise(add, "addToArticle")
-    add.tap()
-    press("文章")
-    XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 10))
-    app.typeText(words)
-    press("完了")
+  /// On the thing that is open.
+  private func writeMemo(_ words: String) {
+    app.buttons["memos"].firstMatch.tap()
+    let write = app.buttons["writeMemo"].firstMatch
+    XCTAssertTrue(write.comes(within: 10))
+    write.tap()
+    let editor = app.textViews["memo"]
+    XCTAssertTrue(editor.comes(within: 10))
+    editor.typeText(words)
+    app.buttons["keepMemo"].firstMatch.tap()
     shows(words)
   }
   /// The app's files lie beside the test's own.

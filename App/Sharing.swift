@@ -999,6 +999,17 @@ import Together
     return companion(space.companion)?.name
   }
 
+  /// Who else wrote a memo on something, or its note when no memo is named. They are known as long as the two still have
+  /// what they told each other.
+  func writer(of memo: Article.Piece.ID?, on id: KeptItem.ID) -> String? {
+    stored.spaces.lazy.filter { $0.isTheirs(memo, on: id) }.compactMap { [self] space in
+      companion(space.companion).flatMap { $0.agent == nil ? $0.name : nil }
+    }.first
+  }
+  func isTheirs(_ memo: Article.Piece.ID?, on id: KeptItem.ID) -> Bool {
+    writer(of: memo, on: id) != nil
+  }
+
   private func isHere(_ id: UUID) -> Bool {
     Bag.shared.items.contains { $0.id == id } || Now.shared.arrivals.contains { $0.id == id }
       || Notebooks.shared.entry(id) != nil
@@ -1159,6 +1170,11 @@ import Together
         project: project, item: id, words: String(localized: .newsNote(new.title, name)),
         note: note, by: name,
         sign: .added)
+    }
+    if !isAgent, let memo = space.memo(in: changed, on: id) {
+      return Deed(
+        project: project, item: id, words: String(localized: .newsNote(new.title, name)),
+        note: memo, by: name, sign: .added)
     }
     if changed.contains("kind") {
       return Deed(

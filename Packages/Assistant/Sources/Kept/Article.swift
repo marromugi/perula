@@ -1,8 +1,8 @@
 import Cards
 import Foundation
 
-/// What is written on a card as an article: headings, words, pictures and other cards, one after another. Each is a row
-/// of its own, so that one can be put right without the others.
+/// What is written on a card: memos, and the headings, words, pictures and other cards of the articles there were before
+/// them. Each is a row of its own, so that one can be put right without the others.
 public struct Article: Equatable, Sendable {
   public struct Piece: Hashable, Identifiable, Sendable {
     public enum What: Hashable, Sendable {
@@ -14,7 +14,22 @@ public struct Article: Equatable, Sendable {
     }
     public var id: String
     public var what: What
-    public init(id: String = UUID().uuidString, _ what: What) { (self.id, self.what) = (id, what) }
+    /// When a memo was written. A piece of an article has only its place among the others.
+    public let at: Date?
+    public init(id: String = UUID().uuidString, at: Date? = nil, _ what: What) {
+      (self.id, self.what) = (id, what)
+      self.at = at.map { Self.date(Self.place($0)) }
+    }
+
+    /// A memo's place is its time in milliseconds, which every version takes for a place and passes on.
+    static func place(_ at: Date) -> Decimal {
+      Decimal((at.timeIntervalSince1970 * 1000).rounded())
+    }
+    fileprivate static func date(_ place: Decimal) -> Date {
+      Date(timeIntervalSince1970: (place as NSDecimalNumber).doubleValue / 1000)
+    }
+    /// No article has as many pieces as this. As a time it is in 1973.
+    fileprivate static let firstTime: Decimal = 100_000_000_000
 
     public var picture: String? { if case .picture(let file) = what { file } else { nil } }
     /// Nothing is written in it.
@@ -50,8 +65,11 @@ public struct Article: Equatable, Sendable {
     var values: [Slot: Cards.Value?] = [:]
     for (index, piece) in pieces.enumerated() {
       if !isInOrder || before[piece.id] == nil {
-        let place = CardTable.Row(id: piece.id, order: Decimal(index))
-        values.merge(CardTable.written(place, under: Self.label).mapValues(Optional.some)) { $1 }
+        let order = piece.at.map(Piece.place) ?? Decimal(index)
+        if !rows.contains(where: { $0.id == piece.id && $0.order == order }) {
+          let place = CardTable.Row(id: piece.id, order: order)
+          values.merge(CardTable.written(place, under: Self.label).mapValues(Optional.some)) { $1 }
+        }
       }
       guard before[piece.id]?.what != piece.what, let (column, value) = Self.cell(piece.what) else {
         continue
@@ -65,10 +83,10 @@ public struct Article: Equatable, Sendable {
         }
       }
     }
-    // What is a shop or a link stays one, with an article on it.
-    let article = OwnTemplate.article.value
-    if !pieces.isEmpty, card[.template] == nil { values[.template] = article }
-    if pieces.isEmpty, card[.template] == article { values[.template] = .some(nil) }
+    // A thing with memos is what it was without them.
+    if pieces.isEmpty, card[.template] == OwnTemplate.article.value {
+      values[.template] = .some(nil)
+    }
     if !values.isEmpty { edits.append(.set(card.id, values)) }
     return edits
   }
@@ -83,7 +101,37 @@ public struct Article: Equatable, Sendable {
   }
 }
 
+extension Article {
+  /// From the newest memo on, and after those what was in an article, from its top. Pictures are not among them.
+  public var memos: [Piece] {
+    let read = pieces.filter { piece in
+      switch piece.what {
+      case .heading, .words: !piece.isBlank
+      case .card: true
+      case .picture, .unknown: false
+      }
+    }
+    return read.filter { $0.at != nil }.reversed() + read.filter { $0.at == nil }
+  }
+}
+
 extension Article.Piece {
+  /// What can be written anew.
+  public var words: String? {
+    switch what {
+    case .heading(let words), .words(let words): words
+    default: nil
+    }
+  }
+  /// The same piece with other words.
+  public func saying(_ words: String) -> Self {
+    if case .heading = what {
+      Self(id: id, at: at, .heading(words))
+    } else {
+      Self(id: id, at: at, .words(words))
+    }
+  }
+
   init(_ row: CardTable.Row) {
     let what: What? = Article.columns.lazy.compactMap {
       switch ($0, row.cells[$0.id]?[""]) {
@@ -94,7 +142,8 @@ extension Article.Piece {
       default: nil
       }
     }.first
-    self.init(id: row.id, what ?? .unknown)
+    self.init(
+      id: row.id, at: row.order >= Self.firstTime ? Self.date(row.order) : nil, what ?? .unknown)
   }
 }
 
@@ -113,18 +162,28 @@ nonisolated extension CardEdits {
 }
 
 extension CardEdits.Writing {
-  public func article(on card: Card) -> Article {
+  /// What is new becomes memos of now, in the order it was said. What is not the person's stays as it is.
+  public func article(
+    on card: Card, at now: Date = .now, isTheirs: (Article.Piece.ID) -> Bool = { _ in false }
+  ) -> Article {
     let old = Dictionary(
       Article(on: card).pieces.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+    let named = Set(body.compactMap(\.id))
+    let left = Article(on: card).pieces.filter { isTheirs($0.id) && !named.contains($0.id) }
     return Article(
-      body.compactMap { piece in
-        let what: Article.Piece.What? =
-          piece.heading.map { .heading($0) } ?? piece.text.map { .words($0) }
-          ?? piece.card.map { .card($0) }
-        // One that is gone by now, and that nothing new is said of, stays gone.
-        let was = piece.id.flatMap { old[$0] }
-        guard let what = what ?? was?.what else { return nil }
-        return Article.Piece(id: was?.id ?? UUID().uuidString, what)
-      })
+      left
+        + body.enumerated().compactMap { index, piece in
+          let what: Article.Piece.What? =
+            piece.heading.map { .heading($0) } ?? piece.text.map { .words($0) }
+            ?? piece.card.map { .card($0) }
+          // One that is gone by now, and that nothing new is said of, stays gone.
+          let was = piece.id.flatMap { old[$0] }
+          if let was, isTheirs(was.id) { return was }
+          guard let what = what ?? was?.what else { return nil }
+          guard let was else {
+            return Article.Piece(at: now.addingTimeInterval(Double(index) / 1000), what)
+          }
+          return Article.Piece(id: was.id, at: was.at, what)
+        })
   }
 }

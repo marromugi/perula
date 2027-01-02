@@ -2,8 +2,7 @@ import Cards
 import Foundation
 import Together
 
-/// What is on a card beyond what every version tells of: facts under names of the person's own, and the pieces of the
-/// article. Only the one a project is used with is told of it, one field for each.
+/// What is on a card beyond what every version tells of: facts under names of the person's own, and the memos. Only the one a project is used with is told of it, one field for each.
 public struct OwnWords: Equatable {
   /// By field, as it is told.
   public private(set) var words: [String: String] = [:]
@@ -126,6 +125,20 @@ extension SharedProject {
         $0.hasPrefix(OwnWords.fact) && OwnWords.has($0) && held[$0] == nil
       }.map { String($0.dropFirst(OwnWords.fact.count)) })
   }
+  /// Whether the other wrote a memo last, or the words every version has for a thing.
+  public func isTheirs(_ memo: Article.Piece.ID?, on id: UUID) -> Bool {
+    let word = replica.items["item:\(id)"]?[memo.map { OwnWords.piece + $0 } ?? "note"]
+    return word.map { $0.text != nil && $0.stamp.by != replica.me } ?? false
+  }
+  /// The words of a memo among the fields that were changed, when it was not taken off.
+  public func memo(in changed: Set<String>, on id: UUID) -> String? {
+    changed.sorted().lazy.filter { $0.hasPrefix(OwnWords.piece) }.compactMap {
+      guard let text = replica.text("item:\(id)", $0), let piece = Piece(written: text) else {
+        return nil
+      }
+      return Article.Piece(piece.what).words
+    }.first
+  }
   /// What makes the article on a card what the two have. `isThere` tells whether a card is kept here.
   public func articleEdits(on card: Card, isThere: (Card.ID) -> Bool) -> [CardEdit] {
     let label = AppLabel.body.id
@@ -151,7 +164,6 @@ extension SharedProject {
       values.merge(CardTable.written(row, under: label).mapValues(Optional.some)) { $1 }
     }
     if !values.isEmpty {
-      if card[.template] == nil { values[.template] = OwnTemplate.article.value }
       edits.append(.set(card.id, values))
     }
     return edits

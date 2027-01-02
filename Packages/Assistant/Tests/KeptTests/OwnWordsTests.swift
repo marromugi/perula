@@ -96,6 +96,26 @@ struct OwnWordsTests {
     #expect(a.tell().isEmpty && b.tell().isEmpty)
   }
 
+  @Test func aMemoTellsWhenItWasWrittenAndByWhom() {
+    var (a, b) = sides()
+    let day = Date(timeIntervalSince1970: 1_790_000_000)
+    a.item?.note = "ひとこと"
+    a.write([.init(id: "1", at: day, .words("広い"))])
+    even(&a, &b)
+    b.write(Article(on: b.card).pieces + [.init(id: "2", at: day + 60, .words("静か"))])
+    even(&a, &b)
+    for side in [a, b] {
+      #expect(Article(on: side.card).memos.map(\.words) == ["静か", "広い"])
+      #expect(Article(on: side.card).memos.map(\.at) == [day + 60, day])
+    }
+    #expect(a.space.isTheirs("2", on: id) && !a.space.isTheirs("1", on: id))
+    #expect(b.space.isTheirs("1", on: id) && !b.space.isTheirs("2", on: id))
+    #expect(b.space.isTheirs(nil, on: id) && !a.space.isTheirs(nil, on: id))
+    #expect(a.space.memo(in: ["name", "piece.2"], on: id) == "静か")
+    b.write(Article(on: b.card).pieces.filter { $0.id != "2" })
+    even(&a, &b)
+    #expect(a.article == [.words("広い")] && a.space.memo(in: ["piece.2"], on: id) == nil)
+  }
   @Test func whatWasThereBeforeIsHeldBackUntilItIsWrittenAnewOrShown() {
     var (a, b) = sides()
     a.item?.filed?.set("評価", "4", .said)
