@@ -151,7 +151,7 @@ struct KeptView: View {
       if let shop = item.doubtful {
         VStack(alignment: .leading, spacing: 12) {
           Text(.keptIsRight).font(.head)
-          Text([shop.shownArea, shop.address].compactMap(\.self).joined(separator: "\n"))
+          Text([shop.shownArea, shop.shownAddress].compactMap(\.self).joined(separator: "\n"))
             .font(.subheadline).foregroundStyle(.quiet)
           HStack(spacing: 9) {
             Button(.keptNo) { replacing = Replacing(shop: shop) }.buttonStyle(
@@ -180,7 +180,8 @@ struct KeptView: View {
           .accessibilityLabel(.tileOrigin).accessibilityValue(source)
       }
       KnownTiles(
-        known: known(item), opened: nil, draft: .constant(nil), open: { _ in }, done: {})
+        known: known(item), opened: nil, draft: .constant(nil),
+        open: { if let map = $0.spot?.map { openURL(map) } }, done: {})
       if let been = StayLog.shared.been(item) { mark(item, been) }
       ForEach(item.shops) { shop in
         if let center = shop.center {
@@ -264,9 +265,9 @@ struct KeptView: View {
       all.append(
         Known(
           id: "place", name: String(localized: .factPlace),
-          text: shop.address ?? (shop.center == nil ? shop.area : nil)
+          text: shop.shownAddress ?? (shop.center == nil ? shop.area : nil)
             ?? String(localized: .keptUnknown),
-          sign: .place))
+          sign: .place, spot: item.address?.spot))
     }
     if item.finding?.kind == .place || item.finding?.kind == .event, item.shops.count < 2 {
       all.append(
@@ -311,6 +312,14 @@ struct KeptView: View {
         HStack {
           VStack(alignment: .leading) {
             Text(shop.name).font(.line);
+            if let address = shop.shownAddress, let map = shop.map {
+              Button {
+                openURL(map)
+              } label: {
+                Text(address).font(.footnote).underline().multilineTextAlignment(.leading)
+                  .frame(minHeight: 44).contentShape(.rect)
+              }.buttonStyle(.plain).accessibilityHint(.keptOpenMaps)
+            }
             if let station = shop.station {
               Text(shop.isSure ? station : String(localized: .keptMayBeOther(station))).font(
                 .footnote
@@ -328,11 +337,8 @@ struct KeptView: View {
       ) { Marker(shop.name, coordinate: center) }
       .frame(height: 150).clipShape(.rect(cornerRadius: 20)).id(
         "\(center.latitude) \(center.longitude)")
-      Button(.keptOpenMaps) {
-        MKMapItem(
-          location: CLLocation(latitude: center.latitude, longitude: center.longitude), address: nil
-        ).openInMaps(named: shop.name)
-      }.font(.subheadline.weight(.semibold))
+      Button(.keptOpenMaps) { if let map = shop.map { openURL(map) } }
+        .font(.subheadline.weight(.semibold))
     }
   }
 
@@ -351,10 +357,6 @@ struct KeptView: View {
     }
     return going
   }
-}
-
-private extension MKMapItem {
-  func openInMaps(named name: String) { self.name = name; openInMaps() }
 }
 
 /// A picture of the post tells what its link would not.
@@ -408,8 +410,10 @@ private struct ShopSearch: View {
           } label: {
             VStack(alignment: .leading, spacing: 2) {
               Text(place.name ?? "").font(.headline);
-              Text(place.address?.fullAddress.replacing("\n", with: " ") ?? "").font(.footnote)
-                .foregroundStyle(.quiet)
+              Text(Address.plain(place.address?.fullAddress.replacing("\n", with: " ") ?? "")).font(
+                .footnote
+              )
+              .foregroundStyle(.quiet)
             }
           }.accessibilityIdentifier("shop")
         }
