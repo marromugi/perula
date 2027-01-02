@@ -443,6 +443,8 @@ struct StillView<Conversation: View>: View {
             .contentShape(.circle)
         }.accessibilityLabel(.menuTitle).glassEffect(.regular, in: .circle)
       }
+      // Where the buttons of the list are.
+      .padding(.horizontal, -10)
       Spacer()
       Group {
         if let moment = moments.first {
@@ -831,7 +833,8 @@ struct StillView<Conversation: View>: View {
       }
     }
     .glassEffect(
-      isOnPage ? .regular.tint(.surface.opacity(0.85)) : .regular,
+      // Dark glass with a tint sinks into the page.
+      isOnPage && scheme == .light ? .regular.tint(.surface.opacity(0.85)) : .regular,
       in: .rect(cornerRadius: 28, style: .continuous))
   }
   /// Under a page it takes as little as it can until something is written.
