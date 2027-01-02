@@ -152,6 +152,23 @@ import SwiftUI
       if !all.contains(pocket) { all.append(pocket) }
     }
   }
+  /// What the things in a pocket are called.
+  func titles(in pocket: Pocket) -> [String] {
+    if let shelf = Pocket.shelf(in: pocket.id) {
+      return Bag.shared.loose.filter { $0.group == shelf }.map(\.title)
+    }
+    if let seen = Sharing.shared.fromOthers.first(where: { $0.id == pocket.id }) {
+      return seen.items.map(\.title) + seen.plans.map(\.title)
+        + (seen.book.map { book in seen.entries.map { $0.title(book) } } ?? [])
+    }
+    guard let id = UUID(uuidString: pocket.id) else { return [] }
+    if let book = Notebooks.shared.book(id) {
+      return Notebooks.shared.entries(book).map { $0.title(book) }
+    }
+    return Projects.shared.items(id).map(\.title)
+      + Now.shared.arrivals.filter { $0.project == id }.map(\.title)
+      + Notebooks.shared.entries(of: id).map { $0.entry.title($0.book) }
+  }
   /// The pocket that a card is, or is in.
   static func holding(_ card: String) -> Pocket? {
     switch Behind(card) {
@@ -323,23 +340,33 @@ extension PocketLook.Group {
   }
 }
 
-/// A pocket by its name alone.
+/// A pocket by its sign, its name and those who see it.
 struct PocketRow: View {
   let pocket: Pocket
-  /// What is in it and who sees it, for those who listen.
+  /// What was looked for, where it is in the pocket and not in its name.
+  var thing: String?
+  /// How it is shared, for those who listen.
   var note = ""
   let press: () -> Void
   var body: some View {
+    let faces = Sharing.shared.faces(of: pocket)
     Button(action: press) {
-      HStack(spacing: 16) {
+      HStack(spacing: 12) {
         PocketMark(pocket: pocket, size: 40)
-        Text(pocket.name).font(.body.weight(.semibold)).lineLimit(2)
-          .multilineTextAlignment(.leading)
+        VStack(alignment: .leading, spacing: 2) {
+          Text(pocket.name).font(.body.weight(.semibold)).lineLimit(2)
+          if let thing {
+            Text(thing).font(.footnote).foregroundStyle(.quiet).lineLimit(1)
+          }
+        }.multilineTextAlignment(.leading)
         Spacer(minLength: 0)
-      }.padding(.horizontal, 18).padding(.vertical, 8).frame(minHeight: 56).contentShape(.rect)
+        Faces(names: faces)
+      }.padding(.horizontal, 14).padding(.vertical, 8).frame(minHeight: 60).contentShape(.rect)
     }
     .buttonStyle(Sinks()).accessibilityElement(children: .ignore)
-    .accessibilityLabel(pocket.name).accessibilityValue(note).accessibilityAddTraits(.isButton)
+    .accessibilityLabel(pocket.name).accessibilityAddTraits(.isButton)
+    .accessibilityValue(
+      [thing, note.isEmpty ? faces.formatted(.list(type: .and)) : note].dotted)
   }
 }
 

@@ -5906,6 +5906,13 @@
         "ja" : { "stringUnit" : { "state" : "translated", "value" : "見せられるポケットはありません。" } }
       }
     },
+    "pocket.notFound" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Nothing was found." } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "見つかりませんでした。" } }
+      }
+    },
     "pocket.partForm" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -5934,10 +5941,24 @@
         "ja" : { "stringUnit" : { "state" : "translated", "value" : "%@を上へ動かす" } }
       }
     },
+    "pocket.seek" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Search pockets and what’s in them" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "ポケットと中のものを探す" } }
+      }
+    },
+    "pocket.seekClear" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Clear the search" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "探す言葉を消す" } }
+      }
+    },
     "pocket.title" : {
       "extractionState" : "manual",
       "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "Pocket" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Pockets" } },
         "ja" : { "stringUnit" : { "state" : "translated", "value" : "ポケット" } }
       }
     },
@@ -7362,13 +7383,6 @@
         "ja" : { "stringUnit" : { "state" : "translated", "value" : "種類や、中身を変える" } }
       }
     },
-    "tile.empty" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "Hand over links and photos, and I'll sort them" } },
-        "ja" : { "stringUnit" : { "state" : "translated", "value" : "リンクや写真を渡すと、分けておきます" } }
-      }
-    },
     "tile.hide" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -7437,20 +7451,6 @@
       "localizations" : {
         "en" : { "stringUnit" : { "state" : "translated", "value" : "Open map" } },
         "ja" : { "stringUnit" : { "state" : "translated", "value" : "地図で見る" } }
-      }
-    },
-    "tile.month" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "variations" : {
-            "plural" : {
-              "one" : { "stringUnit" : { "state" : "translated", "value" : "%lld record this month" } },
-              "other" : { "stringUnit" : { "state" : "translated", "value" : "%lld records this month" } }
-            }
-          }
-        },
-        "ja" : { "stringUnit" : { "state" : "translated", "value" : "今月・%lld 件" } }
       }
     },
     "tile.new" : {
