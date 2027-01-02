@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { openAddress } from "../src/web/address";
+import { searchOf } from "../src/web/search";
 import { type Browser, readPage } from "../src/web/page";
 
 const site = (path: string) => `https://shop.example.com/${path}`;
@@ -114,5 +115,36 @@ describe("a page", () => {
     const line = String(lines.mock.calls[0]);
     expect(JSON.parse(line)).toMatchObject({ event: "page_read", outcome: "read", drawn: false });
     expect(line).not.toMatch(/example|menya|麺屋/);
+  });
+});
+
+describe("a search", () => {
+  const search = (words: string, key = "test-search", language: "ja" | "en" = "ja") =>
+    searchOf({ TAVILY_API_KEY: key })?.({ words, language });
+
+  it("is not there without a key", () => expect(searchOf({})).toBeUndefined());
+
+  it("finds pages that are open, and a part of what each says", async () => {
+    const found = await search("麺屋 住所");
+    expect(found).toEqual([
+      { title: "麺屋", url: site("menya"), excerpt: expect.stringContaining("japan の麺屋") },
+    ]);
+    expect(JSON.stringify(found).length).toBeLessThan(1000);
+    expect(JSON.stringify(await search("noodles", undefined, "en"))).not.toContain("japan");
+    expect(await search("無い")).toEqual([]);
+  });
+
+  it.each([
+    ["使い切り", "test-search", "spent"],
+    ["故障", "test-search", "unreached"],
+    ["化け", "test-search", "unreached"],
+    ["麺屋", "wrong", "unreached"],
+  ])("says why it found nothing: %s with %s", async (words, key, why) => {
+    const lines = [vi.spyOn(console, "log"), vi.spyOn(console, "error")];
+    for (const line of lines) line.mockImplementation(() => {});
+    expect(await search(words, key)).toEqual({ why });
+    expect(JSON.stringify(lines.map((line) => line.mock.calls))).not.toMatch(
+      new RegExp(`${words}|${key}`),
+    );
   });
 });

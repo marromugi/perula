@@ -4,7 +4,7 @@ import { type MadeStep, MOST_CALLS, MOST_STEPS, type Turned, type TurnInput } fr
 import { instructionsFor } from "./instructions";
 import { doingIn } from "./doing";
 import { TOOLS } from "./tools";
-import { isOnTheWeb, onTheWeb, type Web, WEB_TOOLS } from "./web";
+import { isOnTheWeb, onTheWeb, type Web, webDoing, webTools } from "./web";
 
 /** Now and then Claude stops without a word once it saw what its calls came to, as if all were said. */
 const SILENT =
@@ -33,9 +33,9 @@ export async function* turn(
   const done: MadeStep = [];
   for (let round = 0; ; round++) {
     const hasToAnswer = round >= MOST_ROUNDS || JSON.stringify(done).length > LONGEST_MADE;
-    let asked = yield* ask(input, done, hasToAnswer, model, apiKey, signal);
+    let asked = yield* ask(input, done, web, hasToAnswer, model, apiKey, signal);
     if (asked === "silent" && input.steps.length + done.length > 0)
-      asked = yield* ask(input, done, true, model, apiKey, signal, true);
+      asked = yield* ask(input, done, web, true, model, apiKey, signal, true);
     if (asked === "silent" || asked === "broken") return;
     done.push(...asked.made);
     const onWeb = asked.calls.filter(isOnTheWeb);
@@ -52,6 +52,7 @@ export async function* turn(
 async function* ask(
   input: TurnInput,
   done: MadeStep,
+  web: Web,
   hasToAnswer: boolean,
   model: string,
   apiKey: string,
@@ -77,21 +78,21 @@ async function* ask(
       thinking: { type: "adaptive" },
       output_config: { effort: "medium" },
       cache_control: { type: "ephemeral" },
-      tools: [...TOOLS, ...WEB_TOOLS],
+      tools: [...TOOLS, ...webTools(web)],
       ...(isLast && { tool_choice: { type: "none" } }),
       messages,
     },
     { signal },
   );
   // What has come of the call that is being written, until it has told what it does.
-  let writing: { input: string; isOnWeb: boolean } | undefined;
+  let writing: { input: string; only: ReturnType<typeof webDoing> } | undefined;
   for await (const event of stream) {
     if (event.type === "content_block_start") {
       const { content_block: block } = event;
-      const isOnWeb = block.type === "tool_use" && isOnTheWeb(block);
+      const only = block.type === "tool_use" ? webDoing(block) : undefined;
       writing =
-        isOnWeb || (block.type === "tool_use" && block.name === "run")
-          ? { input: "", isOnWeb }
+        only || (block.type === "tool_use" && block.name === "run")
+          ? { input: "", only }
           : undefined;
       if (input.hearsDoing && block.type === "tool_use" && block.name === "show")
         yield { type: "doing", kind: "lay" };
@@ -100,7 +101,7 @@ async function* ask(
     if (event.delta.type === "text_delta") yield { type: "words", words: event.delta.text };
     if (event.delta.type === "input_json_delta" && writing !== undefined && input.hearsDoing) {
       writing.input += event.delta.partial_json;
-      const doing = doingIn(writing.input, writing.isOnWeb ? "read" : undefined);
+      const doing = doingIn(writing.input, writing.only);
       if (doing) {
         writing = undefined;
         yield { type: "doing", ...doing };

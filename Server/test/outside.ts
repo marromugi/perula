@@ -59,6 +59,8 @@ export async function outside(request: Request): Promise<Response> {
         redirect_uris: ["https://agent.example.com/back"],
         token_endpoint_auth_method: "none",
       });
+    case "api.tavily.com/search":
+      return search(await request.text(), request.headers.get("authorization"));
     case "shop.example.com/menya":
       return html(SHOP);
     case "shop.example.com/old":
@@ -104,6 +106,26 @@ const SHOP = `<!doctype html><html><head><title>麺屋 &amp; 茶</title>
 <body><svg/><svg><title/><a href="https://shop.example.com/svg"/></svg><h1>麺屋</h1><table><tr><th>定休日</th><td>月曜&nbsp;と 火曜</td></tr></table>
 <a href="/access#map"><b>行き方</b></a><a href="http://127.0.0.1/">中</a><a href="https://other.example.net/?a=1&amp;b=2">よそ</a>
 <noscript>JavaScript を有効にしてください</noscript></body></html>`;
+
+/** What comes of a search is in its words. */
+function search(body: string, key: string | null): Response {
+  const { query, country } = z
+    .object({ query: z.string(), country: z.string().optional() })
+    .parse(JSON.parse(body));
+  if (key !== "Bearer test-search") return new Response("no", { status: 401 });
+  if (query.includes("使い切り")) return new Response("no", { status: 432 });
+  if (query.includes("故障")) return new Response("no", { status: 500 });
+  if (query.includes("化け")) return new Response("<p>");
+  const content = `${country} の麺屋。${"あ".repeat(900)}`;
+  return Response.json({
+    results: query.includes("無い")
+      ? []
+      : [
+          { title: "麺屋", url: "https://shop.example.com/menya", content, score: 1 },
+          { title: "中", url: "http://127.0.0.1/", content, score: 1 },
+        ],
+  });
+}
 
 async function appleToken(claims: URLSearchParams): Promise<string> {
   const { forged, exp, iat, ...rest } = Object.fromEntries(claims);

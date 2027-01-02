@@ -53,6 +53,7 @@ import { eventsOf } from "./talk/events";
 import { talk } from "./talk/talking";
 import { makeTool } from "./tool/making";
 import { turn } from "./turn/turning";
+import { searchOf } from "./web/search";
 import { CHECKER, personFromApple, personFromSession, sessionFor } from "./signin";
 
 export { AgentDoor } from "./agent/door";
@@ -408,7 +409,13 @@ app.openapi(
       return c.json(problem("dailyLimit"), 429);
     return eventStream(
       eventsOf((signal) =>
-        turn(asked, c.env.MODEL, c.env.ANTHROPIC_API_KEY, { browser: c.env.BROWSER }, signal),
+        turn(
+          asked,
+          c.env.MODEL,
+          c.env.ANTHROPIC_API_KEY,
+          { browser: c.env.BROWSER, search: searchOf(c.env) },
+          signal,
+        ),
       ),
     );
   },

@@ -457,6 +457,42 @@ describe("what is looked up on the web", () => {
     expect((await result(later, ran(other, page)))[0]?.is_error).toBe(true);
   });
 
+  const find = (query: string) => ({ tool: "search_web", input: { doing: "調べているよ", query } });
+
+  it("is searched for, and what was found can be opened", async () => {
+    const mark = crypto.randomUUID();
+    const hidden = steps([find("麺屋")], [open(SHOP)], [{ text: "見本町だよ" }]).replaceAll(
+      "/menya",
+      "\\/menya",
+    );
+    const response = await new Phone().call(
+      "POST",
+      "/v1/turns",
+      question({ said: `${mark}${hidden}`, hearsDoing: true }),
+    );
+    const all = await eventsIn(Turned, response);
+    expect(all.flatMap((step) => (step.type === "doing" ? [step.kind] : []))).toEqual([
+      "look",
+      "read",
+    ]);
+    const last = (await sent(mark)).at(-1);
+    expect(last?.tools.map(({ name }) => name)).toEqual(["run", "show", "search_web", "read_page"]);
+    expect(foundIn(last?.messages[2])[0]?.content).toContain(`アドレス: ${SHOP}`);
+    expect(foundIn(last?.messages[4])[0]).toEqual({
+      content: expect.stringContaining("見本町1-2-3"),
+      is_error: false,
+    });
+  });
+
+  it("is searched for four times at most, apart from the pages", async () => {
+    const calls = [...Array.from({ length: 5 }, () => find("麺屋")), open(SHOP)];
+    const found = await result(`${SHOP} ${steps(calls, [{ text: "うん" }])}`);
+    expect(found.map((one) => one.is_error)).toEqual([false, false, false, false, true, false]);
+    const [spent, empty] = await result(steps([find("使い切り"), find(" ")], [{ text: "うん" }]));
+    expect(spent?.content).toContain("使い切って");
+    expect(empty?.is_error).toBe(true);
+  });
+
   it("is cut in the middle, where a page is long", async () => {
     const long = "https://shop.example.com/long";
     const [page] = await result(`${long} ${steps([open(long)], [{ text: "うん" }])}`);
