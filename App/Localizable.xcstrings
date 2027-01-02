@@ -1331,13 +1331,6 @@
         "ja" : { "stringUnit" : { "state" : "translated", "value" : "何について" } }
       }
     },
-    "card.address" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "Address" } },
-        "ja" : { "stringUnit" : { "state" : "translated", "value" : "住所" } }
-      }
-    },
     "card.answer" : {
       "extractionState" : "manual",
       "localizations" : {

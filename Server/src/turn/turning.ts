@@ -114,7 +114,7 @@ async function* ask(
   const isLast = hasToAnswer || input.steps.length >= MOST_STEPS;
   const messages = messagesOf(input, done);
   if (again) messages.push({ role: "user", content: SILENT });
-  const stream = claude.messages.stream(
+  const stream = claude.beta.messages.stream(
     {
       model,
       max_tokens: 8000,
@@ -125,7 +125,10 @@ async function* ask(
         input.hasMemos,
         input.hasTallies,
       ),
-      thinking: { type: "adaptive" },
+      // While a new server takes over, the two may answer steps of one question, and where their instructions differ,
+      // neither can go on from the other's thinking.
+      thinking: { type: "adaptive", block_binding: { prefix_mismatch_behavior: "drop_block" } },
+      betas: ["thinking-binding-controls-2026-08-01"],
       output_config: { effort: "medium" },
       cache_control: { type: "ephemeral" },
       tools: [...TOOLS, ...webTools(web)],
@@ -158,7 +161,13 @@ async function* ask(
       }
     }
   }
-  const { content, usage, stop_reason: stopped, model: answered } = await stream.finalMessage();
+  const {
+    content,
+    usage,
+    stop_reason: stopped,
+    model: answered,
+    input_transformations: transformed,
+  } = await stream.finalMessage();
   keep?.({ what: "answered", again, stopped, content: legible(content) });
   const made = content.flatMap(kept);
   const calls = made.filter((block) => block.type === "tool_use");
@@ -174,6 +183,7 @@ async function* ask(
       calls: calls.length,
       stopped,
       again,
+      dropped: transformed?.filter(({ type }) => type === "thinking_dropped").length ?? 0,
     }),
   );
   const isKnown = (call: Call) => isOnTheWeb(call) || phoneCall(call).length > 0;
@@ -196,7 +206,7 @@ function phoneCall({ id, name, input }: Call) {
 }
 
 /** Only what Claude takes back. */
-function kept(block: Anthropic.ContentBlock): MadeStep {
+function kept(block: Anthropic.Beta.BetaContentBlock): MadeStep {
   if (block.type === "text")
     return block.text.trim() === "" ? [] : [{ type: "text", text: block.text }];
   if (block.type === "thinking")
@@ -207,7 +217,7 @@ function kept(block: Anthropic.ContentBlock): MadeStep {
   return [{ type: "tool_use", id, name, input: input as Record<string, unknown> }];
 }
 
-function messagesOf(input: TurnInput, done: MadeStep): Anthropic.MessageParam[] {
+function messagesOf(input: TurnInput, done: MadeStep): Anthropic.Beta.BetaMessageParam[] {
   const now = momentIn(input.timeZone, new Date(input.askedAt));
   // Told as a record, since the thinking behind it is gone.
   const earlier = input.earlier
@@ -253,8 +263,8 @@ function madeAndFound(
   made: MadeStep,
   onPhone: Result[] = [],
   note?: string,
-): Anthropic.MessageParam[] {
-  const turns: { own: Anthropic.ContentBlockParam[]; found: Result[] }[] = [];
+): Anthropic.Beta.BetaMessageParam[] {
+  const turns: { own: Anthropic.Beta.BetaContentBlockParam[]; found: Result[] }[] = [];
   for (const block of made) {
     const last = turns.at(-1);
     if (block.type === "web_results") last?.found.push(...block.results);
@@ -262,7 +272,7 @@ function madeAndFound(
     else turns.push({ own: [block], found: [] });
   }
   turns.at(-1)?.found.push(...onPhone);
-  return turns.flatMap(({ own, found }, index): Anthropic.MessageParam[] => [
+  return turns.flatMap(({ own, found }, index): Anthropic.Beta.BetaMessageParam[] => [
     { role: "assistant", content: own },
     {
       role: "user",

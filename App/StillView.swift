@@ -984,12 +984,7 @@ struct StillView<Conversation: View>: View {
     case .write: reply("", at: nil)
     case .toggle(let id): withAnimation(.smooth) { still.now.toggle(id) }
     case .link(let link): openURL(link)
-    case .map(let shop):
-      var way = URLComponents(string: "maps://")
-      way?.queryItems =
-        [.init(name: "q", value: shop.name)]
-        + (shop.center.map { [.init(name: "ll", value: "\($0.latitude),\($0.longitude)")] } ?? [])
-      if let url = way?.url { openURL(url) }
+    case .map(let shop): if let map = shop.map { openURL(map) }
     }
   }
   private func open(_ place: Still.Place) {

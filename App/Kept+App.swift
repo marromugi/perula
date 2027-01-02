@@ -89,6 +89,14 @@ extension KeptItem.Shop {
   var center: CLLocationCoordinate2D? {
     latitude.flatMap { a in longitude.map { .init(latitude: a, longitude: $0) } }
   }
+  /// Opens the map app there, or has it look for the name when it isn't known where that is.
+  var map: URL? {
+    var way = URLComponents(string: "maps://")
+    way?.queryItems =
+      [.init(name: "q", value: name)]
+      + (center.map { [.init(name: "ll", value: "\($0.latitude),\($0.longitude)")] } ?? [])
+    return way?.url
+  }
 }
 
 extension KeptItem {
