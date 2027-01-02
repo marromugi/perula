@@ -20,7 +20,7 @@ struct CardPage: View {
   var body: some View {
     VStack(alignment: .leading, spacing: 12) {
       head.padding(.horizontal, 4)
-      if still.memos.side == .memos { MemoList(item: item, desk: still.memos) } else { facts }
+      MemoSides(item: item, desk: still.memos) { facts }
     }
     .animation(.smooth(duration: 0.3), value: changing)
     .onChange(of: isTyping) { if !isTyping, changing == .name { finish() } }

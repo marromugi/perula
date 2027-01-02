@@ -890,9 +890,16 @@ import XCTest
       NSPredicate(format: "identifier == 'value' AND label CONTAINS 'JKL'"))
     XCTAssertTrue(value.firstMatch.comes(within: 5))
     pressInside("川辺のホール")
+    // A swipe goes from one side to the other, as the bar does.
+    app.swipeLeft()
+    shows("DEF")
+    XCTAssertTrue(app.buttons["memos"].firstMatch.isSelected)
+    shotAtRest("ja-memos")
+    app.swipeRight()
+    XCTAssertTrue(app.buttons["memoMenu"].waitForNonExistence(timeout: 5))
+    XCTAssertTrue(app.buttons["facts"].firstMatch.isSelected)
     app.buttons["memos"].firstMatch.tap()
     shows("DEF")
-    shotAtRest("ja-memos")
     // The newest stands first.
     app.buttons["memoMenu"].firstMatch.tap()
     // The button at the top of the page has the same name.
