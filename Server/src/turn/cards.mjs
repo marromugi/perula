@@ -39,11 +39,98 @@ const LAID = {
   map: "地図",
 };
 const SIZES = ["small", "medium", "large"];
+/** What a pocket may be told by: the name of each icon, and what it goes with. The app has a picture of each. */
+export const POCKET_ICONS = {
+  inn: "宿、ホテル、旅館、民泊",
+  travel: "旅行、旅の計画、荷造り",
+  flight: "飛行機、空港、海外",
+  train: "電車、駅、切符",
+  car: "車、ドライブ、駐車場",
+  boat: "船、島、クルーズ",
+  bicycle: "自転車、サイクリング",
+  tent: "キャンプ、テント、外遊び",
+  mountain: "山、登山、景色",
+  sea: "海、ビーチ、夏",
+  bath: "お風呂、温泉、サウナ",
+  place: "行きたい所、散歩、観光",
+  map: "地図、道順、街歩き",
+  world: "世界、外国、ことば",
+  meal: "ごはん、レストラン、外食",
+  noodles: "麺と汁もの、ラーメン、そば",
+  fish: "魚、寿司、海鮮",
+  burger: "軽い食事、バーガー、昼ごはん",
+  pizza: "ピザ、イタリアン",
+  cafe: "カフェ、喫茶店、コーヒー",
+  cake: "ケーキ、甘いもの、誕生日",
+  ice: "アイス、おやつ",
+  bread: "パン、パン屋、朝ごはん",
+  wine: "ワイン、バー、お酒",
+  beer: "ビール、居酒屋、飲み会",
+  cooking: "料理、レシピ、作りおき",
+  bag: "買いもの、欲しいもの",
+  cart: "日用品、スーパー、買い足し",
+  shop: "お店、雑貨、市場",
+  clothes: "服、コーデ、洋服",
+  shoes: "靴、スニーカー",
+  handbag: "バッグ、かばん、小物",
+  gift: "贈りもの、プレゼント、お祝い",
+  jewel: "指輪、宝石、アクセサリー",
+  parcel: "荷物、通販、届くもの",
+  furniture: "家具、いす、ソファ",
+  paper: "レシート、会計、支払い",
+  wallet: "家計、毎月のお金",
+  savings: "貯金、ためる目標",
+  bank: "銀行、役所、手続き",
+  work: "仕事、会社、案件",
+  laptop: "パソコン、機械、作業",
+  calendar: "予定、行事、日程",
+  idea: "アイデア、思いつき",
+  chart: "記録、数字、変化",
+  letter: "手紙、招待状、連絡",
+  home: "家、住まい、引っ越し",
+  room: "部屋、模様替え",
+  laundry: "家事、洗濯、掃除",
+  tools: "直す、作る、修理、DIY",
+  health: "体のこと、薬、けが",
+  hospital: "病院、通院、検査",
+  tooth: "歯医者、歯",
+  hair: "髪、美容院",
+  baby: "子ども、赤ちゃん、育児",
+  people: "家族、友だち、集まり",
+  dog: "犬、散歩、ペット",
+  cat: "猫、ペット",
+  leaf: "植物、観葉植物、庭",
+  key: "鍵、契約、賃貸",
+  book: "本、読書、漫画",
+  film: "映画、ドラマ、配信",
+  music: "音楽、曲、演奏",
+  live: "ライブ、コンサート、フェス",
+  ticket: "チケット、展示、催し",
+  art: "美術、絵、美術館",
+  photo: "写真、カメラ",
+  game: "ゲーム、遊び",
+  gym: "運動、ジム、体づくり",
+  sport: "スポーツ、試合、観戦",
+  swim: "泳ぐ、プール",
+  study: "勉強、学校、習いごと",
+  wedding: "結婚式、式場、披露宴",
+  party: "お祝い、パーティー、記念日",
+  flower: "花、花屋、ブーケ",
+  tree: "自然、公園、紅葉",
+  snow: "冬、雪、スキー",
+  sun: "夏、晴れの日",
+  heart: "好きなもの、推し、お気に入り",
+  pencil: "メモ、書きとめ",
+  goal: "目標、やりたいこと",
+  star: "星、とっておき",
+};
+/** In the order of the colours the app has. */
+export const POCKET_COLORS = ["orange", "pink", "yellow", "leaf", "green", "sky", "blue", "purple"];
 /** What each kind that can be added is given. */
 const ADDING = {
   もの: ["name", "in", "link", "fields"],
   記録: ["in", "fields"],
-  ノート: ["name", "date"],
+  ノート: ["name", "date", "icon", "color"],
   やること: ["name", "in", "about", "link"],
   予定: ["name", "in", "about", "at", "link", "overlap"],
 };
@@ -391,6 +478,26 @@ export function open(given, distanceOf, screens) {
     return layout.parts.map(toldPart);
   };
 
+  /** How a pocket is told from the others, for this person alone. */
+  const checkLook = ({ icon, color }) => {
+    if (icon !== undefined && !Object.hasOwn(POCKET_ICONS, icon))
+      no(
+        `${JSON.stringify(icon)} というアイコンはありません。icon は ${Object.keys(POCKET_ICONS).join("、")} です`,
+      );
+    if (color !== undefined && !POCKET_COLORS.includes(color))
+      no(`color は ${POCKET_COLORS.join("、")} です`);
+  };
+  const dress = (changes, id, look) => {
+    const { icon, color } = look;
+    if (icon === undefined && color === undefined) return;
+    write(changes, {
+      does: "dress",
+      id,
+      ...(icon !== undefined && { icon }),
+      ...(color !== undefined && { color }),
+    });
+  };
+
   /** An article: what is written on a thing, piece by piece from the top. */
   const PIECE =
     "body は [{heading} か {text} か {card: id}] の配列です。今ある物は {id} だけで残ります";
@@ -474,6 +581,19 @@ export function open(given, distanceOf, screens) {
     layout(id) {
       const { parts, more } = layoutOf(id);
       return copy({ parts: parts.map(toldPart), more });
+    },
+    dress(id, look) {
+      if (isDone()) no(LATE);
+      const pocket = outermost(get(id));
+      if (pocket.kind !== "ノート" && isAdded(pocket.id))
+        no(`${pocket.id} は足したばかりなので、その棚の見た目はまだ変えられません`);
+      if (!isObject(look)) no("dress には (id, {icon?, color?}) を渡してください");
+      const { icon, color, ...rest } = look;
+      if (Object.keys(rest).length > 0 || (icon === undefined && color === undefined))
+        no("dress には (id, {icon?, color?}) を渡してください");
+      checkLook(look);
+      dress(changes, long.get(pocket.id), look);
+      return { id: pocket.id, ...copy(look) };
     },
     lay(id, parts) {
       if (isDone()) no(LATE);
@@ -578,6 +698,8 @@ export function open(given, distanceOf, screens) {
       link,
       overlap,
       date,
+      icon,
+      color,
       fields = {},
       ...rest
     } = {}) {
@@ -585,7 +707,7 @@ export function open(given, distanceOf, screens) {
       if (kind === "やること" && at !== undefined)
         no("やることに時刻は付けられません。決まった時刻のことは「予定」です");
       const shape = ADDING[kind] ?? no(`足せるのは ${Object.keys(ADDING).join("、")} です`);
-      const given = { name, in: note, about: whose, at, link, overlap, date };
+      const given = { name, in: note, about: whose, at, link, overlap, date, icon, color };
       if (Object.keys(fields ?? {}).length > 0) given.fields = fields;
       if (
         Object.keys(rest).length > 0 ||
@@ -601,6 +723,7 @@ export function open(given, distanceOf, screens) {
       if (whose !== undefined) checkAbout(whose);
       if (link !== undefined) checkLink(link);
       if (date !== undefined) checkDay(date);
+      checkLook({ icon, color });
       if (kind === "予定" && !isMoment(at)) no("予定には at が要ります。2026-07-15T10:00 の形です");
       if (kind === "予定") checkFree(at, overlap);
       if (kind === "もの") checkFields(note ?? null, fields);
@@ -627,6 +750,7 @@ export function open(given, distanceOf, screens) {
         ...(date !== undefined && { date }),
         ...(Object.keys(written).length > 0 && { fields: copy(written) }),
       });
+      dress(changes, theirs, { icon, color });
       count += 1;
       long.set(id, theirs);
       if (kind === "ノート") {

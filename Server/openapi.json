@@ -602,6 +602,59 @@
           "declined"
         ]
       },
+      "PocketLooks": {
+        "type": "object",
+        "properties": {
+          "looks": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "icon": {
+                  "type": "string",
+                  "description": "One the iPhone has, or one of a newer version of it"
+                },
+                "color": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "icon",
+                "color"
+              ]
+            },
+            "description": "One for each name, in the order of the names"
+          }
+        },
+        "required": [
+          "looks"
+        ]
+      },
+      "PocketLooksInput": {
+        "type": "object",
+        "properties": {
+          "timeZone": {
+            "type": "string",
+            "maxLength": 100,
+            "example": "Asia/Tokyo"
+          },
+          "names": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 60
+            },
+            "minItems": 1,
+            "maxItems": 50,
+            "description": "What the pockets are called. Never what is in them"
+          }
+        },
+        "required": [
+          "timeZone",
+          "names"
+        ]
+      },
       "Screen": {
         "type": "object",
         "properties": {
@@ -3401,6 +3454,89 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/NotebookReading"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request does not match this document",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sign in again",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The request is over 1 MiB",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Today's messages are used up",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The server failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/pocket-looks": {
+      "post": {
+        "operationId": "choosePocketLooks",
+        "description": "Chooses an icon and a color for pockets by what they are called. It counts as one of the day's messages, and nothing of it is kept.",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PocketLooksInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "How each is to look",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PocketLooks"
                 }
               }
             }

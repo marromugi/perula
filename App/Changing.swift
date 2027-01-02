@@ -43,6 +43,14 @@ struct Changing {
       return parts.isEmpty || parts == page ? nil : (pocket, parts)
     }
   }
+  /// The pockets that get another icon or colour. One that is made with it is there once the cards are changed.
+  private var dressed: [(pocket: Pocket, new: CardEdits.Dressing)] {
+    edits.dressings.compactMap { new in
+      guard let pocket = Pockets.holding(new.id) else { return nil }
+      let look = pockets.look(pocket)
+      return look.taking(new) == look ? nil : (pocket, new)
+    }
+  }
   /// The articles that come out otherwise than they are.
   private var articles: [(id: UUID, article: Article)] {
     edits.writings.compactMap { writing in
@@ -67,6 +75,13 @@ struct Changing {
   /// What the things that are taken away point to.
   var others: Others? { reworking?.others(\.title) }
 
+  /// What is done to the pockets on this iPhone alone.
+  private var ofPockets: [Block.Changes.Row] {
+    let laid = pages.map { ($0.pocket, Block.Changes.laid) }
+    let looks = dressed.map { ($0.pocket, Block.Changes.look) }
+    return (laid + looks).map { .init(card: $0.id, name: $0.name, what: $1) }
+  }
+
   /// What it comes to by now.
   var rows: [Block.Changes.Row] {
     (reworking?.rows(\.title) ?? [])
@@ -81,9 +96,7 @@ struct Changing {
       + arranged.flatMap { old, new in
         old.rows(new) { kept($0.uuidString)?.title }
       }
-      + pages.map { pocket, _ in
-        .init(card: pocket.id, name: pocket.name, what: Block.Changes.laid)
-      }
+      + ofPockets
       + edits.writings.compactMap { writing in
         let new = things.first { edits.made[$0.id]?.uuidString == writing.id }
         guard new != nil || articles.contains(where: { $0.id.uuidString == writing.id }) else {
@@ -254,6 +267,7 @@ struct Changing {
     var unwrite = Articles.shared.write(articles)
     let isWritten = unwrite != nil
     let relaid = pages.map { pockets.lay($0.parts, in: $0.pocket) }
+    let undress = dressed.map { pockets.dress($0.pocket, $0.new) }
     let wrote = bag.items
     let todos = additions.filter { $0.starts == nil }.map { new in
       Arrival(
@@ -281,6 +295,7 @@ struct Changing {
       projects.takeBack(Set(deeds))
       // One the person laid since is theirs.
       relaid.forEach { _ = $0() }
+      undress.forEach { $0() }
       for item in bag.items where new.map(\.id).contains(item.id) { bag.remove(item) }
       // One that has a time by now is the person's.
       for todo in now.arrivals where todos.map(\.id).contains(todo.id) && todo.event == nil {

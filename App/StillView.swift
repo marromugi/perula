@@ -108,6 +108,7 @@ struct StillView<Conversation: View>: View {
         while scenePhase == .active, !Task.isCancelled {
           if still.sharing.isMeeting { await still.sharing.meet() }
           Diary.shared.writeAhead(.now)
+          Task { await Pockets.shared.askForLooks() }
           await Rooms.shared.sync()
           await still.sharing.sync()
           let isQuick = still.sharing.isMeeting || Rooms.shared.opened != nil
@@ -1292,10 +1293,7 @@ private struct Bento: View {
           }
         } label: {
           HStack(spacing: 8) {
-            if let pocket = still.pocket {
-              let look = Pockets.shared.look(pocket)
-              Image(systemName: look.icon.symbol).foregroundStyle(look.ink)
-            }
+            if let pocket = still.pocket { PocketMark(pocket: pocket, size: 24) }
             Text(still.title).font(.headline).contentTransition(.opacity).lineLimit(1);
             Image(systemName: "chevron.down.circle.fill").font(.footnote).foregroundStyle(
               .secondary)

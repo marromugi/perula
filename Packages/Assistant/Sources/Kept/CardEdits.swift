@@ -7,7 +7,7 @@ public nonisolated struct CardEdits: Equatable, Sendable {
   /// One thing a script did, as `cards.mjs` tells it.
   public enum Edit: Equatable, Sendable {
     case change(Change), add(Addition), arrange(Arrangement), thing(Thing), rework(Rework),
-      lay(Laying), write(Writing)
+      lay(Laying), dress(Dressing), write(Writing)
   }
   public struct Change: Equatable, Sendable {
     public enum Home: Equatable, Sendable { case note(Card.ID), outside }
@@ -48,6 +48,8 @@ public nonisolated struct CardEdits: Equatable, Sendable {
   public private(set) var reworks: [Rework] = []
   /// The last one for each pocket.
   public private(set) var layings: [Laying] = []
+  /// One for each pocket.
+  public private(set) var dressings: [Dressing] = []
   /// The last one for each card.
   public private(set) var writings: [Writing] = []
   /// The ids that new cards get, by what the script calls them.
@@ -56,7 +58,7 @@ public nonisolated struct CardEdits: Equatable, Sendable {
 
   public var isEmpty: Bool {
     changes.isEmpty && additions.isEmpty && arrangements.isEmpty && things.isEmpty
-      && reworks.isEmpty && layings.isEmpty && writings.isEmpty
+      && reworks.isEmpty && layings.isEmpty && dressings.isEmpty && writings.isEmpty
   }
   /// What is put into a pocket may go into one that is made with it.
   private func home(_ id: Card.ID?) -> Card.ID? { id.map { made[$0]?.uuidString ?? $0 } }
@@ -78,6 +80,15 @@ public nonisolated struct CardEdits: Equatable, Sendable {
       case .lay(let new):
         layings.removeAll { $0.id == new.id }
         layings.append(new)
+      case .dress(var new):
+        new.id = home(new.id) ?? new.id
+        if let index = dressings.firstIndex(where: { $0.id == new.id }) {
+          new.icon = new.icon ?? dressings[index].icon
+          new.hue = new.hue ?? dressings[index].hue
+          dressings[index] = new
+        } else {
+          dressings.append(new)
+        }
       case .write(var new):
         // It may be on a card that is new as well, or show one.
         new.id = home(new.id) ?? new.id
@@ -113,7 +124,7 @@ public nonisolated struct CardEdits: Equatable, Sendable {
 nonisolated extension CardEdits.Edit: Decodable {
   private enum Key: String, CodingKey {
     case does, id, kind, name, `in`, about, at, fields, link, done, date, away, parts,
-      body
+      body, icon, color
   }
 
   public init(from decoder: any Decoder) throws {
@@ -134,6 +145,15 @@ nonisolated extension CardEdits.Edit: Decodable {
     if does == "lay" {
       self = .lay(
         .init(id: id, parts: try box.decode([CardEdits.Laying.Part].self, forKey: .parts)))
+      return
+    }
+    if does == "dress" {
+      let icon = try box.decodeIfPresent(PocketLook.Icon.self, forKey: .icon)
+      let hue = try box.decodeIfPresent(String.self, forKey: .color).map { color in
+        guard let hue = PocketLook.colors.firstIndex(of: color) else { throw refuse(.color) }
+        return hue
+      }
+      self = .dress(.init(id: id, icon: icon, hue: hue))
       return
     }
     if does == "write" {

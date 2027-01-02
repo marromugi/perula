@@ -767,6 +767,77 @@ extension Components {
                 case declined
             }
         }
+        /// - Remark: Generated from `#/components/schemas/PocketLooks`.
+        package struct PocketLooks: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/PocketLooks/LooksPayload`.
+            package struct LooksPayloadPayload: Codable, Hashable, Sendable {
+                /// One the iPhone has, or one of a newer version of it
+                ///
+                /// - Remark: Generated from `#/components/schemas/PocketLooks/LooksPayload/icon`.
+                package var icon: Swift.String
+                /// - Remark: Generated from `#/components/schemas/PocketLooks/LooksPayload/color`.
+                package var color: Swift.String
+                /// Creates a new `LooksPayloadPayload`.
+                ///
+                /// - Parameters:
+                ///   - icon: One the iPhone has, or one of a newer version of it
+                ///   - color:
+                package init(
+                    icon: Swift.String,
+                    color: Swift.String
+                ) {
+                    self.icon = icon
+                    self.color = color
+                }
+                package enum CodingKeys: String, CodingKey {
+                    case icon
+                    case color
+                }
+            }
+            /// One for each name, in the order of the names
+            ///
+            /// - Remark: Generated from `#/components/schemas/PocketLooks/looks`.
+            package typealias LooksPayload = [Components.Schemas.PocketLooks.LooksPayloadPayload]
+            /// One for each name, in the order of the names
+            ///
+            /// - Remark: Generated from `#/components/schemas/PocketLooks/looks`.
+            package var looks: Components.Schemas.PocketLooks.LooksPayload
+            /// Creates a new `PocketLooks`.
+            ///
+            /// - Parameters:
+            ///   - looks: One for each name, in the order of the names
+            package init(looks: Components.Schemas.PocketLooks.LooksPayload) {
+                self.looks = looks
+            }
+            package enum CodingKeys: String, CodingKey {
+                case looks
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/PocketLooksInput`.
+        package struct PocketLooksInput: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/PocketLooksInput/timeZone`.
+            package var timeZone: Swift.String
+            /// What the pockets are called. Never what is in them
+            ///
+            /// - Remark: Generated from `#/components/schemas/PocketLooksInput/names`.
+            package var names: [Swift.String]
+            /// Creates a new `PocketLooksInput`.
+            ///
+            /// - Parameters:
+            ///   - timeZone:
+            ///   - names: What the pockets are called. Never what is in them
+            package init(
+                timeZone: Swift.String,
+                names: [Swift.String]
+            ) {
+                self.timeZone = timeZone
+                self.names = names
+            }
+            package enum CodingKeys: String, CodingKey {
+                case timeZone
+                case names
+            }
+        }
         /// - Remark: Generated from `#/components/schemas/Screen`.
         package struct Screen: Codable, Hashable, Sendable {
             /// The headline

@@ -1646,6 +1646,13 @@
         "ja" : { "stringUnit" : { "state" : "translated", "value" : "並べ方を変える" } }
       }
     },
+    "change.look" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "New icon" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "アイコンを変える" } }
+      }
+    },
     "change.nothing" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -3656,11 +3663,60 @@
         "ja" : { "stringUnit" : { "state" : "translated", "value" : "やまぶき" } }
       }
     },
+    "icon.art" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Art" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "美術" } }
+      }
+    },
+    "icon.baby" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Child" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "子ども" } }
+      }
+    },
     "icon.bag" : {
       "extractionState" : "manual",
       "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "Bag" } },
-        "ja" : { "stringUnit" : { "state" : "translated", "value" : "袋" } }
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Shopping" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "買いもの" } }
+      }
+    },
+    "icon.bank" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Bank" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "銀行、役所" } }
+      }
+    },
+    "icon.bath" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Bath" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "お風呂" } }
+      }
+    },
+    "icon.beer" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Beer" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "ビール" } }
+      }
+    },
+    "icon.bicycle" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Bicycle" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "自転車" } }
+      }
+    },
+    "icon.boat" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Boat" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "船" } }
       }
     },
     "icon.book" : {
@@ -3670,25 +3726,284 @@
         "ja" : { "stringUnit" : { "state" : "translated", "value" : "本" } }
       }
     },
+    "icon.bread" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Bread" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "パン" } }
+      }
+    },
+    "icon.burger" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Light meal" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "軽い食事" } }
+      }
+    },
+    "icon.cafe" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Cafe" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "カフェ" } }
+      }
+    },
+    "icon.cake" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Cake" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "ケーキ" } }
+      }
+    },
+    "icon.calendar" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Calendar" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "予定" } }
+      }
+    },
+    "icon.car" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Car" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "車" } }
+      }
+    },
+    "icon.cart" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Groceries" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "日用品" } }
+      }
+    },
+    "icon.cat" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Cat" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "猫" } }
+      }
+    },
+    "icon.chart" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Chart" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "記録" } }
+      }
+    },
+    "icon.clothes" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Clothes" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "服" } }
+      }
+    },
+    "icon.cooking" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Cooking" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "料理" } }
+      }
+    },
+    "icon.dog" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Dog" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "犬" } }
+      }
+    },
+    "icon.film" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Film" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "映画" } }
+      }
+    },
+    "icon.fish" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Fish" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "魚" } }
+      }
+    },
+    "icon.flight" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Flight" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "飛行機" } }
+      }
+    },
+    "icon.flower" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Flower" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "花" } }
+      }
+    },
+    "icon.furniture" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Furniture" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "家具" } }
+      }
+    },
+    "icon.game" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Game" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "ゲーム" } }
+      }
+    },
     "icon.gift" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : { "stringUnit" : { "state" : "translated", "value" : "Gift" } },
-        "ja" : { "stringUnit" : { "state" : "translated", "value" : "贈り物" } }
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "贈りもの" } }
+      }
+    },
+    "icon.goal" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Goal" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "目標" } }
+      }
+    },
+    "icon.gym" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Exercise" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "運動" } }
+      }
+    },
+    "icon.hair" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Hair" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "髪" } }
+      }
+    },
+    "icon.handbag" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Handbag" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "バッグ" } }
+      }
+    },
+    "icon.health" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Health" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "体のこと" } }
+      }
+    },
+    "icon.heart" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Favorites" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "好きなもの" } }
+      }
+    },
+    "icon.home" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "House" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "家" } }
+      }
+    },
+    "icon.hospital" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Hospital" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "病院" } }
+      }
+    },
+    "icon.ice" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Ice cream" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "アイス" } }
+      }
+    },
+    "icon.idea" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Idea" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "アイデア" } }
+      }
+    },
+    "icon.inn" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Place to stay" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "宿" } }
+      }
+    },
+    "icon.jewel" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Jewelry" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "指輪、宝石" } }
+      }
+    },
+    "icon.key" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Key" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "鍵" } }
+      }
+    },
+    "icon.laptop" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Computer" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "パソコン" } }
+      }
+    },
+    "icon.laundry" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Housework" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "家事" } }
       }
     },
     "icon.leaf" : {
       "extractionState" : "manual",
       "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "Leaf" } },
-        "ja" : { "stringUnit" : { "state" : "translated", "value" : "葉" } }
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Plant" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "植物" } }
+      }
+    },
+    "icon.letter" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Letter" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "手紙" } }
+      }
+    },
+    "icon.live" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Live show" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "ライブ" } }
+      }
+    },
+    "icon.map" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Map" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "地図" } }
       }
     },
     "icon.meal" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : { "stringUnit" : { "state" : "translated", "value" : "Meal" } },
-        "ja" : { "stringUnit" : { "state" : "translated", "value" : "食事" } }
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "ごはん" } }
+      }
+    },
+    "icon.mountain" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Mountain" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "山" } }
       }
     },
     "icon.music" : {
@@ -3698,18 +4013,116 @@
         "ja" : { "stringUnit" : { "state" : "translated", "value" : "音楽" } }
       }
     },
+    "icon.noodles" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Noodles and soup" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "麺と汁もの" } }
+      }
+    },
     "icon.paper" : {
       "extractionState" : "manual",
       "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "Paper" } },
-        "ja" : { "stringUnit" : { "state" : "translated", "value" : "紙" } }
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Receipt" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "レシート" } }
+      }
+    },
+    "icon.parcel" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Parcel" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "荷物" } }
+      }
+    },
+    "icon.party" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Party" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "お祝い" } }
       }
     },
     "icon.pencil" : {
       "extractionState" : "manual",
       "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "Pencil" } },
-        "ja" : { "stringUnit" : { "state" : "translated", "value" : "鉛筆" } }
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Note" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "メモ" } }
+      }
+    },
+    "icon.people" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Family and friends" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "家族、友だち" } }
+      }
+    },
+    "icon.photo" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Photo" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "写真" } }
+      }
+    },
+    "icon.pizza" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Pizza" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "ピザ" } }
+      }
+    },
+    "icon.place" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Places to go" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "行きたい所" } }
+      }
+    },
+    "icon.room" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Room" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "部屋" } }
+      }
+    },
+    "icon.savings" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Savings" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "貯金" } }
+      }
+    },
+    "icon.sea" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Sea" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "海" } }
+      }
+    },
+    "icon.shoes" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Shoes" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "靴" } }
+      }
+    },
+    "icon.shop" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Shop" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "お店" } }
+      }
+    },
+    "icon.snow" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Winter" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "冬" } }
+      }
+    },
+    "icon.sport" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Sport" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "スポーツ" } }
       }
     },
     "icon.star" : {
@@ -3719,11 +4132,158 @@
         "ja" : { "stringUnit" : { "state" : "translated", "value" : "星" } }
       }
     },
+    "icon.study" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Study" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "勉強" } }
+      }
+    },
+    "icon.sun" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Summer" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "夏" } }
+      }
+    },
+    "icon.swim" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Swimming" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "泳ぐ" } }
+      }
+    },
+    "icon.tent" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Camping" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "キャンプ" } }
+      }
+    },
+    "icon.ticket" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Ticket" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "チケット" } }
+      }
+    },
+    "icon.tools" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Tools" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "直す、作る" } }
+      }
+    },
+    "icon.tooth" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Dentist" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "歯医者" } }
+      }
+    },
+    "icon.train" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Train" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "電車" } }
+      }
+    },
     "icon.travel" : {
       "extractionState" : "manual",
       "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "Suitcase" } },
-        "ja" : { "stringUnit" : { "state" : "translated", "value" : "かばん" } }
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Trip" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "旅行" } }
+      }
+    },
+    "icon.tree" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Nature" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "自然" } }
+      }
+    },
+    "icon.wallet" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Wallet" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "家計" } }
+      }
+    },
+    "icon.wedding" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Wedding" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "結婚式" } }
+      }
+    },
+    "icon.wine" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Wine" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "ワイン" } }
+      }
+    },
+    "icon.work" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Work" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "仕事" } }
+      }
+    },
+    "icon.world" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "World" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "世界" } }
+      }
+    },
+    "iconGroup.food" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Food" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "食べる" } }
+      }
+    },
+    "iconGroup.fun" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Fun" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "楽しみ" } }
+      }
+    },
+    "iconGroup.living" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Living" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "暮らし" } }
+      }
+    },
+    "iconGroup.more" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "More" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "いろいろ" } }
+      }
+    },
+    "iconGroup.shopping" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Shopping" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "買うもの" } }
+      }
+    },
+    "iconGroup.travel" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Travel" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "旅と泊まり" } }
+      }
+    },
+    "iconGroup.work" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Money and work" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "お金と仕事" } }
       }
     },
     "item.nameless" : {
@@ -6018,8 +6578,8 @@
     "sending.collected.note" : {
       "extractionState" : "manual",
       "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "When you talk, out of everything you've gathered in any project, what is looked up to answer you: names, kinds, links, text, summaries, dates and hours, fields such as cost, notes, and the area and station of shops. Which projects there are and their dates, how many things there are and what fields they have, and the name of what you have open go along every time. Photos and positions on the map aren't sent, only how far apart two shops are." } },
-        "ja" : { "stringUnit" : { "state" : "translated", "value" : "話した時に、どのプロジェクトの中のものも含めて、集めたものの中から、答えるために調べた分の、名前、種類、リンク、文、要約、日時や営業時間、費用などの項目、メモ、店のある地域と駅。プロジェクトの名前と日付、ものの数と項目の名前、いま開いているものの名前は、毎回送ります。写真と、地図の上の位置は送りません。店と店がどれだけ離れているかは伝えます。" } }
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "When you talk, out of everything you've gathered in any project, what is looked up to answer you: names, kinds, links, text, summaries, dates and hours, fields such as cost, notes, and the area and station of shops. Which projects there are and their dates, how many things there are and what fields they have, and the name of what you have open go along every time. Photos and positions on the map aren't sent, only how far apart two shops are. To choose an icon for a project or a group, its name may be sent, even when you don't talk." } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "話した時に、どのプロジェクトの中のものも含めて、集めたものの中から、答えるために調べた分の、名前、種類、リンク、文、要約、日時や営業時間、費用などの項目、メモ、店のある地域と駅。プロジェクトの名前と日付、ものの数と項目の名前、いま開いているものの名前は、毎回送ります。写真と、地図の上の位置は送りません。店と店がどれだけ離れているかは伝えます。プロジェクトやまとまりのアイコンを選ぶために、話していない時にも、その名前だけを送ることがあります。" } }
       }
     },
     "sending.days" : {
@@ -6116,8 +6676,8 @@
     "sending.records.note" : {
       "extractionState" : "manual",
       "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "When you talk, out of the records in your notebooks, what is looked up to answer you: shops, dates, amounts, items, what you wrote, and who it was split with. The names of the notebooks and their fields, and how many records there are, go along every time. With this off, you can still talk about everything else." } },
-        "ja" : { "stringUnit" : { "state" : "translated", "value" : "話した時に、ノートの中の記録から、答えるために調べた分の、店、日時、金額、品物、書いたこと、分けた相手の名前と額。ノートの名前と欄、記録の数は、毎回送ります。切っても、ほかのことは話せます。" } }
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "When you talk, out of the records in your notebooks, what is looked up to answer you: shops, dates, amounts, items, what you wrote, and who it was split with. The names of the notebooks and their fields, and how many records there are, go along every time. To choose an icon for a notebook, its name may be sent, even when you don't talk. With this off, you can still talk about everything else." } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "話した時に、ノートの中の記録から、答えるために調べた分の、店、日時、金額、品物、書いたこと、分けた相手の名前と額。ノートの名前と欄、記録の数は、毎回送ります。ノートのアイコンを選ぶために、話していない時にも、その名前だけを送ることがあります。切っても、ほかのことは話せます。" } }
       }
     },
     "sending.title" : {

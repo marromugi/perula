@@ -68,6 +68,7 @@ export type CardChange =
       body: { id?: string; heading?: string; text?: string; card?: string }[];
     }
   | { does: "lay"; id: string; parts: LaidPart[] }
+  | { does: "dress"; id: string; icon?: string; color?: string }
   | { does: "remove"; kind: "やること" | "予定" | "もの" | "記録"; id: string }
   | {
       does: "add";
@@ -82,6 +83,8 @@ export type CardChange =
       date?: string;
       fields?: Record<string, Value>;
     };
+export const POCKET_ICONS: Record<string, string>;
+export const POCKET_COLORS: string[];
 export class Unusable extends Error {}
 export function open(
   given: Given,

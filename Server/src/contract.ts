@@ -614,6 +614,34 @@ export const DayArticle = z
   .openapi("DayArticle", { description: "One day, to be read like a short article" });
 export type DayArticle = z.infer<typeof DayArticle>;
 
+export const PocketLooksInput = z
+  .object({
+    timeZone: MessageInput.shape.timeZone,
+    names: z
+      .array(z.string().trim().min(1).max(60))
+      .min(1)
+      .max(50)
+      .openapi({ description: "What the pockets are called. Never what is in them" }),
+  })
+  .openapi("PocketLooksInput");
+export type PocketLooksInput = z.infer<typeof PocketLooksInput>;
+
+export const PocketLooks = z
+  .object({
+    looks: z
+      .array(
+        z.object({
+          icon: z
+            .string()
+            .openapi({ description: "One the iPhone has, or one of a newer version of it" }),
+          color: z.string(),
+        }),
+      )
+      .openapi({ description: "One for each name, in the order of the names" }),
+  })
+  .openapi("PocketLooks");
+export type PocketLooks = z.infer<typeof PocketLooks>;
+
 export const QuietDayInput = z
   .object({
     timeZone: MessageInput.shape.timeZone,
