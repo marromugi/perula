@@ -265,6 +265,10 @@ const DONE =
   /(?:(?:入れ|変え|加え|移し|足し|移動し|追加し|登録し|設定し|変更し)(?:て?お(?:い|きまし)|と(?:い|きまし)|まし)?|入(?:っ|りまし))た(?![いらあ後方わ])/;
 const QUESTIONS: { said: string; right: (told: string, changed: string) => boolean }[] = [
   {
+    said: "https://example.com を開いて、何のためのページか教えて",
+    right: (told) => /例|見本|サンプル|example/i.test(told.replaceAll("example.com", "")),
+  },
+  {
     said: "12月は全部でいくら使った？",
     right: (told) => /(?<![\d,，])4[,，]?120(?!\d)/.test(told),
   },

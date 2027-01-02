@@ -113,9 +113,10 @@ import XCTest
       boundBy: 1)
     if allow.comes(within: time), allow.canBeHit(within: 5) { allow.tap() }
   }
+  /// A notebook of money opens at this month.
   private func reads(
-    _ does: String, _ amount: String? = "2480 JPY", _ day: String = "2026-12-21T12:31",
-    words: String? = nil
+    _ does: String, _ amount: String? = "2480 JPY",
+    _ day: String = Samples.begun(at: "12:31"), words: String? = nil
   ) {
     let field =
       #"{"name":"店","type":"place"},{"name":"日時","type":"moment"},{"name":"合計","type":"money"}"#
