@@ -136,6 +136,14 @@ import XCTest
     press("これで決める")
     shows(says)
   }
+  /// Changes what Sora's iPhone starts from.
+  private func rewrite(_ file: String, _ change: (inout [String: Any]) -> Void) throws {
+    let url = folder.appending(path: "sora/\(file).json")
+    var all = try XCTUnwrap(
+      JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
+    change(&all)
+    try JSONSerialization.data(withJSONObject: all).write(to: url)
+  }
   private func alter(_ person: String, _ file: String, _ old: String, _ new: String) throws {
     let url = folder.appending(path: "\(person)/\(file).json")
     let all = try String(contentsOf: url, encoding: .utf8)
@@ -628,17 +636,38 @@ import XCTest
   func testWhatAnEarlierVersionKeptBackIsShown() throws {
     let wedding = "AAAAAAAA-0000-4000-8000-000000000001"
     let hall = "AAAAAAAA-0000-4000-8000-000000000010"
-    try alter(
-      "sora", "together", #""leaving":[]"#,
-      #""leaving":[],"audiences":[{"id":"\#(wedding)","isForAll":true,"leftOut":[],"#
-        + #""isAll":false,"before":["\#(hall)"],"onlyMe":[]}]"#)
+    let key = ["bytes": Data(repeating: 7, count: 32).base64EncodedString()]
+    try rewrite("keys") { all in
+      var keys = all["keys"] as? [String: Any] ?? [:]
+      keys["early"] = key
+      all["keys"] = keys
+    }
+    try rewrite("together") { all in
+      var companions = all["companions"] as? [[String: Any]] ?? []
+      for index in companions.indices where companions[index]["id"] as? String == "sora-ao" {
+        companions[index]["outbox"] = [
+          [
+            "id": "early-offer", "space": "early", "key": key, "project": wedding,
+            "name": "春の結婚式", "isViewing": true,
+          ] as [String: Any]
+        ]
+      }
+      all["companions"] = companions
+      all["spaces"] = [
+        [
+          "id": "early", "companion": "sora-ao", "project": wedding, "hidden": [hall],
+          "isMade": false, "isHosted": true, "isEnded": false, "isViewing": true, "seen": 0,
+          "outbox": [Any](), "replica": ["me": "sora", "clock": 0, "items": [String: Any]()],
+        ] as [String: Any]
+      ]
+      all["audiences"] = [
+        [
+          "id": wedding, "isForAll": false, "leftOut": [Any](), "isAll": false, "before": [hall],
+          "onlyMe": [Any](),
+        ] as [String: Any]
+      ]
+    }
     be("sora", "ソラ")
-    press("春の結婚式")
-    press("知り合いに公開")
-    may("ゆき", "一緒に")
-    shows("件と、これから入れるものが見える。")
-    press("これで決める")
-    shows("見せる人を決めたよ")
     waits(for: "ao", 3)
 
     be("ao", "あお")

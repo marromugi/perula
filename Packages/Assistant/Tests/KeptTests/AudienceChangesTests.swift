@@ -98,6 +98,23 @@ struct AudienceChangesTests {
     _ = file.spaces[index].take(try #require(word))
     file.showAll()
     #expect(file.spaces[index].hidden == [inn, secret])
+    // Nor is it shown by letting someone else in, or by changing what the other may do.
+    file.companions.append(Companion(id: "ken", name: "ケン"))
+    publish(Wish(.some, people: ["yuki": .edit, "ken": .view]))
+    #expect(!sees("yuki", inn) && sees("ken", inn))
+    publish(Wish(.some, people: ["yuki": .view, "ken": .view]))
+    #expect(!sees("yuki", inn) && sees("yuki", boat))
+  }
+  @Test mutating func whatTheOtherHasACopyOfFromBeforeIsLeftAlone() throws {
+    publish(Wish(.some, people: ["yuki": .edit])); reach()
+    let word = file.spaces[0].replica.set("item:\(inn)", ["name": "宿"])
+    #expect(word != nil)
+    publish(Wish()); reach()
+    leaveOnlyWhatCameLater()
+    let index = try #require(file.spaces.lastIndex { $0.companion == "yuki" })
+    file.spaces[index].hidden.insert(boat)
+    file.showAll()
+    #expect(!sees("yuki", inn) && sees("yuki", boat) && sees("ao", inn))
   }
   @Test mutating func whatWasOnesOwnBeforeItWasTakenUpStaysSo() {
     file.join(offer("a", isViewing: false), from: "ao", here: nil)

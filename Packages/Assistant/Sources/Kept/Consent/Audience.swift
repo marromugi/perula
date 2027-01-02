@@ -68,9 +68,12 @@ extension SharedProject {
         replica.text(name, "by").map { $0 != replica.me } ?? false
       }.compactMap { UUID(uuidString: String($0.drop { $0 != ":" }.dropFirst())) })
   }
-  func isWithheldByOther(_ thing: UUID) -> Bool {
-    Self.names(of: thing).contains {
-      replica.isGoneByOther($0) && replica.text($0, Replica.gone) == Replica.withheld
+  /// What is hidden here because the other keeps it to themself.
+  var withheldByOther: Set<UUID> {
+    hidden.filter { thing in
+      Self.names(of: thing).contains {
+        replica.isGoneByOther($0) && replica.text($0, Replica.gone) == Replica.withheld
+      }
     }
   }
   /// Offered to this person, and nothing of it came yet.
@@ -145,11 +148,19 @@ extension TogetherFile {
         && !spaces[index].isEnded && isPerson(spaces[index].companion)
       {
         let space = spaces[index]
-        spaces[index].hidden = audience.onlyMe.union(space.hidden.filter(space.isWithheldByOther))
+        spaces[index].hidden = audience.onlyMe.union(space.withheldByOther)
+          .union(space.hidden.intersection(ownCopies(of: audience.id, space.companion)))
       }
       (audience.isAll, audience.before) = (true, [])
       keep(audience)
     }
+  }
+  /// What someone who used it with the person before has a copy of, which has been their own since.
+  private func ownCopies(of id: UUID, _ companion: Companion.ID) -> Set<UUID> {
+    Set(
+      spaces.filter {
+        $0.project == id && $0.companion == companion && $0.isEnded && $0.access == .edit
+      }.flatMap { $0.replica.items.keys.compactMap(SharedProject.thing) })
   }
 
   /// Makes it so that those the person wants see all that is in it, and no one else. The keys are for what is new, to be
@@ -165,16 +176,17 @@ extension TogetherFile {
     for companion in companions where companion.agent == nil && !companion.isGone {
       let now = shown(id).first { $0.companion == companion.id }, may = wish.access(companion.id)
       if let now, now.access == may {
-        // Said again, all is shown, also what going back had left hidden.
+        // Said again, all is shown, also what going back had left hidden, but for what the other keeps to themself.
         if let index = spaces.firstIndex(where: { $0.id == now.id }) {
-          spaces[index].hidden = audience.onlyMe
+          spaces[index].hidden = audience.onlyMe.union(now.withheldByOther)
         }
         continue
       }
       if let now { end(now.id) }
       guard let may else { continue }
       let made = open(
-        id, called: name, isBook: isBook, to: companion.id, may, hidden: audience.onlyMe,
+        id, called: name, isBook: isBook, to: companion.id, may,
+        hidden: audience.onlyMe.union(now?.withheldByOther ?? []),
         replacing: now?.isMade == true ? now?.id : nil)
       keys[made.space] = made.key
     }
