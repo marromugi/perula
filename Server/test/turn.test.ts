@@ -204,6 +204,8 @@ describe("a step of an answer", () => {
 
   it.each([
     ["perula.add({kind: 'ノート', name: '宿'})", false, 1, "end"],
+    ["perula.dress('n1', {icon: 'inn'})", false, 1, "end"],
+    ["perula.remember({about: 'me', text: '歩くのは15分まで'})", false, 1, "end"],
     ["perula.add({kind: 'ノート', name: '宿'})", true, 2, undefined],
     ["return perula.find({text: '宿'})", false, 2, undefined],
   ])(
@@ -220,6 +222,31 @@ describe("a step of an answer", () => {
       });
       expect([words, last?.type]).toEqual(["", end]);
       expect(await sent(mark)).toHaveLength(asked);
+    },
+  );
+
+  it.each([
+    ["perula.change('s3', {in: 'n1'})", false, true],
+    ["perula.dress('n1', {icon: 'inn'})", false, true],
+    ["perula.change('s3', {in: 'n1'})", true, false],
+    ["perula.remember({about: 'me', text: '歩くのは15分まで'})", false, true],
+    ["return perula.find({text: '宿'})", false, false],
+  ])(
+    "reminds Claude that a change is shown, right after one: %s, failed: %s",
+    async (code, failed, isReminded) => {
+      const mark = crypto.randomUUID();
+      const made = JSON.stringify([{ type: "tool_use", id: "t", name: "run", input: { code } }]);
+      await take(new Phone(), {
+        said: `${mark}${steps([RUN], [{ text: "重なる予定がある" }])}`,
+        steps: [{ made, results: [{ id: "t", output: "", failed }] }],
+      });
+      const [asked] = await sent(mark);
+      expect(asked?.messages.at(-1)?.content).toEqual([
+        expect.objectContaining({ type: "tool_result", tool_use_id: "t" }),
+        ...(isReminded
+          ? [{ type: "text", text: expect.stringContaining("iPhone が本人に見せる") }]
+          : []),
+      ]);
     },
   );
 

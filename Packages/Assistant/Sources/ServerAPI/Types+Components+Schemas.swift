@@ -2937,6 +2937,10 @@ extension Components {
             ///
             /// - Remark: Generated from `#/components/schemas/TurnInput/hasTallies`.
             package var hasTallies: Swift.Bool?
+            /// Whether the person lets all of this be kept for a week, to find out why Claude answered as it did. Only staging keeps it, and never with others in the conversation
+            ///
+            /// - Remark: Generated from `#/components/schemas/TurnInput/mayKeep`.
+            package var mayKeep: Swift.Bool?
             /// - Remark: Generated from `#/components/schemas/TurnInput/StepsPayload`.
             package struct StepsPayloadPayload: Codable, Hashable, Sendable {
                 /// What the step before ended with, as it came
@@ -3018,6 +3022,7 @@ extension Components {
             ///   - hearsDoing: Whether TurnedDoing is understood. An iPhone that leaves it out is sent none
             ///   - hasMemos: Whether its cards.mjs has addMemo and changeMemo. One that leaves it out has write instead
             ///   - hasTallies: Whether its cards.mjs has tally, and it shows the number at the head of a pocket
+            ///   - mayKeep: Whether the person lets all of this be kept for a week, to find out why Claude answered as it did. Only staging keeps it, and never with others in the conversation
             ///   - steps: What was made and done for this question so far, oldest first
             package init(
                 id: Components.Schemas.TurnInput.IdPayload,
@@ -3034,6 +3039,7 @@ extension Components {
                 hearsDoing: Swift.Bool? = nil,
                 hasMemos: Swift.Bool? = nil,
                 hasTallies: Swift.Bool? = nil,
+                mayKeep: Swift.Bool? = nil,
                 steps: Components.Schemas.TurnInput.StepsPayload
             ) {
                 self.id = id
@@ -3050,6 +3056,7 @@ extension Components {
                 self.hearsDoing = hearsDoing
                 self.hasMemos = hasMemos
                 self.hasTallies = hasTallies
+                self.mayKeep = mayKeep
                 self.steps = steps
             }
             package enum CodingKeys: String, CodingKey {
@@ -3067,6 +3074,7 @@ extension Components {
                 case hearsDoing
                 case hasMemos
                 case hasTallies
+                case mayKeep
                 case steps
             }
         }

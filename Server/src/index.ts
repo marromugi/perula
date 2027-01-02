@@ -55,6 +55,7 @@ import { readShared } from "./shared/reading";
 import { eventsOf } from "./talk/events";
 import { talk } from "./talk/talking";
 import { makeTool } from "./tool/making";
+import { keeperFor } from "./turn/keeping";
 import { turn } from "./turn/turning";
 import { searchOf } from "./web/search";
 import { CHECKER, personFromApple, personFromSession, sessionFor } from "./signin";
@@ -419,7 +420,7 @@ app.openapi(
     path: "/v1/turns",
     operationId: "takeTurn",
     description:
-      "Takes one step of an answer. Claude can call on what the iPhone keeps, which carries it out and asks for the next step with all that was done so far. Nothing of it is kept.",
+      "Takes one step of an answer. Claude can call on what the iPhone keeps, which carries it out and asks for the next step with all that was done so far. Nothing of it is kept, unless mayKeep says so.",
     security,
     middleware: signedIn,
     request: body(TurnInput),
@@ -446,6 +447,7 @@ app.openapi(
           c.env.ANTHROPIC_API_KEY,
           { browser: c.env.BROWSER, search: searchOf(c.env) },
           signal,
+          keeperFor(c.var.person, c.env, asked),
         ),
       ),
     );

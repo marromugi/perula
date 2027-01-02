@@ -2123,6 +2123,10 @@
             "type": "boolean",
             "description": "Whether its cards.mjs has tally, and it shows the number at the head of a pocket"
           },
+          "mayKeep": {
+            "type": "boolean",
+            "description": "Whether the person lets all of this be kept for a week, to find out why Claude answered as it did. Only staging keeps it, and never with others in the conversation"
+          },
           "steps": {
             "type": "array",
             "items": {
@@ -3470,7 +3474,7 @@
     "/v1/turns": {
       "post": {
         "operationId": "takeTurn",
-        "description": "Takes one step of an answer. Claude can call on what the iPhone keeps, which carries it out and asks for the next step with all that was done so far. Nothing of it is kept.",
+        "description": "Takes one step of an answer. Claude can call on what the iPhone keeps, which carries it out and asks for the next step with all that was done so far. Nothing of it is kept, unless mayKeep says so.",
         "security": [
           {
             "session": []

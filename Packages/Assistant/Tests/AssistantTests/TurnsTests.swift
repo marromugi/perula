@@ -97,6 +97,18 @@ struct TurnsTests {
     #expect(told.last == ["words": "40"])
   }
 
+  @Test func letsItBeKeptOnlyWhenThePersonDoesAndIsAlone() async throws {
+    let company = Question.Company(me: "あお", others: ["ゆき"], heard: [])
+    for (mayKeep, company, sent) in [
+      (true, nil, true), (false, nil, nil), (true, company, nil),
+    ] as [(Bool, Question.Company?, Bool?)] {
+      await server.line("takeTurn", .events([Self.words("海"), Self.end("1")]))
+      _ = try await answer(
+        .init(said: "x", about: "全部", overview: "c1", company: company, mayKeep: mayKeep))
+      #expect(try await bodies().last?["mayKeep"] as? Bool == sent)
+    }
+  }
+
   @Test func beginsAParagraphForWhatIsSaidAfterALook() async throws {
     await server.line(
       "takeTurn", .events([Self.words("見る"), Self.words("ね"), Self.run("a"), Self.end("1")]),

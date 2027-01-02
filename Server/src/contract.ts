@@ -813,6 +813,13 @@ export const TurnInput = z
         description:
           "Whether its cards.mjs has tally, and it shows the number at the head of a pocket",
       }),
+    mayKeep: z
+      .boolean()
+      .optional()
+      .openapi({
+        description:
+          "Whether the person lets all of this be kept for a week, to find out why Claude answered as it did. Only staging keeps it, and never with others in the conversation",
+      }),
     steps: z
       .array(Step)
       .max(MOST_STEPS)

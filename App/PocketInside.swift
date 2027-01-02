@@ -558,7 +558,13 @@ private struct AlbumView: View {
             VStack(alignment: .leading, spacing: 2) {
               Text(item.title).font(.subheadline.weight(.medium)).lineLimit(2)
               if !note.isEmpty {
-                Text(note).font(.footnote).foregroundStyle(.quiet).lineLimit(2)
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                  SourceMark(item: item, size: 16)
+                    .alignmentGuide(.firstTextBaseline) { $0[.bottom] - 3.5 }
+                    // Not said twice where the line is the site itself.
+                    .accessibilityHidden(note == item.site?.name)
+                  Text(note).font(.footnote).foregroundStyle(.quiet).lineLimit(2)
+                }
               }
             }.multilineTextAlignment(.leading)
             Spacer(minLength: 0)
@@ -630,33 +636,11 @@ private struct AlbumView: View {
     }
     .frame(height: height(item)).frame(maxWidth: .infinity)
     .overlay(alignment: .topTrailing) {
-      if let host = item.link?.host() { SourceMark(host: host).padding(8) }
+      SourceMark(item: item).padding(8)
     }
     .clipShape(.rect(cornerRadius: 16)).contentShape(.rect(cornerRadius: 16))
     // The foot of a picture is as dark as a dark page.
     .overlay { RoundedRectangle(cornerRadius: 16).stroke(.quiet.opacity(0.3), lineWidth: 0.5) }
     .accessibilityElement(children: .combine)
-  }
-}
-
-/// Where a thing was found.
-struct SourceMark: View {
-  let host: String
-  private var site: String { host.replacing(/^(www|m)\./, with: "") }
-  var body: some View {
-    Group {
-      if site.hasSuffix("instagram.com") {
-        ZStack {
-          RoundedRectangle(cornerRadius: 4.5).stroke(lineWidth: 1.8).frame(width: 15, height: 15)
-          Circle().stroke(lineWidth: 1.8).frame(width: 6.5, height: 6.5)
-          Circle().frame(width: 2, height: 2).offset(x: 4.2, y: -4.2)
-        }.foregroundStyle(Color.both(0xC13584, 0xC13584))
-      } else {
-        Text(site.prefix(1).uppercased()).font(.system(size: 14, weight: .bold))
-          .foregroundStyle(Color.both(0x3A1A1C, 0x3A1A1C))
-      }
-    }
-    .frame(width: 28, height: 28).background(.white.opacity(0.92), in: .circle)
-    .accessibilityElement().accessibilityLabel(site)
   }
 }

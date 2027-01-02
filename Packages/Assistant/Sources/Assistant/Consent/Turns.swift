@@ -22,6 +22,8 @@ public struct Question: Sendable {
   /// What the person calls the agent.
   public var name: String?
   public var company: Company?
+  /// Whether the person lets staging keep this for a week, to find out why Claude answered as it did.
+  public var mayKeep: Bool
 
   /// Those the person talks with, who all read the answer.
   public struct Company: Equatable, Sendable {
@@ -42,16 +44,17 @@ public struct Question: Sendable {
   public init(
     id: UUID = UUID(), said: String, about: String, overview: String,
     earlier: [(said: String, answer: String)] = [], voice: TalkVoice = .usual,
-    name: String? = nil, company: Company? = nil
+    name: String? = nil, company: Company? = nil, mayKeep: Bool = false
   ) {
     (self.id, self.said, self.about, self.overview) = (id, said, about, overview)
     (self.earlier, self.voice, self.name, self.company) = (earlier, voice, name, company)
+    self.mayKeep = mayKeep
   }
 }
 
 extension SharedReader {
   /// Answers step by step: Claude writes scripts, `work` carries them out here, and what came of it goes back. The
-  /// server keeps none of it, so all the steps so far go along each time, just as they were.
+  /// server keeps none of it to go on from, so all the steps so far go along each time, just as they were.
   ///
   /// `doing` hears what goes on until there are words. Without it, the server is not asked to tell.
   public func answer(
@@ -70,7 +73,8 @@ extension SharedReader {
       said: question.said.cut(toUTF16: 2000), voice: question.voice.sent,
       name: question.name?.sent(toUTF16: 60), company: question.company?.sent,
       hearsDoing: doing == nil ? nil : true, hasMemos: true, hasTallies: true,
-      steps: [])
+      // Nobody can let it for the others.
+      mayKeep: question.mayKeep && question.company == nil ? true : nil, steps: [])
     var hasBrokenOff = false, hasSpoken = false
     while true {
       // What is said after a look is a paragraph of its own.
