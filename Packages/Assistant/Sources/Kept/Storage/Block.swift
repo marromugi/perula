@@ -113,9 +113,8 @@ public nonisolated enum Block: Codable, Equatable, Sendable {
   case unknown
 
   private enum Key: String, CodingKey {
-    case type, text, cards, pockets, items, unit, ticked, options, memories, forms, changes, stops, by,
-      design,
-      state
+    case type, text, cards, pockets, items, unit, ticked, options, memories, forms, changes, stops
+    case by, design, state
   }
 
   public init(from decoder: any Decoder) throws {

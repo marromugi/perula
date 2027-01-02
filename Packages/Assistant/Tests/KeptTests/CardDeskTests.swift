@@ -113,7 +113,8 @@
         doings.show(drawn.blocks).last
           == .forms([.init(id: kept[0].id, name: "一覧", when: "並べる時")]))
       var telling = Telling(
-        Carried([], ProjectsFile(), NotebooksFile(), [], [], me: "a"), [], permits: Permits { _ in true })
+        Carried([], ProjectsFile(), NotebooksFile(), [], [], me: "a"), [],
+        permits: Permits { _ in true })
       telling.tell(kept)
       let next = CardDesk(script: try Self.script(), given: telling.given) { _, _ in nil }
       let again = try await next.show(
