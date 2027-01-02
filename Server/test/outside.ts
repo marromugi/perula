@@ -151,6 +151,7 @@ async function claude(body: string, key: string | null): Promise<Response> {
       [{ text: asked.split(/返事:|直し:/)[1] ?? "うん" }],
       asked.includes("ゆっくり"),
     );
+  if (asked.startsWith("Pockets: ")) return finished(model, asked, looksFor(asked));
   if (wanted?.format)
     return finished(
       model,
@@ -207,6 +208,18 @@ function reading(asked: string): unknown {
     ends,
     hours: null,
   };
+}
+
+/** What Claude would choose is in the name, as `inn/blue`. Any other name is passed over, and the last comes first. */
+function looksFor(asked: string): unknown {
+  const pockets = z
+    .array(z.object({ number: z.number(), name: z.string() }))
+    .parse(JSON.parse(asked.slice("Pockets: ".length)));
+  const looks = pockets.flatMap(({ number, name }) => {
+    const [icon, color] = name.split("/");
+    return color === undefined ? [] : [{ number, icon, color }];
+  });
+  return { looks: looks.toReversed() };
 }
 
 /** What Claude would say is written in the request, or in the words of the picture, after "返事:". */

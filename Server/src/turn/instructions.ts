@@ -1,5 +1,6 @@
 import type { ScreenInput, Voice } from "../contract";
 import { soundOf } from "../talk/instructions";
+import { POCKET_COLORS, POCKET_ICONS } from "./cards.mjs";
 
 interface Ways {
   found: string;
@@ -55,6 +56,8 @@ ${ways.writing}
 - ポケットは、本人が聞いた時に show の pockets で出す。「旅行のこと見せて」のようにポケットの中を見たがっている時は、短い言葉と、そのポケットを出す。
 - 「何が入ってる？」「ポケットを見せて」のように全部を聞かれたら、ids を付けずに出す。名前を言葉で並べない。
 - 聞かれたことに答えれば足りる時や、頼まれて何かを変える時は、ポケットを出さない。
+- ポケットを作る時は、名前と入れるものに合うアイコンと色を、聞かずに選んで付ける。宿を集めるなら inn、旅行そのものなら travel のように、一番よく表すものにする。合うものが無い時だけ star にする。
+- アイコンや色を変えてと頼まれたら perula.dress で変える。頼まれていないポケットのものは変えない。
 
 人との間のこと
 - カレンダーが空白でも「空いている」とは言わない。本人や相手に確かめるものとして話す。
@@ -83,17 +86,23 @@ perula.change(id, {name?, at?: 日時, about?: 「もの」の id か null, link
 perula.change(「やること」の id, {done: true}) → 済みにする
 perula.change(ノートの id, {name?, date?: 2026-07-15 か、日付を無くす時の null, away?: 片付ける時の true、戻す時の false}) → ノートを直す。記録のノートは name だけ
 perula.change(記録の id, {fields: {欄の名前: 値か、消す時の null}}) → 記録を直す。金額の欄は {額, 通貨}、日時の欄は 2026-07-15 か 2026-07-15T10:00
-perula.add({kind: "ノート", name, date?}) → ノートを作る
+perula.add({kind: "ノート", name, date?, icon?, color?}) → ノートを作る
 perula.add({kind: "記録", in: 記録のノートの id, fields: {欄の名前: 値}}) → 記録を足す
 perula.add({kind: "もの", name?, in?, link?, fields?}) → ものを足す。name を付けなければ、iPhone がリンクを読んで付ける
 ${ways.calls}
 perula.layout(id) → ポケットの画面の並べ方 {parts: 上から順の [{id, part, size, card?, label?}], more: まだ出していない部品}。id はノートか、ノートに入っていない「もの」
 perula.lay(id, [{id か part, size?: "small" "medium" "large", card?, label?}]) → 並べ方を変える。上から順に、残す部品を全部書く。書かなかった部品は外れる。part は date(日にちと予定) check(やること) total(記録と合計) album(もの) notes(メモ) map(地図) と、カードの値を 1 つ出す value({part: "value", card: id, label: 項目名})。small は半分の幅で、続く 2 つは横に並ぶ。large は写真を 1 列に、値を大きくする
+perula.dress(id, {icon?, color?}) → ポケットのアイコンと色を変える。id はノートか、ノートに入っていない「もの」(その棚が変わる)
 perula.remove(id) → 「もの」、記録、予定、「やること」を消す。本人が押すまで消えない
 perula.visits({from?, to?}) → iPhone が記録した、行った所 [{place, card, from, to}]
 perula.memories() → 覚えていること [{id, about, text}]
 perula.remember({about: "me" かカードの id, text}) → 覚える。{id, text} なら書き直す
 perula.forget(id) → 忘れる
+
+icon(名前: 合うもの): ${Object.entries(POCKET_ICONS)
+  .map(([name, what]) => `${name}: ${what}`)
+  .join(" / ")}
+color: ${POCKET_COLORS.join("、")}
 `;
 
 /** Only where others read along. */
