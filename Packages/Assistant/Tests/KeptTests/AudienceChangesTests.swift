@@ -128,6 +128,14 @@ struct AudienceChangesTests {
     file.showAll { _ in [:] }
     #expect(!sees("yuki", inn) && sees("yuki", boat) && sees("ao", inn))
   }
+  @Test mutating func whoOnlySeesItNowSeesAllThoughTheyUsedItOnce() throws {
+    publish(Wish(.some, people: ["ao": .edit])); reach()
+    #expect(file.spaces[0].replica.set("item:\(inn)", ["name": "宿"]) != nil)
+    publish(Wish()); reach()
+    leaveOnlyWhatCameLater()
+    file.showAll { _ in [:] }
+    #expect(sees("ao", inn) && sees("ao", boat))
+  }
   @Test mutating func whatWasOnesOwnBeforeItWasTakenUpStaysSo() {
     file.join(offer("a", isViewing: false), from: "ao", here: nil)
     file.end("a")
@@ -216,15 +224,23 @@ struct AudienceChangesTests {
     file.hide(inn, true, in: trip)
     #expect(file.spaces[0].hidden == [inn] && file.stillSeeing(inn, in: trip).isEmpty)
   }
-  @Test mutating func allSaidAgainShowsWhatGoingBackLeftHidden() {
-    let all = Wish(.some, people: ["yuki": .view])
-    publish(all)
+  @Test mutating func whatIsHiddenFromOneAloneStaysSoWhateverIsChanged() {
+    publish(Wish(.some, people: ["yuki": .edit]))
     file.spaces[0].hidden = [inn]
-    publish(all)
-    #expect(sees("yuki", inn))
-    file.hide(inn, true, in: trip)
-    publish(all)
-    #expect(!sees("yuki", inn))
+    for wish in [
+      Wish(.some, people: ["yuki": .edit, "ao": .view]),
+      Wish(.some, people: ["yuki": .view, "ao": .view]), Wish(.some, people: ["yuki": .edit]),
+    ] {
+      publish(wish)
+      #expect(!sees("yuki", inn) && sees("yuki", boat))
+    }
+  }
+  @Test mutating func whatIsHeldBackStaysSoWhenTheyMayDoSomethingElse() {
+    publish(Wish(.some, people: ["yuki": .edit]))
+    file.spaces[0].heldBack = [inn: ["fact.a": "b"]]
+    publish(Wish(.some, people: ["yuki": .view]))
+    publish(Wish(.some, people: ["yuki": .edit]))
+    #expect(file.shown(trip).map(\.heldBack) == [[inn: ["fact.a": "b"]]])
   }
   /// Coming back after it was stopped halfway, the app takes away only what the other took away.
   @Test func tellsWhoTookItAway() throws {

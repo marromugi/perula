@@ -149,8 +149,10 @@ extension TogetherFile {
         && !spaces[index].isEnded && isPerson(spaces[index].companion)
       {
         let space = spaces[index]
+        // Who only sees it can't have their own written over.
+        let copies = space.access == .edit ? ownCopies(of: audience.id, space.companion) : []
         spaces[index].hidden = audience.onlyMe.union(space.withheldByOther)
-          .union(space.hidden.intersection(ownCopies(of: audience.id, space.companion)))
+          .union(space.hidden.intersection(copies))
         let shown = space.hidden.subtracting(spaces[index].hidden)
         if !shown.isEmpty {
           spaces[index].holdBackMore(words(audience.id).filter { shown.contains($0.key) })
@@ -180,19 +182,17 @@ extension TogetherFile {
     var keys: [String: SealingKey] = [:]
     for companion in companions where companion.agent == nil && !companion.isGone {
       let now = shown(id).first { $0.companion == companion.id }, may = wish.access(companion.id)
-      if let now, now.access == may {
-        // Said again, all is shown, also what going back had left hidden, but for what the other keeps to themself.
-        if let index = spaces.firstIndex(where: { $0.id == now.id }) {
-          spaces[index].hidden = audience.onlyMe.union(now.withheldByOther)
-        }
-        continue
-      }
+      // What is hidden from them for reasons of its own stays so.
+      if let now, now.access == may { continue }
       if let now { end(now.id) }
       guard let may else { continue }
       let made = open(
         id, called: name, isBook: isBook, to: companion.id, may,
-        hidden: audience.onlyMe.union(now?.withheldByOther ?? []),
+        hidden: audience.onlyMe.union(now?.hidden ?? []),
         replacing: now?.isMade == true ? now?.id : nil)
+      if let held = now?.heldBack, let index = spaces.firstIndex(where: { $0.id == made.space }) {
+        spaces[index].heldBack = held
+      }
       keys[made.space] = made.key
     }
     return keys
