@@ -115,15 +115,15 @@ public struct Audience: Codable, Identifiable, Equatable {
   public var isForAll: Bool
   /// Those it is not shown to, though it is for everyone.
   public var leftOut: Set<String>
-  /// What was in it before it was shown can be seen too.
+  /// False where an earlier version kept from the others what was in it before. `showAll` makes it true.
   public var isAll: Bool
-  /// What was in it before, when that can't be seen.
+  /// What was in it before, as an earlier version kept it. Nothing since.
   public var before: Set<UUID>
   /// Single things the person keeps to themself.
   public var onlyMe: Set<UUID>
 
   public init(
-    id: UUID, isForAll: Bool = false, leftOut: Set<String> = [], isAll: Bool = false,
+    id: UUID, isForAll: Bool = false, leftOut: Set<String> = [], isAll: Bool = true,
     before: Set<UUID> = [], onlyMe: Set<UUID> = []
   ) {
     (self.id, self.isForAll, self.leftOut) = (id, isForAll, leftOut)

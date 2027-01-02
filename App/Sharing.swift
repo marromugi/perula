@@ -238,12 +238,11 @@ import Together
   }
   func wish(_ id: UUID) -> Wish { stored.wish(id) }
   /// How many things those it is shown to see at once, or someone new does.
-  func count(_ thing: Thing, forSomeoneNew: Bool = false) -> Int {
-    let audience = stored.audience(thing.id)
-    return outgoing(
+  func count(_ thing: Thing) -> Int {
+    outgoing(
       SharedProject(
         id: "", companion: "", project: thing.id,
-        hidden: audience.onlyMe.union(forSomeoneNew ? audience.before : []), isMade: false,
+        hidden: stored.audience(thing.id).onlyMe, isMade: false,
         isHosted: true, isBook: thing.isBook ? true : nil))?.count ?? 0
   }
   /// Makes it so, and gives the way back. The keys are kept before anything is sent.
@@ -252,14 +251,14 @@ import Together
     let before = stored.before(thing.id)
     var new = stored
     let keys = new.publish(
-      thing.id, called: thing.name, isBook: thing.isBook, to: wish, things: thing.parts)
+      thing.id, called: thing.name, isBook: thing.isBook, to: wish)
     guard keep(keys) else { return nil }
     stored = new
     settle()
     return { [self] in
       var old = stored
       let keys = old.goBack(
-        to: before, thing.id, called: thing.name, isBook: thing.isBook, things: thing.parts)
+        to: before, thing.id, called: thing.name, isBook: thing.isBook)
       guard keep(keys) else { return }
       stored = old
       settle()
@@ -565,6 +564,7 @@ import Together
     isRunning = true
     defer { isRunning = false }
     bringBack()
+    showAll()
     beginOwnWords()
     do {
       try await leave(stored.leavingFirst, link)
@@ -978,6 +978,18 @@ import Together
       stored.spaces[index].heldBack = new.heldBack
       store()
     }
+  }
+  /// Shows what an earlier version kept from those a thing is shown to. Done once.
+  private func showAll() {
+    guard Articles.shared.isReady, stored.audiences?.contains(where: { !$0.isAll }) == true else {
+      return
+    }
+    stored.showAll { project in
+      Dictionary(
+        Projects.shared.items(project).map { ($0.id, Articles.shared.words(on: $0)) },
+        uniquingKeysWith: { a, _ in a })
+    }
+    store()
   }
   /// Whether the one it is used with would see more once `showHeldBack` was called.
   func holdsBack(_ item: KeptItem) -> Bool {
