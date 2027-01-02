@@ -1029,6 +1029,7 @@ import XCTest
     write("土曜はどう？")
     shows("土曜はどう？")
     shot("ja-room-alone")
+    waits(for: "yuki", 1)
 
     be("yuki", "ゆき", isHanding: true)
     shows("ソラから、会話に招かれています")
