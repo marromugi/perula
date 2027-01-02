@@ -13,6 +13,17 @@ public struct Address: Equatable {
     words.contains(/[都道府県市区町村郡]\S{0,20}?\d+(?:丁目|番|号|[-−–ー‐－]\d)/)
       || words.contains(/[都道府県市区町村郡][^\s駅口]{0,20}?\s?\d+(?:\s|$)/)
   }
+
+  /// The map puts commas between the parts of an address in Japan, and the postal code before them.
+  public static func plain(_ onMap: String) -> String {
+    let inJapan = /^(?:〒[\d\-]+[,\s]*)?((?:東京都|北海道|京都府|大阪府|[^\s,]{2,3}県).*)$/
+    guard let match = onMap.firstMatch(of: inJapan) else { return onMap }
+    return String(match.1.replacing(/,\s*/, with: ""))
+  }
+}
+
+extension KeptItem.Shop {
+  public var shownAddress: String? { address.map(Address.plain) }
 }
 
 extension KeptItem {
@@ -22,7 +33,7 @@ extension KeptItem {
     let fact = filed?.facts.first { $0.name == Filed.place }
     let isPersons = fact.map { [.said, .told, .theirs].contains($0.source) } ?? false
     let written = fact.flatMap { Address.isWritten(in: $0.text) ? $0 : nil }
-    if let shop = shops.first, let text = shop.address, written == nil || !isPersons {
+    if let shop = shops.first, let text = shop.shownAddress, written == nil || !isPersons {
       return Address(
         text: text, spot: shop, isGuessed: !shop.isSure, remark: isPersons ? fact?.text : nil)
     }

@@ -25,6 +25,16 @@ struct AddressTests {
   ])
   func tellsWhatIsNone(_ words: String) { #expect(!Address.isWritten(in: words)) }
 
+  @Test(arguments: [
+    ("〒000-0000, 架空県青葉市, 本町7-20", "架空県青葉市本町7-20"), ("架空県青葉市, 本町", "架空県青葉市本町"),
+    ("〒000-0000, 北海道青葉市, 本町1丁目1-27 青葉会館", "北海道青葉市本町1丁目1-27 青葉会館"),
+    ("架空県青葉市本町1-2-3", "架空県青葉市本町1-2-3"),
+    ("1 Made Up Street, Springfield", "1 Made Up Street, Springfield"),
+  ])
+  func writesWhatTheMapHasAsInJapan(_ onMap: String, _ shown: String) {
+    #expect(Address.plain(onMap) == shown)
+  }
+
   @Test func putsTheAddressOnTheMapBeforeTheWayFromAStation() {
     let address = item("架空駅から徒歩5分", .written, [onMap]).address
     #expect(address?.text == onMap.address && address?.spot == onMap)

@@ -151,7 +151,7 @@ struct KeptView: View {
       if let shop = item.doubtful {
         VStack(alignment: .leading, spacing: 12) {
           Text(.keptIsRight).font(.head)
-          Text([shop.shownArea, shop.address].compactMap(\.self).joined(separator: "\n"))
+          Text([shop.shownArea, shop.shownAddress].compactMap(\.self).joined(separator: "\n"))
             .font(.subheadline).foregroundStyle(.quiet)
           HStack(spacing: 9) {
             Button(.keptNo) { replacing = Replacing(shop: shop) }.buttonStyle(
@@ -265,7 +265,7 @@ struct KeptView: View {
       all.append(
         Known(
           id: "place", name: String(localized: .factPlace),
-          text: shop.address ?? (shop.center == nil ? shop.area : nil)
+          text: shop.shownAddress ?? (shop.center == nil ? shop.area : nil)
             ?? String(localized: .keptUnknown),
           sign: .place, spot: item.address?.spot))
     }
@@ -312,7 +312,7 @@ struct KeptView: View {
         HStack {
           VStack(alignment: .leading) {
             Text(shop.name).font(.line);
-            if let address = shop.address, let map = shop.map {
+            if let address = shop.shownAddress, let map = shop.map {
               Button {
                 openURL(map)
               } label: {
@@ -410,8 +410,10 @@ private struct ShopSearch: View {
           } label: {
             VStack(alignment: .leading, spacing: 2) {
               Text(place.name ?? "").font(.headline);
-              Text(place.address?.fullAddress.replacing("\n", with: " ") ?? "").font(.footnote)
-                .foregroundStyle(.quiet)
+              Text(Address.plain(place.address?.fullAddress.replacing("\n", with: " ") ?? "")).font(
+                .footnote
+              )
+              .foregroundStyle(.quiet)
             }
           }.accessibilityIdentifier("shop")
         }

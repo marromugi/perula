@@ -155,7 +155,8 @@ struct CardPage: View {
       SignMark(sign: .shop)
       VStack(alignment: .leading, spacing: 2) {
         Text(shop.name).font(.line)
-        ForEach([shop.address ?? shop.shownArea, shop.station].compactMap(\.self), id: \.self) {
+        ForEach([shop.shownAddress ?? shop.shownArea, shop.station].compactMap(\.self), id: \.self)
+        {
           Text($0).font(.footnote).foregroundStyle(.quiet)
         }
       }
