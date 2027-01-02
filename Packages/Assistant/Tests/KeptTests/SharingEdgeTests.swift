@@ -10,9 +10,9 @@ struct SharingEdgeTests {
   private var f = TogetherFile(companions: [
     Companion(id: "y", name: "Y"), Companion(id: "o", name: "O"),
   ])
-  @discardableResult private mutating func pub(_ w: Wish, _ t: Set<UUID> = []) -> [String:
+  @discardableResult private mutating func pub(_ w: Wish) -> [String:
     SealingKey]
-  { f.publish(p, called: "W", isBook: false, to: w, things: t) }
+  { f.publish(p, called: "W", isBook: false, to: w) }
   private mutating func newcomer() {
     f.companions.append(Companion(id: "h", name: "H")); f.showsNext = [p];
     _ = f.welcome("h") { _ in ("W", false) }
@@ -31,13 +31,6 @@ struct SharingEdgeTests {
 
   @Test mutating func everyoneIsMeantBeforeAnyoneIsMet() {
     f.companions = []; pub(Wish(.everyone)); #expect(f.wish(p).range == .everyone)
-  }
-  @Test mutating func allIsMeantBeforeAnyoneIsMet() {
-    f.companions = []; pub(Wish(.everyone, isAll: true)); #expect(f.wish(p).isAll)
-  }
-  @Test mutating func fromNowOnWhatWasThereIsKeptFromSomeoneNew() {
-    pub(Wish(.everyone, isAll: true), [a]); pub(Wish(.everyone), [a]); newcomer();
-    #expect(!sees(a, "h"))
   }
   @Test mutating func anOfferFromSomeoneElseReachesNothing() {
     f.join(offer("s"), from: "o", here: nil); f.end("s");
@@ -64,7 +57,7 @@ struct SharingEdgeTests {
   }
   @Test mutating func shownAgainAThingIsAmongAll() {
     f.hide(a, true, in: p); f.hide(a, false, in: p);
-    pub(Wish(.some, people: ["y": .view], isAll: true), [a]); #expect(sees(a, "y"))
+    pub(Wish(.some, people: ["y": .view])); #expect(sees(a, "y"))
   }
   @Test mutating func hiddenAgainAThingIsKeptFromSomeoneNew() {
     pub(Wish(.everyone)); f.hide(a, true, in: p); let was = f.before(p); f.hide(a, false, in: p);
