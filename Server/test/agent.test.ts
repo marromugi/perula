@@ -3,6 +3,7 @@ import { exports } from "cloudflare:workers";
 import { expect, it } from "vitest";
 import { agentAt, doorOf } from "../src/agent/way-in";
 import { ask, connect, go, json, secretIn, Shower } from "./agent";
+import { withinOneMinute } from "./minute";
 
 it("shows what the person chose, takes what the agent writes, and keeps nothing readable", async () => {
   expect((await go("/mcp", { method: "POST" })).headers.get("www-authenticate")).toContain(
@@ -156,6 +157,7 @@ it("takes one person's yes, and the same one again", async () => {
 
 it("refuses what comes too often", async () => {
   const agent = await connect(new Shower());
+  await withinOneMinute();
   const answers = await Promise.all(
     Array.from({ length: 61 }, async () => (await agent.raw("tools/list")).status),
   );

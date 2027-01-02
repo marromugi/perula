@@ -4,6 +4,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { safeAsKv } from "../src/agent/safe";
 import { agentAt, doorOf } from "../src/agent/way-in";
 import { APP, ask, connect, freshId, go, HOME, json, secretIn, Shower } from "./agent";
+import { withinOneMinute } from "./minute";
 
 const MINUTE = 60_000;
 const later = (ms: number) => vi.useFakeTimers({ toFake: ["Date"], now: Date.now() + ms });
@@ -372,6 +373,7 @@ it("goes on by itself once the yes is there, and ends with the time", async () =
 });
 
 it("limits each address and each agent by itself", async () => {
+  await withinOneMinute();
   const from = (address: string, path: string, times: number) =>
     Promise.all(
       Array.from(
