@@ -200,7 +200,8 @@ struct Piece: View {
       case "small": .footnote;
       default: .body
       }
-    return Text(node.text ?? "").font(node.strong == true ? font.bold() : font).monospacedDigit().foregroundStyle(tone)
+    return Text(node.text ?? "").font(node.strong == true ? font.bold() : font).monospacedDigit()
+      .foregroundStyle(tone)
       .contentTransition(.numericText()).animation(.snappy(duration: 0.25), value: node.text)
       .lineLimit(isInRow && node.grow == 0 ? 1 : node.size == "huge" ? 2 : nil).minimumScaleFactor(
         node.size == "huge" ? 0.7 : 1

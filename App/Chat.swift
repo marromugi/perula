@@ -604,10 +604,14 @@ import SwiftUI
     guard !isThinking, let kind = does["add"], let name = does["name"] else { return }
     let desk = Desk(Sending.shared.permits, does: { _ in }, show: { _ in }), key = self.key
     var card: [String: Any] = ["kind": kind, "name": name]
-    for field in ["link", "at"] { if let value = does[field], !value.isEmpty { card[field] = value } }
+    for field in ["link", "at"] {
+      if let value = does[field], !value.isEmpty { card[field] = value }
+    }
     let home = kind == "もの" ? project.flatMap { desk.telling.shortID(of: $0.id.uuidString) } : nil
     if let home { card["in"] = home }
-    if let place = does["place"], !place.isEmpty { card["fields"] = [home == nil ? "メモ" : "場所": place] }
+    if let place = does["place"], !place.isEmpty {
+      card["fields"] = [home == nil ? "メモ" : "場所": place]
+    }
     guard let written = try? JSONSerialization.data(withJSONObject: card) else { return }
     Task {
       let ran = await desk.run("return perula.add(\(String(decoding: written, as: UTF8.self)))")
