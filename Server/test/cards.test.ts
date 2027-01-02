@@ -518,10 +518,12 @@ describe("changing cards", () => {
           kind: "もの",
           name: "一日目",
           in: "TRIP",
+          isNoteTheirs: true,
           fields: {
             記事: [
               { id: "a", 見出し: "朝" },
               { id: "b", 写真: true },
+              { id: "e", 文章: "遠い" },
               { id: "c", 見せるもの: { カード: "TRIP" } },
               { id: "d", 文章: "静か", 書いた時: "2026-12-01T10:00", 相手が書いた: true },
             ],
@@ -538,7 +540,7 @@ describe("changing cards", () => {
         perula.addMemo("c2", "晴れ");
         perula.addMemo("c2", "https://example.com");
         perula.changeMemo("c2", "a", "早朝");
-        perula.changeMemo("c2", "b", null)`);
+        perula.changeMemo("c2", "e", null)`);
       expect(failed).toBe(false);
       expect(changes[1]).toEqual({
         does: "write",
@@ -547,7 +549,7 @@ describe("changing cards", () => {
         gone: [],
       });
       const memos = [{ id: "a", text: "早朝" }, { text: "晴れ" }, { text: "https://example.com" }];
-      expect(changes.at(-1)).toEqual({ does: "write", id: "DAY", memos, gone: ["b"] });
+      expect(changes.at(-1)).toEqual({ does: "write", id: "DAY", memos, gone: ["e"] });
       expect(await run(`return perula.get("c2").fields.記事[0]`, desk)).toEqual({
         id: "a",
         文章: "早朝",
@@ -558,7 +560,7 @@ describe("changing cards", () => {
     it("are told as they were after a script that failed", async () => {
       const desk = open(WRITTEN);
       await desk.run(
-        `perula.changeMemo("c2", "a", "早朝"); perula.changeMemo("c2", "b", null); no()`,
+        `perula.changeMemo("c2", "a", "早朝"); perula.changeMemo("c2", "e", null); no()`,
       );
       const { changes } = await desk.run(`perula.addMemo("c2", "晴れ")`);
       expect(changes).toEqual([{ does: "write", id: "DAY", memos: [{ text: "晴れ" }], gone: [] }]);
@@ -571,7 +573,10 @@ describe("changing cards", () => {
       ["a memo that is not there", `changeMemo("c2", "z", "x")`, "id ではありません"],
       ["a memo without an id", `changeMemo("c2", undefined, "x")`, "id ではありません"],
       ["a memo of someone else", `changeMemo("c2", "d", null)`, "相手が書いた"],
-      ["words for a picture", `changeMemo("c2", "b", "x")`, "消すことだけ"],
+      ["words for a picture", `changeMemo("c2", "b", "x")`, "言葉のない"],
+      ["to take off a picture", `changeMemo("c2", "b", null)`, "言葉のない"],
+      ["other words for a note of someone else", `change("c2", {fields: {メモ: "x"}})`, "相手が"],
+      ["to take off a note of someone else", `change("c2", {fields: {メモ: null}})`, "相手が"],
       ["them as a field", `change("c2", {fields: {記事: "x"}})`, "変えられません"],
     ])("refuses %s", async (_, call, why) => {
       const { changes, failed, output } = await open(WRITTEN).run(`perula.${call}`);

@@ -341,8 +341,10 @@ struct ChangesView: View {
 
   private var isRemoval: Bool {
     changes.rows.allSatisfy {
-      [Block.Changes.removed, Block.Changes.removedThing, Block.Changes.removedRecord]
-        .contains($0.what)
+      [
+        Block.Changes.removed, Block.Changes.removedThing, Block.Changes.removedRecord,
+        Block.Changes.memosGone,
+      ].contains($0.what)
     }
   }
   /// Whether it is new, so that there is nothing it was before.

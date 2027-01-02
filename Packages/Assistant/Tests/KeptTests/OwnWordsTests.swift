@@ -44,6 +44,7 @@ private struct Side {
     return space.outbox.map(\.change)
   }
   mutating func hear(_ changes: [Change]) {
+    space.beginWriters()
     for change in changes { _ = space.take(change) }
     space.noteWriters(on: id, here: Set(Article(on: card).pieces.map(\.id)))
     let name = "item:\(id)"
@@ -117,14 +118,18 @@ struct OwnWordsTests {
     b.write(Article(on: b.card).pieces.filter { $0.id != "2" })
     even(&a, &b)
     #expect(a.article == [.words("広い")] && a.space.memo(in: ["piece.2"], on: id) == nil)
+    b.space.isEnded = true
+    #expect(!b.space.isTheirNote("ひとこと", on: id))
   }
-  @Test func anOlderVersionOfTheOtherChangesNeitherTimesNorWriters() throws {
+  @Test(arguments: [true, false])
+  func anOlderVersionOfTheOtherChangesNeitherTimesNorWriters(isSharedBefore: Bool) throws {
     var (a, b) = sides()
     let day = Date(timeIntervalSince1970: 1_790_000_000)
     a.write([.init(id: "1", at: day, .words("広い"))])
     even(&a, &b)
     b.write(Article(on: b.card).pieces + [.init(id: "2", at: day + 60, .words("静か"))])
     even(&a, &b)
+    if isSharedBefore { a.space.theirMemos = nil }
     // It numbers all of them from the top when it adds one.
     let change = b.space.replica.set(
       "item:\(id)", ["piece.1": "0|text|広い", "piece.2": "1|text|静か", "piece.3": "2|text|古い版"])
@@ -153,6 +158,12 @@ struct OwnWordsTests {
       id: "t", companion: "other", project: project.id, isMade: true, isHosted: false)
     even(&a, &b)
     #expect(!b.space.isTheirs("2") && before.isTheirs("2"))
+  }
+  @Test func aPieceInAnotherPlaceIsNotAnotherPiece() {
+    #expect(OwnWords.isMoved("piece.1", from: "0|text|a", to: "3|text|a"))
+    #expect(!OwnWords.isMoved("piece.1", from: "0|text|a", to: "0|text|b"))
+    #expect(!OwnWords.isMoved("piece.1", from: nil, to: "0|text|b"))
+    #expect(!OwnWords.isMoved("note", from: "a", to: "a"))
   }
   @Test func addingAMemoTellsNothingOfTheRest() {
     var (a, b) = sides()

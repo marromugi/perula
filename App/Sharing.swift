@@ -842,6 +842,7 @@ import Together
     let old = stored.spaces[index].replica.items.mapValues { $0.compactMapValues(\.text) }
     var space = stored.spaces[index],
       touched: [(item: String, fields: Set<String>, isNew: Bool)] = []
+    space.beginWriters()
     for change in changes {
       let (fields, isNew) = space.take(change)
       if let old = touched.firstIndex(where: { $0.item == change.item }) {
@@ -874,7 +875,12 @@ import Together
     for touch in touched.filter({ !$0.item.hasPrefix("plan:") })
       + touched.filter({ $0.item.hasPrefix("plan:") })
     {
-      guard var deed = bring(touch.item, touch.fields, touch.isNew, space, name) else { continue }
+      // To give a memo another place is no news.
+      let changed = touch.fields.filter {
+        !OwnWords.isMoved(
+          $0, from: old[touch.item]?[$0], to: space.replica.text(touch.item, $0))
+      }
+      guard var deed = bring(touch.item, changed, touch.isNew, space, name) else { continue }
       if isAgent, touch.item.hasPrefix("item:") {
         deed.undo = .init(
           before: touch.isNew ? nil : old[touch.item], changed: touch.fields.sorted(),
@@ -1003,14 +1009,15 @@ import Together
     return companion(space.companion)?.name
   }
 
-  /// Who else wrote a memo. They are known as long as the two still have what they told each other.
+  /// Who else wrote a memo, as long as the two share anything. After that it is the person's to change.
   func writer(of memo: Article.Piece.ID) -> String? { person { $0.isTheirs(memo) } }
   func writer(ofNote note: String, on id: KeptItem.ID) -> String? {
     person { $0.isTheirNote(note, on: id) }
   }
   func isTheirs(_ memo: Article.Piece.ID) -> Bool { writer(of: memo) != nil }
   private func person(_ isMeant: (SharedProject) -> Bool) -> String? {
-    for space in stored.spaces where isMeant(space) {
+    let live = Set(stored.spaces.filter { !$0.isEnded }.map(\.companion))
+    for space in stored.spaces where live.contains(space.companion) && isMeant(space) {
       if let other = companion(space.companion), other.agent == nil { return other.name }
     }
     return nil

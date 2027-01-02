@@ -118,7 +118,7 @@ struct ArticleTests {
     let carried = Carried(
       [note], ProjectsFile(projects: [trip]), NotebooksFile(), [], [], me: "a")
     var telling = Telling(carried, [], permits: Permits { _ in true })
-    telling.tell(articlesIn: cupboard.contents) { $0 == "m" }
+    telling.tell(articlesIn: cupboard.contents, isTheirs: { $0 == "m" })
     let at = KeptItem.moment(.init(timeIntervalSince1970: 1_790_000_000), in: .current)
     let told = telling.cards.first { $0.id == note.id.uuidString }?.fields["記事"]
     #expect(
@@ -130,6 +130,11 @@ struct ArticleTests {
             "id": .words("m"), "文章": .words("晴れ"), "書いた時": .words(at), "相手が書いた": .flag(true),
           ]),
         ]))
+    telling.tell(
+      articlesIn: cupboard.contents, mayTell: { $0 == note.id.uuidString && $1 == "a" })
+    #expect(
+      telling.cards.first { $0.id == note.id.uuidString }?.fields["記事"]
+        == .list([.parts(["id": .words("a"), "見出し": .words("一日目")])]))
     var none = Telling(carried, [], permits: Permits { _ in false })
     none.tell(articlesIn: cupboard.contents)
     #expect(none.cards.isEmpty)

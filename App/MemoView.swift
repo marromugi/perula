@@ -57,7 +57,8 @@ struct Memo: Identifiable {
     Self.unkept[key(draft, item)] = words
   }
   private func key(_ draft: Draft, _ item: KeptItem) -> String {
-    "\(item.id) \(draft.memo?.id ?? "")"
+    // Not for a memo that has other words by now.
+    "\(item.id) \(draft.memo?.id ?? "") \(draft.memo?.words ?? "")"
   }
 
   /// False when it could not be kept, and then what was written stays where it is.
