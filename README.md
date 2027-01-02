@@ -88,7 +88,7 @@ pnpm check      # 書式、型、lint
 pnpm format     # 書式をそろえる
 pnpm test       # Claude と Apple は代役
 pnpm openapi    # 約束を変えたら書き出す
-pnpm mutate src/days.ts:1-40  # その行を壊して、テストが気づくか見る(数分)
+pnpm mutate src/talk/numbers.ts:1-40  # その行を壊して、テストが気づくか見る(数分)
 ```
 
 iPhone の通信コード(`Packages/Assistant/Sources/ServerAPI`)は `openapi.json` から作る。手で直さず、約束を変えたら `scripts/generate-client` で作り直す。
@@ -102,8 +102,6 @@ iPhone の通信コード(`Packages/Assistant/Sources/ServerAPI`)は `openapi.js
 写真やお願いを読んでノートに残すことを決めるたびに、`"event":"notebook_read"` の 1 行を書く。入れるものは `shared_read` と同じで、渡されたものと答えは入れない。
 
 画面を組み立てるために Claude に聞くたびに、`"event":"screen_composed"` の 1 行を書く。1 回の頼みで、直させた時は 2 行になる。入れるものは `shared_read` と同じで、集めたもの、言葉、画面は入れない。
-
-1 日を短い記事に書く(`/v1/days`)ために Claude に聞くたびに、`"event":"day_written"` の 1 行を書く。数え方と入れるものは `screen_composed` と同じで、その日のことと記事は入れない。直させた時に Claude が失敗したら、`"event":"day_not_mended"` にエラーの種類だけを書く。何もなかった日の読み物(`/v1/days/quiet`)では `"event":"quiet_day_written"` になり、払った検索の数(`searches`)も入る。
 
 レシートを分けるような、押せる画面を作るために Claude に聞くたびに、`"event":"tool_made"` の 1 行を書く。数え方と入れるものは `screen_composed` と同じで、レシートの中身、名前、言葉、画面は入れない。
 

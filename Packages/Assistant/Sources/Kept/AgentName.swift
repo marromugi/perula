@@ -1,6 +1,6 @@
 import Foundation
 
-/// What the person calls their agent. It stands above the diary, and calls the agent in a conversation with others.
+/// What the person calls their agent. The agent is called by it in a conversation with others.
 public struct AgentName: Equatable, Sendable {
   public static let usual = AgentName(known: "perula")
   public static let longest = 12
