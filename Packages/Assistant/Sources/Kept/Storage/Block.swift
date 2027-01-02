@@ -52,6 +52,8 @@ public nonisolated enum Block: Codable, Equatable, Sendable {
     /// The same for something kept and for a record. A record has no name of its own, and goes by what is in it.
     public static let removedThing = "ものを消す", removedRecord = "記録を消す"
     public static let done = "済み"
+    /// When a plan begins.
+    public static let starts = "始まる時"
     /// Something was written on a card, which is read there.
     public static let article = "記事"
     /// Memos were taken off a card, and nothing was written on it.

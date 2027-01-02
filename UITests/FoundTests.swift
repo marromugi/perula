@@ -61,7 +61,7 @@ import XCTest
     XCTAssertEqual(
       plans.element(boundBy: 0).frame.height, plans.element(boundBy: 1).frame.height, accuracy: 1)
     tap(fromLeft(0, "予定に入れる"))
-    XCTAssertTrue(app.buttons["この内容にする"].comes(within: 10))
+    XCTAssertTrue(app.buttons["change"].comes(within: 10))
     shots("events-asked")
   }
 

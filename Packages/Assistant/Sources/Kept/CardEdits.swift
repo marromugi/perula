@@ -41,21 +41,21 @@ public nonisolated struct CardEdits: Equatable, Sendable {
 
   static let (note, shelf, kind) = ("メモ", "棚", "分類")
 
-  public private(set) var changes: [Change] = []
-  public private(set) var additions: [Addition] = []
-  public private(set) var arrangements: [Arrangement] = []
-  public private(set) var things: [Thing] = []
-  public private(set) var reworks: [Rework] = []
+  public internal(set) var changes: [Change] = []
+  public internal(set) var additions: [Addition] = []
+  public internal(set) var arrangements: [Arrangement] = []
+  public internal(set) var things: [Thing] = []
+  public internal(set) var reworks: [Rework] = []
   /// The last one for each pocket.
-  public private(set) var layings: [Laying] = []
+  public internal(set) var layings: [Laying] = []
   /// One for each pocket.
-  public private(set) var dressings: [Dressing] = []
+  public internal(set) var dressings: [Dressing] = []
   /// The last one for each pocket.
-  public private(set) var tallyings: [Tallying] = []
+  public internal(set) var tallyings: [Tallying] = []
   /// The last one for each card.
-  public private(set) var writings: [Writing] = []
+  public internal(set) var writings: [Writing] = []
   /// The ids that new cards get, by what the script calls them.
-  public private(set) var made: [Card.ID: UUID] = [:]
+  public internal(set) var made: [Card.ID: UUID] = [:]
   public init() {}
 
   public var isEmpty: Bool {

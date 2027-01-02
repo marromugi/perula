@@ -82,7 +82,7 @@ extension Arrival {
       rows.append(.init(card: new.id, name: title, what: what, was: was, now: now))
     }
     add(Block.Changes.name, .words(title), .words(after.title))
-    add("始まる時", when(starts), when(after.starts))
+    add(Block.Changes.starts, when(starts), when(after.starts))
     add(
       "について", kept.flatMap(nameOf).map(Worth.words), after.kept.flatMap(nameOf).map(Worth.words))
     add(

@@ -1,3 +1,4 @@
+import Cards
 import Kept
 import SwiftUI
 
@@ -11,6 +12,8 @@ struct Changing {
     pockets = Pockets.shared
 
   init(_ edits: CardEdits) { self.edits = edits }
+  /// The same but for what the person said no to.
+  func without(_ cards: Set<Card.ID>) -> Changing { Changing(edits.without(cards)) }
 
   /// What is still there to be changed, and where it goes is too.
   private var changes: [(item: KeptItem, change: CardEdits.Change)] {

@@ -105,6 +105,8 @@ struct BlockView<Changed: View>: View {
         // What was found on the web stays as it was found, so there is nothing to follow in a pocket.
         if !Block.isFound(design) { LayInPocket(design: design, state: state) }
       }
+    // What is still asked stands in place of the field, until it is answered.
+    case .changes(let changes) where changes.state == .asked: EmptyView()
     case .changes(let changes): sheet { change(changes) }.disabled(isBusy)
     case .unknown:
       Text(.chatCannotShow).font(.footnote).foregroundStyle(.primary.opacity(0.6))
@@ -381,23 +383,8 @@ struct ChangesView: View {
   let changes: Block.Changes
   /// Gone once the app was closed.
   let offer: Chat.Offer?
-  /// Whether it is to be done, and with the cards that go along.
-  let decide: (_ isWanted: Bool, _ withOthers: Bool) -> Void
   let undo: () -> Void
 
-  private var isRemoval: Bool {
-    changes.rows.allSatisfy {
-      [
-        Block.Changes.removed, Block.Changes.removedThing, Block.Changes.removedRecord,
-        Block.Changes.memosGone,
-      ].contains($0.what)
-    }
-  }
-  /// Whether it is new, so that there is nothing it was before.
-  private func isNew(_ card: String) -> Bool {
-    let new = [Block.Changes.pocket, Block.Changes.record, Block.Changes.thing]
-    return changes.rows.contains { $0.card == card && new.contains($0.what) }
-  }
   /// Whether nothing of it holds.
   private var isOff: Bool { changes.state == .undone || changes.state == .dropped }
   /// The calendar is what most often refuses, and else it is what is kept on the iPhone.
@@ -415,79 +402,86 @@ struct ChangesView: View {
         VStack(alignment: .leading, spacing: 3) {
           if isFirst {
             // One that gets another name goes by the new one here, over what it was.
-            Text(row.what == Block.Changes.name ? said(row.now, row) : row.name).font(.headline)
+            Text(row.what == Block.Changes.name ? row.said(row.now) : row.name).font(.headline)
           }
-          line(row)
+          ChangeLine(row: row, rows: changes.rows, isDone: changes.state == .done)
         }.accessibilityElement(children: .combine).opacity(isOff ? 0.5 : 1)
       }
       if let said { Text(said).font(.footnote).foregroundStyle(.primary.opacity(0.66)) }
-      if changes.state == .asked, let offer {
-        let others = offer.changing?.others
-        if let others, let words = others.said {
-          Text(words).font(.footnote).foregroundStyle(.primary.opacity(0.66))
-        }
-        Flow(gap: 8) {
-          Button(isRemoval ? .changeRemove : .changeDo) { decide(true, false) }.buttonStyle(
-            Choice(isFilled: true)
-          )
-          .accessibilityIdentifier("change")
-          if let others, !others.names.isEmpty {
-            Button(.deleteOthers(others.names.count)) { decide(true, true) }.buttonStyle(Choice())
-          }
-          Button(.actionCancel) { decide(false, false) }.buttonStyle(Choice())
-        }.disabled(offer.isTaken).opacity(offer.isTaken ? 0.6 : 1)
-      } else if changes.state == .done, offer?.giveBack != nil {
+      if changes.state == .done, offer?.giveBack != nil {
         Button(.actionUndo, systemImage: "arrow.uturn.backward", action: undo).buttonStyle(Small())
       }
     }.padding(.horizontal, 16).padding(.vertical, 10)
   }
-  @ViewBuilder private func line(_ row: Block.Changes.Row) -> some View {
-    let now = said(row.now, row)
+  private var said: String? {
+    switch changes.state {
+    case .asked, .done: nil
+    case .undone: String(localized: .undoDone)
+    case .dropped: String(localized: .changeDropped)
+    case .failed: String(localized: isOfCalendar ? .chatCalendarFailedNote : .changeFailed)
+    case .gone: String(localized: .changeGone)
+    }
+  }
+}
+
+/// One thing that becomes of a card, in words.
+struct ChangeLine: View {
+  let row: Block.Changes.Row
+  /// All that are told of together.
+  let rows: [Block.Changes.Row]
+  let isDone: Bool
+
+  /// Whether the card is new, so that there is nothing it was before.
+  private var isNew: Bool {
+    let new = [Block.Changes.pocket, Block.Changes.record, Block.Changes.thing]
+    return rows.contains { $0.card == row.card && new.contains($0.what) }
+  }
+  @ViewBuilder var body: some View {
+    let now = row.said(row.now)
     switch row.what {
     case Block.Changes.name: was(row)
     case Block.Changes.todo:
-      added(String(localized: changes.state == .done ? .changeTodoDone : .changeTodo), row)
+      added(String(localized: isDone ? .changeTodoDone : .changeTodo), row)
     case Block.Changes.removed:
-      let isDone = changes.state == .done
       if let was = row.was {
-        let when = said(was, row)
+        let when = row.said(was)
         Text(isDone ? .changeRemovePlanDone(when) : .changeRemovePlan(when)).font(.subheadline)
       } else {
         Text(isDone ? .changeRemoveTodoDone : .changeRemoveTodo).font(.subheadline)
       }
     case Block.Changes.removedThing, Block.Changes.removedRecord:
-      Text(changes.state == .done ? .changeRemoved : .changeRemove).font(.subheadline)
+      Text(isDone ? .changeRemoved : .changeRemove).font(.subheadline)
       if let home = row.home { Text(.changeInPocket(home)).font(.subheadline) }
-      if row.was != nil { Text(said(row.was, row)).font(.subheadline) }
+      if row.was != nil { Text(row.said(row.was)).font(.subheadline) }
     case Block.Changes.pocket:
       added(
-        String(localized: changes.state == .done ? .changePocketDone : .changePocket), row)
+        String(localized: isDone ? .changePocketDone : .changePocket), row)
     case Block.Changes.record:
       added(
-        String(localized: changes.state == .done ? .changeRecordDone : .changeRecord), row)
+        String(localized: isDone ? .changeRecordDone : .changeRecord), row)
     case Block.Changes.thing:
-      added(String(localized: changes.state == .done ? .changeThingDone : .changeThing), row)
+      added(String(localized: isDone ? .changeThingDone : .changeThing), row)
     case Block.Changes.laid: Text(.changeLaid).font(.subheadline)
     case Block.Changes.look: Text(.changeLook).font(.subheadline)
     case Block.Changes.tally: Text(.changeTally).font(.subheadline)
     case Block.Changes.article:
-      Text(changes.state == .done ? .changeArticleDone : .changeArticle).font(.subheadline)
+      Text(isDone ? .changeArticleDone : .changeArticle).font(.subheadline)
     case Block.Changes.memosGone:
-      Text(changes.state == .done ? .memoGone : .changeMemoGone).font(.subheadline)
+      Text(isDone ? .memoGone : .changeMemoGone).font(.subheadline)
     case Block.Changes.done: Text(.todoDone).font(.subheadline)
     case Block.Changes.plan:
       added(
-        String(localized: changes.state == .done ? .changePlanDone(now) : .changePlan(now)), row)
+        String(localized: isDone ? .changePlanDone(now) : .changePlan(now)), row)
     default:
       VStack(alignment: .leading, spacing: 1) {
-        Text(title(row.what)).font(.footnote).foregroundStyle(.primary.opacity(0.6))
+        Text(row.title).font(.footnote).foregroundStyle(.primary.opacity(0.6))
         Text(now).fontWeight(.medium)
-        if !isNew(row.card) { was(row) }
+        if !isNew { was(row) }
       }
     }
   }
   private func was(_ row: Block.Changes.Row) -> some View {
-    Text(.memoryWas(said(row.was, row))).font(.footnote).foregroundStyle(.primary.opacity(0.6))
+    Text(.memoryWas(row.said(row.was))).font(.footnote).foregroundStyle(.primary.opacity(0.6))
   }
   @ViewBuilder private func added(_ words: String, _ row: Block.Changes.Row) -> some View {
     Text(words).font(.subheadline)
@@ -499,15 +493,19 @@ struct ChangesView: View {
       Text(link).font(.footnote).foregroundStyle(.primary.opacity(0.6)).lineLimit(2)
     }
   }
-  private func title(_ what: String) -> String {
+}
+
+extension Block.Changes.Row {
+  /// What of the card it is.
+  var title: String {
     switch what {
     case Block.Changes.home: String(localized: .changeProject)
     default: Worth.title(what)
     }
   }
-  private func said(_ worth: Worth?, _ row: Block.Changes.Row) -> String {
+  func said(_ worth: Worth?) -> String {
     guard let worth else { return String(localized: .changeNothing) }
-    if row.what == Worth.kind, case .words(let kind) = worth { return Filed.title(kind) }
+    if what == Worth.kind, case .words(let kind) = worth { return Filed.title(kind) }
     // The year is told where it is another one, so that a wrong one is seen before the person says yes.
     if case .words(let words) = worth, let day = KeptItem.day(words),
       !Calendar.current.isDate(day.date, equalTo: .now, toGranularity: .year),
@@ -516,17 +514,7 @@ struct ChangesView: View {
       let style = Date.FormatStyle().year().month().day().weekday(.abbreviated)
       return day.date.formatted(day.hasTime ? style.hour().minute() : style)
     }
-    return worth.said(as: row.what)
-  }
-  private var said: String? {
-    switch changes.state {
-    case .asked: changes.seers.map { String(localized: .changeSeen($0)) }
-    case .done: nil
-    case .undone: String(localized: .undoDone)
-    case .dropped: String(localized: .changeDropped)
-    case .failed: String(localized: isOfCalendar ? .chatCalendarFailedNote : .changeFailed)
-    case .gone: String(localized: .changeGone)
-    }
+    return worth.said(as: what)
   }
 }
 

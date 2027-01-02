@@ -1,4 +1,5 @@
 import Assistant
+import Cards
 import Kept
 import MapKit
 import SwiftUI
@@ -535,15 +536,25 @@ import SwiftUI
     }
     if let id = talk.messages.last?.id { offers[id] = offer }
   }
-  func decide(_ id: Int, _ isWanted: Bool, withOthers: Bool = false) {
-    guard var changing = offers[id]?.changing, offers[id]?.isTaken == false else { return }
+  /// The answer whose changes wait for the person's word. It stands in place of the field until it has that.
+  var asked: (id: Int, offer: Offer)? {
+    guard isOpen, !isThinking else { return nil }
+    return offers.filter { $0.value.changing != nil }.max { $0.key < $1.key }
+      .map { ($0.key, $0.value) }
+  }
+  /// Does what was asked about, all but what the person said no to.
+  func decide(_ id: Int, without refused: Set<Card.ID> = [], withOthers: Bool = false) {
+    guard let all = offers[id]?.changing, offers[id]?.isTaken == false else { return }
     let key = self.key
-    guard isWanted else {
+    var changing = all.without(refused)
+    guard isAsShown(all, id, key) else { return }
+    let rows = changing.rows, seers = changing.seers
+    let left = all.rows.filter { !rows.contains($0) }
+    guard !rows.isEmpty else {
       offers[id] = nil
       mark(id, key) { $0.state = .dropped }
       return
     }
-    guard isAsShown(changing, id, key) else { return }
     changing.withOthers = withOthers
     offers[id]?.isTaken = true
     Task { [changing] in
@@ -553,7 +564,7 @@ import SwiftUI
         return
       }
       // Asking for the calendar may have taken a while.
-      guard isAsShown(changing, id, key) else {
+      guard isAsShown(all, id, key) else {
         planned.forEach { now.remove($0, withPlan: true) }
         offered[key]?[id]?.isTaken = false
         return
@@ -565,8 +576,14 @@ import SwiftUI
         return
       }
       offered[key]?[id] = Offer(giveBack: giveBack)
-      mark(id, key) { $0.state = .done }
+      mark(id, key, leaving: left) { $0 = .init(rows: rows, state: .done, seers: seers) }
     }
+  }
+  /// Leaves all of it as it is.
+  func refuse(_ id: Int) {
+    guard offers[id]?.changing != nil, offers[id]?.isTaken == false else { return }
+    offers[id] = nil
+    mark(id, key) { $0.state = .dropped }
   }
   /// What the person says yes to is what they see. Where something of it was changed since, or the talk is gone, it is
   /// shown anew instead.
@@ -585,9 +602,10 @@ import SwiftUI
     offers[id] = nil
     mark(id, key) { $0.state = .undone }
   }
-  /// Whether it is there still.
+  /// Whether it is there still. What is left out is told of by itself, before what is done.
   @discardableResult private func mark(
-    _ id: Int, _ key: String, _ change: (inout Block.Changes) -> Void
+    _ id: Int, _ key: String, leaving left: [Block.Changes.Row] = [],
+    _ change: (inout Block.Changes) -> Void
   ) -> Bool {
     guard let index = talks[key]?.messages.firstIndex(where: { $0.id == id }),
       case .answer(var bits)? = talks[key]?.messages[index].kind,
@@ -597,6 +615,7 @@ import SwiftUI
     else { return false }
     change(&changes)
     bits[at] = .block(.changes(changes))
+    if !left.isEmpty { bits.insert(.block(.changes(.init(rows: left, state: .dropped))), at: at) }
     withAnimation(.smooth) { talks[key]?.messages[index].kind = .answer(bits) }
     write()
     return true

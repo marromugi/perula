@@ -159,9 +159,7 @@ private struct AnswerView: View {
             chat.drop(form: $0)
           } change: { changes in
             ChangesView(
-              changes: changes, offer: chat.offers[id],
-              decide: { chat.decide(id, $0, withOthers: $1) },
-              undo: { chat.undoChanges(id) })
+              changes: changes, offer: chat.offers[id], undo: { chat.undoChanges(id) })
           }.transition(.blurReplace.combined(with: .offset(y: 14)))
         case .drawing: Drawing().transition(.blurReplace)
         case .lost:

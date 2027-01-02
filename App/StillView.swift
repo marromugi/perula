@@ -78,10 +78,18 @@ struct StillView<Conversation: View>: View {
               .padding(.horizontal, 26).padding(.top, 36).padding(.bottom, 12)
               .background { fade }
           }
+        } else if let asked = chat.asked, let changing = asked.offer.changing {
+          ChangeAsk(changing: changing, isTaken: asked.offer.isTaken) {
+            chat.decide(asked.id, without: $0, withOthers: $1)
+          } refuse: {
+            chat.refuse(asked.id)
+          }.id(asked.id).transition(.move(edge: .bottom).combined(with: .opacity))
+            .onAppear { isAsking = false }
         } else {
           asking
         }
       }
+      .animation(.spring(duration: 0.45, bounce: 0.1), value: chat.asked?.id)
       .foregroundStyle(.ink).tint(.ink)
       .dynamicTypeSize(...DynamicTypeSize.xLarge)
       .task(id: still.done?.id) {

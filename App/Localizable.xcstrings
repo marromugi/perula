@@ -442,6 +442,20 @@
         "ja" : { "stringUnit" : { "state" : "translated", "value" : "書いたことを保存できませんでした。もう一度試してください" } }
       }
     },
+    "ask.add" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Add this?" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "足しますか？" } }
+      }
+    },
+    "ask.all" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Change all %lld" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "%lld件とも変える" } }
+      }
+    },
     "ask.alsoCalendar" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -456,11 +470,25 @@
         "ja" : { "stringUnit" : { "state" : "translated", "value" : "着いた時" } }
       }
     },
+    "ask.calendar" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Change your calendar?" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "カレンダーを変えますか？" } }
+      }
+    },
     "ask.calendarFailed" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : { "stringUnit" : { "state" : "translated", "value" : "Couldn't write to the calendar. Give perula full access to it, or turn off “Add to the calendar, too”." } },
         "ja" : { "stringUnit" : { "state" : "translated", "value" : "カレンダーに書き込めませんでした。カレンダーを「フルアクセス」にするか、「カレンダーにも入れる」を切ってください。" } }
+      }
+    },
+    "ask.change" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Make this change?" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "変えますか？" } }
       }
     },
     "ask.choosePlace" : {
@@ -496,6 +524,13 @@
       "localizations" : {
         "en" : { "stringUnit" : { "state" : "translated", "value" : "Ask" } },
         "ja" : { "stringUnit" : { "state" : "translated", "value" : "頼む" } }
+      }
+    },
+    "ask.doMake" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Make" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "作る" } }
       }
     },
     "ask.example" : {
@@ -554,6 +589,20 @@
         "ja" : { "stringUnit" : { "state" : "translated", "value" : "これですか？" } }
       }
     },
+    "ask.keep" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Keep" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "残す" } }
+      }
+    },
+    "ask.leave" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Leave as Is" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "そのまま" } }
+      }
+    },
     "ask.leaving" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -587,6 +636,27 @@
       "localizations" : {
         "en" : { "stringUnit" : { "state" : "translated", "value" : "This isn't a link that can be opened" } },
         "ja" : { "stringUnit" : { "state" : "translated", "value" : "開けるリンクになっていません" } }
+      }
+    },
+    "ask.make" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Make a pocket?" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "ポケットを作りますか？" } }
+      }
+    },
+    "ask.move" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Change the time?" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "時間を変えますか？" } }
+      }
+    },
+    "ask.none" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Choose at Least One" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "選んでください" } }
       }
     },
     "ask.notAdded" : {
@@ -673,11 +743,74 @@
         "ja" : { "stringUnit" : { "state" : "translated", "value" : "この写真は読み込めませんでした。" } }
       }
     },
+    "ask.plan" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Add to your calendar?" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "カレンダーに入れますか？" } }
+      }
+    },
+    "ask.put" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Add" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "入れる" } }
+      }
+    },
+    "ask.putNot" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Don't Add" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "入れない" } }
+      }
+    },
     "ask.read" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : { "stringUnit" : { "state" : "translated", "value" : "Read It" } },
         "ja" : { "stringUnit" : { "state" : "translated", "value" : "読んでもらう" } }
+      }
+    },
+    "ask.remove" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Remove this?" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "消しますか？" } }
+      }
+    },
+    "ask.removeMemos" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Remove the memos?" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "メモを消しますか？" } }
+      }
+    },
+    "ask.removePlan" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Remove from your calendar?" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "カレンダーから消しますか？" } }
+      }
+    },
+    "ask.removeSome" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Remove %lld" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "%lld件を消す" } }
+      }
+    },
+    "ask.removeTodo" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Remove from your to-dos?" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "やることから消しますか？" } }
+      }
+    },
+    "ask.some" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Change %lld" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "%lld件を変える" } }
       }
     },
     "ask.starts" : {
@@ -755,6 +888,13 @@
       "localizations" : {
         "en" : { "stringUnit" : { "state" : "translated", "value" : "Not a reminder: keep or look up in a notebook" } },
         "ja" : { "stringUnit" : { "state" : "translated", "value" : "お知らせではなく、ノートに残す・聞く" } }
+      }
+    },
+    "ask.todo" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Add to your to-dos?" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "やることに入れますか？" } }
       }
     },
     "ask.undecided" : {
@@ -1513,13 +1653,6 @@
         "ja" : { "stringUnit" : { "state" : "translated", "value" : "メモを消す" } }
       }
     },
-    "change.do" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "Do this" } },
-        "ja" : { "stringUnit" : { "state" : "translated", "value" : "この内容にする" } }
-      }
-    },
     "change.dropped" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1664,7 +1797,7 @@
       "extractionState" : "manual",
       "localizations" : {
         "en" : { "stringUnit" : { "state" : "translated", "value" : "This changes what %@ sees" } },
-        "ja" : { "stringUnit" : { "state" : "translated", "value" : "%@が見ているものも変わります" } }
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "%@の画面も変わります" } }
       }
     },
     "change.tally" : {

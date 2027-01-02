@@ -860,7 +860,7 @@ import XCTest
       ])
     try begin(kept: true)
     say("?")
-    shows("ハルが見ているものも変わります")
+    shows("ハルの画面も変わります")
     XCTAssertFalse(app.buttons["元に戻す"].exists)
     shot("ja-seen")
     app.buttons["change"].tap()
@@ -909,7 +909,7 @@ import XCTest
     XCTAssertTrue(app.buttons["change"].waitForNonExistence(timeout: 10))
     say("3")
     XCTAssertTrue(app.buttons["change"].comes(within: 10))
-    shows("予定から消す")
+    shows("カレンダーから消しますか？")
     shot("ja-plan-remove-asked")
     app.buttons["change"].tap()
     shows("予定から削除")
@@ -943,7 +943,7 @@ import XCTest
     try begin(kept: true)
     say("1")
     // The pocket is seen by someone else too.
-    shows("ハルが見ているものも変わります")
+    shows("ハルの画面も変わります")
     app.buttons["change"].tap()
     shows("新しいメモ")
     say("2")
@@ -1241,8 +1241,8 @@ import XCTest
       ])
     }
     for (language, yes, no, dropped, undo, undone) in [
-      ("ja", "この内容にする", "やめる", "取りやめ", "元に戻す", "取り消し済み"),
-      ("en", "Do this", "Cancel", "Canceled", "Undo", "Undone"),
+      ("ja", "入れる", "入れない", "取りやめ", "元に戻す", "取り消し済み"),
+      ("en", "Add", "Don't Add", "Canceled", "Undo", "Undone"),
     ] {
       speak(language)
       server.give(
@@ -1266,6 +1266,48 @@ import XCTest
       shows(undone)
       app.terminate()
     }
+  }
+
+  /// Several are asked about at once. What is left out stays as it is, and the rest is done.
+  func testLeavesOutOneOfSeveral() throws {
+    server.give(
+      "/v1/turns",
+      steps: [
+        { _ in
+          Self.step(calls: [
+            (
+              "run",
+              [
+                "code": """
+                perula.add({kind: '予定', name: 'ABC', at: '2031-01-16T12:00'});
+                perula.change(perula.find({text: '川辺', kind: 'もの'})[0].id, {fields: {メモ: 'DEF'}});
+                perula.add({kind: 'やること', name: 'GHI'})
+                """
+              ]
+            )
+          ])
+        }, { _ in Self.step("OK") },
+      ])
+    try begin(kept: true)
+    say("?")
+    let asked = app.buttons.matching(identifier: "asked")
+    XCTAssertTrue(asked.element(boundBy: 2).comes(within: 10))
+    XCTAssertFalse(app.wordField.exists)
+    XCTAssertEqual(app.buttons["change"].label, "3件とも変える")
+    shot("ja-several-asked")
+    let plan = asked.matching(NSPredicate(format: "label CONTAINS 'ABC'")).firstMatch
+    plan.tap()
+    XCTAssertFalse(plan.isSelected)
+    XCTAssertEqual(app.buttons["change"].label, "2件を変える")
+    shot("ja-several-one-left-out")
+    app.buttons["change"].tap()
+    XCTAssertTrue(app.buttons["元に戻す"].comes(within: 5))
+    shows("取りやめ")
+    shows("新しいやること")
+    XCTAssertTrue(app.wordField.comes(within: 5))
+    shot("ja-several-done")
+    press("元に戻す")
+    shows("取り消し済み")
   }
 
   /// An answer that is left before it is whole changes no card, and says so.
