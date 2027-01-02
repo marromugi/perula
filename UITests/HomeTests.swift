@@ -224,16 +224,22 @@ import XCTest
 
   /// What is said is kept on the server only from when the person turns it on until they turn it off.
   func testKeepsATalkForDebuggingOnlyWhileItIsOn() throws {
-    for (language, menu, sheet, name, closing) in [
-      ("ja", "メニュー", "Claude に送るもの", "デバッグ用に残す", ["もどる", "閉じる"]),
-      ("en", "Menu", "What goes to Claude", "Keep for Debugging", ["Back", "Close"]),
+    for (language, leaving, menu, sheet, name, closing) in [
+      ("ja", "会話を閉じる", "メニュー", "Claude に送るもの", "デバッグ用に残す", ["もどる", "閉じる"]),
+      (
+        "en", "Close the Conversation", "Menu", "What goes to Claude", "Keep for Debugging",
+        ["Back", "Close"]
+      ),
     ] {
       speak(language)
+      // A run that stopped halfway leaves it on.
+      app.launchArguments += ["-keepsForDebugging", "<false/>"]
       server.give(
         "/v1/turns",
         steps: [{ _ in Self.step("OK1") }, { _ in Self.step("OK2") }, { _ in Self.step("OK3") }])
       try begin(kept: false)
       func turn(to value: String) {
+        press(leaving)
         press(menu)
         choose(sheet)
         let keep = app.switches.matching(NSPredicate(format: "label CONTAINS %@", name)).firstMatch
