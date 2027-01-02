@@ -35,7 +35,7 @@ struct CardPage: View {
       }
       ways
       KnownTiles(
-        known: known, opened: opened, draft: $draft, open: { open($0.id) }, done: finish)
+        known: known, opened: opened, draft: $draft, open: open, done: finish)
       let near = still.around(item)
       if !near.isEmpty {
         VStack(alignment: .leading, spacing: 0) {
@@ -113,7 +113,7 @@ struct CardPage: View {
     if shop != nil || item.link != nil {
       HStack(spacing: 9) {
         if let shop {
-          Button(.tileMap, systemImage: "map") { act(.map(shop)) }
+          Button(.tileMap, systemImage: "map") { act(.map(item.address?.spot ?? shop)) }
             .buttonStyle(Choice(isFilled: true, isWide: true))
         }
         if let link = item.link {
@@ -144,8 +144,8 @@ struct CardPage: View {
       SignMark(sign: .shop)
       VStack(alignment: .leading, spacing: 2) {
         Text(shop.name).font(.line)
-        if let station = shop.station ?? shop.shownArea {
-          Text(station).font(.footnote).foregroundStyle(.quiet)
+        ForEach([shop.address ?? shop.shownArea, shop.station].compactMap(\.self), id: \.self) {
+          Text($0).font(.footnote).foregroundStyle(.quiet)
         }
       }
       Spacer(minLength: 0)
@@ -191,6 +191,11 @@ struct CardPage: View {
     let missing = still.projects.missing(item)
     var all = Filed.names.compactMap { name -> Known? in
       let fact = facts.first { $0.name == name }
+      if name == Filed.place, let address = item.address {
+        return Known(
+          id: name, name: Filed.title(name), text: address.text, sign: .place,
+          isGuessed: address.isGuessed, spot: address.spot, remark: address.remark)
+      }
       guard fact != nil || missing.contains(name) else { return nil }
       return Known(
         id: name, name: Filed.title(name), text: fact?.shown, sign: .init(fact: name),
@@ -200,15 +205,9 @@ struct CardPage: View {
     {
       all.append(Known(id: "hours", name: String(localized: .cardHours), text: hours, sign: .hours))
     }
-    if item.shops.count == 1, let shop = item.shops.first {
-      if let station = shop.station {
-        all.append(
-          Known(id: "station", name: String(localized: .cardStation), text: station, sign: .train))
-      }
-      if let address = shop.address, item.filed?.text(Filed.place) != address {
-        all.append(
-          Known(id: "address", name: String(localized: .cardAddress), text: address, sign: .place))
-      }
+    if item.shops.count == 1, let station = item.shops.first?.station {
+      all.append(
+        Known(id: "station", name: String(localized: .cardStation), text: station, sign: .train))
     }
     // What comes first may be the picture, which stands above them all.
     func index(_ id: String?) -> Int? { all.firstIndex { $0.id == id && $0.text != nil } }
@@ -227,7 +226,12 @@ struct CardPage: View {
   }
   // MARK: Changing it where it stands
 
-  private func open(_ field: String) {
+  private func open(_ one: Known) {
+    if let spot = one.spot {
+      finish()
+      return act(.map(spot))
+    }
+    let field = one.id
     let value = item.value(field)
     turn(to: .value(field))
     (draft, before) = (value, value)
