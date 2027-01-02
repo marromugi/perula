@@ -236,13 +236,19 @@ public struct Cabinet: Equatable, Sendable {
     private mutating func add(
       _ id: Card.ID, _ home: Card.ID?, _ values: [Slot: Value], isPocket: Bool
     ) {
-      guard now.book.replica.items[id] == nil else { return refuse(id, .alreadyThere) }
+      let isBack = now.book.replica.isGone(id)
+      guard now.book.replica.items[id] == nil || isBack else { return refuse(id, .alreadyThere) }
       var all = values.mapValues(Optional.some)
       // Put in even when some of it is wrong, so that what comes after is not refused for that alone.
       _ = check(id, all)
       if isPlace(home, for: id) { all[.home] = home.map { .card($0) } }
       if isPocket { all[.pocket] = .flag(true) }
-      write(id, all)
+      guard isBack else { return write(id, all) }
+      // One that comes back is as it is put in now, and not as it was before it went.
+      var fields = now.book.replica.fields(id).mapValues { _ in String?.none }
+      fields.updateValue(nil, forKey: Replica.gone)
+      for (slot, value) in all { fields.updateValue(value?.written, forKey: slot.written) }
+      done.cards += now.book.restore(id, fields, at: at)
     }
 
     private mutating func isPlace(_ home: Card.ID?, for id: Card.ID) -> Bool {

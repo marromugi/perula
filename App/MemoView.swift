@@ -114,6 +114,58 @@ struct Memo: Identifiable {
   }
 }
 
+// MARK: The two sides
+
+/// What is known of a thing, and the memos on it beside that. One goes to the other by a swipe, or by the bar below.
+/// It reaches over the margin of the page it is on, so that nothing is cut off on the way.
+struct MemoSides<Facts: View>: View {
+  static var margin: CGFloat { 14 }
+  /// A short side can be swiped below what is on it too.
+  static var least: CGFloat { 320 }
+  let item: KeptItem
+  let desk: MemoDesk
+  @ViewBuilder let facts: Facts
+  @State private var heights: [MemoDesk.Side: CGFloat] = [:]
+  @State private var isMoving = false
+
+  var body: some View {
+    ScrollView(.horizontal) {
+      HStack(alignment: .top, spacing: 0) {
+        side(.facts) { facts }
+        side(.memos) { MemoList(item: item, desk: desk) }
+      }.scrollTargetLayout()
+    }
+    .scrollTargetBehavior(.paging).scrollIndicators(.hidden).scrollClipDisabled()
+    .scrollPosition(id: shown)
+    .onScrollPhaseChange { _, phase in isMoving = phase.isScrolling && phase != .tracking }
+    .frame(height: height.map { max($0, Self.least) }, alignment: .top)
+    .padding(.horizontal, -Self.margin)
+    .animation(.smooth(duration: 0.25), value: desk.side)
+    .animation(.smooth(duration: 0.25), value: isMoving)
+  }
+  /// As high as the side that is seen, or the page would go on below the shorter one. On the way both are seen.
+  private var height: CGFloat? { isMoving ? heights.values.max() : heights[desk.side] }
+  private var shown: Binding<MemoDesk.Side?> {
+    Binding {
+      desk.side
+    } set: {
+      if let side = $0, side != desk.side { desk.side = side }
+    }
+  }
+  private func side(_ side: MemoDesk.Side, @ViewBuilder _ content: () -> some View) -> some View {
+    VStack(alignment: .leading, spacing: 12, content: content)
+      .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, Self.margin)
+      .containerRelativeFrame(.horizontal).fixedSize(horizontal: false, vertical: true)
+      .onGeometryChange(for: CGFloat.self) {
+        $0.size.height
+      } action: {
+        heights[side] = $0
+      }
+      .frame(minHeight: Self.least, alignment: .top)
+      .accessibilityHidden(desk.side != side).id(side)
+  }
+}
+
 // MARK: The list
 
 struct MemoList: View {
@@ -184,7 +236,7 @@ private struct MemoRow: View {
           .accessibilityIdentifier("memoMenu")
         }
       }
-      ForEach(links.prefix(3), id: \.self) { LinkCard(link: $0) }
+      ForEach(links.prefix(3), id: \.self) { LinkCard(link: $0, isSeen: desk.side == .memos) }
     }
     .padding(.vertical, 16)
     .sheet(item: $opened) { KeptView(kept: .shared, now: .shared, id: $0.id) }
@@ -279,6 +331,8 @@ private struct MemoRow: View {
 /// A page that a memo leads to, by its name.
 private struct LinkCard: View {
   let link: URL
+  /// The page behind it is not asked before someone looks.
+  let isSeen: Bool
   private let titles = LinkTitles.shared
   @Environment(\.openURL) private var openURL
 
@@ -302,7 +356,7 @@ private struct LinkCard: View {
       .contentShape(.rect)
     }
     .buttonStyle(.plain).accessibilityAddTraits(.isLink)
-    .task(id: link) { await titles.look(for: link) }
+    .task(id: isSeen ? link : nil) { if isSeen { await titles.look(for: link) } }
   }
 }
 

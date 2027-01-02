@@ -585,6 +585,37 @@ describe("changing cards", () => {
       expect(await run(`return perula.find({text: "早朝"}).length`, desk)).toBe(1);
     });
 
+    it("are found as cards only when they are asked for", async () => {
+      const desk = open(WRITTEN);
+      const found = (asked: string) =>
+        run(`return perula.find(${asked}).map((one) => one.memo ?? one.id)`, desk);
+      expect(await found(`{in: "c1"}`)).toEqual(["c2"]);
+      expect(await found(`{text: "静か"}`)).toEqual(["c2"]);
+      expect(await found(`{kind: "メモ", in: "c1"}`)).toEqual(["a", "e", "d"]);
+      expect(await found(`{kind: "メモ", in: "c2", text: "静か"}`)).toEqual(["d"]);
+      expect(
+        await found(`{kind: "メモ", 書いた時: {from: "2026-12-01", to: "2026-12-01"}}`),
+      ).toEqual(["d"]);
+      expect(await found(`{kind: "メモ", 書いた時: {from: "2026-12-02"}}`)).toEqual([]);
+      expect(await found(`{kind: ["もの", "メモ"]}`)).toEqual(["c2", "a", "e", "d"]);
+      expect(await run(`return perula.find({kind: "メモ", text: "静か"})`, desk)).toEqual([
+        {
+          kind: "メモ",
+          in: "c2",
+          also: [],
+          memo: "d",
+          fields: { 文章: "静か", 書いた時: "2026-12-01T10:00", 相手が書いた: true },
+        },
+      ]);
+      // As the same script left them.
+      expect(
+        await run(
+          `perula.addMemo("c2", "晴れ"); return perula.find({kind: "メモ", text: "晴れ"}).length`,
+          desk,
+        ),
+      ).toBe(1);
+    });
+
     it("are told as they were after a script that failed", async () => {
       const desk = open(WRITTEN);
       await desk.run(
@@ -748,6 +779,36 @@ describe("changing cards", () => {
       const desk = open({ ...SPENT, cards: [...SPENT.cards.slice(0, 1), ...many] });
       const { output } = await desk.run(`return perula.tally("c1", ${FOOD}).shows`);
       expect(output).toBe(`"2,000円"`);
+    });
+
+    it("counts memos only where they are asked for", async () => {
+      const 記事 = ["2027-01-05T12:30", "2027-01-06T12:30", "2026-12-31T12:30"].map((at, id) => ({
+        id: `m${id}`,
+        文章: "良い",
+        書いた時: at,
+      }));
+      const desk = open({
+        cards: [
+          { id: "TRIP", kind: "ノート", name: "本", fields: {} },
+          { id: "ONE", kind: "もの", name: "甲", in: "TRIP", fields: { 記事 } },
+          { id: "TWO", kind: "もの", name: "乙", in: "TRIP", fields: {} },
+        ],
+        layouts: [{ ids: ["TRIP"], parts: [], more: [] }],
+      });
+      const shows = async (find: string, take = "{}") =>
+        (
+          await desk.run(
+            `return perula.tally("c1", {label: "数", tables: {r: {find: ${find}, take: ${take}}}, value: "count(i in r)", how: "数える"}).shows`,
+          )
+        ).output;
+      expect(await shows(`{in: "c1"}`)).toBe(`"2"`);
+      expect(
+        await shows(
+          `{in: "c1", kind: "メモ", 書いた時: {from: "2027-01"}}`,
+          `{at: "書いた時", words: "文章"}`,
+        ),
+      ).toBe(`"2"`);
+      expect(await shows(`{in: "c1", kind: "メモ"}`)).toBe(`"3"`);
     });
 
     it("says so when what it is drawn from is gone", () => {

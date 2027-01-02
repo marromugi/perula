@@ -121,9 +121,9 @@ public struct Telling {
     isTheirs: (Article.Piece.ID) -> Bool = { _ in false },
     mayTell: (Card.ID, Article.Piece.ID) -> Bool = { _, _ in true }
   ) {
-    let book = contents.book.reading(), told = Set(cards.map(\.id))
+    let told = Set(cards.map(\.id))
     for index in cards.indices {
-      guard let card = book.card(cards[index].id) else { continue }
+      guard let card = contents.book.withMemos(cards[index].id) else { continue }
       let pieces = Article(on: card).pieces.filter { mayTell(card.id, $0.id) }
       guard !pieces.isEmpty else { continue }
       cards[index].fields["記事"] = .list(
