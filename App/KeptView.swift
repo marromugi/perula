@@ -94,7 +94,7 @@ struct KeptView: View {
   var put: ((Project) -> Void)?
   @State private var replacing: Replacing?
   @State private var draft: Arrival?
-  @State private var note = ""
+  @State private var desk = MemoDesk()
   @State private var isNoting = false
   @State private var isDeleting = false
   @Environment(\.dismiss) private var dismiss
@@ -115,96 +115,106 @@ struct KeptView: View {
     ScrollView {
       VStack(alignment: .leading, spacing: 12) {
         head(item)
-        if !item.pictures.isEmpty || isComing(item) {
-          KeptPicture(kept: kept, item: item, wide: true).frame(height: 320)
-            .clipShape(.rect(cornerRadius: 16))
-        }
-        if let shop = item.doubtful {
-          VStack(alignment: .leading, spacing: 12) {
-            Text(.keptIsRight).font(.head)
-            Text([shop.shownArea, shop.address].compactMap(\.self).joined(separator: "\n"))
-              .font(.subheadline).foregroundStyle(.quiet)
-            HStack(spacing: 9) {
-              Button(.keptNo) { replacing = Replacing(shop: shop) }.buttonStyle(
-                Choice(isWide: true))
-              Button(.keptYes) { kept.confirm(item) }
-                .buttonStyle(Choice(isFilled: true, isWide: true))
-            }
-          }.padding(.vertical, 8).modifier(Sheeted())
-        }
-        if let plan {
-          HStack {
-            Label(plan, systemImage: "calendar").font(.subheadline.weight(.semibold)).lineLimit(2)
-            Spacer()
-            Button(.keptNotThisPlan) {
-              now.untie(plan, item.id); dismiss()
-            }.font(.footnote.weight(.semibold)).foregroundStyle(.quiet).frame(minHeight: 44)
-          }.modifier(Sheeted())
-        }
-        if item.state == .unread { UnreadButtons(kept: kept, item: item) }
-        if let link = item.link, let source = item.origin {
-          Button(.tileOrigin, systemImage: "arrow.up.right") { openURL(link) }
-            .buttonStyle(Choice(isWide: true)).accessibilityValue(source)
-        }
-        KnownTiles(
-          known: known(item), opened: nil, draft: .constant(nil), open: { _ in }, done: {})
-        if let been = StayLog.shared.been(item) { mark(item, been) }
-        ForEach(item.shops) { shop in
-          if let center = shop.center {
-            place(shop, center, of: item).padding(.vertical, 8).modifier(Sheeted())
-          }
-        }
-        if item.state == .settled || item.state == .found, item.finding?.kind != .article,
-          item.finding?.kind != .product, item.shops.isEmpty
-        {
-          Button(.keptAddShop) { replacing = Replacing() }.buttonStyle(Choice(isSmall: true))
-        }
-        if let put, item.filed == nil, !Projects.shared.all.isEmpty {
-          Menu(.keptToProject, systemImage: "folder.badge.plus") {
-            ForEach(Projects.shared.all) { project in
-              Button(
-                Sharing.shared.partner(of: project.id).map {
-                  String(localized: .chatSeenToo(project.name, $0))
-                } ?? project.name
-              ) {
-                put(project); dismiss()
-              }
-            }
-          }.buttonStyle(Choice(isSmall: true))
-        }
-        ArticleView(item: item).frame(maxWidth: .infinity, alignment: .leading)
-          .modifier(Sheeted())
+        if desk.side == .memos { MemoList(item: item, desk: desk) } else { facts(item) }
       }.padding(.horizontal, 14).padding(.vertical, 16)
     }
     .safeAreaInset(edge: .bottom) {
-      if item.finding?.kind == .place || item.finding?.kind == .event || !item.shops.isEmpty {
-        HStack(spacing: 9) {
-          if item.shops.count == 1, item.doubtful == nil {
-            Button(.keptWrongShop) { replacing = Replacing(shop: item.shops[0]) }
-              .buttonStyle(Choice(isWide: true))
-          }
-          Button(.keptChooseDay) { draft = going(item) }
-            .buttonStyle(Choice(isFilled: true, isWide: true))
-        }.padding(.horizontal, 14).padding(.top, 28).padding(.bottom, 10).background {
-          // What lies under the buttons melts into the page.
-          LinearGradient(
-            stops: [
-              .init(color: .page.opacity(0), location: 0), .init(color: .page, location: 0.4),
-            ],
-            startPoint: .top, endPoint: .bottom
-          ).ignoresSafeArea().allowsHitTesting(false)
-        }
+      VStack(spacing: 10) {
+        MemoBar(item: item, desk: desk)
+        if desk.side == .facts { ways(item) }
+      }
+      .padding(.horizontal, 14).padding(.top, 28).padding(.bottom, 10).background {
+        // What lies under the buttons melts into the page.
+        LinearGradient(
+          stops: [
+            .init(color: .page.opacity(0), location: 0), .init(color: .page, location: 0.4),
+          ],
+          startPoint: .top, endPoint: .bottom
+        ).ignoresSafeArea().allowsHitTesting(false)
       }
     }
     .foregroundStyle(.ink).tint(.ink)
     .presentationBackground(.page)
-    .onAppear { note = item.note ?? "" }
     .sheet(item: $replacing) { ShopSearch(kept: kept, item: item, shop: $0.shop) }
     .sheet(item: $draft) { AskView(now: now, draft: $0) }
     .sheet(isPresented: $isNoting) {
       AskView(now: now, draft: Arrival(), picture: kept.whole(item))
     }
     .modifier(DeleteAsk(item: item, title: item.title, isAsking: $isDeleting) { dismiss() })
+  }
+  private func facts(_ item: KeptItem) -> some View {
+    VStack(alignment: .leading, spacing: 12) {
+      if !item.pictures.isEmpty || isComing(item) {
+        KeptPicture(kept: kept, item: item, wide: true).frame(height: 320)
+          .clipShape(.rect(cornerRadius: 16))
+      }
+      if let shop = item.doubtful {
+        VStack(alignment: .leading, spacing: 12) {
+          Text(.keptIsRight).font(.head)
+          Text([shop.shownArea, shop.address].compactMap(\.self).joined(separator: "\n"))
+            .font(.subheadline).foregroundStyle(.quiet)
+          HStack(spacing: 9) {
+            Button(.keptNo) { replacing = Replacing(shop: shop) }.buttonStyle(
+              Choice(isWide: true))
+            Button(.keptYes) { kept.confirm(item) }
+              .buttonStyle(Choice(isFilled: true, isWide: true))
+          }
+        }.padding(.vertical, 8).modifier(Sheeted())
+      }
+      if let plan {
+        HStack {
+          Label(plan, systemImage: "calendar").font(.subheadline.weight(.semibold)).lineLimit(2)
+          Spacer()
+          Button(.keptNotThisPlan) {
+            now.untie(plan, item.id); dismiss()
+          }.font(.footnote.weight(.semibold)).foregroundStyle(.quiet).frame(minHeight: 44)
+        }.modifier(Sheeted())
+      }
+      if item.state == .unread { UnreadButtons(kept: kept, item: item) }
+      if let link = item.link, let source = item.origin {
+        Button(.tileOrigin, systemImage: "arrow.up.right") { openURL(link) }
+          .buttonStyle(Choice(isWide: true)).accessibilityValue(source)
+      }
+      KnownTiles(
+        known: known(item), opened: nil, draft: .constant(nil), open: { _ in }, done: {})
+      if let been = StayLog.shared.been(item) { mark(item, been) }
+      ForEach(item.shops) { shop in
+        if let center = shop.center {
+          place(shop, center, of: item).padding(.vertical, 8).modifier(Sheeted())
+        }
+      }
+      if item.state == .settled || item.state == .found, item.finding?.kind != .article,
+        item.finding?.kind != .product, item.shops.isEmpty
+      {
+        Button(.keptAddShop) { replacing = Replacing() }.buttonStyle(Choice(isSmall: true))
+      }
+      if let put, item.filed == nil, !Projects.shared.all.isEmpty {
+        Menu(.keptToProject, systemImage: "folder.badge.plus") {
+          ForEach(Projects.shared.all) { project in
+            Button(
+              Sharing.shared.partner(of: project.id).map {
+                String(localized: .chatSeenToo(project.name, $0))
+              } ?? project.name
+            ) {
+              put(project); dismiss()
+            }
+          }
+        }.buttonStyle(Choice(isSmall: true))
+      }
+      ArticlePictures(item: item)
+    }
+  }
+  @ViewBuilder private func ways(_ item: KeptItem) -> some View {
+    if item.finding?.kind == .place || item.finding?.kind == .event || !item.shops.isEmpty {
+      HStack(spacing: 9) {
+        if item.shops.count == 1, item.doubtful == nil {
+          Button(.keptWrongShop) { replacing = Replacing(shop: item.shops[0]) }
+            .buttonStyle(Choice(isWide: true))
+        }
+        Button(.keptChooseDay) { draft = going(item) }
+          .buttonStyle(Choice(isFilled: true, isWide: true))
+      }
+    }
   }
 
   private func head(_ item: KeptItem) -> some View {
@@ -232,10 +242,6 @@ struct KeptView: View {
       if let words = item.finding?.summary, words != item.title {
         Text(words).font(.subheadline).lineSpacing(3)
       }
-      TextField(
-        .keptNote, text: $note, prompt: Text(.keptNote).foregroundStyle(.quiet),
-        axis: .vertical
-      ).font(.subheadline).frame(minHeight: 44).onChange(of: note) { kept.note($1, on: item) }
     }
     .padding(.horizontal, 4).foregroundStyle(.ink)
   }

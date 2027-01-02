@@ -5,6 +5,8 @@ import Together
 
 /// Where the person is among the tiles, and what they asked. Everything shown comes from what is kept on this iPhone.
 @Observable final class Still {
+  /// The two sides of the thing that is open.
+  let memos = MemoDesk()
   enum Place: Hashable {
     case all, project(UUID), kind(UUID, String), item(UUID), deeds(UUID), shops, shelf(String),
       notebook(UUID), plans, todos, away, seen(String), seenThing(String, UUID)

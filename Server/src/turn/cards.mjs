@@ -92,6 +92,9 @@ export function open(given, distanceOf, screens) {
     fields: Object.fromEntries(Object.entries(fields).map(([key, value]) => [key, points(value)])),
   }));
   const byId = new Map(cards.map((card) => [card.id, card]));
+  const theirNotes = new Set(
+    given.cards.filter((card) => card.isNoteTheirs).map((card) => short.get(card.id)),
+  );
   const columns = new Map(given.cards.map((card) => [short.get(card.id), card.columns ?? []]));
   const about = (memory) => (memory.about === "me" ? "me" : (short.get(memory.about) ?? null));
 
@@ -391,47 +394,65 @@ export function open(given, distanceOf, screens) {
     return layout.parts.map(toldPart);
   };
 
-  /** An article: what is written on a thing, piece by piece from the top. */
-  const PIECE =
-    "body は [{heading} か {text} か {card: id}] の配列です。今ある物は {id} だけで残ります";
-  const writeOn = (changes, card, body) => {
-    if (!Array.isArray(body) || body.length > 100) no(PIECE);
-    const old = new Map((card.fields.記事 ?? []).map((piece) => [piece.id, piece]));
-    const seen = new Set();
-    const pieces = body.map((piece) => {
-      if (!isObject(piece)) no(PIECE);
-      const { id, heading, text, card: other, ...rest } = piece;
-      const said = [heading, text, other].filter((one) => one !== undefined).length;
-      if (Object.keys(rest).length > 0 || said > 1 || (id === undefined && said === 0)) no(PIECE);
-      if (id !== undefined && (!old.has(id) || seen.has(id)))
-        no(`${JSON.stringify(id)} は、この記事に 1 つだけある物の id ではありません`);
-      seen.add(id);
-      if (heading !== undefined) checkWords("heading", heading);
-      if (text !== undefined && (!isWords(text) || text.length > 2000))
-        no("text は 2000 文字までの言葉です。長い時は分けてください");
-      if (other !== undefined && get(other).kind === "カレンダーの予定")
-        no(`${other} は記事に出せません`);
-      return piece;
-    });
+  /**
+   * The memos on a thing. They come under the name that articles had, and what was in one is among them. The iPhone goes
+   * by what it was told last, so each time it is told all that is new, changed or gone since the question began.
+   */
+  const memosOn = (id) => {
+    const card = get(id);
+    if (card.kind !== "もの") no(`メモを付けられるのは「もの」です。${id} は「${card.kind}」です`);
+    return { card, memos: card.fields.記事 ?? [] };
+  };
+  const checkMemo = (text) =>
+    (isWords(text) && text.length <= 2000) ||
+    no("text は 2000 文字までの言葉です。長い時は分けてください");
+  const keepMemos = (changes, card, memos) => {
+    const id = long.get(card.id);
+    const before = given.cards.find((one) => one.id === id)?.fields.記事 ?? [];
+    const was = new Map(before.map((memo) => [memo.id, memo.文章]));
+    const left = new Set(memos.map((memo) => memo.id));
     write(changes, {
       does: "write",
-      id: long.get(card.id),
-      body: pieces.map(({ card: other, ...piece }) => ({
-        ...piece,
-        ...(other !== undefined && { card: long.get(other) }),
-      })),
+      id,
+      memos: memos
+        .filter((memo) => memo.文章 !== was.get(memo.id))
+        .map(({ id: old, 文章: text }) => ({ ...(old !== undefined && { id: old }), text })),
+      gone: [...was.keys()].filter((old) => !left.has(old)),
     });
-    card.fields.記事 = pieces.map(({ id, heading, text, card: other }) => {
-      if (heading === undefined && text === undefined && other === undefined) return old.get(id);
-      return {
-        ...(id !== undefined && { id }),
-        ...(heading !== undefined && { 見出し: heading }),
-        ...(text !== undefined && { 文章: text }),
-        ...(other !== undefined && { 見せるもの: { カード: other } }),
-      };
-    });
-    if (card.fields.記事.length === 0) delete card.fields.記事;
-    else known.add("記事");
+    if (memos.length === 0) delete card.fields.記事;
+    else card.fields.記事 = memos;
+    known.add("記事");
+  };
+  const addMemo = (changes, id, text) => {
+    const { card, memos } = memosOn(id);
+    checkMemo(text);
+    if (memos.length >= 100) no("1 つのものに付けられるメモは 100 件までです");
+    keepMemos(changes, card, [...memos, { 文章: text }]);
+    return card;
+  };
+  const changeMemo = (changes, id, memo, text) => {
+    const { card, memos } = memosOn(id);
+    const old = memos.find((one) => one.id !== undefined && one.id === memo);
+    if (!old) no(`${JSON.stringify(memo)} は、${id} に付いているメモの id ではありません`);
+    if (old.相手が書いた) no("相手が書いたメモは、直すことも消すこともできません");
+    if (old.文章 === undefined && old.見出し === undefined)
+      no("写真など、言葉のないものは、直すことも消すこともできません");
+    if (text === null) {
+      keepMemos(
+        changes,
+        card,
+        memos.filter((one) => one !== old),
+      );
+      return card;
+    }
+    checkMemo(text);
+    const { 見出し: _, ...rest } = old;
+    keepMemos(
+      changes,
+      card,
+      memos.map((one) => (one === old ? { ...rest, 文章: text } : one)),
+    );
+    return card;
   };
 
   /** What one script can use. It puts what it changes in `changes`, until it is done. */
@@ -479,12 +500,13 @@ export function open(given, distanceOf, screens) {
       if (isDone()) no(LATE);
       return copy(lay(changes, id, parts));
     },
-    write(id, body) {
+    addMemo(id, text) {
       if (isDone()) no(LATE);
-      const card = get(id);
-      if (card.kind !== "もの") no(`記事を書けるのは「もの」です。${id} は「${card.kind}」です`);
-      writeOn(changes, card, body);
-      return copy(card);
+      return copy(addMemo(changes, id, text));
+    },
+    changeMemo(id, memo, text) {
+      if (isDone()) no(LATE);
+      return copy(changeMemo(changes, id, memo, text));
     },
     distance: (one, other) =>
       distanceOf(...[one, other].map((id) => long.get(get(id).id))) ??
@@ -539,6 +561,8 @@ export function open(given, distanceOf, screens) {
       if (note !== undefined && note !== null) checkTakes(note, card.kind);
       const home = note === undefined ? card.in : note;
       checkFields(home, fields);
+      if (fields.メモ !== undefined && theirNotes.has(id))
+        no("相手が書いたメモは、直すことも消すこともできません。足すなら addMemo を使ってください");
       write(changes, {
         does: "change",
         id: long.get(id),

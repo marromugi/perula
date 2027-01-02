@@ -79,9 +79,8 @@ public nonisolated struct CardEdits: Equatable, Sendable {
         layings.removeAll { $0.id == new.id }
         layings.append(new)
       case .write(var new):
-        // It may be on a card that is new as well, or show one.
+        // It may be on a card that is new as well.
         new.id = home(new.id) ?? new.id
-        for index in new.body.indices { new.body[index].card = home(new.body[index].card) }
         writings.removeAll { $0.id == new.id }
         writings.append(new)
       case .arrange(let new):
@@ -113,7 +112,7 @@ public nonisolated struct CardEdits: Equatable, Sendable {
 nonisolated extension CardEdits.Edit: Decodable {
   private enum Key: String, CodingKey {
     case does, id, kind, name, `in`, about, at, fields, link, done, date, away, parts,
-      body
+      memos, gone
   }
 
   public init(from decoder: any Decoder) throws {
@@ -138,7 +137,9 @@ nonisolated extension CardEdits.Edit: Decodable {
     }
     if does == "write" {
       self = .write(
-        .init(id: id, body: try box.decode([CardEdits.Writing.Piece].self, forKey: .body)))
+        .init(
+          id: id, memos: try box.decode([CardEdits.Writing.Memo].self, forKey: .memos),
+          gone: try box.decode([String].self, forKey: .gone)))
       return
     }
     let starts = KeptItem.day(try box.decodeIfPresent(String.self, forKey: .at))
