@@ -172,8 +172,12 @@ struct KeptView: View {
       }
       if item.state == .unread { UnreadButtons(kept: kept, item: item) }
       if let link = item.link, let source = item.origin {
-        Button(.tileOrigin, systemImage: "arrow.up.right") { openURL(link) }
-          .buttonStyle(Choice(isWide: true)).accessibilityValue(source)
+        Button {
+          openURL(link)
+        } label: {
+          OriginLabel(item: item)
+        }.buttonStyle(Choice(isWide: true))
+          .accessibilityLabel(.tileOrigin).accessibilityValue(source)
       }
       KnownTiles(
         known: known(item), opened: nil, draft: .constant(nil), open: { _ in }, done: {})
