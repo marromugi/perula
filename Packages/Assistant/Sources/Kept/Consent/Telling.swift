@@ -22,6 +22,8 @@ public struct Telling {
     public var columns: [Column]?
     /// The kinds that may be put in it.
     public var takes: [String]?
+    /// Whether the words every version has for it are someone else's, and so not to be changed.
+    public var isNoteTheirs: Bool?
     public struct Column: Encodable, Equatable { public var name: String, type: String }
   }
   public struct Memory: Encodable, Equatable { public var id: String, about: String, text: String }
@@ -111,15 +113,22 @@ public struct Telling {
   }
 
   /// Tells of what is written on the cards that are told of. The files they are carried from know nothing of it.
-  public mutating func tell(articlesIn contents: Vault.Contents) {
+  /// `isTheirs` tells whether someone else wrote a memo, and `mayTell` whether whoever listens may hear of it.
+  public mutating func tell(
+    articlesIn contents: Vault.Contents,
+    isTheirs: (Article.Piece.ID) -> Bool = { _ in false },
+    mayTell: (Card.ID, Article.Piece.ID) -> Bool = { _, _ in true }
+  ) {
     let book = contents.book.reading(), told = Set(cards.map(\.id))
     for index in cards.indices {
       guard let card = book.card(cards[index].id) else { continue }
-      let pieces = Article(on: card).pieces
+      let pieces = Article(on: card).pieces.filter { mayTell(card.id, $0.id) }
       guard !pieces.isEmpty else { continue }
       cards[index].fields["記事"] = .list(
         pieces.map { piece in
           var parts: [String: Worth] = ["id": .words(piece.id)]
+          if let at = piece.at { parts["書いた時"] = .words(KeptItem.moment(at, in: .current)) }
+          if isTheirs(piece.id) { parts["相手が書いた"] = .flag(true) }
           switch piece.what {
           case .heading(let words): parts["見出し"] = .words(words)
           case .words(let words): parts["文章"] = .words(words)
@@ -129,6 +138,16 @@ public struct Telling {
           }
           return .parts(parts)
         })
+    }
+  }
+
+  public mutating func tell(whoseNotes isTheirs: (_ note: String, Card.ID) -> Bool) {
+    for index in cards.indices {
+      if case .words(let note)? = cards[index].fields[CardEdits.note],
+        isTheirs(note, cards[index].id)
+      {
+        cards[index].isNoteTheirs = true
+      }
     }
   }
 

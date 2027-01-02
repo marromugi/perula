@@ -31,6 +31,24 @@ struct CompanyTests {
     return item
   }
 
+  @Test func aMemoIsCommonOnceAllOfThemWereToldOfIt() {
+    let id = UUID()
+    var file = TogetherFile(companions: [])
+    for who in ["yuki", "ao"] {
+      var space = SharedProject(
+        id: who, companion: who, project: trip, isMade: true, isHosted: true)
+      _ = space.replica.set("item:\(id)", ["piece.1": "0|text|a"])
+      if who == "yuki" { _ = space.replica.set("item:\(id)", ["piece.2": "1|text|b"]) }
+      file.spaces.append(space)
+    }
+    let isTold = { file.isTold($0, on: id, in: $1, to: $2) }
+    #expect(isTold("1", trip, ["yuki", "ao"]) && isTold("2", trip, ["yuki"]))
+    #expect(!isTold("2", trip, ["yuki", "ao"]) && !isTold("3", trip, ["yuki"]))
+    #expect(!isTold("1", alone, ["yuki"]) && !isTold("1", trip, []))
+    file.spaces[0].isEnded = true
+    #expect(!isTold("1", trip, ["yuki"]))
+  }
+
   @Test func onlyWhatAllOfThemSeeIsCommon() {
     let shop = UUID()
     let seen = item(trip, shop: shop), hidden = item(trip), forOne = item(alone), loose = item(nil)

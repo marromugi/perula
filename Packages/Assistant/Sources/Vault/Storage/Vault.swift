@@ -9,7 +9,7 @@ public final class Vault {
   public enum Shelf: String, CaseIterable, Sendable {
     /// What the person had the agent remember.
     case memory
-    /// The pages of the diary.
+    /// The pages of the diary that builds before wrote.
     case day
     /// What the companion did, for the person to read.
     case deed
