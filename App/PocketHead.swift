@@ -24,6 +24,15 @@ struct PocketHead: View {
   }
 
   private var book: Notebook? { inside.book }
+  private var tally: String? { Pockets.shared.tally(pocket) }
+  private var isSeeking: Bool { !still.sought.allSatisfy(\.isWhitespace) }
+  /// The day the number is worked out for: today, or the last of a month that is over.
+  private var counted: Date {
+    guard let month = Calendar.current.dateInterval(of: .month, for: still.month) else {
+      return .now
+    }
+    return min(.now, month.end.addingTimeInterval(-1))
+  }
 
   var body: some View {
     VStack(alignment: .leading, spacing: 12) {
@@ -41,7 +50,7 @@ struct PocketHead: View {
         }
       }
       if let day = inside.day, changing == .day { calendar(day.date) }
-      if let book, book.isMonthly { month }
+      if let book, book.isMonthly { month } else if let tally { TallyHead(tally: tally, act: act) }
     }
     .padding(.horizontal, 4)
     .foregroundStyle(.ink)
@@ -72,7 +81,7 @@ struct PocketHead: View {
   /// What was spent in a month, or on what is looked for.
   private var month: some View {
     VStack(alignment: .leading, spacing: 2) {
-      if still.sought.allSatisfy(\.isWhitespace) {
+      if !isSeeking {
         HStack(spacing: 4) {
           Button(.monthPrevious, systemImage: "chevron.left") { step(-1) }
             .frame(width: 44, height: 44).padding(.leading, -14)
@@ -84,8 +93,13 @@ struct PocketHead: View {
       } else {
         Text(.notebookFound(inside.entries.count)).font(.head)
       }
-      Text(inside.total ?? String(localized: .notebookNoRecords))
-        .font(.title.bold()).monospacedDigit().lineLimit(1).minimumScaleFactor(0.5)
+      // What is looked for has a total of its own.
+      if let tally, !isSeeking {
+        TallyHead(tally: tally, day: counted, act: act)
+      } else {
+        Text(inside.total ?? String(localized: .notebookNoRecords))
+          .font(.title.bold()).monospacedDigit().lineLimit(1).minimumScaleFactor(0.5)
+      }
     }
   }
   private func step(_ by: Int) {
@@ -194,6 +208,9 @@ struct PocketHead: View {
       Button(.pocketLay, systemImage: "square.stack.3d.up") { isLaying = true }
     }
     Button(.pocketLook, systemImage: "paintpalette") { paint(pocket) }
+    if tally != nil {
+      Button(.tallyTakeOff, systemImage: "minus.circle") { Pockets.shared.tally(pocket, nil) }
+    }
     if let book {
       Button(.handedFields, systemImage: "list.bullet") { act(.open(.fields(book.id))) }
       Button(.notebookDelete, systemImage: "trash", role: .destructive) { isDeleting = true }

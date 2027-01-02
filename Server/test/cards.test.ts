@@ -687,6 +687,93 @@ describe("changing cards", () => {
     });
   });
 
+  describe("the number at the head of a pocket", () => {
+    const paid = (id: string, 日時?: string, 合計?: number, 費目?: string) => ({
+      id,
+      kind: "記録",
+      in: "BOOK",
+      fields: {
+        ...(日時 && { 日時 }),
+        ...(合計 !== undefined && { 合計: yen(合計) }),
+        ...(費目 && { 費目 }),
+      },
+    });
+    const SPENT: Given = {
+      today: "2027-01-20",
+      cards: [
+        { id: "BOOK", kind: "ノート", name: "会計", fields: {} },
+        paid("A", "2027-01-05T12:30", 1200, "食費"),
+        paid("B", "2027-01-06", 800, "食費"),
+        paid("C", "2027-01-07", 500),
+        paid("D", "2026-12-31", 300),
+        paid("E", "2027-01-08", undefined, "食費"),
+        paid("F", "2026-12-30", 90, "食費"),
+      ],
+      layouts: [{ ids: ["BOOK"], parts: [], more: [] }],
+    };
+    const FOOD = `{label: "今月の食費", tables: {r: {find: {in: "c1"}, take: {yen: "合計", day: "日時", kind: "費目"}}}, value: "sum(i in r, i.yen, month(i.day) == month(today) and i.kind == '食費')", unit: "円", how: "費目が食費の記録を足す"}`;
+
+    it("is worked out from the cards, and tells what it is made of and what was lacking", async () => {
+      const desk = open(SPENT);
+      const { changes, output } = await desk.run(`return perula.tally("c1", ${FOOD})`);
+      // C has no kind and E no amount. D has no kind either, but is of another month.
+      expect(JSON.parse(output)).toEqual({ shows: "2,000円", counted: 2, lacking: ["c4", "c6"] });
+      const [change] = changes as { does: string; id: string; tally: string }[];
+      expect(change).toMatchObject({ does: "tally", id: "BOOK" });
+      const kept = change?.tally ?? "";
+      expect(JSON.parse(kept).tables.r.find).toEqual({ in: "BOOK" });
+      const later = open({
+        ...SPENT,
+        layouts: [{ ids: ["BOOK"], parts: [], more: [], tally: kept }],
+      });
+      expect(later.count(kept)).toEqual({
+        label: "今月の食費",
+        unit: "円",
+        how: "費目が食費の記録を足す",
+        text: "2,000",
+        counted: ["A", "B"],
+        lacking: ["C", "E"],
+      });
+      expect(later.count(kept, "2026-12-31")).toMatchObject({ text: "90", lacking: ["D"] });
+      expect(
+        JSON.parse((await later.run(`return perula.layout("c1").tally`)).output),
+      ).toMatchObject({ tables: { r: { find: { in: "c1" } } } });
+      expect((await later.run(`perula.tally("c1", null)`)).changes).toEqual([
+        { does: "tally", id: "BOOK", tally: null },
+      ]);
+    });
+
+    it("goes over more records than a screen shows", async () => {
+      const many = Array.from({ length: 2000 }, (_, at) => paid(`M${at}`, "2027-01-02", 1, "食費"));
+      const desk = open({ ...SPENT, cards: [...SPENT.cards.slice(0, 1), ...many] });
+      const { output } = await desk.run(`return perula.tally("c1", ${FOOD}).shows`);
+      expect(output).toBe(`"2,000円"`);
+    });
+
+    it("says so when what it is drawn from is gone", () => {
+      const desk = open({ cards: [], layouts: [] });
+      const kept = `{"label":"a","tables":{"r":{"take":{"yen":"合計"}}},"value":"sum(i in r, i.yen)","how":"b"}`;
+      expect(desk.count(kept)).toHaveProperty("failed");
+    });
+
+    it.each([
+      ["a number written by hand", FOOD.replace(/value: "[^"]*"/, `value: "2000"`), "value の式で"],
+      ["no cards at all", `{label: "a", tables: {}, value: "1", how: "b"}`, "tables が要ります"],
+      ["no word of how", FOOD.replace(/, how: "[^"]*"/, ""), "how は"],
+      [
+        "words for a number",
+        FOOD.replace(/value: "[^"]*"/, `value: "names(i in r, i.name)"`),
+        "no number",
+      ],
+      ["a field no card has", FOOD.replace("合計", "値段"), "値段"],
+      ["what it does not know", FOOD.replace("label:", "color: 1, label:"), "渡せるのは"],
+    ])("refuses %s", async (_, tally, why) => {
+      const { changes, failed, output } = await open(SPENT).run(`perula.tally("c1", ${tally})`);
+      expect([changes, failed]).toEqual([[], true]);
+      expect(output).toContain(why);
+    });
+  });
+
   it("leaves everything as it was when the script fails on the way", async () => {
     const desk = open(HOME);
     await desk.run(`perula.change("c4", {name: "一"})`);

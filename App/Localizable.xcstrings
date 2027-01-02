@@ -1674,6 +1674,13 @@
         "ja" : { "stringUnit" : { "state" : "translated", "value" : "%@が見ているものも変わります" } }
       }
     },
+    "change.tally" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Change the number on top" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "上の数字を変える" } }
+      }
+    },
     "change.thing" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -7248,6 +7255,55 @@
       "localizations" : {
         "en" : { "stringUnit" : { "state" : "translated", "value" : "Talk about everything, not only this" } },
         "ja" : { "stringUnit" : { "state" : "translated", "value" : "これだけでなく、ぜんぶの話にする" } }
+      }
+    },
+    "tally.counted" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Counted: %lld" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "数えたもの: %lld 件" } }
+      }
+    },
+    "tally.failed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "The number on top can’t be worked out from the cards here now." } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "今あるカードからは、上の数字を計算できません。" } }
+      }
+    },
+    "tally.how" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Shows what was counted" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "何を数えたかを表示" } }
+      }
+    },
+    "tally.lacking" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Not counted, something is blank: %lld" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "未記入で数えていないもの: %lld 件" } }
+      }
+    },
+    "tally.lackingTitle" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Not counted, something is blank" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "未記入で数えていないもの" } }
+      }
+    },
+    "tally.more" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "%lld more" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "ほか %lld 件" } }
+      }
+    },
+    "tally.takeOff" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Remove the number on top" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "上の数字を外す" } }
       }
     },
     "tile.away" : {

@@ -64,6 +64,7 @@ async function* ask(
         input.voice,
         input.company !== undefined,
         input.hasMemos,
+        input.hasTallies,
       ),
       thinking: { type: "adaptive" },
       output_config: { effort: "medium" },

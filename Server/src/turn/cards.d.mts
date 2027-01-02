@@ -1,5 +1,5 @@
 import type { World } from "../tool/engine.mjs";
-import type { Screens } from "./screens.mjs";
+import type { Screens, Tallied } from "./screens.mjs";
 
 type Value =
   | string
@@ -26,7 +26,7 @@ export type Given = {
   }[];
   memories?: { id: string; about: string; text: string }[];
   /** The page of each pocket. `ids` is its note, or the loose things in it. */
-  layouts?: { ids: string[]; parts: LaidPart[]; more: string[] }[];
+  layouts?: { ids: string[]; parts: LaidPart[]; more: string[]; tally?: string }[];
   /** Left out when the person has not let them go to Claude. */
   visits?: { place: string; card?: string; from: string; to?: string }[];
 };
@@ -69,6 +69,8 @@ export type CardChange =
       body: { id?: string; heading?: string; text?: string; card?: string }[];
     }
   | { does: "lay"; id: string; parts: LaidPart[] }
+  /** The number at the head of a pocket as JSON, or nothing for the one the app puts there. */
+  | { does: "tally"; id: string; tally: string | null }
   | { does: "dress"; id: string; icon?: string; color?: string }
   | { does: "remove"; kind: "やること" | "予定" | "もの" | "記録"; id: string }
   | {
@@ -103,5 +105,9 @@ export function open(
     state?: World["state"] | null,
     press?: { bind: { name: string; key: string }; now: unknown },
   ): ReturnType<Screens["drawn"]>;
+  count(
+    tally: string,
+    on?: string | null,
+  ): Tallied & Partial<{ label: string; unit: string; how: string }>;
   overview(): string;
 };

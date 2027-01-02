@@ -798,6 +798,13 @@ export const TurnInput = z
         description:
           "Whether its cards.mjs has addMemo and changeMemo. One that leaves it out has write instead",
       }),
+    hasTallies: z
+      .boolean()
+      .optional()
+      .openapi({
+        description:
+          "Whether its cards.mjs has tally, and it shows the number at the head of a pocket",
+      }),
     steps: z
       .array(Step)
       .max(MOST_STEPS)

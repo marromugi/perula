@@ -38,6 +38,20 @@ import SwiftUI
     }
   }
 
+  /// The number at its head, as it is kept. Nothing for the one the app puts there by itself.
+  func tally(_ pocket: Pocket) -> String? { kept.tallies[pocket.id] }
+  /// Gives the way back, which leaves alone what was put there since.
+  @discardableResult func tally(_ pocket: Pocket, _ new: String?) -> () -> Void {
+    let before = kept.tallies[pocket.id]
+    kept.tallies[pocket.id] = new
+    store()
+    return { [self] in
+      guard kept.tallies[pocket.id] == new else { return }
+      kept.tallies[pocket.id] = before
+      store()
+    }
+  }
+
   @ObservationIgnored private var isAsking = false
   @ObservationIgnored private var nextAsk = Date.distantPast
   /// Has Claude choose for the pockets whose names don't say how they look. Each is asked about once, by its name.

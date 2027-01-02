@@ -64,6 +64,45 @@ struct PocketTests {
     #expect(throws: DecodingError.self) { try read(#"{"does":"dress","id":"a",\#(part)}"#) }
   }
 
+  @Test func theLastNumberForTheHeadOfAPocketHolds() throws {
+    var edits = CardEdits()
+    edits.take([
+      try read(#"{"does":"tally","id":"A","tally":"{}"}"#),
+      try read(#"{"does":"tally","id":"B","tally":"{}"}"#),
+      try read(#"{"does":"tally","id":"A","tally":null}"#),
+    ])
+    #expect(edits.tallyings == [.init(id: "B", tally: "{}"), .init(id: "A", tally: nil)])
+    #expect(!edits.isEmpty && !edits.needsWord(seenIn: []) { _ in false })
+  }
+  @Test func keepsTheNumberAtTheHeadWithThePocket() throws {
+    var file = PocketsFile(tallies: ["shelf:本": "{}"])
+    #expect(file.pockets == ["shelf:本"])
+    #expect(try JSONDecoder().decode(PocketsFile.self, from: JSONEncoder().encode(file)) == file)
+    file.follow("shelf:本", to: "shelf:小説")
+    #expect(file.tallies == ["shelf:小説": "{}"])
+    let before = file.picked("shelf:小説")
+    file.tallies["shelf:小説"] = nil
+    let wrote = file.picked("shelf:小説")
+    let isBack = file.putBack(before, in: "shelf:小説", wrote: wrote)
+    #expect(isBack)
+    #expect(file.tallies == ["shelf:小説": "{}"])
+    file.forget("shelf:小説")
+    #expect(file == PocketsFile())
+  }
+  @Test func movesTheNumberAtTheHeadAndBack() throws {
+    let trip = Project(name: "旅行")
+    let files = KeptFiles(
+      projects: ProjectsFile(projects: [trip]),
+      pockets: PocketsFile(tallies: [trip.id.uuidString: "{}"]))
+    let contents = try files.moved { _ in "そのほか" }
+    #expect(try KeptFiles(contents).pockets == files.pockets)
+  }
+  @Test func readsANumberOnlyWhenItCouldBeWorkedOut() {
+    let told = #"{"label":"a","text":"1","unit":"","how":"b","counted":["A"],"lacking":[]}"#
+    #expect(Tally(told: told)?.counted == ["A"])
+    #expect(Tally(told: #"{"failed":"x"}"#) == nil)
+  }
+
   @Test func keepsWhatWasPickedWhenTheNameChanges() {
     let picked = PocketLook(hue: 6, icon: .music)
     var file = PocketsFile(looks: ["shelf:本": picked])

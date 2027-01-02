@@ -8,8 +8,19 @@ export type Design = {
   groups: unknown[];
 };
 export const ICONS: string[];
+/** The number at the head of a pocket. `value` is an expression over the tables, and `how` says it in words. */
+export type Tally = {
+  label: string;
+  tables: NonNullable<Design["tables"]>;
+  value: string;
+  unit?: string;
+  how: string;
+};
+export type Tallied = { text: string; counted: string[]; lacking: string[] } | { failed: string };
 export type Screens = {
-  faultsIn(design: unknown, data: World["data"]): string[];
+  faultsIn(design: unknown, data: World["data"], most?: number): string[];
+  faultsInTally(tally: unknown, data: World["data"]): string[];
+  tallied(tally: Tally, data: World["data"]): Tallied;
   drawn(
     design: Design,
     data: World["data"],
