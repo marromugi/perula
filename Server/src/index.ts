@@ -420,7 +420,7 @@ app.openapi(
     path: "/v1/turns",
     operationId: "takeTurn",
     description:
-      "Takes one step of an answer. Claude can call on what the iPhone keeps, which carries it out and asks for the next step with all that was done so far. Nothing of it is kept.",
+      "Takes one step of an answer. Claude can call on what the iPhone keeps, which carries it out and asks for the next step with all that was done so far. Nothing of it is kept, unless mayKeep says so.",
     security,
     middleware: signedIn,
     request: body(TurnInput),

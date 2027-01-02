@@ -10,13 +10,17 @@ type Kept =
   | { what: "broke"; error: string; message: string };
 export type Keep = (kept: Kept) => void;
 
-/** Only for the made-up person of the check after a deploy, and only where the settings say so. */
+/**
+ * Only where the settings say so, for the made-up person of the check after a deploy and for whoever lets it. Nobody can
+ * let it for the others they talk with.
+ */
 export function keeperFor(
   person: string,
   { KEEPS_TALKS }: Pick<Env, "KEEPS_TALKS">,
-  { id, steps }: TurnInput,
+  { id, steps, mayKeep, company }: TurnInput,
 ): Keep | undefined {
-  if (KEEPS_TALKS !== "yes" || person !== CHECKER) return undefined;
+  const isLet = person === CHECKER || (mayKeep === true && company === undefined);
+  if (KEEPS_TALKS !== "yes" || !isLet) return undefined;
   return (kept) =>
     console.log(JSON.stringify({ event: "kept", question: id, step: steps.length, ...kept }));
 }

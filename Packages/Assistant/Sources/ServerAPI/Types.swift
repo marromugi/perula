@@ -53,7 +53,7 @@ package protocol APIProtocol: Sendable {
     /// - Remark: HTTP `POST /v1/talks`.
     /// - Remark: Generated from `#/paths//v1/talks/post(talk)`.
     func talk(_ input: Operations.Talk.Input) async throws -> Operations.Talk.Output
-    /// Takes one step of an answer. Claude can call on what the iPhone keeps, which carries it out and asks for the next step with all that was done so far. Nothing of it is kept.
+    /// Takes one step of an answer. Claude can call on what the iPhone keeps, which carries it out and asks for the next step with all that was done so far. Nothing of it is kept, unless mayKeep says so.
     ///
     /// - Remark: HTTP `POST /v1/turns`.
     /// - Remark: Generated from `#/paths//v1/turns/post(takeTurn)`.
@@ -266,7 +266,7 @@ extension APIProtocol {
             body: body
         ))
     }
-    /// Takes one step of an answer. Claude can call on what the iPhone keeps, which carries it out and asks for the next step with all that was done so far. Nothing of it is kept.
+    /// Takes one step of an answer. Claude can call on what the iPhone keeps, which carries it out and asks for the next step with all that was done so far. Nothing of it is kept, unless mayKeep says so.
     ///
     /// - Remark: HTTP `POST /v1/turns`.
     /// - Remark: Generated from `#/paths//v1/turns/post(takeTurn)`.

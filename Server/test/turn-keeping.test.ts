@@ -78,14 +78,29 @@ describe("what is kept of the check after a deploy", () => {
   });
 });
 
-it("keeps nothing of anyone else", async () => {
+it("keeps what a person says once they let it, without who they are", async () => {
+  const phone = new Phone();
+  const { kept, all } = await keptOf(phone, question([[{ text: "うん" }]], { mayKeep: true }));
+  expect(kept.map((line) => JSON.parse(line).what)).toEqual(["asked", "answered"]);
+  expect(all).not.toContain(phone.person);
+});
+
+it("keeps nothing of a conversation with others, whoever lets it", async () => {
+  const company = { me: "あお", others: ["ゆき"], heard: [{ who: "ゆき", words: "ないしょ" }] };
+  const asked = question([[{ text: "うん" }]], { mayKeep: true, company });
+  const { kept, all } = await keptOf(new Phone(), asked);
+  expect(kept).toEqual([]);
+  expect(all).not.toContain("ないしょ");
+});
+
+it("keeps nothing of anyone who doesn't let it", async () => {
   const { kept, all } = await keptOf(new Phone(), question([[{ text: "ないしょ" }]]));
   expect(kept).toEqual([]);
   expect(all).not.toMatch(/作り物の問い|ないしょ/);
 });
 
 it("keeps nothing where the settings don't say so, as in production", () => {
-  const asked = TurnInput.parse(question([]));
+  const asked = TurnInput.parse(question([], { mayKeep: true }));
   expect(keeperFor(CHECKER, { KEEPS_TALKS: "no" }, asked)).toBeUndefined();
   expect(keeperFor(CHECKER, { KEEPS_TALKS: "yes" }, asked)).toBeTypeOf("function");
 });
