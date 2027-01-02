@@ -25,13 +25,13 @@ struct HandedView: View {
 
   var body: some View {
     ScrollView {
-      VStack(alignment: .leading, spacing: 22) { content }.padding(26).animation(
-        .smooth, value: step)
+      VStack(alignment: .leading, spacing: 12) { content }.padding(.horizontal, 14)
+        .padding(.vertical, 26).animation(.smooth, value: step)
     }
     .safeAreaInset(edge: .bottom) {
-      buttons.padding(.horizontal, 26).padding(.vertical, 10).background(.ground)
+      buttons.padding(.horizontal, 18).padding(.vertical, 10).background(.page)
     }
-    .foregroundStyle(.ink).background(.ground)
+    .foregroundStyle(.ink).background(.page)
     .task(id: asked) { await go() }
     .sheet(
       isPresented: Binding {
@@ -57,24 +57,22 @@ struct HandedView: View {
     case .asking: EmptyView()
     case .reading:
       HStack(spacing: 14) {
-        ProgressView(); Text(.handedReading).font(.title3.weight(.semibold))
-      }
+        ProgressView(); Text(.handedReading).font(.line)
+      }.padding(.horizontal, 4)
     case .deciding:
       if let book {
         Text(isNew ? String(localized: .handedMake(book.name)) : String(localized: .handedKeepThis))
-          .font(.system(size: 32, weight: .bold))
-          .lineSpacing(6)
+          .font(.pageTitle).lineSpacing(3).padding(.horizontal, 4)
         Text(
           isNew ? String(localized: .handedMakeNote) : String(localized: .handedCheck(book.name))
-        ).foregroundStyle(
-          .secondary)
+        ).font(.subheadline).lineSpacing(4).foregroundStyle(.quiet).padding(.horizontal, 4)
         values(book)
         if let entry, !isNew {
           SeenBy(thing: entry.id, whole: book.id, isOnlyMine: $isOnlyMine)
         }
         if isNew {
-          Text(.handedMakePrivacy).font(.footnote).foregroundStyle(
-            .secondary)
+          Text(.handedMakePrivacy).font(.footnote).foregroundStyle(.quiet)
+            .padding(.horizontal, 4)
         }
       }
     case .changing:
@@ -88,46 +86,45 @@ struct HandedView: View {
       }
     case .kept:
       if let book {
-        Text(.handedKept(book.name)).font(.system(size: 32, weight: .bold)).lineSpacing(6)
+        Text(.handedKept(book.name)).font(.pageTitle).lineSpacing(3).padding(.horizontal, 4)
         if let entry, !entry.values.isEmpty {
           VStack(alignment: .leading, spacing: 12) {
             ForEach(book.shown) { field in
               if let value = entry.values[field.id] { FieldLine(field: field, value: value) }
             }
-          }
+          }.padding(.vertical, 6).modifier(Sheeted())
           if let who = Sharing.shared.seers(of: entry.id, in: book.id) {
-            Text(.tileSeenToo(who)).font(.footnote).foregroundStyle(.secondary)
+            Text(.tileSeenToo(who)).font(.footnote).foregroundStyle(.quiet)
+              .padding(.horizontal, 4)
           }
         }
       }
     case .open:
       if let book {
-        Text(request).foregroundStyle(.secondary)
-        Text(answer(book)).font(.system(size: 32, weight: .bold)).lineSpacing(6)
+        requested(request)
+        Text(answer(book)).font(.pageTitle).lineSpacing(3).padding(.horizontal, 4)
       }
     case .said(let isQuestion):
-      if !request.isEmpty { Text(request).foregroundStyle(.secondary) }
-      Text(words).font(.title2.bold()).lineSpacing(6).textSelection(.enabled)
+      if !request.isEmpty { requested(request) }
+      Text(words).lineSpacing(5).textSelection(.enabled).padding(.horizontal, 4)
       if isQuestion {
         ReplyField(words: $reply)
       }
-    case .stuck(let why): Text(why).font(.title3.weight(.semibold)).lineSpacing(6)
+    case .stuck(let why): Text(why).lineSpacing(5).padding(.horizontal, 4)
     }
   }
 
+  private func requested(_ words: String) -> some View {
+    Text(words).font(.subheadline).foregroundStyle(.quiet).padding(.horizontal, 4)
+  }
   private func values(_ book: Notebook) -> some View {
-    let doubts = entry.map { books.doubts($0, in: book) } ?? [:]
-    return VStack(alignment: .leading, spacing: 16) {
-      ForEach(book.shown) { field in
-        ValueEditor(
-          field: field,
-          value: Binding {
-            entry?.values[field.id]
-          } set: {
-            entry?.values[field.id] = $0
-          }, doubt: hasValues || !isNew ? doubts[field.id] : nil)
-      }
-    }
+    ValueLines(
+      fields: book.shown,
+      values: Binding {
+        entry?.values ?? [:]
+      } set: {
+        entry?.values = $0
+      }, doubts: hasValues || !isNew ? entry.map { books.doubts($0, in: book) } ?? [:] : [:])
   }
   private var hasValues: Bool { entry?.values.isEmpty == false }
 

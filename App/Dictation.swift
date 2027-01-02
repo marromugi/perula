@@ -151,8 +151,8 @@ struct ReplyField: View {
       DictationButton(dictation: dictation, words: $words).font(.title3.weight(.medium))
         .padding(.bottom, 3)
     }
-    .padding(.leading, 20).padding(.trailing, 6)
-    .overlay { RoundedRectangle(cornerRadius: 24).stroke(.ink, lineWidth: 1.5) }
+    .padding(.leading, 14).padding(.trailing, 6)
+    .background(.surface, in: .rect(cornerRadius: 16))
     .onAppear { isWriting = isFirst }
   }
 }

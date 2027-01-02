@@ -284,8 +284,8 @@ struct InviteView: View {
           done(
             people.map(\.id).filter(chosen.contains), canShowEarlier && showsEarlier,
             String(title.trimmingCharacters(in: .whitespacesAndNewlines).prefix(30)))
-        }.buttonStyle(Pill(isFilled: true)).disabled(chosen.isEmpty)
-          .opacity(chosen.isEmpty ? 0.3 : 1).padding(.horizontal, 26).padding(.vertical, 10)
+        }.buttonStyle(Pill(isFilled: true)).disabled(chosen.isEmpty).padding(.horizontal, 26)
+          .padding(.vertical, 10)
       }
       .toolbar {
         ToolbarItem(placement: .cancellationAction) { Button(.actionClose) { dismiss() } }

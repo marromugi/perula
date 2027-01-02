@@ -96,7 +96,7 @@ struct PlaceWarning: View {
       VStack(alignment: .leading, spacing: 8) {
         Label(
           .placePermission, systemImage: "exclamationmark.triangle.fill"
-        ).font(.footnote.weight(.semibold)).foregroundStyle(.orange)
+        ).font(.footnote.weight(.semibold)).foregroundStyle(.soon)
         Button(.actionOpenSettings) {
           if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
         }.font(.subheadline.weight(.semibold))
@@ -202,7 +202,7 @@ struct PlaceView: View {
               ? String(localized: .placeSaving)
               : place == nil ? String(localized: .placeSave) : String(localized: .actionChange)
           ) { Task { await keep() } }
-          .buttonStyle(Pill(isFilled: true)).disabled(!isReady).opacity(isReady ? 1 : 0.3)
+          .buttonStyle(Pill(isFilled: true)).disabled(!isReady)
         }
         .padding(16)
       }

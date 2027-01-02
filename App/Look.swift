@@ -37,6 +37,30 @@ struct Sheeted: ViewModifier {
   }
 }
 
+/// Closes a page or takes something away, in one of its upper corners.
+struct RoundButton: View {
+  let title: LocalizedStringResource, symbol: String, press: () -> Void
+  init(_ title: LocalizedStringResource, _ symbol: String, _ press: @escaping () -> Void) {
+    (self.title, self.symbol, self.press) = (title, symbol, press)
+  }
+  var body: some View {
+    Button(title, systemImage: symbol, action: press).labelStyle(.iconOnly)
+      .font(.body.weight(.medium)).frame(width: 44, height: 44).contentShape(.circle)
+      .glassEffect(.regular.interactive(), in: .circle).buttonStyle(.plain)
+  }
+}
+
+/// Keeps what was changed on a page. It is there only once something was.
+struct KeepButton: View {
+  let isReady: Bool, press: () -> Void
+  var body: some View {
+    Button(.handedKeep, action: press).font(.body.weight(.semibold))
+      .padding(.horizontal, 18).frame(minHeight: 44).contentShape(.capsule)
+      .glassEffect(.regular.interactive(), in: .capsule).buttonStyle(.plain)
+      .disabled(!isReady).opacity(isReady ? 1 : 0.5)
+  }
+}
+
 extension Date {
   /// Of another year, and too far from now to be told without it.
   var needsYear: Bool {

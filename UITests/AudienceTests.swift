@@ -16,10 +16,8 @@ import XCTest
     server = try StubServer()
     app.launchEnvironment = ["PERULA_HOME": "1", "PERULA_SERVER": await server.start()]
     folder = URL.temporaryDirectory.appending(path: "\(run)")
-    let sample = try XCTUnwrap(
-      Bundle(for: AudienceTests.self).url(forResource: "Files", withExtension: nil))
     try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-    try FileManager.default.copyItem(at: sample, to: folder.appending(path: "sora"))
+    try Samples.copy(to: folder.appending(path: "sora"))
     try know("sora", ["sora-yuki": "ゆき", "sora-ao": "あお"])
     try know("yuki", ["sora-yuki": "ソラ"])
     try know("ao", ["sora-ao": "ソラ"])
@@ -745,7 +743,8 @@ import XCTest
   /// Hands over a receipt that Claude reads without a doubt.
   private func hand(_ shop: String, _ amount: String) {
     read(shop, amount)
-    press("写真を渡す")
+    // It lies in the field at the foot, and a swipe there would open the pockets.
+    choose("写真を渡す")
     press("写真を選ぶ")
     if !app.buttons["写真を選ぶ"].firstMatch.waitForNonExistence(timeout: 2) { press("写真を選ぶ") }
     let allow = XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.buttons.element(
@@ -755,7 +754,7 @@ import XCTest
   private func read(_ shop: String, _ amount: String) {
     server.give(
       "/v1/notebook-readings",
-      #"{"does":"write","notebook":{"name":"会計","template":"money","fields":[{"name":"店","type":"place"},{"name":"日時","type":"moment"},{"name":"合計","type":"money"}]},"values":[{"field":"店","value":"\#(shop)","source":"written"},{"field":"日時","value":"2026-12-21T12:31","source":"written"},{"field":"合計","value":"\#(amount)","source":"written"}],"items":[{"name":"ランチ","amount":"\#(amount)"}]}"#
+      #"{"does":"write","notebook":{"name":"会計","template":"money","fields":[{"name":"店","type":"place"},{"name":"日時","type":"moment"},{"name":"合計","type":"money"}]},"values":[{"field":"店","value":"\#(shop)","source":"written"},{"field":"日時","value":"\#(Samples.begun(at: "00:03"))","source":"written"},{"field":"合計","value":"\#(amount)","source":"written"}],"items":[{"name":"ランチ","amount":"\#(amount)"}]}"#
     )
   }
   /// Sora uses the notebook of receipts together with Yuki.

@@ -26,10 +26,7 @@ import XCTest
   }
   private func begin(kept: Bool) throws {
     app.launchEnvironment["PERULA_FILES"] =
-      kept
-      ? try XCTUnwrap(Bundle(for: HomeTests.self).url(forResource: "Files", withExtension: nil))
-        .path
-      : ""
+      kept ? try Samples.copy(to: .temporaryDirectory.appending(path: "\(UUID())")).path : ""
     app.launch()
     XCTAssertTrue(app.wordField.comes(within: 20))
   }
