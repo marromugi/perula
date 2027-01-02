@@ -55,6 +55,8 @@ export default defineConfig(({ mode = "development" }) => {
         DAILY_LIMIT: bindings.text<string>("100"),
         // For the check after a deploy alone, which staging also uses to try changes out with the real Claude.
         CHECKER_DAILY_LIMIT: bindings.text<string>(mode === "staging" ? "300" : "100"),
+        // Whether the log keeps what is said to Claude by the check after a deploy, and by whoever lets it.
+        KEEPS_TALKS: bindings.text<string>(mode === "staging" ? "yes" : "no"),
         APPLE_CLIENT_ID: bindings.text<string>("com.marromugi.perula"),
         ANTHROPIC_API_KEY: bindings.secret(),
         SESSION_SECRET: bindings.secret(),

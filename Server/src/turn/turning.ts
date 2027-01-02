@@ -3,6 +3,7 @@ import { momentIn } from "../clock";
 import { type MadeStep, MOST_CALLS, MOST_STEPS, type Turned, type TurnInput } from "../contract";
 import { instructionsFor } from "./instructions";
 import { doingIn } from "./doing";
+import { type Keep, legible } from "./keeping";
 import { TOOLS } from "./tools";
 import { isOnTheWeb, onTheWeb, type Web, webDoing, webTools } from "./web";
 
@@ -51,18 +52,43 @@ export async function* turn(
   apiKey: string,
   web: Web,
   signal?: AbortSignal,
+  keep?: Keep,
+): AsyncGenerator<Turned> {
+  const { steps, ...question } = input;
+  const before = steps.at(-1);
+  keep?.(before ? { what: "found", results: before.results } : { what: "asked", input: question });
+  try {
+    yield* answer(input, model, apiKey, web, signal, keep);
+  } catch (error) {
+    const { name, message } = error instanceof Error ? error : new Error(String(error));
+    keep?.({ what: "broke", error: name, message });
+    throw error;
+  }
+}
+
+async function* answer(
+  input: TurnInput,
+  model: string,
+  apiKey: string,
+  web: Web,
+  signal?: AbortSignal,
+  keep?: Keep,
 ): AsyncGenerator<Turned> {
   const done: MadeStep = [];
   for (let round = 0; ; round++) {
     const hasToAnswer = round >= MOST_ROUNDS || JSON.stringify(done).length > LONGEST_MADE;
-    let asked = yield* ask(input, done, web, hasToAnswer, model, apiKey, signal);
+    let asked = yield* ask(input, done, web, hasToAnswer, model, apiKey, signal, keep);
     if (asked === "silent" && input.steps.length + done.length > 0)
-      asked = yield* ask(input, done, web, true, model, apiKey, signal, true);
+      asked = yield* ask(input, done, web, true, model, apiKey, signal, keep, true);
     if (asked === "silent" || asked === "broken") return;
     done.push(...asked.made);
     const onWeb = asked.calls.filter(isOnTheWeb);
     const onPhone = asked.calls.filter((call) => !isOnTheWeb(call));
-    if (onWeb.length > 0) done.push(await onTheWeb(onWeb, input, done, web, signal));
+    if (onWeb.length > 0) {
+      const found = await onTheWeb(onWeb, input, done, web, signal);
+      keep?.({ what: "found", results: found.results });
+      done.push(found);
+    }
     if (onWeb.length > 0 && onPhone.length === 0) continue;
     yield* onPhone.flatMap(phoneCall);
     yield { type: "end", made: JSON.stringify(done) };
@@ -79,6 +105,7 @@ async function* ask(
   model: string,
   apiKey: string,
   signal?: AbortSignal,
+  keep?: Keep,
   again = false,
 ): AsyncGenerator<Turned, Asked> {
   const startedAt = Date.now();
@@ -87,7 +114,7 @@ async function* ask(
   const isLast = hasToAnswer || input.steps.length >= MOST_STEPS;
   const messages = messagesOf(input, done);
   if (again) messages.push({ role: "user", content: SILENT });
-  const stream = claude.messages.stream(
+  const stream = claude.beta.messages.stream(
     {
       model,
       max_tokens: 8000,
@@ -97,7 +124,10 @@ async function* ask(
         input.company !== undefined,
         input.hasMemos,
       ),
-      thinking: { type: "adaptive" },
+      // While a new server takes over, the two may answer steps of one question, and where their instructions differ,
+      // neither can go on from the other's thinking.
+      thinking: { type: "adaptive", block_binding: { prefix_mismatch_behavior: "drop_block" } },
+      betas: ["thinking-binding-controls-2026-08-01"],
       output_config: { effort: "medium" },
       cache_control: { type: "ephemeral" },
       tools: [...TOOLS, ...webTools(web)],
@@ -130,7 +160,14 @@ async function* ask(
       }
     }
   }
-  const { content, usage, stop_reason: stopped, model: answered } = await stream.finalMessage();
+  const {
+    content,
+    usage,
+    stop_reason: stopped,
+    model: answered,
+    input_transformations: transformed,
+  } = await stream.finalMessage();
+  keep?.({ what: "answered", again, stopped, content: legible(content) });
   const made = content.flatMap(kept);
   const calls = made.filter((block) => block.type === "tool_use");
   console.log(
@@ -145,6 +182,7 @@ async function* ask(
       calls: calls.length,
       stopped,
       again,
+      dropped: transformed?.filter(({ type }) => type === "thinking_dropped").length ?? 0,
     }),
   );
   const isKnown = (call: Call) => isOnTheWeb(call) || phoneCall(call).length > 0;
@@ -167,7 +205,7 @@ function phoneCall({ id, name, input }: Call) {
 }
 
 /** Only what Claude takes back. */
-function kept(block: Anthropic.ContentBlock): MadeStep {
+function kept(block: Anthropic.Beta.BetaContentBlock): MadeStep {
   if (block.type === "text")
     return block.text.trim() === "" ? [] : [{ type: "text", text: block.text }];
   if (block.type === "thinking")
@@ -178,7 +216,7 @@ function kept(block: Anthropic.ContentBlock): MadeStep {
   return [{ type: "tool_use", id, name, input: input as Record<string, unknown> }];
 }
 
-function messagesOf(input: TurnInput, done: MadeStep): Anthropic.MessageParam[] {
+function messagesOf(input: TurnInput, done: MadeStep): Anthropic.Beta.BetaMessageParam[] {
   const now = momentIn(input.timeZone, new Date(input.askedAt));
   // Told as a record, since the thinking behind it is gone.
   const earlier = input.earlier
@@ -224,8 +262,8 @@ function madeAndFound(
   made: MadeStep,
   onPhone: Result[] = [],
   note?: string,
-): Anthropic.MessageParam[] {
-  const turns: { own: Anthropic.ContentBlockParam[]; found: Result[] }[] = [];
+): Anthropic.Beta.BetaMessageParam[] {
+  const turns: { own: Anthropic.Beta.BetaContentBlockParam[]; found: Result[] }[] = [];
   for (const block of made) {
     const last = turns.at(-1);
     if (block.type === "web_results") last?.found.push(...block.results);
@@ -233,7 +271,7 @@ function madeAndFound(
     else turns.push({ own: [block], found: [] });
   }
   turns.at(-1)?.found.push(...onPhone);
-  return turns.flatMap(({ own, found }, index): Anthropic.MessageParam[] => [
+  return turns.flatMap(({ own, found }, index): Anthropic.Beta.BetaMessageParam[] => [
     { role: "assistant", content: own },
     {
       role: "user",

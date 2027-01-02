@@ -23,6 +23,7 @@ export default defineConfig({
                 DAILY_LIMIT: "3",
                 CHECKER_DAILY_LIMIT: "4",
                 MODEL: "claude-haiku-5-5",
+                KEEPS_TALKS: "yes",
               },
               outboundService: async (request: Request) => outside(request),
             },
