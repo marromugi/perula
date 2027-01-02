@@ -12,11 +12,14 @@ struct Known: Identifiable {
   var isGuessed = false
   var source: String?
   var field: Field?
+  /// Pressed, the map opens there instead of it being changed.
+  var spot: KeptItem.Shop?
+  var remark: String?
   /// Stands above the card, and larger than the rest.
   var isTop = false
 }
 
-/// What is known, a line for each with its sign. Pressed, it is changed where it stands.
+/// What is known, a line for each with its sign. Pressed, it is changed where it stands, and an address opens the map.
 struct KnownTiles: View {
   let known: [Known]
   /// The one that is being changed.
@@ -69,6 +72,12 @@ struct KnownTiles: View {
           SignMark(sign: one.sign)
         }.padding(.bottom, 12)
       }
+    } else if one.spot != nil {
+      Button {
+        open(one)
+      } label: {
+        face(one)
+      }.buttonStyle(.plain).accessibilityHint(.keptOpenMaps).accessibilityIdentifier(one.id)
     } else if one.field != nil {
       Button {
         open(one)
@@ -88,10 +97,18 @@ struct KnownTiles: View {
         } else {
           Text(.cardNotYet).font(.line).foregroundStyle(.quiet)
         }
+        if let remark = one.remark {
+          Text(remark).font(.footnote).foregroundStyle(.quiet)
+        }
         if one.isGuessed { doubt.padding(.top, 3) }
       }.multilineTextAlignment(.leading)
       Spacer(minLength: 0)
-      SignMark(sign: one.sign)
+      if one.spot == nil {
+        SignMark(sign: one.sign)
+      } else {
+        Image(systemName: "arrow.up.right").foregroundStyle(.quiet).frame(minWidth: 26)
+          .accessibilityHidden(true)
+      }
     }.padding(.vertical, 11).frame(maxWidth: .infinity, minHeight: 44).contentShape(.rect)
   }
   private var doubt: some View {

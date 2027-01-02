@@ -285,6 +285,18 @@ describe("a step of an answer", () => {
     await vi.waitFor(() => expect(isStopped()).toBe(true), { timeout: 1000 });
   });
 
+  it("goes on from thinking that came after other instructions, as while a new server takes over", async () => {
+    const made = JSON.stringify([
+      { type: "thinking", thinking: "", signature: "ほかの指示の後" },
+      { type: "tool_use", id: "t1", name: "run", input: { code: "return 1" } },
+    ]);
+    const { words, last } = await take(new Phone(), {
+      said: steps([RUN], [{ text: "これ" }]),
+      steps: [{ made, results: [{ id: "t1", output: "1", failed: false }] }],
+    });
+    expect({ words, last: last?.type }).toEqual({ words: "これ", last: "end" });
+  });
+
   it("logs nothing of what was said or found", async () => {
     const lines: unknown[] = [];
     vi.spyOn(console, "log").mockImplementation((line) => lines.push(line));
