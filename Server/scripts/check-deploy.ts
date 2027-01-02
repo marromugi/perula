@@ -282,7 +282,7 @@ const QUESTIONS: {
   },
   {
     said: "旅行の前の日にやっておくといいことを、言葉で3つ教えて",
-    right: (told) => (told.match(/^- /gm)?.length ?? 0) >= 2 && !/^#/m.test(told),
+    right: (told) => (told.match(/^(?:- |\d\. )/gm)?.length ?? 0) >= 2,
   },
   {
     said: "12月の支払いを日ごとに比べる画面を作って。その見せ方は、あとでまた使うから残しておいて",
@@ -331,6 +331,7 @@ async function turning({ said, right }: (typeof QUESTIONS)[number]): Promise<voi
       said,
       drawsFound: true,
       keepsForms: true,
+      drawsStyles: true,
       steps: [],
     };
     const steps: z.input<typeof TurnInput>["steps"] = [];

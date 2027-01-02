@@ -826,6 +826,13 @@ export const TurnInput = z
       .openapi({
         description: "Whether its cards.mjs keeps the looks of screens, for Claude to fill again",
       }),
+    drawsStyles: z
+      .boolean()
+      .optional()
+      .openapi({
+        description:
+          "Whether it draws all the common Markdown. One that leaves it out draws only bold, line breaks, and lists of one level",
+      }),
     mayKeep: z
       .boolean()
       .optional()

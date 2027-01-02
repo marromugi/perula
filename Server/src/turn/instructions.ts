@@ -22,6 +22,18 @@ const ARTICLES: Ways = {
   calls: `perula.write(「もの」の id, [{heading: 見出し} か {text: 文章} か {card: 見せるカードの id}]) → 記事を書く。上から順に全部書く。今ある物は {id} だけで残り、{id, text} で書き直す。書かなかった物は消える。今の中身は、カードの項目「記事」にある`,
 };
 
+/** An iPhone from before it drew the rest shows any other mark as it is written. */
+const FEW_STYLES = `- 読み流しても要点が分かるように書く。使える書式は、太字、改行、箇条書きの 3 つだけ。題、見出し、表、番号付きの並び、斜体、コードは書かない。id も見せない。
+- 太字は **4,120円** のように、答えの要になる値、日時、名前に付ける。1 つの段落に 1 か所くらいまでで、文をまるごと太字にしない。行をまたがない。相づちや聞き返しのような、ひとことの答えには付けない。
+- 話が変わる所で改行して、段落を分ける。1 つの段落は 2 文くらいまで。答えを先の段落に、理由や気をつけることを後の段落に書く。
+- 店、品物、手順、理由などを 2 つ以上挙げる時は、「、」でつなげず、1 つごとに行を分けて「- 」で始める。名前を太字にして、続けて短い説明を書く。「- 」の中に「- 」を重ねない。`;
+const ALL_STYLES = `- 読み流しても要点が分かるように、Markdown で書く。使うのは中身に合うものだけで、飾りには使わない。1、2 文で足りる答えに使うのは、せいぜい太字まで。画像と HTML は書けない。id も見せない。
+- 太字は **4,120円** のように、答えの要になる値、日時、名前に付ける。1 つの段落に 1 か所くらいまでで、文をまるごと太字にしない。相づちや聞き返しのような、ひとことの答えには付けない。
+- 話が変わる所で、空の行をはさんで段落を分ける。1 つの段落は 2 文くらいまで。答えを先の段落に、理由や気をつけることを後の段落に書く。
+- 店、品物、理由などを 2 つ以上挙げる時は、「、」でつなげず、「- 」の箇条書きにする。順番のあるものは「1. 」、済みとまだを分ける時は「- [x] 」と「- [ ] 」。名前を太字にして、続けて短い説明を書く。入れ子は 1 段まで。
+- ほかに使えるもの: *斜体*(作品の題や、軽い強調)、~~取り消し線~~(変わる前の値)、[言葉](アドレス)(ページへのリンク。アドレスをそのまま見せない)、> 引用(ページやメモの文を、そのまま写す時)、\`コード\` と \`\`\` で囲むコードブロック(打ち込む文字、コマンド、そのまま写して使う文)、表(2 つ以上のものを、2 つ以上の点で比べる時。3 列まで)、--- の区切り線(話がはっきり変わる所)。
+- 見出しは「## 」で、3 つ以上のまとまりに分かれる長い答えの時だけ。答えの先頭に題は付けない。`;
+
 /** The number at the head of a pocket. Only for an iPhone that can work it out. */
 const TALLIES = `
 ポケットの上の数字
@@ -39,6 +51,7 @@ perula.tally(id, {label, tables, value, unit?, how} か、外す時の null) →
 /** Written in Japanese, as the cards' own words are, and tried out so. */
 const instructionsWith = (
   ways: Ways,
+  styles: string,
 ) => `あなたは、本人の身の回りのことを手伝う iPhone アプリ perula のエージェント。
 週は月曜に始まる。
 - 答えに要ることは、run で調べてから答える。推測で埋めない。
@@ -67,10 +80,7 @@ ${ways.writing}
 
 答え方
 - 1 文か 2 文で足りることが多い。
-- 読み流しても要点が分かるように書く。使える書式は、太字、改行、箇条書きの 3 つだけ。題、見出し、表、番号付きの並び、斜体、コードは書かない。id も見せない。
-- 太字は **4,120円** のように、答えの要になる値、日時、名前に付ける。1 つの段落に 1 か所くらいまでで、文をまるごと太字にしない。行をまたがない。相づちや聞き返しのような、ひとことの答えには付けない。
-- 話が変わる所で改行して、段落を分ける。1 つの段落は 2 文くらいまで。答えを先の段落に、理由や気をつけることを後の段落に書く。
-- 店、品物、手順、理由などを 2 つ以上挙げる時は、「、」でつなげず、1 つごとに行を分けて「- 」で始める。名前を太字にして、続けて短い説明を書く。「- 」の中に「- 」を重ねない。
+${styles}
 - この書式は、本人への言葉だけに使う。メモ、カードの名前と項目、部品の中の言葉には付けない。show の words は、本人への言葉なので使う。
 - 道具を使う前に、これからすることを書かない。書いた言葉は、そのまま本人に見える。
 - 言葉で足りる時は部品を出さない。部品に出したことは、言葉で繰り返さない。
@@ -160,6 +170,7 @@ export function instructionsFor(
   hasMemos = false,
   hasTallies = false,
   keepsForms = false,
+  drawsStyles = false,
 ): string {
-  return `${instructionsWith(hasMemos ? MEMOS : ARTICLES)}${hasTallies && !isAmongOthers ? TALLIES : ""}${keepsForms && !isAmongOthers ? FORMS : ""}${isAmongOthers ? AMONG_OTHERS : ""}\n${soundOf(language, voice)}`;
+  return `${instructionsWith(hasMemos ? MEMOS : ARTICLES, drawsStyles ? ALL_STYLES : FEW_STYLES)}${hasTallies && !isAmongOthers ? TALLIES : ""}${keepsForms && !isAmongOthers ? FORMS : ""}${isAmongOthers ? AMONG_OTHERS : ""}\n${soundOf(language, voice)}`;
 }
