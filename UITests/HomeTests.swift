@@ -1005,6 +1005,121 @@ import XCTest
     shotAtRest("ja-delete-others-left")
   }
 
+  private static let way = "架空駅から徒歩5分"
+  private static let address = "架空県青葉市大字岬字灯台下1234番地5 青葉中央ビルディング 12階"
+
+  private static func shop(_ name: String, _ address: String) -> [String: Any] {
+    [
+      "id": UUID().uuidString, "name": name, "isSure": true, "address": address,
+      "station": "架空駅から約300m", "latitude": 35.1, "longitude": 139.2,
+    ]
+  }
+  /// A thing with these shops, in the pocket unless it is loose.
+  private static func place(_ name: String, _ shops: [[String: Any]], isLoose: Bool = false)
+    -> [String: Any]
+  {
+    var thing: [String: Any] = [
+      "id": UUID().uuidString, "at": 788_000_000, "text": name, "tries": 0, "state": "settled",
+      "pictures": [String](), "shops": shops,
+    ]
+    if isLoose {
+      thing["shelf"] = "行きたい所"
+    } else {
+      thing["filed"] =
+        [
+          "project": "AAAAAAAA-0000-4000-8000-000000000001", "kind": "店",
+          "facts": [["name": "場所", "text": way, "source": "written"]],
+        ] as [String: Any]
+    }
+    return thing
+  }
+  /// Opens the pocket of these things, and then the first of them.
+  private func open(_ things: [[String: Any]], in pocket: String = "春の結婚式") throws {
+    let folder = try Samples.copy(to: .temporaryDirectory.appending(path: "\(UUID())"))
+    try Data(Self.json(things).utf8).write(to: folder.appending(path: "kept.json"))
+    app.launchEnvironment["PERULA_FILES"] = folder.path
+    app.launch()
+    XCTAssertTrue(app.wordField.comes(within: 20))
+    list()
+    press(pocket)
+    pressInside(try XCTUnwrap(things.first?["text"] as? String))
+  }
+  /// The line of the place. The page behind a sheet has one too, which can't be hit.
+  private func placeLine() throws -> XCUIElement {
+    let lines = app.buttons.matching(NSPredicate(format: "label BEGINSWITH '場所'"))
+    XCTAssertTrue(lines.firstMatch.comes(within: 10))
+    XCTAssertTrue(lines.firstMatch.rests(within: 5))
+    return try XCTUnwrap(lines.allElementsBoundByIndex.first { $0.isHittable })
+  }
+
+  func testOpensTheMapFromAnAddressAndChangesIt() throws {
+    let maps = XCUIApplication(bundleIdentifier: "com.apple.Maps")
+    maps.terminate()
+    try open([Self.place("あおば食堂", [Self.shop("あおば食堂", Self.address)])])
+    shows(Self.address)
+    XCTAssertFalse(any(Self.way).exists)
+    shotAtRest("ja-address")
+    try placeLine().tap()
+    XCTAssertTrue(maps.wait(for: .runningForeground, timeout: 20))
+    // One app slides over the other, and a tap meanwhile is lost.
+    sleep(2)
+    app.activate()
+    sleep(2)
+    let edit = app.buttons["直す"].firstMatch
+    XCTAssertTrue(edit.canBeHit(within: 10))
+    edit.tap()
+    shows("種類")
+    try placeLine().tap()
+    XCTAssertTrue(app.keyboards.firstMatch.comes(within: 10))
+    let new = "架空県青葉市港町4-5"
+    app.typeText(
+      String(repeating: XCUIKeyboardKey.delete.rawValue, count: Self.way.count) + new)
+    press("完了")
+    let keep = app.buttons["残す"].firstMatch
+    keep.tap()
+    XCTAssertTrue(keep.waitForNonExistence(timeout: 10))
+    XCTAssertTrue(try placeLine().label.contains(new))
+    XCTAssertFalse(any(Self.address).exists)
+    shotAtRest("ja-address-changed")
+  }
+
+  func testChangesAPlaceThatHasNoAddress() throws {
+    let maps = XCUIApplication(bundleIdentifier: "com.apple.Maps")
+    maps.terminate()
+    try open([Self.place("あおば食堂", [])])
+    let line = try placeLine()
+    XCTAssertTrue(line.label.contains(Self.way))
+    line.tap()
+    XCTAssertTrue(app.keyboards.firstMatch.comes(within: 10))
+    XCTAssertNotEqual(maps.state, .runningForeground)
+    shotAtRest("ja-no-address")
+  }
+
+  func testShowsTheAddressOfEachShop() throws {
+    let shops = [
+      Self.shop("あおば食堂", Self.address), Self.shop("みなと書店", "架空県青葉市港町4-5"),
+    ]
+    try open([Self.place("週末に回る店", shops)])
+    shows(Self.address)
+    shows("架空県青葉市港町4-5")
+    shotAtRest("ja-addresses")
+  }
+
+  func testShowsTheAddressOfWhatIsInNoPocket() throws {
+    for (name, shops) in [
+      ("あおば食堂", [Self.shop("あおば食堂", Self.address)]),
+      (
+        "週末に回る店",
+        [Self.shop("あおば食堂", Self.address), Self.shop("みなと書店", "架空県青葉市港町4-5")]
+      ),
+    ] {
+      try open([Self.place(name, shops, isLoose: true)], in: "行きたい所")
+      shows(Self.address)
+      shotAtRest("ja-loose-\(shops.count)")
+      app.terminate()
+    }
+  }
+
   /// A pocket is made with something in it and gets another day, at once. What is in it goes only when the person says so.
   func testMakesAPocketAndChangesItsDay() throws {
     let steps = [
