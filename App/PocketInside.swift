@@ -249,9 +249,16 @@ struct PocketInside: View {
         .contentShape(.rect).buttonStyle(.plain)
     }
     if inside.entries.isEmpty {
-      Text(still.sought.allSatisfy(\.isWhitespace) ? .notebookEmpty : .keptSearchNone)
+      Text(nothing(book))
         .font(.subheadline).foregroundStyle(.quiet).frame(minHeight: 44)
     }
+  }
+  /// Only a month may be empty, while there are records in others.
+  private func nothing(_ book: Notebook) -> LocalizedStringResource {
+    if !still.sought.allSatisfy(\.isWhitespace) { return .keptSearchNone }
+    if !book.isMonthly || still.books.entries(book).isEmpty { return .notebookEmpty }
+    let isNow = Calendar.current.isDate(still.month, equalTo: .now, toGranularity: .month)
+    return isNow ? .notebookEmptyThisMonth : .notebookEmptyMonth
   }
   private var notes: some View {
     let days = Daily.grouped(inside.notes.sorted { $0.at > $1.at }) { $0.at }
