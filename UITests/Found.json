@@ -8,21 +8,21 @@
               {
                 "name": "みなと食堂",
                 "why": "席が多く、予約なしでも入りやすい。昼の定食は 1,200円から",
-                "address": "東京都千代田区丸の内1丁目",
+                "address": "31.500, 136.500",
                 "url": "https://minato.example.com/menu",
                 "called": "1. みなと食堂"
               },
               {
                 "name": "灯台グリル",
                 "why": "窓から海が見える",
-                "address": "東京都中央区銀座4丁目",
+                "address": "31.503, 136.506",
                 "url": "https://todai.example.com/menu",
                 "called": "2. 灯台グリル"
               },
               {
                 "name": "カフェ帆",
                 "why": "",
-                "address": "東京都港区芝公園4丁目",
+                "address": "31.497, 136.509",
                 "url": "https://ho.example.com/menu",
                 "called": "3. カフェ帆"
               }

@@ -780,14 +780,11 @@ import SwiftUI
       switch message.kind {
       case .said: return nil
       // What a button of an answer added comes after it, and leaves the rest of it to be pressed.
-      case .answer(let bits) where !bits.allSatisfy(Self.isChange): return message.id
+      case .answer where !message.isOnlyChanges: return message.id
       default: continue
       }
     }
     return nil
-  }
-  private static func isChange(_ bit: Bit) -> Bool {
-    if case .block(.changes) = bit { true } else { false }
   }
   private var piece: TalkPiece? {
     guard
@@ -1150,5 +1147,12 @@ extension Bag {
       }
     }
     Task { await lookUp() }
+  }
+}
+extension KeptTalk.Message {
+  /// Whether it is what a button of an answer added, and no answer itself.
+  var isOnlyChanges: Bool {
+    guard case .answer(let bits) = kind, !bits.isEmpty else { return false }
+    return bits.allSatisfy { if case .block(.changes) = $0 { true } else { false } }
   }
 }

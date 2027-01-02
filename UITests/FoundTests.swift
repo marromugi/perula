@@ -14,7 +14,8 @@ import XCTest
     ]
     app.launchArguments = [
       "-AppleLanguages", "(ja)", "-AppleLocale", "ja_JP", "-maySend-words", "<true/>",
-      "-maySend-plans-in-talk", "<false/>",
+      "-maySend-collected-looked-up", "<true/>", "-maySend-records", "<true/>",
+      "-maySend-todos", "<true/>", "-maySend-plans-in-talk", "<false/>",
     ]
     XCUIDevice.shared.appearance = .light
   }
@@ -25,32 +26,41 @@ import XCTest
 
   func testShowsPlacesAndKeepsOne() throws {
     try show("places", until: "1. みなと食堂")
-    // The map comes from the network, which a test does not wait on.
-    sleep(5)
+    // The map comes from the network, which the test does not fail for. Its places are out at sea, where nothing has a name.
+    _ = app.descendants(matching: .any)["map"].firstMatch.comes(within: 10)
+    sleep(3)
     shots("places")
-    let keep = app.buttons.matching(NSPredicate(format: "label CONTAINS 'ポケットに入れる'"))
-    tap(keep.element(boundBy: 0))
-    shows("元に戻す")
-    XCTAssertFalse(keep.element(boundBy: 0).isEnabled)
-    XCTAssertTrue(keep.element(boundBy: 1).isEnabled)
+    let first = fromLeft(0, "ポケットに入れる"), second = fromLeft(1, "ポケットに入れる")
+    app.raise(first, "ポケットに入れる")
+    first.tap()
+    let undo = app.buttons["元に戻す"].firstMatch
+    XCTAssertTrue(undo.canBeHit(within: 10))
+    XCTAssertLessThan(undo.frame.maxY, app.wordField.frame.minY)
     shots("places-kept")
-    app.swipeDown(velocity: .slow)
-    tap(keep.element(boundBy: 1))
-    let end = Date.now.addingTimeInterval(10)
-    while keep.element(boundBy: 1).isEnabled, .now < end {}
-    XCTAssertFalse(keep.element(boundBy: 1).isEnabled)
+    XCTAssertFalse(first.isEnabled)
+    XCTAssertTrue(second.isEnabled)
+    for _ in 0..<3 where !second.isHittable { app.swipeDown(velocity: .slow) }
+    tap(second)
+    let undos = app.buttons.matching(NSPredicate(format: "label == '元に戻す'"))
+    XCTAssertTrue(undos.element(boundBy: 1).comes(within: 10))
+    XCTAssertFalse(second.isEnabled)
     shot("places-kept-two")
   }
 
   func testShowsGoods() throws {
     try show("goods", until: "4,980円")
     shots("goods")
+    for card in ["真空の水筒 500ml", "軽い水筒"] { app.staticTexts[card].firstMatch.swipeLeft() }
+    shots("goods-last")
   }
 
   func testShowsEventsAndAsksBeforeAPlan() throws {
     try show("events", until: "港の朝市")
     shots("events")
-    tap(app.buttons["予定に入れる"].firstMatch)
+    let plans = app.buttons.matching(NSPredicate(format: "label == '予定に入れる'"))
+    XCTAssertEqual(
+      plans.element(boundBy: 0).frame.height, plans.element(boundBy: 1).frame.height, accuracy: 1)
+    tap(fromLeft(0, "予定に入れる"))
     XCTAssertTrue(app.buttons["この内容にする"].comes(within: 10))
     shots("events-asked")
   }
@@ -81,12 +91,10 @@ import XCTest
     }
     server.give("/v1/turns", steps: steps + [{ _ in HomeTests.step("OK") }])
     begin()
-    server.delay = 3
+    server.delay = 5
     say("?")
     shows(said[2], 20)
-    shot("doing-light")
-    XCUIDevice.shared.appearance = .dark
-    shot("doing-dark")
+    shots("doing")
     shows("OK")
   }
 
@@ -114,6 +122,13 @@ import XCTest
       NSPredicate(format: "label CONTAINS %@ OR value CONTAINS %@", words, words)
     ).firstMatch
     XCTAssertTrue(it.comes(within: time), words)
+  }
+  /// The button of a card, counted from the left. VoiceOver reads the cards in that order too.
+  private func fromLeft(_ index: Int, _ words: String) -> XCUIElement {
+    let all = app.buttons.matching(NSPredicate(format: "label == %@", words))
+    let edges = (0..<all.count).map { all.element(boundBy: $0).frame.minX }
+    XCTAssertEqual(edges, edges.sorted())
+    return all.element(boundBy: index)
   }
   private func tap(_ button: XCUIElement) {
     XCTAssertTrue(button.comes(within: 10))
