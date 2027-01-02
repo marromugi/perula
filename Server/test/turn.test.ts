@@ -123,6 +123,13 @@ describe("a step of an answer", () => {
     expect(articles?.system).not.toMatch(/addMemo|changeMemo|tally/);
   });
 
+  it("asks for the three styles that the iPhone draws", async () => {
+    const mark = crypto.randomUUID();
+    await take(new Phone(), { said: mark });
+    const [request] = await sent(mark);
+    expect(request?.system).toContain("使える書式は、太字、改行、箇条書きの 3 つだけ");
+  });
+
   it("tells of nothing said before where nothing was", async () => {
     const mark = crypto.randomUUID();
     await take(new Phone(), { said: mark });
