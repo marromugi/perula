@@ -693,7 +693,16 @@ function written<T extends z.ZodType>(schema: T, most: number) {
     .pipe(schema);
 }
 
-/** What Claude made in one step, as the iPhone sends it back. The words and the thinking are Claude's own. */
+const Result = z.object({
+  id: z.string().min(1).max(200),
+  output: z.string().max(20_000),
+  failed: z.boolean(),
+});
+
+/**
+ * What Claude made in one step, as the iPhone sends it back. The words and the thinking are Claude's own. What the server
+ * found on the web within the step stands between, after the calls for it.
+ */
 export const MadeStep = z
   .array(
     z.discriminatedUnion("type", [
@@ -706,6 +715,7 @@ export const MadeStep = z
         name: z.string().min(1),
         input: z.record(z.string(), z.unknown()),
       }),
+      z.strictObject({ type: z.literal("web_results"), results: z.array(Result).min(1) }),
     ]),
   )
   .min(1);
@@ -721,20 +731,18 @@ const Step = z
       maxLength: 100_000,
       description: "What the step before ended with, as it came",
     }),
-    results: z
-      .array(
-        z.object({
-          id: z.string().min(1).max(200),
-          output: z.string().max(20_000),
-          failed: z.boolean(),
-        }),
-      )
-      .min(1)
-      .max(MOST_CALLS),
+    results: z.array(Result).min(1).max(MOST_CALLS),
   })
   .refine(
     ({ made, results }) => {
-      const calls = made.flatMap((block) => (block.type === "tool_use" ? [block.id] : []));
+      const answered = new Set(
+        made.flatMap((block) =>
+          block.type === "web_results" ? block.results.map(({ id }) => id) : [],
+        ),
+      );
+      const calls = made.flatMap((block) =>
+        block.type === "tool_use" && !answered.has(block.id) ? [block.id] : [],
+      );
       return (
         calls.length === results.length && calls.every((id, index) => results[index]?.id === id)
       );
