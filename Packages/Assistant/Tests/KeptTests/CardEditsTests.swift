@@ -380,6 +380,17 @@ struct CardEditsTests {
     todo.take([.add(.init(id: "n", name: "x", home: trip.uuidString))])
     #expect(seen(todo, nil, true) == [trip] && !todo.needsWord(seenIn: [], isPlan: { _ in false }))
     #expect(todo.needsWord(seenIn: [trip], isPlan: { _ in false }))
+    for (note, isAsked) in [(Worth.nothing, true), (.words("m"), false)] {
+      var edits = CardEdits()
+      edits.take([.change(.init(id: "A", fields: [CardEdits.note: note]))])
+      #expect(edits.needsWord(seenIn: [], isPlan: { _ in false }) == isAsked)
+    }
+    var memo = CardEdits()
+    memo.take([.write(.init(id: "A", memos: [.init(text: "m")], gone: []))])
+    #expect(seen(memo, trip, false) == [trip] && seen(memo, trip, true).isEmpty)
+    #expect(!memo.needsWord(seenIn: [], isPlan: { _ in false }))
+    memo.take([.write(.init(id: "A", memos: [], gone: ["1"]))])
+    #expect(memo.needsWord(seenIn: [], isPlan: { _ in false }))
     var plan = CardEdits()
     plan.take([.add(.init(id: "n", name: "x", starts: .now))])
     #expect(plan.needsWord(seenIn: seen(plan, nil, false), isPlan: { _ in false }))

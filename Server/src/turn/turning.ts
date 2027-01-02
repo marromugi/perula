@@ -41,7 +41,12 @@ async function* ask(
     {
       model,
       max_tokens: 8000,
-      system: instructionsFor(input.language, input.voice, input.company !== undefined),
+      system: instructionsFor(
+        input.language,
+        input.voice,
+        input.company !== undefined,
+        input.hasMemos,
+      ),
       thinking: { type: "adaptive" },
       output_config: { effort: "medium" },
       cache_control: { type: "ephemeral" },

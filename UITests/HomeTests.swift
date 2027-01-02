@@ -74,6 +74,13 @@ import XCTest
     field.tap()
     field.typeText(words + "\n")
   }
+  /// The sheet goes once the memo is kept.
+  private func keepMemo() {
+    let keep = app.buttons["keepMemo"].firstMatch
+    XCTAssertTrue(keep.canBeHit(within: 10))
+    keep.tap()
+    XCTAssertTrue(app.textViews["memo"].waitForNonExistence(timeout: 10))
+  }
   /// A picture behind a pocket takes a moment to be drawn, and what comes in to come to rest.
   private func shotAtRest(_ name: String) {
     sleep(3)
@@ -215,52 +222,16 @@ import XCTest
     }
   }
 
-  /// The day before, written like the app does.
-  private var yesterday: String {
-    let day = Calendar.current.date(byAdding: .day, value: -1, to: .now) ?? .now
-    let parts = Calendar(identifier: .gregorian).dateComponents([.year, .month, .day], from: day)
-    return String(format: "%04d-%02d-%02d", parts.year ?? 0, parts.month ?? 0, parts.day ?? 0)
-  }
-
-  /// A quiet day is written when the diary is opened, and stays. The agent takes the name it is given.
-  func testReadsWhatWasFoundOnAQuietDay() throws {
-    app.launchArguments += ["-maySend-days-with-pockets", "<true/>"]
-    server.give(
-      "/v1/days/quiet",
-      Self.json([
-        "title": "梅は、白いほうから先に咲くそうです",
-        "parts": [
-          [
-            "words": "早いのは白い梅で、紅い梅はその一週間ほど後だそうです。",
-            "sources": [["title": "園芸の雑誌", "url": "https://example.com/plum"]],
-          ],
-          [
-            "heading": "朝がいちばん香る", "words": "気温が上がる前のほうが、よく香ると書いてありました。",
-            "sources": [["title": "庭の本", "url": "https://example.com/garden"]],
-          ],
-        ],
-      ]))
+  /// The face on the first screen leads to its name, and the agent takes the one it is given.
+  func testNamesTheAgent() throws {
     try begin(kept: true)
-    app.buttons["日記"].firstMatch.tap()
-    shows("梅は、白いほうから")
-    shows("perulaの1日")
-    shows("園芸の雑誌")
-    shot("ja-diary-quiet")
-    press("分で読めます")
+    press("perulaの名前を変える")
     shows("名前を付けてください")
     app.textFields["名前"].firstMatch.typeText("つゆ")
-    shows("つゆの1日")
-    shot("ja-diary-name")
+    shows("「つゆ」と呼べます")
+    shot("ja-name")
     press("この名前にする")
-    shows("つゆの1日")
-    let sent = try XCTUnwrap(
-      JSONSerialization.jsonObject(with: try XCTUnwrap(server.sent(to: "/v1/days/quiet").last))
-        as? [String: Any])
-    XCTAssertEqual(sent["date"] as? String, yesterday)
-    press("もどる")
-    app.buttons["日記"].firstMatch.tap()
-    shows("梅は、白いほうから")
-    XCTAssertEqual(server.sent(to: "/v1/days/quiet").count, 1)
+    XCTAssertTrue(app.buttons["つゆの名前を変える"].comes(within: 10))
   }
 
   /// The pockets come up under the finger, and what is opened from them leads back to them.
@@ -294,16 +265,13 @@ import XCTest
     XCTAssertTrue(app.buttons["perulaの名前を変える"].comes(within: 10))
   }
 
-  /// A page that is there is read without asking for anything.
-  func testReadsBackTheDay() throws {
+  /// A page that an older version wrote is not told of any more, and nothing is sent to write another.
+  func testTellsOfNoDiary() throws {
     let folder = URL.temporaryDirectory.appending(path: "diary-\(UUID())")
     try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
     let page: [String: Any] = [
-      "day": yesterday, "title": "お昼は、あおば食堂でした", "isRead": false, "rest": [],
-      "parts": [
-        ["words": "昼過ぎに、レシートを渡してくれました。1,280円です。", "of": []],
-        ["heading": "岬の灯台も、しまいました", "words": "夕方に渡してくれたページです。", "of": []],
-      ],
+      "day": "2026-12-28", "title": "お昼は、あおば食堂でした", "isRead": false, "rest": [Any](),
+      "parts": [["words": "昼過ぎに、レシートを渡してくれました。", "of": [Any]()]],
     ]
     try Data(Self.json(["pages": [page]]).utf8).write(to: folder.appending(path: "days.json"))
     let project: [String: Any] = [
@@ -313,66 +281,9 @@ import XCTest
       to: folder.appending(path: "projects.json"))
     app.launchEnvironment["PERULA_FILES"] = folder.path
     app.launch()
-    shows("昨日の日記を書きました")
-    shot("ja-face")
-    press("昨日の日記を書きました")
-    shows("お昼は、あおば食堂でした")
-    shows("1日の振り返り")
-    shot("ja-diary-day")
-    press("もどる")
     XCTAssertTrue(app.buttons["perulaの名前を変える"].comes(within: 10))
-    XCTAssertFalse(any("昨日の日記を書きました").exists)
-    XCTAssertFalse(server.requests.contains { $0.contains("/v1/days") })
-  }
-
-  /// The part of a tall picture that is cut away takes no presses from the line above it.
-  func testPressesTheLineAboveATallPicture() throws {
-    let folder = URL.temporaryDirectory.appending(path: "diary-\(UUID())")
-    try FileManager.default.createDirectory(
-      at: folder.appending(path: "kept"), withIntermediateDirectories: true)
-    let form = UIGraphicsImageRendererFormat()
-    form.scale = 1
-    let picture = UIGraphicsImageRenderer(size: CGSize(width: 600, height: 2400), format: form)
-      .jpegData(withCompressionQuality: 0.8) {
-        UIColor.orange.setFill()
-        $0.fill(CGRect(x: 0, y: 0, width: 600, height: 2400))
-      }
-    try picture.write(to: folder.appending(path: "kept/tall.jpg"))
-    let id = UUID().uuidString
-    let item: [String: Any] = [
-      "id": id, "at": 788_000_000, "text": "縦長の紙", "tries": 0, "state": "settled",
-      "pictures": ["tall.jpg"], "shops": [Any](), "shape": 4,
-    ]
-    let words = String(repeating: "川沿いを歩いて、橋のたもとで休みました。", count: 20)
-    let page: [String: Any] = [
-      "day": yesterday, "title": "縦長の写真の日", "isRead": true, "rest": [Any](),
-      "parts": [["words": words, "of": [["kind": "item", "id": id]]]],
-    ]
-    try Data(Self.json(["pages": [page]]).utf8).write(to: folder.appending(path: "days.json"))
-    try JSONSerialization.data(withJSONObject: [item])
-      .write(to: folder.appending(path: "kept.json"))
-    app.launchEnvironment["PERULA_FILES"] = folder.path
-    app.launch()
-    app.buttons["日記"].firstMatch.tap()
-    shows("縦長の写真の日")
-    shotAtRest("ja-diary-tall")
-    app.swipeUp(velocity: .slow)
-    shotAtRest("ja-diary-scrolled")
-    app.swipeDown()
-    app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "分で読めます")).firstMatch
-      .coordinate(withNormalizedOffset: .init(dx: 0.5, dy: 0.5)).tap()
-    shows("名前を付けてください")
-  }
-
-  /// Nothing goes before it is agreed to.
-  func testAsksBeforeTheFirstPage() throws {
-    try begin(kept: true)
-    app.buttons["日記"].firstMatch.tap()
-    shows("送っていい？")
-    XCTAssertFalse(server.requests.contains { $0.contains("/v1/days") })
-    press("送らない")
-    shows("いまは日記を書いていません")
-    shot("ja-diary-off")
+    shot("ja-face")
+    XCTAssertFalse(any("日記").exists)
     XCTAssertFalse(server.requests.contains { $0.contains("/v1/days") })
   }
 
@@ -495,7 +406,7 @@ import XCTest
     pressInside("これにする")
     shows("3人で決まり")
     app.buttons["会話を閉じる"].firstMatch.tap()
-    press("この画面を変える")
+    pressInside("この画面を変える")
     choose("外す")
     XCTAssertTrue(any("合わせて").waitForNonExistence(timeout: 10))
   }
@@ -938,12 +849,12 @@ import XCTest
     XCTAssertTrue(try Self.output(XCTUnwrap(server.sent(to: "/v1/turns").last)).contains("DEF"))
   }
 
-  /// What a talk wrote on a thing is read there and put right where it stands, and a pocket is laid as it was asked.
-  func testWritesAnArticleAndLaysAPocket() throws {
+  /// What a talk wrote on a thing is among its memos and can be put right there, and a pocket is laid as it was asked.
+  func testWritesMemosAndLaysAPocket() throws {
     let find = "const it = perula.find({text: '川辺', kind: 'もの'})[0]; "
     let steps = [
       find
-        + "perula.write(it.id, [{heading: 'ABC'}, {text: 'DEF'}, {card: perula.find({text: '席順'})[0].id}])",
+        + "perula.addMemo(it.id, 'ABC'); perula.addMemo(it.id, 'DEF')",
       find
         + "perula.lay(it.in, [{part: 'value', card: it.id, label: '費用', size: 'large'}, {part: 'notes', size: 'small'}, {part: 'album', size: 'small'}])",
       "return JSON.stringify(perula.find({text: '川辺', kind: 'もの'})[0].fields.記事)",
@@ -953,11 +864,14 @@ import XCTest
     server.give("/v1/turns", steps: steps)
     try begin(kept: true)
     say("1")
-    shows("記事を書いたよ")
+    // The pocket is seen by someone else too.
+    shows("ハルが見ているものも変わるよ")
+    app.buttons["change"].tap()
+    shows("メモを書きました")
     say("2")
     shows("並べ方を変える")
     sleep(2)
-    shot("ja-article-written")
+    shot("ja-memo-by-talk")
     app.buttons["会話を閉じる"].firstMatch.tap()
     list()
     press("春の結婚式")
@@ -975,13 +889,42 @@ import XCTest
       NSPredicate(format: "identifier == 'value' AND label CONTAINS 'JKL'"))
     XCTAssertTrue(value.firstMatch.comes(within: 5))
     pressInside("川辺のホール")
-    let words = any("DEF")
-    app.raise(words, "DEF")
-    shot("ja-article")
-    words.tap()
-    words.typeText("GHI")
-    shot("ja-article-typed")
-    app.buttons["完了"].firstMatch.tap()
+    app.buttons["memos"].firstMatch.tap()
+    shows("DEF")
+    shotAtRest("ja-memos")
+    // The newest stands first.
+    app.buttons["memoMenu"].firstMatch.tap()
+    // The button at the top of the page has the same name.
+    let edit = app.buttons.matching(NSPredicate(format: "label == '直す' AND identifier == 'pencil'"))
+    XCTAssertTrue(edit.firstMatch.canBeHit(within: 10))
+    edit.firstMatch.tap()
+    let editor = app.textViews["memo"]
+    XCTAssertTrue(editor.comes(within: 5))
+    XCTAssertEqual(editor.value as? String, "DEF")
+    editor.typeText("GHI")
+    shot("ja-memo-typed")
+    keepMemo()
+    shows("DEFGHI")
+    app.buttons["writeMemo"].firstMatch.tap()
+    XCTAssertTrue(editor.comes(within: 5))
+    XCTAssertFalse(app.buttons["keepMemo"].firstMatch.isEnabled)
+    editor.typeText("JKL https://example.com/a")
+    keepMemo()
+    // The card of the link, and not the words it is in.
+    let card = NSPredicate(format: "label CONTAINS 'example.com' AND NOT label CONTAINS 'JKL'")
+    XCTAssertTrue(
+      app.descendants(matching: .any).matching(card).firstMatch.waitForExistence(timeout: 10))
+    shotAtRest("ja-memo-link")
+    // One that was taken away comes back.
+    app.buttons["memoMenu"].firstMatch.tap()
+    choose("消す")
+    shows("メモを消しました")
+    XCTAssertFalse(any("JKL https").exists)
+    shot("ja-memo-gone")
+    app.buttons["元に戻す"].firstMatch.tap()
+    shows("JKL https")
+    app.buttons["facts"].firstMatch.tap()
+    shotAtRest("ja-memo-facts")
     XCTAssertTrue(app.wordField.comes(within: 5))
     say("3")
     let asked = Date.now

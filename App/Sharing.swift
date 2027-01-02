@@ -235,12 +235,11 @@ import Together
   }
   func wish(_ id: UUID) -> Wish { stored.wish(id) }
   /// How many things those it is shown to see at once, or someone new does.
-  func count(_ thing: Thing, forSomeoneNew: Bool = false) -> Int {
-    let audience = stored.audience(thing.id)
-    return outgoing(
+  func count(_ thing: Thing) -> Int {
+    outgoing(
       SharedProject(
         id: "", companion: "", project: thing.id,
-        hidden: audience.onlyMe.union(forSomeoneNew ? audience.before : []), isMade: false,
+        hidden: stored.audience(thing.id).onlyMe, isMade: false,
         isHosted: true, isBook: thing.isBook ? true : nil))?.count ?? 0
   }
   /// Makes it so, and gives the way back. The keys are kept before anything is sent.
@@ -249,14 +248,14 @@ import Together
     let before = stored.before(thing.id)
     var new = stored
     let keys = new.publish(
-      thing.id, called: thing.name, isBook: thing.isBook, to: wish, things: thing.parts)
+      thing.id, called: thing.name, isBook: thing.isBook, to: wish)
     guard keep(keys) else { return nil }
     stored = new
     settle()
     return { [self] in
       var old = stored
       let keys = old.goBack(
-        to: before, thing.id, called: thing.name, isBook: thing.isBook, things: thing.parts)
+        to: before, thing.id, called: thing.name, isBook: thing.isBook)
       guard keep(keys) else { return }
       stored = old
       settle()
@@ -562,6 +561,7 @@ import Together
     isRunning = true
     defer { isRunning = false }
     bringBack()
+    showAll()
     beginOwnWords()
     do {
       try await leave(stored.leavingFirst, link)
@@ -842,6 +842,7 @@ import Together
     let old = stored.spaces[index].replica.items.mapValues { $0.compactMapValues(\.text) }
     var space = stored.spaces[index],
       touched: [(item: String, fields: Set<String>, isNew: Bool)] = []
+    space.beginWriters()
     for change in changes {
       let (fields, isNew) = space.take(change)
       if let old = touched.firstIndex(where: { $0.item == change.item }) {
@@ -849,6 +850,10 @@ import Together
       } else if !fields.isEmpty {
         touched.append((change.item, fields, isNew))
       }
+    }
+    for touch in touched {
+      guard let id = SharedProject.thing(touch.item) else { continue }
+      space.noteWriters(on: id, here: Set(Articles.shared.article(on: id).pieces.map(\.id)))
     }
     // Kept before the things themselves, so that being stopped in between never sends them back as the person's own.
     if !space.isSeen { space.isBehind = true }
@@ -870,7 +875,12 @@ import Together
     for touch in touched.filter({ !$0.item.hasPrefix("plan:") })
       + touched.filter({ $0.item.hasPrefix("plan:") })
     {
-      guard var deed = bring(touch.item, touch.fields, touch.isNew, space, name) else { continue }
+      // To give a memo another place is no news.
+      let changed = touch.fields.filter {
+        !OwnWords.isMoved(
+          $0, from: old[touch.item]?[$0], to: space.replica.text(touch.item, $0))
+      }
+      guard var deed = bring(touch.item, changed, touch.isNew, space, name) else { continue }
       if isAgent, touch.item.hasPrefix("item:") {
         deed.undo = .init(
           before: touch.isNew ? nil : old[touch.item], changed: touch.fields.sorted(),
@@ -966,6 +976,18 @@ import Together
       store()
     }
   }
+  /// Shows what an earlier version kept from those a thing is shown to. Done once.
+  private func showAll() {
+    guard Articles.shared.isReady, stored.audiences?.contains(where: { !$0.isAll }) == true else {
+      return
+    }
+    stored.showAll { project in
+      Dictionary(
+        Projects.shared.items(project).map { ($0.id, Articles.shared.words(on: $0)) },
+        uniquingKeysWith: { a, _ in a })
+    }
+    store()
+  }
   /// Whether the one it is used with would see more once `showHeldBack` was called.
   func holdsBack(_ item: KeptItem) -> Bool {
     (item.filed?.project).flatMap(using)?.holdsBack(item.id, Articles.shared.words(on: item))
@@ -997,6 +1019,20 @@ import Together
       !space.hidden.contains(item.id)
     else { return nil }
     return companion(space.companion)?.name
+  }
+
+  /// Who else wrote a memo, as long as the two share anything. After that it is the person's to change.
+  func writer(of memo: Article.Piece.ID) -> String? { person { $0.isTheirs(memo) } }
+  func writer(ofNote note: String, on id: KeptItem.ID) -> String? {
+    person { $0.isTheirNote(note, on: id) }
+  }
+  func isTheirs(_ memo: Article.Piece.ID) -> Bool { writer(of: memo) != nil }
+  private func person(_ isMeant: (SharedProject) -> Bool) -> String? {
+    let live = Set(stored.spaces.filter { !$0.isEnded }.map(\.companion))
+    for space in stored.spaces where live.contains(space.companion) && isMeant(space) {
+      if let other = companion(space.companion), other.agent == nil { return other.name }
+    }
+    return nil
   }
 
   private func isHere(_ id: UUID) -> Bool {
@@ -1159,6 +1195,11 @@ import Together
         project: project, item: id, words: String(localized: .newsNote(new.title, name)),
         note: note, by: name,
         sign: .added)
+    }
+    if !isAgent, let memo = space.memo(in: changed, on: id) {
+      return Deed(
+        project: project, item: id, words: String(localized: .newsNote(new.title, name)),
+        note: memo, by: name, sign: .added)
     }
     if changed.contains("kind") {
       return Deed(

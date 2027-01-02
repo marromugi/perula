@@ -2078,413 +2078,6 @@ extension Components {
                 case hasPage
             }
         }
-        /// One day, to be read like a short article
-        ///
-        /// - Remark: Generated from `#/components/schemas/DayArticle`.
-        package struct DayArticle: Codable, Hashable, Sendable {
-            /// - Remark: Generated from `#/components/schemas/DayArticle/title`.
-            package var title: Swift.String
-            /// - Remark: Generated from `#/components/schemas/DayArticle/PartsPayload`.
-            package struct PartsPayloadPayload: Codable, Hashable, Sendable {
-                /// None where the title says it
-                ///
-                /// - Remark: Generated from `#/components/schemas/DayArticle/PartsPayload/heading`.
-                package var heading: Swift.String?
-                /// - Remark: Generated from `#/components/schemas/DayArticle/PartsPayload/words`.
-                package var words: Swift.String
-                /// What it tells of
-                ///
-                /// - Remark: Generated from `#/components/schemas/DayArticle/PartsPayload/of`.
-                package var of: [Components.Schemas.ThingId]
-                /// Creates a new `PartsPayloadPayload`.
-                ///
-                /// - Parameters:
-                ///   - heading: None where the title says it
-                ///   - words:
-                ///   - of: What it tells of
-                package init(
-                    heading: Swift.String? = nil,
-                    words: Swift.String,
-                    of: [Components.Schemas.ThingId]
-                ) {
-                    self.heading = heading
-                    self.words = words
-                    self.of = of
-                }
-                package enum CodingKeys: String, CodingKey {
-                    case heading
-                    case words
-                    case of
-                }
-            }
-            /// - Remark: Generated from `#/components/schemas/DayArticle/parts`.
-            package typealias PartsPayload = [Components.Schemas.DayArticle.PartsPayloadPayload]
-            /// - Remark: Generated from `#/components/schemas/DayArticle/parts`.
-            package var parts: Components.Schemas.DayArticle.PartsPayload
-            /// What no part tells of. The app lists it, so nothing is missed.
-            ///
-            /// - Remark: Generated from `#/components/schemas/DayArticle/rest`.
-            package var rest: [Components.Schemas.ThingId]
-            /// Creates a new `DayArticle`.
-            ///
-            /// - Parameters:
-            ///   - title:
-            ///   - parts:
-            ///   - rest: What no part tells of. The app lists it, so nothing is missed.
-            package init(
-                title: Swift.String,
-                parts: Components.Schemas.DayArticle.PartsPayload,
-                rest: [Components.Schemas.ThingId]
-            ) {
-                self.title = title
-                self.parts = parts
-                self.rest = rest
-            }
-            package enum CodingKeys: String, CodingKey {
-                case title
-                case parts
-                case rest
-            }
-        }
-        /// - Remark: Generated from `#/components/schemas/DayInput`.
-        package struct DayInput: Codable, Hashable, Sendable {
-            /// - Remark: Generated from `#/components/schemas/DayInput/timeZone`.
-            package var timeZone: Swift.String
-            /// What the summary is written in
-            ///
-            /// - Remark: Generated from `#/components/schemas/DayInput/language`.
-            @frozen package enum LanguagePayload: String, Codable, Hashable, Sendable, CaseIterable {
-                case en = "en"
-                case ja = "ja"
-            }
-            /// What the summary is written in
-            ///
-            /// - Remark: Generated from `#/components/schemas/DayInput/language`.
-            package var language: Components.Schemas.DayInput.LanguagePayload
-            /// The day to write about
-            ///
-            /// - Remark: Generated from `#/components/schemas/DayInput/date`.
-            package var date: Swift.String
-            /// In the order it came
-            ///
-            /// - Remark: Generated from `#/components/schemas/DayInput/happened`.
-            package var happened: [Components.Schemas.Happening]
-            /// Creates a new `DayInput`.
-            ///
-            /// - Parameters:
-            ///   - timeZone:
-            ///   - language: What the summary is written in
-            ///   - date: The day to write about
-            ///   - happened: In the order it came
-            package init(
-                timeZone: Swift.String,
-                language: Components.Schemas.DayInput.LanguagePayload,
-                date: Swift.String,
-                happened: [Components.Schemas.Happening]
-            ) {
-                self.timeZone = timeZone
-                self.language = language
-                self.date = date
-                self.happened = happened
-            }
-            package enum CodingKeys: String, CodingKey {
-                case timeZone
-                case language
-                case date
-                case happened
-            }
-        }
-        /// One thing that came about in perula that day
-        ///
-        /// - Remark: Generated from `#/components/schemas/Happening`.
-        package struct Happening: Codable, Hashable, Sendable {
-            /// - Remark: Generated from `#/components/schemas/Happening/id`.
-            package var id: Components.Schemas.ThingId
-            /// When, on the person's clock
-            ///
-            /// - Remark: Generated from `#/components/schemas/Happening/at`.
-            package var at: Swift.String
-            /// Who did it
-            ///
-            /// - Remark: Generated from `#/components/schemas/Happening/who`.
-            @frozen package enum WhoPayload: String, Codable, Hashable, Sendable, CaseIterable {
-                case person = "person"
-                case perula = "perula"
-                case other = "other"
-            }
-            /// Who did it
-            ///
-            /// - Remark: Generated from `#/components/schemas/Happening/who`.
-            package var who: Components.Schemas.Happening.WhoPayload
-            /// - Remark: Generated from `#/components/schemas/Happening/did`.
-            @frozen package enum DidPayload: String, Codable, Hashable, Sendable, CaseIterable {
-                case kept = "kept"
-                case recorded = "recorded"
-                case changed = "changed"
-                case finished = "finished"
-            }
-            /// - Remark: Generated from `#/components/schemas/Happening/did`.
-            package var did: Components.Schemas.Happening.DidPayload
-            /// - Remark: Generated from `#/components/schemas/Happening/name`.
-            package var name: Swift.String
-            /// What it was put in
-            ///
-            /// - Remark: Generated from `#/components/schemas/Happening/place`.
-            package var place: Swift.String?
-            /// What the app or the person said of it
-            ///
-            /// - Remark: Generated from `#/components/schemas/Happening/words`.
-            package var words: Swift.String?
-            /// - Remark: Generated from `#/components/schemas/Happening/FactsPayload`.
-            package struct FactsPayloadPayload: Codable, Hashable, Sendable {
-                /// - Remark: Generated from `#/components/schemas/Happening/FactsPayload/name`.
-                package var name: Swift.String
-                /// - Remark: Generated from `#/components/schemas/Happening/FactsPayload/text`.
-                package var text: Swift.String
-                /// Creates a new `FactsPayloadPayload`.
-                ///
-                /// - Parameters:
-                ///   - name:
-                ///   - text:
-                package init(
-                    name: Swift.String,
-                    text: Swift.String
-                ) {
-                    self.name = name
-                    self.text = text
-                }
-                package enum CodingKeys: String, CodingKey {
-                    case name
-                    case text
-                }
-            }
-            /// - Remark: Generated from `#/components/schemas/Happening/facts`.
-            package typealias FactsPayload = [Components.Schemas.Happening.FactsPayloadPayload]
-            /// - Remark: Generated from `#/components/schemas/Happening/facts`.
-            package var facts: Components.Schemas.Happening.FactsPayload
-            /// Creates a new `Happening`.
-            ///
-            /// - Parameters:
-            ///   - id:
-            ///   - at: When, on the person's clock
-            ///   - who: Who did it
-            ///   - did:
-            ///   - name:
-            ///   - place: What it was put in
-            ///   - words: What the app or the person said of it
-            ///   - facts:
-            package init(
-                id: Components.Schemas.ThingId,
-                at: Swift.String,
-                who: Components.Schemas.Happening.WhoPayload,
-                did: Components.Schemas.Happening.DidPayload,
-                name: Swift.String,
-                place: Swift.String? = nil,
-                words: Swift.String? = nil,
-                facts: Components.Schemas.Happening.FactsPayload
-            ) {
-                self.id = id
-                self.at = at
-                self.who = who
-                self.did = did
-                self.name = name
-                self.place = place
-                self.words = words
-                self.facts = facts
-            }
-            package enum CodingKeys: String, CodingKey {
-                case id
-                case at
-                case who
-                case did
-                case name
-                case place
-                case words
-                case facts
-            }
-        }
-        /// Something found on the web, and where
-        ///
-        /// - Remark: Generated from `#/components/schemas/FoundArticle`.
-        package struct FoundArticle: Codable, Hashable, Sendable {
-            /// - Remark: Generated from `#/components/schemas/FoundArticle/title`.
-            package var title: Swift.String
-            /// - Remark: Generated from `#/components/schemas/FoundArticle/PartsPayload`.
-            package struct PartsPayloadPayload: Codable, Hashable, Sendable {
-                /// - Remark: Generated from `#/components/schemas/FoundArticle/PartsPayload/heading`.
-                package var heading: Swift.String?
-                /// - Remark: Generated from `#/components/schemas/FoundArticle/PartsPayload/words`.
-                package var words: Swift.String
-                /// - Remark: Generated from `#/components/schemas/FoundArticle/PartsPayload/SourcesPayload`.
-                package struct SourcesPayloadPayload: Codable, Hashable, Sendable {
-                    /// - Remark: Generated from `#/components/schemas/FoundArticle/PartsPayload/SourcesPayload/title`.
-                    package var title: Swift.String
-                    /// - Remark: Generated from `#/components/schemas/FoundArticle/PartsPayload/SourcesPayload/url`.
-                    package var url: Swift.String
-                    /// Creates a new `SourcesPayloadPayload`.
-                    ///
-                    /// - Parameters:
-                    ///   - title:
-                    ///   - url:
-                    package init(
-                        title: Swift.String,
-                        url: Swift.String
-                    ) {
-                        self.title = title
-                        self.url = url
-                    }
-                    package enum CodingKeys: String, CodingKey {
-                        case title
-                        case url
-                    }
-                }
-                /// - Remark: Generated from `#/components/schemas/FoundArticle/PartsPayload/sources`.
-                package typealias SourcesPayload = [Components.Schemas.FoundArticle.PartsPayloadPayload.SourcesPayloadPayload]
-                /// - Remark: Generated from `#/components/schemas/FoundArticle/PartsPayload/sources`.
-                package var sources: Components.Schemas.FoundArticle.PartsPayloadPayload.SourcesPayload
-                /// Creates a new `PartsPayloadPayload`.
-                ///
-                /// - Parameters:
-                ///   - heading:
-                ///   - words:
-                ///   - sources:
-                package init(
-                    heading: Swift.String? = nil,
-                    words: Swift.String,
-                    sources: Components.Schemas.FoundArticle.PartsPayloadPayload.SourcesPayload
-                ) {
-                    self.heading = heading
-                    self.words = words
-                    self.sources = sources
-                }
-                package enum CodingKeys: String, CodingKey {
-                    case heading
-                    case words
-                    case sources
-                }
-            }
-            /// - Remark: Generated from `#/components/schemas/FoundArticle/parts`.
-            package typealias PartsPayload = [Components.Schemas.FoundArticle.PartsPayloadPayload]
-            /// - Remark: Generated from `#/components/schemas/FoundArticle/parts`.
-            package var parts: Components.Schemas.FoundArticle.PartsPayload
-            /// Creates a new `FoundArticle`.
-            ///
-            /// - Parameters:
-            ///   - title:
-            ///   - parts:
-            package init(
-                title: Swift.String,
-                parts: Components.Schemas.FoundArticle.PartsPayload
-            ) {
-                self.title = title
-                self.parts = parts
-            }
-            package enum CodingKeys: String, CodingKey {
-                case title
-                case parts
-            }
-        }
-        /// - Remark: Generated from `#/components/schemas/QuietDayInput`.
-        package struct QuietDayInput: Codable, Hashable, Sendable {
-            /// - Remark: Generated from `#/components/schemas/QuietDayInput/timeZone`.
-            package var timeZone: Swift.String
-            /// What the summary is written in
-            ///
-            /// - Remark: Generated from `#/components/schemas/QuietDayInput/language`.
-            @frozen package enum LanguagePayload: String, Codable, Hashable, Sendable, CaseIterable {
-                case en = "en"
-                case ja = "ja"
-            }
-            /// What the summary is written in
-            ///
-            /// - Remark: Generated from `#/components/schemas/QuietDayInput/language`.
-            package var language: Components.Schemas.QuietDayInput.LanguagePayload
-            /// The day nothing came about on
-            ///
-            /// - Remark: Generated from `#/components/schemas/QuietDayInput/date`.
-            package var date: Swift.String
-            /// Fields the person seems to like, such as cafes. Never what they kept
-            ///
-            /// - Remark: Generated from `#/components/schemas/QuietDayInput/likes`.
-            package var likes: [Swift.String]
-            /// - Remark: Generated from `#/components/schemas/QuietDayInput/PocketsPayload`.
-            package struct PocketsPayloadPayload: Codable, Hashable, Sendable {
-                /// - Remark: Generated from `#/components/schemas/QuietDayInput/PocketsPayload/name`.
-                package var name: Swift.String
-                /// How many things
-                ///
-                /// - Remark: Generated from `#/components/schemas/QuietDayInput/PocketsPayload/holds`.
-                package var holds: Swift.Int
-                /// Of the things in it, the most common first
-                ///
-                /// - Remark: Generated from `#/components/schemas/QuietDayInput/PocketsPayload/kinds`.
-                package var kinds: [Swift.String]
-                /// Creates a new `PocketsPayloadPayload`.
-                ///
-                /// - Parameters:
-                ///   - name:
-                ///   - holds: How many things
-                ///   - kinds: Of the things in it, the most common first
-                package init(
-                    name: Swift.String,
-                    holds: Swift.Int,
-                    kinds: [Swift.String]
-                ) {
-                    self.name = name
-                    self.holds = holds
-                    self.kinds = kinds
-                }
-                package enum CodingKeys: String, CodingKey {
-                    case name
-                    case holds
-                    case kinds
-                }
-            }
-            /// The one added to last comes first. Never what is in them
-            ///
-            /// - Remark: Generated from `#/components/schemas/QuietDayInput/pockets`.
-            package typealias PocketsPayload = [Components.Schemas.QuietDayInput.PocketsPayloadPayload]
-            /// The one added to last comes first. Never what is in them
-            ///
-            /// - Remark: Generated from `#/components/schemas/QuietDayInput/pockets`.
-            package var pockets: Components.Schemas.QuietDayInput.PocketsPayload?
-            /// Of the last ones, so that none is written twice
-            ///
-            /// - Remark: Generated from `#/components/schemas/QuietDayInput/titles`.
-            package var titles: [Swift.String]
-            /// Creates a new `QuietDayInput`.
-            ///
-            /// - Parameters:
-            ///   - timeZone:
-            ///   - language: What the summary is written in
-            ///   - date: The day nothing came about on
-            ///   - likes: Fields the person seems to like, such as cafes. Never what they kept
-            ///   - pockets: The one added to last comes first. Never what is in them
-            ///   - titles: Of the last ones, so that none is written twice
-            package init(
-                timeZone: Swift.String,
-                language: Components.Schemas.QuietDayInput.LanguagePayload,
-                date: Swift.String,
-                likes: [Swift.String],
-                pockets: Components.Schemas.QuietDayInput.PocketsPayload? = nil,
-                titles: [Swift.String]
-            ) {
-                self.timeZone = timeZone
-                self.language = language
-                self.date = date
-                self.likes = likes
-                self.pockets = pockets
-                self.titles = titles
-            }
-            package enum CodingKeys: String, CodingKey {
-                case timeZone
-                case language
-                case date
-                case likes
-                case pockets
-                case titles
-            }
-        }
         /// One step of an answer. An answer without an end broke off.
         ///
         /// - Remark: Generated from `#/components/schemas/Told`.
@@ -3265,6 +2858,10 @@ extension Components {
             ///
             /// - Remark: Generated from `#/components/schemas/TurnInput/hearsDoing`.
             package var hearsDoing: Swift.Bool?
+            /// Whether its cards.mjs has addMemo and changeMemo. One that leaves it out has write instead
+            ///
+            /// - Remark: Generated from `#/components/schemas/TurnInput/hasMemos`.
+            package var hasMemos: Swift.Bool?
             /// - Remark: Generated from `#/components/schemas/TurnInput/StepsPayload`.
             package struct StepsPayloadPayload: Codable, Hashable, Sendable {
                 /// What the step before ended with, as it came
@@ -3344,6 +2941,7 @@ extension Components {
             ///   - name: What the person calls the agent. perula when left out
             ///   - company:
             ///   - hearsDoing: Whether TurnedDoing is understood. An iPhone that leaves it out is sent none
+            ///   - hasMemos: Whether its cards.mjs has addMemo and changeMemo. One that leaves it out has write instead
             ///   - steps: What was made and done for this question so far, oldest first
             package init(
                 id: Components.Schemas.TurnInput.IdPayload,
@@ -3358,6 +2956,7 @@ extension Components {
                 name: Swift.String? = nil,
                 company: Components.Schemas.Company? = nil,
                 hearsDoing: Swift.Bool? = nil,
+                hasMemos: Swift.Bool? = nil,
                 steps: Components.Schemas.TurnInput.StepsPayload
             ) {
                 self.id = id
@@ -3372,6 +2971,7 @@ extension Components {
                 self.name = name
                 self.company = company
                 self.hearsDoing = hearsDoing
+                self.hasMemos = hasMemos
                 self.steps = steps
             }
             package enum CodingKeys: String, CodingKey {
@@ -3387,6 +2987,7 @@ extension Components {
                 case name
                 case company
                 case hearsDoing
+                case hasMemos
                 case steps
             }
         }

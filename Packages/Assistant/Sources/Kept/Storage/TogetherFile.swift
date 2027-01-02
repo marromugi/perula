@@ -91,6 +91,8 @@ public struct SharedProject: Codable, Identifiable {
   /// What of each thing was written before the other was told of `OwnWords`, and is kept from them. Nothing until that
   /// was made out, and as long as it was not none of it is told.
   public var heldBack: [UUID: [String: String]]?
+  /// The memos that the other wrote. Nothing until the first came after this version, and then the stamps tell.
+  public var theirMemos: Set<String>?
 
   public init(
     id: String, companion: Companion.ID, project: Project.ID, hidden: Set<UUID> = [],
@@ -101,7 +103,7 @@ public struct SharedProject: Codable, Identifiable {
     (self.isMade, self.isHosted, isEnded) = (isMade, isHosted, false)
     (replica, seen, outbox) = (Replica(), 0, [])
     own = isHosted ? nil : hidden
-    heldBack = [:]
+    (heldBack, theirMemos) = ([:], [])
   }
 }
 
@@ -113,15 +115,15 @@ public struct Audience: Codable, Identifiable, Equatable {
   public var isForAll: Bool
   /// Those it is not shown to, though it is for everyone.
   public var leftOut: Set<String>
-  /// What was in it before it was shown can be seen too.
+  /// False where an earlier version kept from the others what was in it before. `showAll` makes it true.
   public var isAll: Bool
-  /// What was in it before, when that can't be seen.
+  /// What was in it before, as an earlier version kept it. Nothing since.
   public var before: Set<UUID>
   /// Single things the person keeps to themself.
   public var onlyMe: Set<UUID>
 
   public init(
-    id: UUID, isForAll: Bool = false, leftOut: Set<String> = [], isAll: Bool = false,
+    id: UUID, isForAll: Bool = false, leftOut: Set<String> = [], isAll: Bool = true,
     before: Set<UUID> = [], onlyMe: Set<UUID> = []
   ) {
     (self.id, self.isForAll, self.leftOut) = (id, isForAll, leftOut)

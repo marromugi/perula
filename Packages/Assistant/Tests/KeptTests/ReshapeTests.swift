@@ -82,20 +82,15 @@ struct ReshapeTests {
       try #require(cupboard.contents.book.own(item.id.uuidString))
     }
     let article = Article([.init(.words("文"))])
-    let edits = try article.edits(on: card(cupboard)).map { edit in
-      // As it was written before there were templates.
-      guard case .set(let id, var values) = edit else { return edit }
-      values[.template] = nil
-      return .set(id, values)
-    }
-    _ = try cupboard.apply(edits)
+    _ = try cupboard.apply(article.edits(on: card(cupboard)))
     #expect(try card(cupboard)[.template] == nil)
     _ = try cupboard.reshape()
     #expect(try card(cupboard)[.template] == OwnTemplate.article.value)
     _ = try cupboard.apply(Article().edits(on: card(cupboard)))
     #expect(try card(cupboard)[.template] == nil)
+    // What is written from now on are memos, and the thing stays what it is.
     _ = try cupboard.apply(article.edits(on: card(cupboard)))
-    #expect(try card(cupboard)[.template] == OwnTemplate.article.value)
+    #expect(try card(cupboard)[.template] == nil)
   }
   @Test func everyLabelOfATemplateIsThere() throws {
     let listed = try KeptFiles().moved(me: "a") { Self.group($0, [:]) }.catalog.reading()
