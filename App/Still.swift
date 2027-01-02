@@ -518,7 +518,7 @@ extension Still {
   struct Tile: Identifiable {
     enum Tint { case paper, navy, amber }
     enum Look {
-      case picture(KeptItem), seen(PictureKey), tint(Tint)
+      case picture(KeptItem), seen(PictureKey), tint(Tint), map
       /// A picture that is still on its way.
       case coming
     }

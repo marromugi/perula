@@ -1332,13 +1332,14 @@ private struct TileView: View {
   private var isPicture: Bool {
     switch tile.look {
     case .picture, .seen: true
-    case .tint, .coming: false
+    case .tint, .map, .coming: false
     }
   }
   private var ink: Color {
     switch tile.look {
     case .picture, .seen: .white
     case .tint, .coming: .ink
+    case .map: .night
     }
   }
   /// Words are read on it.
@@ -1359,6 +1360,7 @@ private struct TileView: View {
       }.clipped().overlay { shade }.accessibilityHidden(true)
     case .coming:
       Color.surface.overlay(alignment: .bottomTrailing) { Coming().padding(12) }
+    case .map: MapDrawing()
     case .tint: Color.surface
     }
   }
@@ -1410,5 +1412,42 @@ private struct BentoLayout: Layout {
         x: Double(column) * (half + gap), y: Double(top) * (row + gap),
         width: size.isWide ? width : half, height: Double(size.rows) * (row + gap) - gap)
     }
+  }
+}
+
+/// Stands in for a map.
+private struct MapDrawing: View {
+  var body: some View {
+    Canvas { context, size in
+      let scale = max(size.width / 200, size.height / 150)
+      context.translateBy(x: (size.width - 200 * scale) / 2, y: (size.height - 150 * scale) / 2)
+      context.scaleBy(x: scale, y: scale)
+      let all = Path(CGRect(x: -200, y: -200, width: 600, height: 600))
+      context.fill(all, with: .color(Color(hex: 0xCFDBC6)))
+      let roads = Path {
+        $0.move(to: CGPoint(x: -20, y: 96))
+        $0.addCurve(
+          to: CGPoint(x: 220, y: 70), control1: CGPoint(x: 60, y: 70),
+          control2: CGPoint(x: 120, y: 126))
+        $0.move(to: CGPoint(x: 74, y: -20))
+        $0.addQuadCurve(to: CGPoint(x: 84, y: 180), control: CGPoint(x: 92, y: 80))
+        $0.move(to: CGPoint(x: 140, y: -20))
+        $0.addQuadCurve(to: CGPoint(x: 132, y: 180), control: CGPoint(x: 122, y: 80))
+      }
+      context.stroke(roads, with: .color(Color(hex: 0xE9F0E3)), lineWidth: 8)
+      for (x, y) in [(58.0, 104.0), (106, 78), (150, 104), (116, 124)] {
+        let dot = CGRect(x: x - 5, y: y - 5, width: 10, height: 10)
+        context.fill(Path(ellipseIn: dot), with: .color(.night))
+      }
+    }.accessibilityHidden(true)
+  }
+}
+
+private extension Color {
+  static let night = Color(hex: 0x1D2340)
+  nonisolated init(hex: UInt32) {
+    self.init(
+      red: Double(hex >> 16 & 255) / 255, green: Double(hex >> 8 & 255) / 255,
+      blue: Double(hex & 255) / 255)
   }
 }
