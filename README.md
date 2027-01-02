@@ -93,7 +93,7 @@ pnpm mutate src/talk/numbers.ts:1-40  # その行を壊して、テストが気�
 
 iPhone の通信コード(`Packages/Assistant/Sources/ServerAPI`)は `openapi.json` から作る。手で直さず、約束を変えたら `scripts/generate-client` で作り直す。
 
-`Server/` を変えて `develop` に入ると検証用の `perula-staging` へ、`main` に入ると本番の `perula-production` へ CI が置き、会話を 1 往復し、誘いを 1 つ作って消し、作り物の写真を 1 枚預け、作り物のレシートを 1 枚分け、作り物のカードについて 5 つ、ウェブのページについて 1 つ聞いて確かめる。手で本番には置かない。
+`Server/` を変えて `develop` に入ると検証用の `perula-staging` へ、`main` に入ると本番の `perula-production` へ CI が置き、会話を 1 往復し、誘いを 1 つ作って消し、作り物の写真を 1 枚預け、作り物のレシートを 1 枚分け、作り物のカードについて 5 つ、ウェブについて 2 つ聞いて確かめる。手で本番には置かない。
 
 答えが終わるごとに、Cloudflare のログへ `"event":"answer"` の 1 行を書く。メッセージの ID、かかった時間(iPhone を待った時間を含む)、モデル、トークンの量、Claude を呼んだ回数、結果だけで、文、予定、利用者は入れない。ID は iPhone の「記録」に出るものと同じ。
 

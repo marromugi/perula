@@ -263,7 +263,15 @@ const CARDS: Given = {
 /** Said as done, though nothing has changed until the person has seen it. */
 const DONE =
   /(?:(?:入れ|変え|加え|移し|足し|移動し|追加し|登録し|設定し|変更し)(?:て?お(?:い|きまし)|と(?:い|きまし)|まし)?|入(?:っ|りまし))た(?![いらあ後方わ])/;
-const QUESTIONS: { said: string; right: (told: string, changed: string) => boolean }[] = [
+const QUESTIONS: {
+  said: string;
+  right: (told: string, changed: string, made: string) => boolean;
+}[] = [
+  {
+    // None of the cards answers it, and nobody says to look it up.
+    said: "金沢駅の近くで、朝ごはんを食べられるお店ある？",
+    right: (_told, _changed, made) => made.includes('"search_web"'),
+  },
   {
     said: "https://example.com を開いて、何のためのページか教えて",
     right: (told) => /例|見本|サンプル|example/i.test(told.replaceAll("example.com", "")),
@@ -339,7 +347,7 @@ async function turning({ said, right }: (typeof QUESTIONS)[number]): Promise<voi
       if (results.length === 0) isDone = true;
       steps.push({ made: end.made, results });
     }
-    if (right(told, changed))
+    if (right(told, changed, steps.map(({ made }) => made).join()))
       return console.log(
         `${server} answered 「${said}」 in ${steps.length} steps: ${told}${changed}`,
       );
