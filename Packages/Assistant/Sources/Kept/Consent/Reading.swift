@@ -9,7 +9,8 @@ extension Project {
       fields: [.init(name: Filed.name, type: .text), .init(name: Filed.sort, type: .text)]
         + Filed.names.map { .init(name: $0, type: $0 == Filed.when ? .moment : .text) })
   }
-  public func request(kinds: [String], note: String?) -> String {
+  /// `isKnown` is whether what is on the card already goes along, as `KeptItem.known` has it.
+  public func request(kinds: [String], note: String?, isKnown: Bool = false) -> String {
     let known = kinds.filter { $0 != Filed.other && $0 != Filed.memo }.prefix(10).map { "「\($0)」" }
       .joined()
     return """
@@ -19,8 +20,36 @@ extension Project {
       人数: 着席で入れる人数の上限だけ。例: 120 名
       日時: 開催日や締切が決まっている時の初日だけ
       場所: 最寄り駅と歩く時間、または住所
-      ひとこと: ほかと比べる時に役立つこと 1 つ\(note.map { "\n本人のメモ: \($0.prefix(200))" } ?? "")
+      ひとこと: ほかと比べる時に役立つこと 1 つ\(isKnown ? "\n写真の文字の「\(KeptItem.knownTitle)」は、前から分かっていること。上の書き方に合う項目へ移して。住所、値段、日付は変えずに写して" : "")\(note.map { "\n本人のメモ: \($0.prefix(200))" } ?? "")
       """
+  }
+}
+
+extension KeptItem {
+  static let knownTitle = "今のカードの中身"
+  /// What is on the card already, in words. A place that may be another one is left out, and so are the positions.
+  var known: String? {
+    guard filed?.kind != Filed.memo else { return nil }
+    let named = { (name: String, words: String?) in
+      words.flatMap(Self.unlessBlank).map { "\(name): \($0)" }
+    }
+    let places = shops.filter(\.isSure).prefix(10).compactMap { shop in
+      named(
+        Filed.place,
+        [shop.name, shop.area, shop.shownAddress, shop.station].compactMap(\.self)
+          .joined(separator: "、"))
+    }
+    let known =
+      [
+        named("要約", finding?.summary), named("始まり", finding?.starts),
+        named("終わり", finding?.ends), named("営業時間", finding?.hours),
+      ].compactMap(\.self)
+      + (filed?.facts ?? []).compactMap { named($0.name, $0.text) } + places
+    let called = named(Filed.name, finding?.name)
+    // What it is by itself tells no more than where it is.
+    guard !known.isEmpty || called != nil else { return nil }
+    let head = [Self.knownTitle + ":", called, named(Filed.sort, filed?.kind)]
+    return (head.compactMap(\.self) + known).joined(separator: "\n")
   }
 }
 
@@ -37,6 +66,8 @@ extension Filed {
     let numbers = Handed.anyNumbers(in: page)
     for value in values {
       guard value.field != Self.name, value.field != Self.sort else { continue }
+      // What was hidden before it was sent is not what it says.
+      if value.value.contains("■") { continue }
       // A number the page does not have was made up.
       if value.field != Self.when, !Handed.numbers(in: value.value).isSubset(of: numbers) {
         continue

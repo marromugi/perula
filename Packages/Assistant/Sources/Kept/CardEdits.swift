@@ -289,7 +289,7 @@ extension KeptItem {
 
   /// Puts back what a change wrote over, and nothing the person changed since. `wrote` is how the change left it.
   public mutating func giveBack(_ change: CardEdits.Change, from old: KeptItem, wrote: KeptItem) {
-    let said = { (item: KeptItem) in item.filed?.facts.filter { $0.source == .said } ?? [] }
+    let said = { (item: KeptItem) in item.filed?.facts.filter(\.isPersons) ?? [] }
     let isTouched = said(self) != said(wrote)
     // Told before anything is put back, since what it is called depends on its kind too.
     let isNamed = change.name != nil && name == wrote.name
@@ -304,6 +304,11 @@ extension KeptItem {
         (state, tries, next) = (old.state, old.tries, old.next)
       } else if let project = old.filed?.project {
         filed?.project = project
+        // As it was before it was fitted to the other.
+        if !isTouched, let before = old.filed {
+          filed?.kind = before.kind
+          filed?.facts = before.facts
+        }
       }
     }
     for field in change.fields.keys {
@@ -379,13 +384,21 @@ extension KeptItem {
 }
 
 extension Filed {
-  /// What was read of it anew, with what the person said of it before or while it was read. Its kind is only there by
+  /// What was read of it anew, with what was known of it before or while it was read. Its kind is only there by
   /// then when they said it.
   public func keeping(_ said: Filed) -> Filed {
     var new = self
     new.kind = said.kind ?? kind
-    for fact in said.facts where fact.source == .said { new.set(fact.name, fact.text, .said) }
+    for fact in said.facts where !isBetter(than: fact) {
+      new.set(fact.name, fact.text, fact.source)
+    }
     return new
+  }
+  /// Whether what was read may take the place of what is known. What it does not tell of stays, and so does an address.
+  private func isBetter(than known: Fact) -> Bool {
+    let isAddress =
+      known.name == Self.place && known.source != .guessed && Address.isWritten(in: known.text)
+    return !known.isPersons && !isAddress && text(known.name) != nil
   }
 }
 

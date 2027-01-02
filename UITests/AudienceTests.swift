@@ -60,7 +60,7 @@ import XCTest
     app.terminate()
     app.launchArguments = [
       "-AppleLanguages", "(\(language))", "-AppleLocale", language == "ja" ? "ja_JP" : "en_US",
-      "-maySend-words", "<true/>", "-maySend-collected-looked-up", "<true/>",
+      "-maySend-words", "<true/>", "-maySend-collected-moved", "<true/>",
       "-maySend-records", "<true/>", "-maySend-todos", "<true/>",
       "-maySend-plans-in-talk", "<false/>",
       "-maySend-receipts", "<true/>", "-maySend-pictures", isHanding ? "<true/>" : "<false/>",
@@ -614,7 +614,7 @@ import XCTest
     be("sora", "ソラ")
     press("春の結婚式")
     press("川辺のホール")
-    press("にも見せる")
+    press("にも見せます")
     lies(1)
   }
 
@@ -706,7 +706,7 @@ import XCTest
     waits(for: "ao", 3)
 
     be("ao", "あお")
-    press("ソラが見せてくれている")
+    press("ソラが見せてくれています")
     shows("川辺のホール")
   }
 

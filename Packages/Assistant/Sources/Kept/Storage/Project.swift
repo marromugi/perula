@@ -22,6 +22,8 @@ public struct Fact: Codable, Equatable, Identifiable {
   public var text: String
   public var source: Source
   public var id: String { name }
+  /// Written by someone, and not read from what was shared.
+  var isPersons: Bool { [.said, .told, .theirs, .agent].contains(source) }
 
   public init(name: String, text: String, source: Source) {
     (self.name, self.text, self.source) = (name, text, source)

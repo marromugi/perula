@@ -14,7 +14,7 @@ import XCTest
     ]
     app.launchArguments = [
       "-AppleLanguages", "(ja)", "-AppleLocale", "ja_JP", "-maySend-words", "<true/>",
-      "-maySend-collected-looked-up", "<true/>", "-maySend-records", "<true/>",
+      "-maySend-collected-moved", "<true/>", "-maySend-records", "<true/>",
       "-maySend-todos", "<true/>", "-maySend-plans-in-talk", "<false/>",
     ]
     XCUIDevice.shared.appearance = .light

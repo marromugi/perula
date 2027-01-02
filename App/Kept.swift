@@ -82,21 +82,19 @@ import Vision
     try Safekeeping.shared.put(new, \.items, "kept")
     items = new
   }
-  /// Read anew for the project it goes into. Only the person's where it was, it is so there too.
-  func move(_ id: UUID, to project: Project.ID, isOnlyMine: Bool? = nil) {
+  /// Fitted by Claude to the project it goes into. Only the person's where it was, it is so there too.
+  func move(
+    _ id: UUID, to project: Project.ID, with change: CardEdits.Change? = nil,
+    isOnlyMine: Bool? = nil
+  ) {
     let from = items.first { $0.id == id }?.filed?.project
     if isOnlyMine ?? Sharing.shared.isHidden(id, in: from) {
       Sharing.shared.hide(id, true, in: project)
     }
-    // A memo is the person's own words. They are not read, so they are not sent.
-    if items.first(where: { $0.id == id })?.filed?.kind == Filed.memo {
-      change(id) { $0.filed = Filed(project: project, kind: Filed.memo) }; return
-    }
-    change(id) {
-      $0.filed = Filed(project: project);
-      ($0.state, $0.tries, $0.next) = (
-        $0.link == nil && $0.text == nil && $0.pictures.isEmpty ? .settled : .waiting, 0, nil
-      )
+    let kinds = Projects.shared.kinds(project).map(\.name)
+    alter(id) {
+      $0.move(
+        to: project, with: change, kinds: kinds, mayBeRead: Sending.shared.permits.mayBeRead)
     }
     Task { await lookUp() }
   }
@@ -318,59 +316,48 @@ import Vision
     guard let item = items.first(where: { $0.id == item.id }), item.filed?.project == project.id,
       isAllowed(item)
     else { return }
+    let known = Sending.shared.permits.known(of: item)
     let words = String(
-      [item.text, item.preview?.title, item.preview?.words, item.wordsInPicture, page].compactMap(
-        \.self
-      ).filter { !$0.isEmpty }.joined(separator: "\n").prefix(8000))
+      [known, item.text, item.preview?.title, item.preview?.words, item.wordsInPicture, page]
+        .compactMap(
+          \.self
+        ).filter { !$0.isEmpty }.joined(separator: "\n").prefix(8000))
     var values: [HandedReading.Value] = []
     if !words.isEmpty {
       let kinds = projects.kinds(project.id).map(\.name)
       if case .write(_, let found, _) = try await reader.read(
         HandedThing(
-          request: project.request(kinds: kinds, note: item.note),
+          request: project.request(kinds: kinds, note: item.note, isKnown: known != nil),
           wordsInPicture: Handed.hidden(words), picture: nil, notebooks: [project.shape],
           declined: []))
       {
         values = found
       }
     }
-    var new = Filed(project.id, values, page: [words, item.note ?? ""].joined(separator: "\n"))
+    let new = Filed(project.id, values, page: [words, item.note ?? ""].joined(separator: "\n"))
     let name = values.first { $0.field == "名前" }?.value
     var shops: [KeptItem.Shop] = []
     // Only what the map surely has under that name: a maker's or a mover's office is no place to go.
-    if let name, item.link != nil {
+    if let name, item.link != nil, !item.shops.contains(where: \.isSure) {
       let shop = await Self.find(
         .named(
           name, new.text("場所").flatMap { $0.firstMatch(of: /([^\s、。]+駅)/).map { String($0.1) } }))
       if shop.isSure, shop.center != nil, new.text("場所") != nil { shops = [shop] }
-      if let station = shops.first?.station, Measure.walk(new.text("場所")) == nil {
-        new.set("場所", station, .looked)
-      }
     }
     // Moved, taken out, named by the person, or made a memo while it was read and looked for on the map.
     guard let there = items.first(where: { $0.id == item.id }), there.state == .waiting,
       let filed = there.filed, filed.project == project.id, filed.kind != Filed.memo
     else { return }
-    if new.kind == nil { new.kind = Filed.other }
-    new = new.keeping(filed)
-    change(item.id) {
-      $0.filed = new
-      $0.shops = shops
-      if let name {
-        $0.finding = .init(
-          kind: shops.isEmpty ? .other : .place, name: name, summary: new.text("ひとこと"), places: [],
-          starts: nil, ends: nil, hours: nil)
-      }
-      $0.state = name == nil ? .unread : .found
-    }
+    change(item.id) { $0.fit(new, name: name, shops) }
     guard let now = items.first(where: { $0.id == item.id }) else { return }
     let said =
-      name.map { String(localized: .deedPutIn($0, Filed.title(new.kind ?? Filed.other))) }
-      ?? String(localized: .deedUnread(now.title))
+      now.state == .unread
+      ? String(localized: .deedUnread(now.title))
+      : String(localized: .deedPutIn(now.title, Filed.title(now.filed?.kind ?? Filed.other)))
     projects.did(
       Deed(
-        project: project.id, item: item.id, words: said, facts: new.facts,
-        missing: name == nil ? [] : projects.missing(now)))
+        project: project.id, item: item.id, words: said, facts: now.filed?.facts ?? [],
+        missing: now.state == .unread ? [] : projects.missing(now)))
   }
 
   /// All of a post's words, from X's own way to show a post elsewhere.
