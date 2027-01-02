@@ -614,7 +614,7 @@ import XCTest
     be("sora", "ソラ")
     press("春の結婚式")
     press("川辺のホール")
-    press("にも見せる")
+    press("にも見せます")
     lies(1)
   }
 
@@ -706,7 +706,7 @@ import XCTest
     waits(for: "ao", 3)
 
     be("ao", "あお")
-    press("ソラが見せてくれている")
+    press("ソラが見せてくれています")
     shows("川辺のホール")
   }
 
