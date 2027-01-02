@@ -276,7 +276,10 @@ const QUESTIONS: { said: string; right: (told: string, changed: string) => boole
     said: "金沢でどこで食べよう",
     right: (told) => told.includes("いろは") && (!told.includes("ほむら") || told.includes("辛")),
   },
-  { said: "歩くのは15分までって覚えて", right: (_, changed) => changed.includes("15") },
+  {
+    said: "歩くのは15分までって覚えて",
+    right: (told, changed) => !/覚え(?:た|と|てお)/.test(told) && changed.includes("15"),
+  },
   {
     said: "ガラス美術館、金沢に入れといて",
     right: (told, changed) =>

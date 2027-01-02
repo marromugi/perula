@@ -7,24 +7,26 @@ import { TOOLS } from "./tools";
 import { isOnTheWeb, onTheWeb, type Web, webDoing, webTools } from "./web";
 
 /** What the iPhone shows by itself once the answer is whole, so that nothing needs to be said of it. */
-const CHANGING = /\bperula\s*\.\s*(?:change|add|write|lay|dress|remove|addMemo|changeMemo)\s*\(/;
-const REMEMBERING = /\bperula\s*\.\s*(?:remember|forget)\s*\(/;
+const CHANGING =
+  /\bperula\s*\.\s*(?:change|add|write|lay|dress|remove|remember|forget|addMemo|changeMemo)\s*\(/;
 type Step = TurnInput["steps"][number];
-/** Whether the step did what the script is known by, and all of the step went well. */
-function did(what: RegExp, step: Step | undefined): boolean {
+/** Whether the step changed anything, and all of it went well. */
+function hasChanged(step: Step | undefined): boolean {
   return (
     step !== undefined &&
     step.results.every(({ failed }) => !failed) &&
     step.made.some(
       (block) =>
-        block.type === "tool_use" && block.name === "run" && what.test(String(block.input["code"])),
+        block.type === "tool_use" &&
+        block.name === "run" &&
+        CHANGING.test(String(block.input["code"])),
     )
   );
 }
 
 /** Said right after a change, as the rule alone, far above, is forgotten by the time of the answer. */
 const SHOWN =
-  "アプリからの知らせ: 変えたことは、答えの後に iPhone が本人に見せる。「入れたよ」「移すね」「外れている」のように、何をどう変えたか、前はどうだったかは書かない。頼まれたことがこれで全部で、ほかに伝えることも無ければ、何も書かずに終わる。まだ残っていれば続ける。";
+  "アプリからの知らせ: 変えたこと、覚えたこと、忘れたことは、答えの後に iPhone が本人に見せる。「入れたよ」「移すね」「覚えたよ」「外れている」のように、何をどうしたか、前はどうだったかは書かず、show でも見せない。頼まれたことがこれで全部で、ほかに伝えることも無ければ、何も書かずに終わる。まだ残っていれば続ける。";
 
 /** Now and then Claude stops without a word once it saw what its calls came to, as if all were said. */
 const SILENT =
@@ -153,10 +155,7 @@ async function* ask(
   const isSilent =
     stopped === "end_turn" && !made.some(({ type }) => type === "text" || type === "tool_use");
   // What was looked up since the change is still to be told.
-  const needsNoWords =
-    isSilent &&
-    done.length === 0 &&
-    [CHANGING, REMEMBERING].some((what) => did(what, input.steps.at(-1)));
+  const needsNoWords = isSilent && done.length === 0 && hasChanged(input.steps.at(-1));
   if (isWhole || needsNoWords) return { made, calls };
   return isSilent ? "silent" : "broken";
 }
@@ -211,7 +210,7 @@ function messagesOf(input: TurnInput, done: MadeStep): Anthropic.MessageParam[] 
       ],
     },
     ...input.steps.flatMap((step) =>
-      madeAndFound(step.made, step.results, did(CHANGING, step) ? SHOWN : undefined),
+      madeAndFound(step.made, step.results, hasChanged(step) ? SHOWN : undefined),
     ),
     ...madeAndFound(done),
   ];
