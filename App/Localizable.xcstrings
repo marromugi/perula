@@ -3001,21 +3001,21 @@
       "extractionState" : "manual",
       "localizations" : {
         "en" : { "stringUnit" : { "state" : "translated", "value" : "Is the total %@?" } },
-        "ja" : { "stringUnit" : { "state" : "translated", "value" : "合計は %@で合っていますか？" } }
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "合計は %@ですか？" } }
       }
     },
     "handed.isDay" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : { "stringUnit" : { "state" : "translated", "value" : "Is the date %@?" } },
-        "ja" : { "stringUnit" : { "state" : "translated", "value" : "日付は %@で合っていますか？" } }
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "日付は %@ですか？" } }
       }
     },
     "handed.isSame" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : { "stringUnit" : { "state" : "translated", "value" : "Is this the same receipt as before?" } },
-        "ja" : { "stringUnit" : { "state" : "translated", "value" : "これは、先ほどのものと同じレシートですか？" } }
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "先ほどのものと同じレシートですか？" } }
       }
     },
     "handed.keep" : {
@@ -5928,7 +5928,7 @@
       "extractionState" : "manual",
       "localizations" : {
         "en" : { "stringUnit" : { "state" : "translated", "value" : "Shared with %1$@ · People %1$@ knows can view it too" } },
-        "ja" : { "stringUnit" : { "state" : "translated", "value" : "%1$@と一緒に使っています・%1$@の知り合いにも公開中" } }
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "%1$@と一緒・%1$@の知り合いにも公開中" } }
       }
     },
     "sending.ask" : {
