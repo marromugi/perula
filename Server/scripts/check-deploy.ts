@@ -321,6 +321,7 @@ async function turning({ said, right }: (typeof QUESTIONS)[number]): Promise<voi
       overview: open(CARDS, () => undefined, screensWith(engine)).overview(),
       earlier: [],
       said,
+      drawsFound: true,
       steps: [],
     };
     const steps: z.input<typeof TurnInput>["steps"] = [];

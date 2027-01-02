@@ -599,6 +599,38 @@ import SwiftUI
     return true
   }
 
+  /// Adds what was found on the web, as a script of Claude's would have. A plan still waits for the person's word.
+  func take(_ does: [String: String]) {
+    guard !isThinking, let kind = does["add"], let name = does["name"] else { return }
+    let desk = Desk(Sending.shared.permits, does: { _ in }, show: { _ in }), key = self.key
+    var card: [String: Any] = ["kind": kind, "name": name]
+    for field in ["link", "at"] {
+      if let value = does[field], !value.isEmpty { card[field] = value }
+    }
+    let home = kind == "もの" ? project.flatMap { desk.telling.shortID(of: $0.id.uuidString) } : nil
+    if let home { card["in"] = home }
+    if let place = does["place"], !place.isEmpty {
+      card["fields"] = [home == nil ? "メモ" : "場所": place]
+    }
+    guard let written = try? JSONSerialization.data(withJSONObject: card) else { return }
+    Task {
+      let ran = await desk.run("return perula.add(\(String(decoding: written, as: UTF8.self)))")
+      guard key == self.key, !isThinking else { return }
+      let changing = Changing(desk.edits)
+      if ran.isFailed || changing.rows.isEmpty {
+        // Another plan may be near, which takes a word with Claude.
+        if let words = does["say"] { return say(words, at: place) }
+        withAnimation(.smooth) { add(.note(String(localized: .changeFailed), nil)) }
+      } else {
+        withAnimation(.spring(duration: 0.55, bounce: 0.12)) {
+          answer(anew: true) { _ in }
+          propose(changing)
+        }
+      }
+      write()
+    }
+  }
+
   private func didForget(_ gone: [Remembered.Memory]) {
     did(String(localized: .memoryForgot), note: gone.map(\.text).joined(separator: "\n")) {
       Memories.shared.change { $0.restore(gone) }
@@ -744,7 +776,15 @@ import SwiftUI
   }
   /// The last answer, whose choices still stand.
   var latest: Int? {
-    messages.last { if case .answer = $0.kind { true } else { false } }?.id
+    for message in messages.reversed() {
+      switch message.kind {
+      case .said: return nil
+      // What a button of an answer added comes after it, and leaves the rest of it to be pressed.
+      case .answer where !message.isOnlyChanges: return message.id
+      default: continue
+      }
+    }
+    return nil
   }
   private var piece: TalkPiece? {
     guard
@@ -1107,5 +1147,12 @@ extension Bag {
       }
     }
     Task { await lookUp() }
+  }
+}
+extension KeptTalk.Message {
+  /// Whether it is what a button of an answer added, and no answer itself.
+  var isOnlyChanges: Bool {
+    guard case .answer(let bits) = kind, !bits.isEmpty else { return false }
+    return bits.allSatisfy { if case .block(.changes) = $0 { true } else { false } }
   }
 }

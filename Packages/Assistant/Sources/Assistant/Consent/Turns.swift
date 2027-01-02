@@ -73,6 +73,7 @@ extension SharedReader {
       said: question.said.cut(toUTF16: 2000), voice: question.voice.sent,
       name: question.name?.sent(toUTF16: 60), company: question.company?.sent,
       hearsDoing: doing == nil ? nil : true, hasMemos: true, hasTallies: true,
+      drawsFound: question.company == nil ? true : nil,
       // Nobody can let it for the others.
       mayKeep: question.mayKeep && question.company == nil ? true : nil, steps: [])
     var hasBrokenOff = false, hasSpoken = false

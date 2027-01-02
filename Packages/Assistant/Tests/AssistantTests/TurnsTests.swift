@@ -67,6 +67,7 @@ struct TurnsTests {
     let sent = try await bodies()
     #expect(sent.count == 3 && sent.allSatisfy { $0["hasMemos"] as? Bool == true })
     #expect(sent.allSatisfy { $0["hasTallies"] as? Bool == true })
+    #expect(sent.allSatisfy { $0["drawsFound"] as? Bool == true })
     for key in ["id", "askedAt", "overview", "about", "said", "timeZone", "language"] {
       #expect(Set(sent.map { $0[key] as? String ?? "" }).count == 1, "\(key)")
     }

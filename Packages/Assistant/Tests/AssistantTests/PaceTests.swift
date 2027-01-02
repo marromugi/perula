@@ -28,6 +28,19 @@ struct PaceTests {
     #expect(all.map(\.0) == [0.6, 1.5, 4])
   }
 
+  @Test func tellsWhatIsOverInItsOwnWords() {
+    var pace = Pace(at: start)
+    pace.pass(to: start + 1)
+    for (at, doing) in [
+      (2.0, Doing(.look, "A")), (3, Doing(.write)), (4, Doing(.read, "B")), (5, Doing(.sum, "C")),
+    ] {
+      pace.take(doing)
+      pace.pass(to: start + at)
+    }
+    #expect(pace.shown == Doing(.sum, "C"))
+    #expect(pace.past == [Doing(.look, "A"), Doing(.read, "B")])
+  }
+
   @Test func skipsToTheNewestWhenManyCome() {
     let many = (0..<6).map { (0.7 + Double($0) * 0.1, Doing(.look, "\($0)")) }
     #expect(shown(many, until: 5).map(\.1) == [Doing(.think), Doing(.look, "5")])

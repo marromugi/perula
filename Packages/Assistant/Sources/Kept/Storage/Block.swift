@@ -192,7 +192,7 @@ public nonisolated enum Block: Codable, Equatable, Sendable {
       "[見せた、覚えていること: \(memories.map(\.text).joined(separator: "、"))]"
     case .changes(let changes): changes.told
     case .screen(let design, let state):
-      "[見せた画面: \(Self.names(in: design).joined(separator: "、"))\(Self.settled(state))]"
+      "[見せた画面: \((Self.names(in: design) + Self.found(in: design)).joined(separator: "、"))\(Self.settled(state))]"
     case .map(let stops, let way):
       "[見せた地図\(way.map { "(\($0.told)で回る順)" } ?? ""): \(stops.map { [$0.at, $0.name].compactMap(\.self).joined(separator: " ") }.joined(separator: "、"))]"
     case .unknown: ""
@@ -272,6 +272,34 @@ nonisolated extension Block {
     }
     let read = try? JSONDecoder().decode(Design.self, from: Data(design.utf8))
     return all(read?.groups ?? []).filter { !$0.isEmpty && !$0.contains("{") }
+  }
+  private struct Found: Decodable {
+    struct Row: Decodable {
+      var name: String
+      var price, value, why, month, day, one, other, address, url: String?
+    }
+    struct Table: Decodable { var rows: [Row]? }
+    var tables: [String: Table]?
+    init?(_ design: String) {
+      guard let read = try? JSONDecoder().decode(Self.self, from: Data(design.utf8)) else {
+        return nil
+      }
+      self = read
+    }
+  }
+  /// Whether a screen shows what was found on the web, which is no card.
+  public static func isFound(_ design: String) -> Bool {
+    Found(design)?.tables?.values.contains { $0.rows != nil } ?? false
+  }
+  /// What was found, so that Claude knows of it when the talk goes on.
+  fileprivate static func found(in design: String) -> [String] {
+    (Found(design)?.tables ?? [:]).sorted { $0.key < $1.key }.flatMap { $0.value.rows ?? [] }
+      .map { row in
+        [
+          row.name, row.price, row.value, row.why, row.month, row.day, row.one, row.other,
+          row.address, row.url,
+        ].compactMap(\.self).filter { !$0.isEmpty }.joined(separator: " ")
+      }.filter { !$0.isEmpty }
   }
   /// What the person set for the whole screen. What is set for one card is left out, since only its long id is known here.
   fileprivate static func settled(_ state: String?) -> String {

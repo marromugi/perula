@@ -56,7 +56,7 @@ extension KeptItem {
     }
   }
 
-  private static func load(_ source: NSItemProvider) async -> Data? {
+  static func load(_ source: NSItemProvider) async -> Data? {
     await withCheckedContinuation { done in
       _ = source.loadDataRepresentation(for: .image) { data, _ in done.resume(returning: data) }
     }
@@ -129,15 +129,24 @@ struct SourceMark: View {
 
   var body: some View {
     if let site = item.site {
-      mark(site).frame(width: size, height: size)
-        .background(.white.opacity(size < 28 ? 1 : 0.92), in: .circle)
-        .overlay { Circle().stroke(.black.opacity(0.12), lineWidth: 0.5) }
-        .accessibilityElement().accessibilityLabel(site.name)
-        // A page that this iPhone has not opened yet, such as one from someone else, is not opened for its icon.
-        .task(id: Sought(site: site, link: item.preview == nil ? nil : item.link)) {
-          SiteIcons.shared.seek(site, from: item.preview == nil ? nil : item.link)
-        }
+      // A page that this iPhone has not opened yet, such as one from someone else, is not opened for its icon.
+      SiteMark(site: site, size: size, link: item.preview == nil ? nil : item.link)
     }
+  }
+}
+
+/// The icon of a site, or its first letter. Without a link, only an icon that is here already is shown.
+struct SiteMark: View {
+  let site: Site
+  let size: Double
+  let link: URL?
+
+  var body: some View {
+    mark(site).frame(width: size, height: size)
+      .background(.white.opacity(size < 28 ? 1 : 0.92), in: .circle)
+      .overlay { Circle().stroke(.black.opacity(0.12), lineWidth: 0.5) }
+      .accessibilityElement().accessibilityLabel(site.name)
+      .task(id: Sought(site: site, link: link)) { SiteIcons.shared.seek(site, from: link) }
   }
   private struct Sought: Equatable { let site: Site, link: URL? }
   @ViewBuilder private func mark(_ site: Site) -> some View {

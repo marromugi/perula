@@ -319,7 +319,7 @@ import XCTest
   }
 
   /// One step of an answer, as the server tells it.
-  private nonisolated static func step(
+  nonisolated static func step(
     _ words: String? = nil, doing: (kind: String, words: String)? = nil,
     calls: [(name: String, input: [String: Any])] = []
   ) -> [String] {
@@ -332,7 +332,7 @@ import XCTest
     }
     return (events + [["type": "end", "made": "[]"]]).map(json)
   }
-  private nonisolated static func json(_ it: Any) -> String {
+  nonisolated static func json(_ it: Any) -> String {
     (try? JSONSerialization.data(withJSONObject: it)).map { String(decoding: $0, as: UTF8.self) }
       ?? ""
   }

@@ -3,7 +3,7 @@ import * as engine from "../src/tool/engine.mjs";
 import { type Drawn, parts } from "../src/tool/engine.mjs";
 import { type Given, open } from "../src/turn/cards.mjs";
 import { screensWith } from "../src/turn/screens.mjs";
-import { TOOLS } from "../src/turn/tools";
+import { toolsFor } from "../src/turn/tools";
 
 const receipt = (id: string, name: string, 額: number, 日: string, 費目: string) => ({
   id,
@@ -335,7 +335,7 @@ describe("a screen Claude wrote", () => {
   });
 
   it("takes the one shown to Claude as it stands", () => {
-    const told = TOOLS.find(({ name }) => name === "show")?.description ?? "";
+    const told = toolsFor().find(({ name }) => name === "show")?.description ?? "";
     const example = told.split("\n").find((line) => line.startsWith('{"type":"screen"'));
     expect(desk().show({ blocks: [JSON.parse(example ?? "")] })).toHaveProperty("blocks");
   });

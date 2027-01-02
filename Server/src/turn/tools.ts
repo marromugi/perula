@@ -14,6 +14,23 @@ const rows = (properties: Record<string, unknown>, ...required: string[]) => ({
   items: { type: "object", properties, required },
 });
 
+const FOUND = `found: ウェブで調べて分かったことを、決まった形で見せる。店や品物を 2 つ以上すすめる時、比べる時、手順を答える時は、文で並べずにこれを使う。kind は、聞かれたことと、見つかった中身で決める。合う形が無ければ screen で組むか、言葉で答える。前に words でひとこと、答えの要点を言う
+  places: 店や場所。items は {name, why, address, url}。address は番地まで分かった時だけ。付けると地図にも出る
+  goods: 品物、本、映画など。items は {name, price, why, url}。price は「4,980円」のように
+  events: 日にちの決まった催し。items は {name, date: 2027-01-09, time: 始まる時刻 07:00, why, address, url}。time は分かる時だけ
+  compare: 2 つを比べる。options は 2 つの名前、rows は {label, values: 2 つの値, best: 良い方の 0 か 1}。差が無ければ best を付けない。3 つ以上なら places か goods
+  answer: 営業時間や値段のように、答えが 1 つの短い言葉の時。about は何のことか、value は答えだけ、note は補い。本人のカードのことで、まだカードに無ければ、card にその id を付ける
+  steps: 手順。steps は 1 つずつの文
+  why は、すすめる理由や条件を 40 文字くらいで。url は、それを読んだページのアドレスを、出てきたとおりに。compare、answer、steps は urls に
+`;
+/** What a screen has besides, where the iPhone draws what was found. */
+const SCREEN_FOUND = `
+ウェブで見つけたもの: tables に {"p":{"rows":[{"name":"みなと食堂","why":"席が多い","url":"https://…"}]}} と、そのまま書ける。行は 30 件まで、name は要る。ほかの名前は英字。アドレスは url に入れ、出てきたとおりに書く
+  {"t":"scroll","of":"p","as":"i","look":"cards","child":{"t":"stack","children":[…]}} は、横に送るカード。stack は部品を縦に重ねる。list の child にもできる
+  photo{page: "i.url", name: "{i.name}", shape} はそのページの写真。source{page: "i.url"} はページへのリンク。map{of, as, where, address: "i.address"} は住所を地図に出す
+  button の do は {"add":"もの","name":"{i.name}","link":"{i.url}","place":"{i.address}"} か {"add":"予定","name":"{i.name}","at":"{i.at}","link":"{i.url}"} にもできる。at は 2027-01-09T07:00
+  text の strong に条件を書くと、その時だけ太くなる`;
+
 const SCREEN = `screen: 部品で組む画面。集計や比較、選びながら変わるものを、1 つにまとめて見せたい時に使う。「画面にして」「1 つにまとめて」と頼まれたら、cards ではなくこれで組む。カードを並べるだけで足りるなら使わない。計算と検査は iPhone がする。だめな所があると理由が返るので、そこだけ直してもう一度出す。2 回直してもだめなら、ほかの部品か言葉で答える
 {"type":"screen","tables":{"r":{"find":{"in":"c1"},"take":{"yen":"金額","day":"日付","kind":"費目"}}},"state":{},"groups":[{"children":[{"t":"number","label":"今月使ったお金","value":"{num(sum(i in r, i.yen, month(i.day) == month(today)))}","unit":"円","huge":true},{"t":"ratio","of":"r","as":"i","name":"i.kind","value":"i.yen","unit":"円"}]},{"title":"最近のレシート","card":true,"children":[{"t":"list","of":"r","as":"i","sort":"i.day","desc":true,"child":{"t":"row","children":[{"t":"text","text":"{date(i.day)}","size":"small"},{"t":"text","text":"{i.name}","fill":true},{"t":"number","value":"{num(i.yen)}","unit":"円"}]}}]}]}
 tables: 名前は英字。find は perula.find と同じ絞り方、take は {英字の名前: カードの項目名}。行は {id, name, take の名前}。金額は数になる
@@ -31,8 +48,39 @@ groups: まとまりの一覧。{title?, card?, children}。まとまりの中�
 押す: {"t":"button","text","look":"main|quiet","do":{"say":"本人の次の言葉。{…} も使える"},"when":条件,"why":"押せない時の理由"}
 check、stepper、icon は row の中だけ。huge の数字と main のボタンは 1 つまで。row の中に row は入れない。equal のボタンは 2 つなら 8 文字、3 つなら 5 文字まで`;
 
-/** Both are carried out by the iPhone, in cards.mjs. */
-export const TOOLS: Anthropic.Tool[] = [
+/** One of the forms of what was found. */
+const form = (kind: string, properties: Record<string, unknown>, ...required: string[]) =>
+  block("found", { kind: { const: kind }, ...properties }, "kind", ...required);
+const place = { name: words, why: words, address: words, url: words };
+const FORMS = [
+  form("places", { items: rows(place, "name", "why") }, "items"),
+  form(
+    "goods",
+    { items: rows({ name: words, price: words, why: words, url: words }, "name", "why") },
+    "items",
+  ),
+  form("events", { items: rows({ ...place, date: words, time: words }, "name", "date") }, "items"),
+  form(
+    "compare",
+    {
+      options: manyWords,
+      rows: rows({ label: words, values: manyWords, best: { type: "integer" } }, "label", "values"),
+      urls: manyWords,
+    },
+    "options",
+    "rows",
+  ),
+  form(
+    "answer",
+    { about: words, value: words, note: words, card: words, urls: manyWords },
+    "about",
+    "value",
+  ),
+  form("steps", { steps: manyWords, urls: manyWords }, "steps"),
+];
+
+/** Both are carried out by the iPhone, in cards.mjs. `drawsFound` is whether it draws what was found on the web. */
+export const toolsFor = (drawsFound = false): Anthropic.Tool[] => [
   {
     name: "run",
     description:
@@ -73,7 +121,7 @@ check: 印を付けられる一覧。印は残らない
 choice: 2 つから 6 つの中から選んでもらう。押すと、その言葉が返事になる
 map: カードの場所を地図に出す。by を付けると、ids の順に回る道と、かかる時間と、道案内を始めるボタンも出る。1 か所だけなら、今いる所からの道案内になる。at は ids と同じ数の、着くか始まる時刻。決まっていない所は空の文字。予定の時刻は iPhone が付ける。どこにあるか、どう行くかを聞かれた時や、回る順を決めた時に使う。時間や道は iPhone が調べるので、言葉で言わない
 memories: 覚えていること。1 つずつ忘れさせられる
-${SCREEN}`,
+${drawsFound ? FOUND : ""}${SCREEN}${drawsFound ? SCREEN_FOUND : ""}`,
     input_schema: {
       type: "object",
       properties: {
@@ -118,6 +166,7 @@ ${SCREEN}`,
                 },
                 "groups",
               ),
+              ...(drawsFound ? FORMS : []),
             ],
           },
         },

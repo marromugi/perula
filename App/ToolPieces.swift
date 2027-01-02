@@ -50,12 +50,13 @@ struct Node: Decodable {
   struct Bind: Decodable { let name, key: String }
   struct Option: Decodable, Identifiable { let id, name: String }
   struct Item: Decodable { let label: String, value: Double }
+  struct Place: Decodable, Equatable { let name, address: String }
   let t: String
   let tone, size, gap, align, look, layout, text, hint, kind, unit, left, right, id, why,
-    key, title, label, name, shape, by: String?
+    key, title, label, name, shape, by, page: String?
   let grow, value, min, max, step: Double?
-  let picked, many, ready, fill, card, huge: Bool?
-  let items: [Item]?, ids: [String]?
+  let picked, many, ready, fill, card, huge, strong: Bool?
+  let items: [Item]?, ids: [String]?, places: [Place]?
   let children: [Node]?, options: [Option]?, bind: Bind?, now: Held?, does: [String: String]?
   var isShown: Bool { bind == nil && t != "button" && (children ?? []).allSatisfy(\.isShown) }
   var isMain: Bool { t == "button" && look != "quiet" }
@@ -199,7 +200,8 @@ struct Piece: View {
       case "small": .footnote;
       default: .body
       }
-    return Text(node.text ?? "").font(font).monospacedDigit().foregroundStyle(tone)
+    return Text(node.text ?? "").font(node.strong == true ? font.bold() : font).monospacedDigit()
+      .foregroundStyle(tone)
       .contentTransition(.numericText()).animation(.snappy(duration: 0.25), value: node.text)
       .lineLimit(isInRow && node.grow == 0 ? 1 : node.size == "huge" ? 2 : nil).minimumScaleFactor(
         node.size == "huge" ? 0.7 : 1
