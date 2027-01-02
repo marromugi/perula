@@ -113,6 +113,7 @@ struct SpeakingView: View {
   private var speaking = Speaking.shared
   @FocusState private var isWriting: Bool
   @State private var isAskingToSend = false
+  @State private var isNaming = false
   @State private var typed = Speaking.shared.choice.words
   @State private var height: CGFloat = 0
   /// A press of the button, until its try begins.
@@ -123,6 +124,7 @@ struct SpeakingView: View {
       ScrollView {
         VStack(alignment: .leading, spacing: 26) {
           Text(.voiceTitle).font(.system(size: 32, weight: .bold))
+          name
           sample
           VStack(spacing: 0) {
             ForEach(VoiceChoice.Way.allCases, id: \.self) { way in
@@ -157,6 +159,7 @@ struct SpeakingView: View {
         speaking.tryIt()
       }
     }
+    .fullScreenCover(isPresented: $isNaming) { NamingView { isNaming = false } }
     .onChange(of: speaking.choice.way) { letGo() }
     .onDisappear {
       letGo()
@@ -164,6 +167,22 @@ struct SpeakingView: View {
     }
   }
   private func letGo() { press?.cancel(); press = nil }
+
+  private var name: some View {
+    Button {
+      isNaming = true
+    } label: {
+      HStack(spacing: 12) {
+        Text(.fieldName)
+        Spacer(minLength: 0)
+        Text(Agent.shared.name.words).fontWeight(.semibold)
+        Image(systemName: "chevron.right").font(.footnote.weight(.semibold))
+          .foregroundStyle(.secondary)
+      }.padding(.horizontal, 16).frame(minHeight: 54)
+        .background(.primary.opacity(0.05), in: .rect(cornerRadius: 20, style: .continuous))
+        .contentShape(.rect)
+    }.buttonStyle(.plain).accessibilityLabel(.nameChange(Agent.shared.name.words))
+  }
 
   /// The same words answered in the way that is picked, as they would stand in a talk.
   private var sample: some View {

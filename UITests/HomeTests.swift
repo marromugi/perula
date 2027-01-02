@@ -273,9 +273,13 @@ import XCTest
     }
   }
 
-  /// The face on the first screen leads to its name, and the agent takes the one it is given.
+  /// The agent is named where how it talks is chosen, and takes the name it is given.
   func testNamesTheAgent() throws {
     try begin(kept: true)
+    press("メニュー")
+    choose("話し方")
+    XCTAssertTrue(app.buttons["perulaの名前を変える"].comes(within: 10))
+    shotAtRest("ja-voice-name")
     press("perulaの名前を変える")
     shows("名前を付けてください")
     app.textFields["名前"].firstMatch.typeText("つゆ")
@@ -288,7 +292,7 @@ import XCTest
   /// The pockets open from the first screen, are found by what is in them, and what is opened from them leads back to them.
   func testOpensThePockets() throws {
     try begin(kept: true)
-    XCTAssertTrue(app.buttons["perulaの名前を変える"].comes(within: 10))
+    XCTAssertTrue(app.buttons["ポケット"].comes(within: 10))
     app.buttons["ポケット"].firstMatch.tap()
     shows("ポケットを作る")
     shotAtRest("ja-pockets")
@@ -307,10 +311,25 @@ import XCTest
     XCTAssertTrue(app.buttons["pocketMore"].comes(within: 10))
   }
 
-  /// However much waits, the first screen has a face, one line and a field. The rest is told of when it is asked for.
+  /// The pockets come up under the finger, and what is opened from them leads back to them.
+  func testPullsThePocketsUp() throws {
+    try begin(kept: true)
+    XCTAssertTrue(app.buttons["ポケット"].comes(within: 10))
+    app.swipeUp()
+    shows("ポケットを作る")
+    shotAtRest("ja-pulled-up")
+    pressInside("春の結婚式")
+    XCTAssertTrue(app.buttons["pocketMore"].comes(within: 10))
+    press("もどる")
+    XCTAssertTrue(app.buttons["pocketMore"].waitForNonExistence(timeout: 5))
+    pressInside("春の結婚式")
+    XCTAssertTrue(app.buttons["pocketMore"].comes(within: 10))
+  }
+
+  /// However much waits, the first screen has one line and a field. The rest is told of when it is asked for.
   func testStartsWithAlmostNothing() throws {
     try begin(kept: true)
-    XCTAssertTrue(app.buttons["perulaの名前を変える"].comes(within: 10))
+    XCTAssertTrue(app.buttons["ポケット"].comes(within: 10))
     shot("ja-top")
     XCTAssertFalse(app.buttons["わかりました"].exists)
     XCTAssertFalse(app.buttons["春の結婚式"].exists)
@@ -320,7 +339,7 @@ import XCTest
     choose("お知らせ")
     shot("ja-notices")
     press("閉じる")
-    XCTAssertTrue(app.buttons["perulaの名前を変える"].comes(within: 10))
+    XCTAssertTrue(app.buttons["ポケット"].comes(within: 10))
   }
 
   /// A page that an older version wrote is not told of any more, and nothing is sent to write another.
@@ -339,7 +358,7 @@ import XCTest
       to: folder.appending(path: "projects.json"))
     app.launchEnvironment["PERULA_FILES"] = folder.path
     app.launch()
-    XCTAssertTrue(app.buttons["perulaの名前を変える"].comes(within: 10))
+    XCTAssertTrue(app.buttons["ポケット"].comes(within: 10))
     shot("ja-face")
     XCTAssertFalse(any("日記").exists)
     XCTAssertFalse(server.requests.contains { $0.contains("/v1/days") })
