@@ -56,7 +56,7 @@ struct CardPage: View {
     VStack(alignment: .leading, spacing: 4) {
       bar.padding(.bottom, 12)
       HStack(spacing: 6) {
-        if let pocket = still.pocket { PocketMark(id: pocket.id, size: 18) }
+        if let pocket = still.pocket { PocketMark(pocket: pocket, size: 20) }
         Text([still.pocket?.name ?? "", item.filed?.kind.map(Filed.title) ?? ""].dotted)
           .font(.footnote.weight(.medium)).foregroundStyle(.quiet).lineLimit(1)
       }
@@ -110,7 +110,9 @@ struct CardPage: View {
   /// The first is what the card is most likely opened for.
   @ViewBuilder private var ways: some View {
     let shop = item.shops.count == 1 ? item.shops.first { $0.center != nil } : nil
-    if shop != nil || item.link != nil {
+    let project = item.filed.flatMap { Projects.shared.project($0.project) }
+    let apps = project.map { Sharing.shared.talkApps(seeing: item.id, in: $0.id) } ?? []
+    if shop != nil || item.link != nil || !apps.isEmpty {
       HStack(spacing: 9) {
         if let shop {
           Button(.tileMap, systemImage: "map") { act(.map(item.address?.spot ?? shop)) }
@@ -120,6 +122,12 @@ struct CardPage: View {
           Button(.tileOrigin, systemImage: "arrow.up.right") { act(.link(link)) }
             .buttonStyle(Choice(isFilled: shop == nil, isWide: true))
             .accessibilityValue(link.host() ?? "")
+        }
+        ForEach(apps) { app in
+          TalkAppButton(app: app) {
+            let opening = app.opening(item.title, in: project?.name ?? "")
+            if let link = app.link(opening: opening) { act(.link(link)) }
+          }
         }
       }
     }

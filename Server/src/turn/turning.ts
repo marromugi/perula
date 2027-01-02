@@ -4,38 +4,84 @@ import { type MadeStep, MOST_CALLS, MOST_STEPS, type Turned, type TurnInput } fr
 import { instructionsFor } from "./instructions";
 import { doingIn } from "./doing";
 import { TOOLS } from "./tools";
+import { isOnTheWeb, onTheWeb, type Web, webDoing, webTools } from "./web";
+
+/** What the iPhone shows by itself once the answer is whole, so that nothing needs to be said of it. */
+const CHANGING =
+  /\bperula\s*\.\s*(?:change|add|write|lay|remove|remember|forget|addMemo|changeMemo)\s*\(/;
+/** Whether the last thing done was a change, and it went well. */
+function hasChanged({ steps }: TurnInput): boolean {
+  const last = steps.at(-1);
+  return (
+    last !== undefined &&
+    last.results.every(({ failed }) => !failed) &&
+    last.made.some(
+      (block) =>
+        block.type === "tool_use" &&
+        block.name === "run" &&
+        CHANGING.test(String(block.input["code"])),
+    )
+  );
+}
 
 /** Now and then Claude stops without a word once it saw what its calls came to, as if all were said. */
 const SILENT =
   "まだ何も答えていない。ここまでで分かったことと、これからすることを、本人に言葉で答える。";
 
+/** How often Claude may go to the web within a step, and how long what it made may get before it has to answer. */
+const MOST_ROUNDS = 6;
+const LONGEST_MADE = 50_000;
+
+type Call = Extract<MadeStep[number], { type: "tool_use" }>;
+type Result = Extract<MadeStep[number], { type: "web_results" }>["results"][number];
+/** `silent` when Claude was done and had said nothing. */
+type Asked = { made: MadeStep; calls: Call[] } | "silent" | "broken";
+
 /**
  * One step of an answer. The iPhone holds what came before, and sends it along as it was: Claude's thinking is only good
- * after the very words it came from.
+ * after the very words it came from. What Claude looks up on the web is found here, and goes along with what it made.
  */
 export async function* turn(
   input: TurnInput,
   model: string,
   apiKey: string,
+  web: Web,
   signal?: AbortSignal,
 ): AsyncGenerator<Turned> {
-  const wasSilent = yield* ask(input, model, apiKey, signal);
-  if (wasSilent && input.steps.length > 0) yield* ask(input, model, apiKey, signal, true);
+  const done: MadeStep = [];
+  for (let round = 0; ; round++) {
+    const hasToAnswer = round >= MOST_ROUNDS || JSON.stringify(done).length > LONGEST_MADE;
+    let asked = yield* ask(input, done, web, hasToAnswer, model, apiKey, signal);
+    if (asked === "silent" && input.steps.length + done.length > 0)
+      asked = yield* ask(input, done, web, true, model, apiKey, signal, true);
+    if (asked === "silent" || asked === "broken") return;
+    done.push(...asked.made);
+    const onWeb = asked.calls.filter(isOnTheWeb);
+    const onPhone = asked.calls.filter((call) => !isOnTheWeb(call));
+    if (onWeb.length > 0) done.push(await onTheWeb(onWeb, input, done, web, signal));
+    if (onWeb.length > 0 && onPhone.length === 0) continue;
+    yield* onPhone.flatMap(phoneCall);
+    yield { type: "end", made: JSON.stringify(done) };
+    return;
+  }
 }
 
-/** Tells whether Claude was done and had said nothing. `again` is for asking it for its answer after that. */
+/** `done` is what was made in this step so far. `again` is for asking Claude for its answer after it said nothing. */
 async function* ask(
   input: TurnInput,
+  done: MadeStep,
+  web: Web,
+  hasToAnswer: boolean,
   model: string,
   apiKey: string,
   signal?: AbortSignal,
   again = false,
-): AsyncGenerator<Turned, boolean> {
+): AsyncGenerator<Turned, Asked> {
   const startedAt = Date.now();
   // What the library would log can hold the words.
   const claude = new Anthropic({ apiKey, timeout: 60_000, maxRetries: 1, logLevel: "off" });
-  const isLast = again || input.steps.length >= MOST_STEPS;
-  const messages = messagesOf(input);
+  const isLast = hasToAnswer || input.steps.length >= MOST_STEPS;
+  const messages = messagesOf(input, done);
   if (again) messages.push({ role: "user", content: SILENT });
   const stream = claude.messages.stream(
     {
@@ -50,26 +96,30 @@ async function* ask(
       thinking: { type: "adaptive" },
       output_config: { effort: "medium" },
       cache_control: { type: "ephemeral" },
-      tools: TOOLS,
+      tools: [...TOOLS, ...webTools(web)],
       ...(isLast && { tool_choice: { type: "none" } }),
       messages,
     },
     { signal },
   );
   // What has come of the call that is being written, until it has told what it does.
-  let writing: string | undefined;
+  let writing: { input: string; only: ReturnType<typeof webDoing> } | undefined;
   for await (const event of stream) {
     if (event.type === "content_block_start") {
       const { content_block: block } = event;
-      writing = block.type === "tool_use" && block.name === "run" ? "" : undefined;
+      const only = block.type === "tool_use" ? webDoing(block) : undefined;
+      writing =
+        only || (block.type === "tool_use" && block.name === "run")
+          ? { input: "", only }
+          : undefined;
       if (input.hearsDoing && block.type === "tool_use" && block.name === "show")
         yield { type: "doing", kind: "lay" };
     }
     if (event.type !== "content_block_delta") continue;
     if (event.delta.type === "text_delta") yield { type: "words", words: event.delta.text };
     if (event.delta.type === "input_json_delta" && writing !== undefined && input.hearsDoing) {
-      writing += event.delta.partial_json;
-      const doing = doingIn(writing);
+      writing.input += event.delta.partial_json;
+      const doing = doingIn(writing.input, writing.only);
       if (doing) {
         writing = undefined;
         yield { type: "doing", ...doing };
@@ -78,7 +128,7 @@ async function* ask(
   }
   const { content, usage, stop_reason: stopped, model: answered } = await stream.finalMessage();
   const made = content.flatMap(kept);
-  const calls = made.flatMap((block) => (block.type === "tool_use" ? [toolCall(block)] : []));
+  const calls = made.filter((block) => block.type === "tool_use");
   console.log(
     JSON.stringify({
       event: "turned",
@@ -93,24 +143,23 @@ async function* ask(
       again,
     }),
   );
-  const known = calls.filter((call) => call !== undefined);
+  const isKnown = (call: Call) => isOnTheWeb(call) || phoneCall(call).length > 0;
   const isWhole =
     stopped === "tool_use"
-      ? known.length > 0 && known.length === calls.length && calls.length <= MOST_CALLS
+      ? calls.length > 0 && calls.every(isKnown) && calls.length <= MOST_CALLS
       : stopped === "end_turn" && calls.length === 0 && made.some(({ type }) => type === "text");
-  if (!isWhole)
-    return (
-      stopped === "end_turn" && !made.some(({ type }) => type === "text" || type === "tool_use")
-    );
-  yield* known;
-  yield { type: "end", made: JSON.stringify(made) };
-  return false;
+  const isSilent =
+    stopped === "end_turn" && !made.some(({ type }) => type === "text" || type === "tool_use");
+  // What was looked up since the change is still to be told.
+  const needsNoWords = isSilent && done.length === 0 && hasChanged(input);
+  if (isWhole || needsNoWords) return { made, calls };
+  return isSilent ? "silent" : "broken";
 }
 
 /** Nothing for a tool that the iPhone doesn't have. */
-function toolCall({ id, name, input }: Extract<MadeStep[number], { type: "tool_use" }>) {
-  if (name !== "run" && name !== "show") return undefined;
-  return { type: "call", id, name, input: JSON.stringify(input) } as const;
+function phoneCall({ id, name, input }: Call) {
+  if (name !== "run" && name !== "show") return [];
+  return [{ type: "call", id, name, input: JSON.stringify(input) } as const];
 }
 
 /** Only what Claude takes back. */
@@ -125,7 +174,7 @@ function kept(block: Anthropic.ContentBlock): MadeStep {
   return [{ type: "tool_use", id, name, input: input as Record<string, unknown> }];
 }
 
-function messagesOf(input: TurnInput): Anthropic.MessageParam[] {
+function messagesOf(input: TurnInput, done: MadeStep): Anthropic.MessageParam[] {
   const now = momentIn(input.timeZone, new Date(input.askedAt));
   // Told as a record, since the thinking behind it is gone.
   const earlier = input.earlier
@@ -156,17 +205,31 @@ function messagesOf(input: TurnInput): Anthropic.MessageParam[] {
         { type: "text", text: input.said },
       ],
     },
-    ...input.steps.flatMap(({ made, results }): Anthropic.MessageParam[] => [
-      { role: "assistant", content: made },
-      {
-        role: "user",
-        content: results.map(({ id, output, failed }) => ({
-          type: "tool_result",
-          tool_use_id: id,
-          content: output,
-          is_error: failed,
-        })),
-      },
-    ]),
+    ...input.steps.flatMap(({ made, results }) => madeAndFound(made, results)),
+    ...madeAndFound(done),
   ];
+}
+
+/** Claude's own words and what came of its calls take turns. All that came of one turn's calls goes back at once. */
+function madeAndFound(made: MadeStep, onPhone: Result[] = []): Anthropic.MessageParam[] {
+  const turns: { own: Anthropic.ContentBlockParam[]; found: Result[] }[] = [];
+  for (const block of made) {
+    const last = turns.at(-1);
+    if (block.type === "web_results") last?.found.push(...block.results);
+    else if (last?.found.length === 0) last.own.push(block);
+    else turns.push({ own: [block], found: [] });
+  }
+  turns.at(-1)?.found.push(...onPhone);
+  return turns.flatMap(({ own, found }): Anthropic.MessageParam[] => [
+    { role: "assistant", content: own },
+    {
+      role: "user",
+      content: found.map(({ id, output, failed }) => ({
+        type: "tool_result",
+        tool_use_id: id,
+        content: output,
+        is_error: failed,
+      })),
+    },
+  ]);
 }

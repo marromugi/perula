@@ -19,14 +19,14 @@
       "extractionState" : "manual",
       "localizations" : {
         "en" : { "stringUnit" : { "state" : "translated", "value" : "This couldn't be kept" } },
-        "ja" : { "stringUnit" : { "state" : "translated", "value" : "これは覚えられなかった" } }
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "これは覚えられませんでした" } }
       }
     },
     "shared.later" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : { "stringUnit" : { "state" : "translated", "value" : "I'll look it up later" } },
-        "ja" : { "stringUnit" : { "state" : "translated", "value" : "あとで調べておくね" } }
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "あとで調べておきます" } }
       }
     },
     "shared.note" : {
@@ -40,7 +40,7 @@
       "extractionState" : "manual",
       "localizations" : {
         "en" : { "stringUnit" : { "state" : "translated", "value" : "Kept." } },
-        "ja" : { "stringUnit" : { "state" : "translated", "value" : "覚えたよ。" } }
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "覚えました。" } }
       }
     },
     "shared.saving" : {
@@ -54,7 +54,7 @@
       "extractionState" : "manual",
       "localizations" : {
         "en" : { "stringUnit" : { "state" : "translated", "value" : "Try taking a picture of the screen, and share it from Photos" } },
-        "ja" : { "stringUnit" : { "state" : "translated", "value" : "画面を撮って、写真から共有してみて" } }
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "画面を撮って、写真から共有してみてください" } }
       }
     }
   },

@@ -8,7 +8,7 @@ import Together
 /// Its face, one line, and a field. Everything else comes when it is asked for; what has been put away comes up from below.
 struct StillView<Conversation: View>: View {
   private enum Tool: String, Identifiable {
-    case sending, calendars, places, stays, conversation, people, speaking, diary;
+    case sending, calendars, places, stays, conversation, people, speaking;
     var id: Self { self }
   }
   @ViewBuilder let conversation: () -> Conversation
@@ -85,11 +85,6 @@ struct StillView<Conversation: View>: View {
       }
       .foregroundStyle(.ink).tint(.ink)
       .dynamicTypeSize(...DynamicTypeSize.xLarge)
-      .task(id: still.passing) {
-        guard still.passing != nil else { return }
-        try? await Task.sleep(for: .seconds(2.6))
-        if !Task.isCancelled { withAnimation(.smooth) { still.passing = nil } }
-      }
       .task(id: still.done?.id) {
         guard still.done != nil else { return }
         try? await Task.sleep(for: .seconds(8))
@@ -107,7 +102,7 @@ struct StillView<Conversation: View>: View {
       .task(id: scenePhase) {
         while scenePhase == .active, !Task.isCancelled {
           if still.sharing.isMeeting { await still.sharing.meet() }
-          Diary.shared.writeAhead(.now)
+          Task { await Pockets.shared.askForLooks() }
           await Rooms.shared.sync()
           await still.sharing.sync()
           let isQuick = still.sharing.isMeeting || Rooms.shared.opened != nil
@@ -273,17 +268,9 @@ struct StillView<Conversation: View>: View {
           case .conversation: conversation()
           case .people: PeopleView()
           case .speaking: SpeakingView()
-          case .diary:
-            DiaryView {
-              self.tool = nil
-            } go: { way in
-              self.tool = way == .sending ? .sending : .conversation
-            }
           }
         }.endsTypingOnTap().safeAreaInset(edge: .top) {
-          if tool != .diary {
-            Button(.actionBack) { self.tool = nil }.buttonStyle(.glass).padding(.top, 4)
-          }
+          Button(.actionBack) { self.tool = nil }.buttonStyle(.glass).padding(.top, 4)
         }
       }
       .modifier(RoomScreens(chat: chat, isInviting: $isInviting) { still.sheet = .meet })
@@ -451,9 +438,6 @@ struct StillView<Conversation: View>: View {
     let moments = telling.map { still.moments(date, $0) } ?? []
     return VStack(alignment: .leading, spacing: 0) {
       HStack(spacing: 12) {
-        Button(.diaryTitle, systemImage: "book.fill") { tool = .diary }.labelStyle(.iconOnly)
-          .font(.body.weight(.medium)).frame(width: 44, height: 44)
-          .glassEffect(.regular.interactive(), in: .circle)
         Spacer()
         Menu {
           more(date)
@@ -507,20 +491,14 @@ struct StillView<Conversation: View>: View {
         .frame(minHeight: 44)
     }.frame(maxWidth: .infinity).transition(.opacity)
   }
-  /// Never more than one: what passes, what waits for the person's word, or the page of the day before until it is read.
+  /// What waits for the person's word.
   @ViewBuilder private func line(_ date: Date) -> some View {
-    if let passing = still.passing {
-      Text(passing)
-    } else if let (words, room) = Rooms.shared.line {
+    if let (words, room) = Rooms.shared.line {
       Button(words) { Rooms.shared.opened = .init(id: room) }
     } else if let handed = still.handedLine {
       Button(handed) { tell(.handed) }.accessibilityIdentifier("handed line")
     } else if still.isEmpty {
       Text(.emptyTitle)
-    } else if let page = Diary.shared.page(DiaryWeek.yesterday(date)) {
-      if !page.isRead { Button(.diaryWritten) { tool = .diary } }
-    } else if Sending.shared.may(.days) == nil {
-      Button(.diaryYesterday) { tool = .diary }
     }
   }
   /// All that is not shown until it is wanted. The pockets are here too, for when nothing can be asked.
@@ -562,8 +540,6 @@ struct StillView<Conversation: View>: View {
     case .handed(let picture):
       HandedCard(picture: picture) {
         act(on: $0)
-      } dropped: {
-        withAnimation(.smooth) { still.passing = String(localized: .handedDropped) }
       }
     case .stopped(let hold):
       Saying(
@@ -600,7 +576,7 @@ struct StillView<Conversation: View>: View {
         if deeds.allSatisfy({ $0.undo != nil }) {
           Button(.actionUndo) {
             withAnimation(.spring(duration: 0.5)) {
-              still.sharing.undo(deeds); still.passing = String(localized: .undoDone)
+              still.sharing.undo(deeds)
             }
           }.buttonStyle(Choice())
         } else if deeds.count == 1, deeds[0].isGift == true, let item, let project {
@@ -609,7 +585,7 @@ struct StillView<Conversation: View>: View {
             withAnimation(.spring(duration: 0.5)) {
               if !still.sharing.likes(item.id, in: project.id).mine {
                 still.like(item.id, project.id)
-              }; still.passing = String(localized: .momentWillTell(deeds[0].by ?? ""))
+              }
             }
           }.buttonStyle(Choice())
         } else if deeds.count == 1, let plan = deeds[0].plan,
@@ -619,9 +595,7 @@ struct StillView<Conversation: View>: View {
             Task {
               await still.now.book(plan);
               if still.now.trouble == nil {
-                withAnimation(.smooth) {
-                  still.projects.see(deeds); still.passing = String(localized: .planAdded)
-                }
+                withAnimation(.smooth) { still.projects.see(deeds) }
               }
             }
           }.buttonStyle(Choice())
@@ -644,10 +618,7 @@ struct StillView<Conversation: View>: View {
         day: arrival.starts
       ) {
         Button(arrival.yes) {
-          withAnimation(.spring(duration: 0.5)) {
-            still.now.answer(arrival, .yes);
-            still.passing = arrival.event == nil ? String(localized: .momentWellDone) : nil
-          }
+          withAnimation(.spring(duration: 0.5)) { still.now.answer(arrival, .yes) }
         }.buttonStyle(Choice(isFilled: true))
         Menu(.actionLater) {
           ForEach(Later.allCases, id: \.self) { later in
@@ -1293,10 +1264,7 @@ private struct Bento: View {
           }
         } label: {
           HStack(spacing: 8) {
-            if let pocket = still.pocket {
-              let look = Pockets.shared.look(pocket)
-              Image(systemName: look.icon.symbol).foregroundStyle(look.ink)
-            }
+            if let pocket = still.pocket { PocketMark(pocket: pocket, size: 24) }
             Text(still.title).font(.headline).contentTransition(.opacity).lineLimit(1);
             Image(systemName: "chevron.down.circle.fill").font(.footnote).foregroundStyle(
               .secondary)

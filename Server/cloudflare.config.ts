@@ -49,6 +49,8 @@ export default defineConfig(({ mode = "development" }) => {
         }),
         // Sealed on the iPhones. Nothing in it can be reached but through the Worker.
         PICTURES: bindings.r2({ name: `perula-pictures-${mode}` }),
+        // Opens the pages that only a script draws.
+        BROWSER: bindings.browser(),
         MODEL: bindings.text<string>("claude-haiku-5-5"),
         DAILY_LIMIT: bindings.text<string>("100"),
         // For the check after a deploy alone, which staging also uses to try changes out with the real Claude.

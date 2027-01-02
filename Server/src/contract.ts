@@ -566,102 +566,33 @@ export const ScreenInput = z
   .openapi("ScreenInput");
 export type ScreenInput = z.infer<typeof ScreenInput>;
 
-export const Happening = z
-  .object({
-    id: ThingId,
-    at: z.iso.time({ precision: -1 }).openapi({ description: "When, on the person's clock" }),
-    who: z.enum(["person", "perula", "other"]).openapi({ description: "Who did it" }),
-    did: z.enum(["kept", "recorded", "changed", "finished"]),
-    name: z.string().trim().min(1).max(200),
-    place: z.string().max(60).optional().openapi({ description: "What it was put in" }),
-    words: z
-      .string()
-      .max(500)
-      .optional()
-      .openapi({ description: "What the app or the person said of it" }),
-    facts: z.array(z.object({ name: Name, text: z.string().trim().min(1).max(500) })).max(12),
-  })
-  .openapi("Happening", { description: "One thing that came about in perula that day" });
-export type Happening = z.infer<typeof Happening>;
-
-export const DayInput = z
+export const PocketLooksInput = z
   .object({
     timeZone: MessageInput.shape.timeZone,
-    language: SharedInput.shape.language,
-    date: z.iso.date().openapi({ description: "The day to write about" }),
-    happened: z.array(Happening).min(1).max(60).openapi({ description: "In the order it came" }),
+    names: z
+      .array(z.string().trim().min(1).max(60))
+      .min(1)
+      .max(50)
+      .openapi({ description: "What the pockets are called. Never what is in them" }),
   })
-  .refine(({ happened }) => new Set(happened.map(({ id }) => id)).size === happened.length, {
-    error: "two things with one id",
-  })
-  .openapi("DayInput");
-export type DayInput = z.infer<typeof DayInput>;
+  .openapi("PocketLooksInput");
+export type PocketLooksInput = z.infer<typeof PocketLooksInput>;
 
-export const DayArticle = z
+export const PocketLooks = z
   .object({
-    title: z.string(),
-    parts: z.array(
-      z.object({
-        heading: z.string().optional().openapi({ description: "None where the title says it" }),
-        words: z.string(),
-        of: z.array(ThingId).openapi({ description: "What it tells of" }),
-      }),
-    ),
-    rest: z
-      .array(ThingId)
-      .openapi({ description: "What no part tells of. The app lists it, so nothing is missed." }),
-  })
-  .openapi("DayArticle", { description: "One day, to be read like a short article" });
-export type DayArticle = z.infer<typeof DayArticle>;
-
-export const QuietDayInput = z
-  .object({
-    timeZone: MessageInput.shape.timeZone,
-    language: SharedInput.shape.language,
-    date: z.iso.date().openapi({ description: "The day nothing came about on" }),
-    likes: z
-      .array(z.string().trim().min(1).max(40))
-      .max(5)
-      .openapi({
-        description: "Fields the person seems to like, such as cafes. Never what they kept",
-      }),
-    pockets: z
+    looks: z
       .array(
         z.object({
-          name: z.string().trim().min(1).max(60),
-          holds: z.int().min(0).openapi({ description: "How many things" }),
-          kinds: z
-            .array(z.string().trim().min(1).max(40))
-            .max(5)
-            .openapi({ description: "Of the things in it, the most common first" }),
+          icon: z
+            .string()
+            .openapi({ description: "One the iPhone has, or one of a newer version of it" }),
+          color: z.string(),
         }),
       )
-      .max(12)
-      .default([])
-      .openapi({ description: "The one added to last comes first. Never what is in them" }),
-    titles: z
-      .array(z.string().trim().min(1).max(100))
-      .max(14)
-      .openapi({ description: "Of the last ones, so that none is written twice" }),
+      .openapi({ description: "One for each name, in the order of the names" }),
   })
-  .openapi("QuietDayInput");
-export type QuietDayInput = z.infer<typeof QuietDayInput>;
-
-export const FoundArticle = z
-  .object({
-    title: z.string(),
-    parts: z
-      .array(
-        z.object({
-          heading: z.string().optional(),
-          words: z.string(),
-          sources: z.array(z.object({ title: z.string(), url: z.url() })).min(1),
-        }),
-      )
-      .min(1),
-  })
-  .openapi("FoundArticle", { description: "Something found on the web, and where" });
-export type FoundArticle = z.infer<typeof FoundArticle>;
+  .openapi("PocketLooks");
+export type PocketLooks = z.infer<typeof PocketLooks>;
 
 const told = <T extends string, S extends z.ZodRawShape>(type: T, shape: S) =>
   z.object({ type: z.literal(type), ...shape });
@@ -762,7 +693,16 @@ function written<T extends z.ZodType>(schema: T, most: number) {
     .pipe(schema);
 }
 
-/** What Claude made in one step, as the iPhone sends it back. The words and the thinking are Claude's own. */
+const Result = z.object({
+  id: z.string().min(1).max(200),
+  output: z.string().max(20_000),
+  failed: z.boolean(),
+});
+
+/**
+ * What Claude made in one step, as the iPhone sends it back. The words and the thinking are Claude's own. What the server
+ * found on the web within the step stands between, after the calls for it.
+ */
 export const MadeStep = z
   .array(
     z.discriminatedUnion("type", [
@@ -775,6 +715,7 @@ export const MadeStep = z
         name: z.string().min(1),
         input: z.record(z.string(), z.unknown()),
       }),
+      z.strictObject({ type: z.literal("web_results"), results: z.array(Result).min(1) }),
     ]),
   )
   .min(1);
@@ -790,20 +731,18 @@ const Step = z
       maxLength: 100_000,
       description: "What the step before ended with, as it came",
     }),
-    results: z
-      .array(
-        z.object({
-          id: z.string().min(1).max(200),
-          output: z.string().max(20_000),
-          failed: z.boolean(),
-        }),
-      )
-      .min(1)
-      .max(MOST_CALLS),
+    results: z.array(Result).min(1).max(MOST_CALLS),
   })
   .refine(
     ({ made, results }) => {
-      const calls = made.flatMap((block) => (block.type === "tool_use" ? [block.id] : []));
+      const answered = new Set(
+        made.flatMap((block) =>
+          block.type === "web_results" ? block.results.map(({ id }) => id) : [],
+        ),
+      );
+      const calls = made.flatMap((block) =>
+        block.type === "tool_use" && !answered.has(block.id) ? [block.id] : [],
+      );
       return (
         calls.length === results.length && calls.every((id, index) => results[index]?.id === id)
       );

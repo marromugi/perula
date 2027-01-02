@@ -164,7 +164,7 @@ import XCTest
     XCTAssertTrue(name.hasKeyboard(within: 5))
     name.typeText("と旅")
     shotAtRest("ja-pocket-name")
-    press("できた")
+    press("完了")
     shows("春の結婚式と旅")
     app.buttons["day"].firstMatch.tap()
     shows("日にちをなくす")
@@ -177,7 +177,7 @@ import XCTest
     press("このポケットのメニュー")
     choose("日にちを決める")
     XCTAssertTrue(app.buttons["day"].firstMatch.comes(within: 5))
-    press("できた")
+    press("完了")
     app.swipeUp(velocity: .slow)
     shotAtRest("ja-pocket-up")
     app.swipeUp()
@@ -222,52 +222,16 @@ import XCTest
     }
   }
 
-  /// The day before, written like the app does.
-  private var yesterday: String {
-    let day = Calendar.current.date(byAdding: .day, value: -1, to: .now) ?? .now
-    let parts = Calendar(identifier: .gregorian).dateComponents([.year, .month, .day], from: day)
-    return String(format: "%04d-%02d-%02d", parts.year ?? 0, parts.month ?? 0, parts.day ?? 0)
-  }
-
-  /// A quiet day is written when the diary is opened, and stays. The agent takes the name it is given.
-  func testReadsWhatWasFoundOnAQuietDay() throws {
-    app.launchArguments += ["-maySend-days-with-pockets", "<true/>"]
-    server.give(
-      "/v1/days/quiet",
-      Self.json([
-        "title": "梅は、白いほうから先に咲くそうです",
-        "parts": [
-          [
-            "words": "早いのは白い梅で、紅い梅はその一週間ほど後だそうです。",
-            "sources": [["title": "園芸の雑誌", "url": "https://example.com/plum"]],
-          ],
-          [
-            "heading": "朝がいちばん香る", "words": "気温が上がる前のほうが、よく香ると書いてありました。",
-            "sources": [["title": "庭の本", "url": "https://example.com/garden"]],
-          ],
-        ],
-      ]))
+  /// The face on the first screen leads to its name, and the agent takes the one it is given.
+  func testNamesTheAgent() throws {
     try begin(kept: true)
-    app.buttons["日記"].firstMatch.tap()
-    shows("梅は、白いほうから")
-    shows("perulaの1日")
-    shows("園芸の雑誌")
-    shot("ja-diary-quiet")
-    press("分で読めます")
+    press("perulaの名前を変える")
     shows("名前を付けてください")
     app.textFields["名前"].firstMatch.typeText("つゆ")
-    shows("つゆの1日")
-    shot("ja-diary-name")
+    shows("「つゆ」と呼べます")
+    shot("ja-name")
     press("この名前にする")
-    shows("つゆの1日")
-    let sent = try XCTUnwrap(
-      JSONSerialization.jsonObject(with: try XCTUnwrap(server.sent(to: "/v1/days/quiet").last))
-        as? [String: Any])
-    XCTAssertEqual(sent["date"] as? String, yesterday)
-    press("もどる")
-    app.buttons["日記"].firstMatch.tap()
-    shows("梅は、白いほうから")
-    XCTAssertEqual(server.sent(to: "/v1/days/quiet").count, 1)
+    XCTAssertTrue(app.buttons["つゆの名前を変える"].comes(within: 10))
   }
 
   /// The pockets come up under the finger, and what is opened from them leads back to them.
@@ -290,7 +254,7 @@ import XCTest
     try begin(kept: true)
     XCTAssertTrue(app.buttons["perulaの名前を変える"].comes(within: 10))
     shot("ja-top")
-    XCTAssertFalse(app.buttons["わかった"].exists)
+    XCTAssertFalse(app.buttons["わかりました"].exists)
     XCTAssertFalse(app.buttons["春の結婚式"].exists)
     XCTAssertLessThanOrEqual(
       app.buttons.allElementsBoundByIndex.filter { $0.isHittable && $0.isEnabled }.count, 6)
@@ -301,16 +265,13 @@ import XCTest
     XCTAssertTrue(app.buttons["perulaの名前を変える"].comes(within: 10))
   }
 
-  /// A page that is there is read without asking for anything.
-  func testReadsBackTheDay() throws {
+  /// A page that an older version wrote is not told of any more, and nothing is sent to write another.
+  func testTellsOfNoDiary() throws {
     let folder = URL.temporaryDirectory.appending(path: "diary-\(UUID())")
     try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
     let page: [String: Any] = [
-      "day": yesterday, "title": "お昼は、あおば食堂でした", "isRead": false, "rest": [],
-      "parts": [
-        ["words": "昼過ぎに、レシートを渡してくれました。1,280円です。", "of": []],
-        ["heading": "岬の灯台も、しまいました", "words": "夕方に渡してくれたページです。", "of": []],
-      ],
+      "day": "2026-12-28", "title": "お昼は、あおば食堂でした", "isRead": false, "rest": [Any](),
+      "parts": [["words": "昼過ぎに、レシートを渡してくれました。", "of": [Any]()]],
     ]
     try Data(Self.json(["pages": [page]]).utf8).write(to: folder.appending(path: "days.json"))
     let project: [String: Any] = [
@@ -320,66 +281,9 @@ import XCTest
       to: folder.appending(path: "projects.json"))
     app.launchEnvironment["PERULA_FILES"] = folder.path
     app.launch()
-    shows("昨日の日記を書きました")
-    shot("ja-face")
-    press("昨日の日記を書きました")
-    shows("お昼は、あおば食堂でした")
-    shows("1日の振り返り")
-    shot("ja-diary-day")
-    press("もどる")
     XCTAssertTrue(app.buttons["perulaの名前を変える"].comes(within: 10))
-    XCTAssertFalse(any("昨日の日記を書きました").exists)
-    XCTAssertFalse(server.requests.contains { $0.contains("/v1/days") })
-  }
-
-  /// The part of a tall picture that is cut away takes no presses from the line above it.
-  func testPressesTheLineAboveATallPicture() throws {
-    let folder = URL.temporaryDirectory.appending(path: "diary-\(UUID())")
-    try FileManager.default.createDirectory(
-      at: folder.appending(path: "kept"), withIntermediateDirectories: true)
-    let form = UIGraphicsImageRendererFormat()
-    form.scale = 1
-    let picture = UIGraphicsImageRenderer(size: CGSize(width: 600, height: 2400), format: form)
-      .jpegData(withCompressionQuality: 0.8) {
-        UIColor.orange.setFill()
-        $0.fill(CGRect(x: 0, y: 0, width: 600, height: 2400))
-      }
-    try picture.write(to: folder.appending(path: "kept/tall.jpg"))
-    let id = UUID().uuidString
-    let item: [String: Any] = [
-      "id": id, "at": 788_000_000, "text": "縦長の紙", "tries": 0, "state": "settled",
-      "pictures": ["tall.jpg"], "shops": [Any](), "shape": 4,
-    ]
-    let words = String(repeating: "川沿いを歩いて、橋のたもとで休みました。", count: 20)
-    let page: [String: Any] = [
-      "day": yesterday, "title": "縦長の写真の日", "isRead": true, "rest": [Any](),
-      "parts": [["words": words, "of": [["kind": "item", "id": id]]]],
-    ]
-    try Data(Self.json(["pages": [page]]).utf8).write(to: folder.appending(path: "days.json"))
-    try JSONSerialization.data(withJSONObject: [item])
-      .write(to: folder.appending(path: "kept.json"))
-    app.launchEnvironment["PERULA_FILES"] = folder.path
-    app.launch()
-    app.buttons["日記"].firstMatch.tap()
-    shows("縦長の写真の日")
-    shotAtRest("ja-diary-tall")
-    app.swipeUp(velocity: .slow)
-    shotAtRest("ja-diary-scrolled")
-    app.swipeDown()
-    app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "分で読めます")).firstMatch
-      .coordinate(withNormalizedOffset: .init(dx: 0.5, dy: 0.5)).tap()
-    shows("名前を付けてください")
-  }
-
-  /// Nothing goes before it is agreed to.
-  func testAsksBeforeTheFirstPage() throws {
-    try begin(kept: true)
-    app.buttons["日記"].firstMatch.tap()
-    shows("送っていい？")
-    XCTAssertFalse(server.requests.contains { $0.contains("/v1/days") })
-    press("送らない")
-    shows("いまは日記を書いていません")
-    shot("ja-diary-off")
+    shot("ja-face")
+    XCTAssertFalse(any("日記").exists)
     XCTAssertFalse(server.requests.contains { $0.contains("/v1/days") })
   }
 
@@ -492,7 +396,7 @@ import XCTest
     for _ in 0..<5 where !lay.isHittable { app.swipeUp(velocity: .slow) }
     lay.tap()
     app.buttons["春の結婚式"].firstMatch.tap()
-    shows("「春の結婚式」に置いてある")
+    shows("「春の結婚式」に置いてあります")
     app.buttons["会話を閉じる"].firstMatch.tap()
     list()
     press("春の結婚式")
@@ -666,7 +570,7 @@ import XCTest
   /// None of the choices may fit, so an answer can be written where they are. Until it comes, what is done is told.
   func testAnswersAChoiceInOwnWords() throws {
     for (language, own, thinking, looking) in [
-      ("ja", "自分で書く", "考えているよ", "カードを調べているよ"),
+      ("ja", "自分で書く", "考えています", "カードを調べています"),
       ("en", "Write your own answer", "Thinking", "Looking through your cards"),
     ] {
       speak(language)
@@ -719,7 +623,7 @@ import XCTest
     try begin(kept: true)
     server.delay = 3
     say("?")
-    shows("考えているよ")
+    shows("考えています")
     shows(looking)
     shot("ja-doing-look")
     shows(summing)
@@ -731,9 +635,9 @@ import XCTest
   /// What the agent wrote down or over is shown even where it says nothing of it, and the person can take it back.
   func testShowsWhatIsRememberedAndTakesItBack() throws {
     for (language, words, memory, forget, gone, undo, other, was) in [
-      ("ja", "わかった。", "辛いものは苦手", "忘れて", "覚えていたことを忘れたよ", "元に戻す", "辛いのも平気", "前は: 辛いものは苦手"),
+      ("ja", "わかった。", "辛いものは苦手", "忘れる", "忘れたこと", "元に戻す", "辛いのも平気", "前は: 辛いものは苦手"),
       (
-        "en", "Got it.", "No spicy food", "Forget", "Forgot what I remembered", "Undo",
+        "en", "Got it.", "No spicy food", "Forget", "Forgotten", "Undo",
         "Spicy is fine", "Before: No spicy food"
       ),
     ] {
@@ -802,19 +706,19 @@ import XCTest
       ])
     try begin(kept: false)
     say("辛いものは苦手")
-    XCTAssertTrue(app.buttons["忘れて"].comes(within: 10))
+    XCTAssertTrue(app.buttons["忘れる"].comes(within: 10))
     say("?!")
-    shows("覚えていたことを忘れたよ")
-    XCTAssertFalse(app.buttons["忘れて"].exists)
+    shows("忘れたこと")
+    XCTAssertFalse(app.buttons["忘れる"].exists)
     press("元に戻す")
-    XCTAssertTrue(app.buttons["忘れて"].comes(within: 5))
+    XCTAssertTrue(app.buttons["忘れる"].comes(within: 5))
   }
 
   /// What the person alone sees is changed at once, shown as it was and as it is, and put back with one press.
   func testChangesACardAndPutsItBack() throws {
-    for (language, done, was, undo, undone) in [
-      ("ja", "変えたよ", "前は: ", "元に戻す", "元に戻したよ"),
-      ("en", "Changed", "Before: ", "Undo", "Put back as it was"),
+    for (language, was, undo, undone) in [
+      ("ja", "前は: ", "元に戻す", "取り消し済み"),
+      ("en", "Before: ", "Undo", "Undone"),
     ] {
       speak(language)
       server.give(
@@ -837,7 +741,7 @@ import XCTest
         ])
       try begin(kept: true)
       say("?")
-      shows(done)
+      shows(undo)
       shows("80")
       shows("席順を決める")
       shows(was + "席順を考える")
@@ -846,7 +750,8 @@ import XCTest
       shot("\(language)-changed")
       press(undo)
       shows(undone)
-      XCTAssertFalse(any(done).exists)
+      XCTAssertFalse(app.buttons[undo].exists)
+      shot("\(language)-undone")
       say("?!")
       shows("OK!")
       let next = try XCTUnwrap(
@@ -878,14 +783,14 @@ import XCTest
       ])
     try begin(kept: true)
     say("?")
-    shows("ハルが見ているものも変わるよ")
+    shows("ハルが見ているものも変わります")
     XCTAssertFalse(app.buttons["元に戻す"].exists)
     shot("ja-seen")
     app.buttons["change"].tap()
     XCTAssertTrue(app.buttons["元に戻す"].comes(within: 5))
     XCTAssertFalse(app.buttons["change"].exists)
     press("元に戻す")
-    shows("元に戻したよ")
+    shows("取り消し済み")
   }
 
   /// Lets it at the calendar, and then at the notice an hour before. Each asks once on a simulator.
@@ -917,8 +822,8 @@ import XCTest
     try begin(kept: true)
     say("1")
     app.buttons["change"].firstMatch.tap()
-    allowCalendar(until: "変えたよ")
-    shows("予定に入れた")
+    allowCalendar(until: "元に戻す")
+    shows("新しい予定")
     say("2")
     XCTAssertTrue(app.buttons["change"].comes(within: 10))
     shows("https://example.com/a")
@@ -930,11 +835,11 @@ import XCTest
     shows("予定から消す")
     shot("ja-plan-remove-asked")
     app.buttons["change"].tap()
-    shows("予定から消した")
+    shows("予定から削除")
     shot("ja-plan-removed")
     app.buttons.matching(NSPredicate(format: "label CONTAINS '元に戻す'")).allElementsBoundByIndex
       .last?.tap()
-    shows("元に戻したよ")
+    shows("取り消し済み")
     say("4")
     // The answers before said "OK" too, so that it shows says nothing of this one.
     let asked = Date.now
@@ -961,9 +866,9 @@ import XCTest
     try begin(kept: true)
     say("1")
     // The pocket is seen by someone else too.
-    shows("ハルが見ているものも変わるよ")
+    shows("ハルが見ているものも変わります")
     app.buttons["change"].tap()
-    shows("メモを書きました")
+    shows("新しいメモ")
     say("2")
     shows("並べ方を変える")
     sleep(2)
@@ -980,7 +885,7 @@ import XCTest
     cost.tap()
     cost.typeText("JKL")
     shot("ja-value-changed")
-    press("できた")
+    press("完了")
     let value = app.buttons.matching(
       NSPredicate(format: "identifier == 'value' AND label CONTAINS 'JKL'"))
     XCTAssertTrue(value.firstMatch.comes(within: 5))
@@ -1014,7 +919,7 @@ import XCTest
     // One that was taken away comes back.
     app.buttons["memoMenu"].firstMatch.tap()
     choose("消す")
-    shows("メモを消しました")
+    shows("削除したメモ")
     XCTAssertFalse(any("JKL https").exists)
     shot("ja-memo-gone")
     app.buttons["元に戻す"].firstMatch.tap()
@@ -1069,7 +974,7 @@ import XCTest
     try XCTUnwrap(facts.allElementsBoundByIndex.first { $0.isHittable }).tap()
     XCTAssertTrue(app.keyboards.firstMatch.comes(within: 10))
     app.typeText("よ")
-    press("できた")
+    press("完了")
     shotAtRest("ja-sort-changed")
     let keep = app.buttons["残す"].firstMatch
     keep.tap()
@@ -1106,8 +1011,8 @@ import XCTest
     server.give("/v1/turns", steps: steps)
     try begin(kept: true)
     say("1")
-    shows("ポケットを作った")
-    shows("ものを足した")
+    shows("新しいポケット")
+    shows("新しいもの")
     sleep(2)
     shot("ja-pocket-made")
     say("2")
@@ -1116,7 +1021,7 @@ import XCTest
     XCTAssertTrue(app.buttons["change"].comes(within: 10))
     shot("ja-thing-remove-asked")
     app.buttons["change"].tap()
-    shows("消したよ")
+    shows("削除")
     say("4")
     let asked = Date.now
     while server.sent(to: "/v1/turns").count < 8, asked.timeIntervalSinceNow > -20 {
@@ -1133,9 +1038,9 @@ import XCTest
         ("run", ["code": "perula.add({kind: '予定', name: 'ABC', at: '2031-01-16T12:00'})"])
       ])
     }
-    for (language, yes, no, dropped, done, undo, undone) in [
-      ("ja", "この内容にする", "やめる", "変えていないよ", "変えたよ", "元に戻す", "元に戻したよ"),
-      ("en", "Do this", "Cancel", "Nothing was changed", "Changed", "Undo", "Put back as it was"),
+    for (language, yes, no, dropped, undo, undone) in [
+      ("ja", "この内容にする", "やめる", "取りやめ", "元に戻す", "取り消し済み"),
+      ("en", "Do this", "Cancel", "Canceled", "Undo", "Undone"),
     ] {
       speak(language)
       server.give(
@@ -1152,8 +1057,8 @@ import XCTest
       say("?!")
       XCTAssertTrue(app.buttons[yes].comes(within: 10))
       press(yes)
-      allowCalendar(until: done)
-      shows(done)
+      allowCalendar(until: undo)
+      shows(undo)
       shot("\(language)-planned")
       press(undo)
       shows(undone)
@@ -1178,13 +1083,13 @@ import XCTest
       Thread.sleep(forTimeInterval: 0.1)
     }
     XCTAssertEqual(server.sent(to: "/v1/turns").count, 2)
-    shows("変える内容をまとめているよ")
+    shows("変える内容をまとめています")
     shot("ja-changing")
     server.delay = 0
     say("?!")
     shows("OK!")
-    shows("変えていないよ")
-    XCTAssertFalse(any("変えたよ").exists)
+    shows("取りやめ")
+    XCTAssertFalse(app.buttons["元に戻す"].exists)
   }
 
   /// Left for a new talk while the answer still comes, what was changed until then is shown there.
@@ -1211,7 +1116,7 @@ import XCTest
     XCTAssertEqual(server.sent(to: "/v1/turns").count, 3)
     app.buttons["新しい会話"].tap()
     shows("辛いものは苦手")
-    XCTAssertTrue(app.buttons["忘れて"].isEnabled)
+    XCTAssertTrue(app.buttons["忘れる"].isEnabled)
     XCTAssertFalse(any("?!").exists)
   }
 
@@ -1252,7 +1157,7 @@ import XCTest
         card(["part": "text", "text": "会場に電話"]),
         [["text": "やることに入れる", "deed": ["does": "todo", "title": "会場に電話"]]]))
     press("やることに入れる")
-    shows("やることに入れたよ")
+    shows("新しいやること")
     shot("ja-talk")
   }
 
@@ -1375,7 +1280,7 @@ import XCTest
   /// Nothing of what was said leaves before a yes, nor after a no.
   func testSendsNothingWithoutAYes() throws {
     for (language, ask, no, off) in [
-      ("ja", "送っていい？", "送らない", "Claude に送るのを切ってあるよ"),
+      ("ja", "送ってもいいですか？", "送らない", "Claude に送るのを切ってあります"),
       ("en", "Is it OK to send", "Don't Send", "Sending to Claude is off"),
     ] {
       speak(language)
@@ -1396,8 +1301,8 @@ import XCTest
   func testShowsAllThatIsAskedAbout() throws {
     for (language, size, asked, last, no) in [
       ("en", "L", "Is it OK to send", "You can turn this off", "Don't Send"),
-      ("ja", "L", "送っていい？", "いつでも切れます", "送らない"),
-      ("ja", "AccessibilityXL", "送っていい？", "いつでも切れます", "送らない"),
+      ("ja", "L", "送ってもいいですか？", "いつでも切れます", "送らない"),
+      ("ja", "AccessibilityXL", "送ってもいいですか？", "いつでも切れます", "送らない"),
     ] {
       speak(language)
       app.launchArguments =
@@ -1445,7 +1350,7 @@ import XCTest
     let name = app.textFields["name"].firstMatch
     XCTAssertTrue(name.comes(within: 5) && name.hasKeyboard(within: 5))
     name.typeText("と旅")
-    press("できた")
+    press("完了")
     shows("会計と旅")
     press("前の月")
     XCTAssertTrue(any("マルヤマ").waitForNonExistence(timeout: 5))
@@ -1475,7 +1380,7 @@ import XCTest
   /// From the money kept to a record, and on to splitting it, in both languages.
   func testSplitsAReceiptAgain() throws {
     for (language, split, how, one) in [
-      ("ja", "分け方を変える", "誰と、どう分ける", "川辺のホール"),
+      ("ja", "分け方を変える", "誰と、どう分けますか", "川辺のホール"),
       ("en", "Change the Split", "Who's splitting it", "川辺のホール"),
     ] {
       speak(language)
@@ -1510,6 +1415,36 @@ import XCTest
       say("?!")
       shows(words)
       shot("\(language)-offline")
+      app.terminate()
+    }
+  }
+
+  /// A thing that Claude is shown leads to its app, and one that only a person is shown does not.
+  func testLeadsToTheAppOfAnAgentThatSeesTheThing() throws {
+    let folder = try Samples.copy(to: .temporaryDirectory.appending(path: "\(UUID())"))
+    app.launchEnvironment["PERULA_FILES"] = folder.path
+    for isClaude in [false, true] {
+      if isClaude {
+        let file = folder.appending(path: "together.json")
+        var all = try XCTUnwrap(
+          JSONSerialization.jsonObject(with: Data(contentsOf: file)) as? [String: Any])
+        var who = try XCTUnwrap(all["companions"] as? [[String: Any]])
+        who[0].merge(["name": "Claude", "agent": ["canWrite": true]]) { $1 }
+        all["companions"] = who
+        try JSONSerialization.data(withJSONObject: all).write(to: file)
+      }
+      app.launch()
+      XCTAssertTrue(app.wordField.comes(within: 20))
+      list()
+      press("春の結婚式")
+      pressInside("川辺のホール")
+      XCTAssertTrue(app.buttons["元のページ"].comes(within: 10))
+      let button = app.buttons["talkApp-claude"]
+      XCTAssertEqual(button.exists, isClaude)
+      if isClaude {
+        XCTAssertEqual(button.label, "Claude で開く")
+        shotAtRest("ja-talk-app")
+      }
       app.terminate()
     }
   }

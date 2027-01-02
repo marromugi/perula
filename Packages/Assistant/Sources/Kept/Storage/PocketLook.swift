@@ -1,12 +1,25 @@
 import Foundation
 
 /// The colour and the sign a pocket is known by.
-public struct PocketLook: Codable, Equatable, Sendable {
+public nonisolated struct PocketLook: Codable, Equatable, Sendable {
+  /// Written down, so the names stay as they are. `cards.mjs` tells Claude of the same ones.
   public enum Icon: String, Codable, CaseIterable, Sendable {
-    case place, bag, book, paper, travel, gift, pencil, meal, star, home, music, leaf
+    case inn, travel, flight, train, car, boat, bicycle, tent, mountain, sea, bath, place, map,
+      world
+    case meal, noodles, fish, burger, pizza, cafe, cake, ice, bread, wine, beer, cooking
+    case bag, cart, shop, clothes, shoes, handbag, gift, jewel, parcel, furniture
+    case paper, wallet, savings, bank, work, laptop, calendar, idea, chart, letter
+    case home, room, laundry, tools, health, hospital, tooth, hair, baby, people, dog, cat, leaf,
+      key
+    case book, film, music, live, ticket, art, photo, game, gym, sport, swim, study
+    case wedding, party, flower, tree, snow, sun, heart, pencil, goal, star
   }
   /// Where the colours lie on the wheel, from orange around to purple.
   public static let hues = [18, 345, 44, 100, 160, 200, 230, 278]
+  /// What `cards.mjs` and the server call them.
+  public static let colors = [
+    "orange", "pink", "yellow", "leaf", "green", "sky", "blue", "purple",
+  ]
   /// Which of `hues`.
   public var hue: Int
   public var icon: Icon
@@ -21,28 +34,6 @@ public struct PocketLook: Codable, Equatable, Sendable {
     self.init(
       hue: try box.decode(Int.self, forKey: .hue),
       icon: Icon(rawValue: try box.decode(String.self, forKey: .icon)) ?? .star)
-  }
-
-  /// What a pocket of this name has until the person picks another. It is the same each time.
-  public static func usual(_ name: String) -> PocketLook {
-    let words: [(String, Icon, Int)] = [
-      ("旅|旅行|温泉|trip|travel", .travel, 6),
-      ("プレゼント|誕生日|贈|gift|birthday", .gift, 7),
-      ("結婚|wedding", .gift, 1),
-      ("レシート|会計|家計|費|支払|明細|receipt|expense|budget", .paper, 4),
-      ("レストラン|ごはん|食|ランチ|カフェ|喫茶|料理|restaurant|food|lunch|cafe", .meal, 2),
-      ("本|読|書籍|book|read", .book, 5), ("メモ|日記|memo|note", .pencil, 3),
-      ("欲し|買|服|wish|shop|buy", .bag, 1), ("行きたい|場所|店|place|visit", .place, 0),
-      ("家|部屋|引っ越|引越|住|home|house|move", .home, 2),
-      ("音楽|ライブ|曲|music|concert", .music, 7), ("花|庭|植物|garden|plant", .leaf, 4),
-    ]
-    for (pattern, icon, hue) in words
-    where name.range(of: pattern, options: [.regularExpression, .caseInsensitive]) != nil {
-      return PocketLook(hue: hue, icon: icon)
-    }
-    // Swift's own hash changes each time the app starts.
-    let sum = name.unicodeScalars.reduce(0) { ($0 * 31 + Int($1.value)) % 9973 }
-    return PocketLook(hue: sum % hues.count, icon: .star)
   }
 }
 
@@ -135,6 +126,10 @@ public struct PocketsFile: Codable, Equatable {
   }
 
   public func look(_ id: String, named name: String) -> PocketLook { looks[id] ?? .usual(name) }
+  /// Whether neither the person nor its name says how it looks, so that Claude may.
+  public func isPlain(_ id: String, named name: String) -> Bool {
+    looks[id] == nil && PocketLook.named(name) == nil
+  }
   /// A pocket known by its name keeps what it has under the new one.
   public mutating func follow(_ old: String, to new: String) {
     guard old != new else { return }

@@ -352,6 +352,8 @@ struct ChangesView: View {
     let new = [Block.Changes.pocket, Block.Changes.record, Block.Changes.thing]
     return changes.rows.contains { $0.card == card && new.contains($0.what) }
   }
+  /// Whether nothing of it holds.
+  private var isOff: Bool { changes.state == .undone || changes.state == .dropped }
   /// The calendar is what most often refuses, and else it is what is kept on the iPhone.
   private var isOfCalendar: Bool {
     changes.rows.contains {
@@ -370,7 +372,7 @@ struct ChangesView: View {
             Text(row.what == Block.Changes.name ? said(row.now, row) : row.name).font(.headline)
           }
           line(row)
-        }.accessibilityElement(children: .combine)
+        }.accessibilityElement(children: .combine).opacity(isOff ? 0.5 : 1)
       }
       if let said { Text(said).font(.footnote).foregroundStyle(.primary.opacity(0.66)) }
       if changes.state == .asked, let offer {
@@ -420,6 +422,7 @@ struct ChangesView: View {
     case Block.Changes.thing:
       added(String(localized: changes.state == .done ? .changeThingDone : .changeThing), row)
     case Block.Changes.laid: Text(.changeLaid).font(.subheadline)
+    case Block.Changes.look: Text(.changeLook).font(.subheadline)
     case Block.Changes.article:
       Text(changes.state == .done ? .changeArticleDone : .changeArticle).font(.subheadline)
     case Block.Changes.memosGone:
@@ -471,7 +474,7 @@ struct ChangesView: View {
   private var said: String? {
     switch changes.state {
     case .asked: changes.seers.map { String(localized: .changeSeen($0)) }
-    case .done: String(localized: isRemoval ? .changeRemoved : .changeDone)
+    case .done: nil
     case .undone: String(localized: .undoDone)
     case .dropped: String(localized: .changeDropped)
     case .failed: String(localized: isOfCalendar ? .chatCalendarFailedNote : .changeFailed)

@@ -107,20 +107,10 @@ struct Server {
     }
   }
 
-  func writeDay(_ input: Components.Schemas.DayInput) async throws -> Components.Schemas.DayArticle
+  func choosePocketLooks(_ input: Components.Schemas.PocketLooksInput) async throws
+    -> Components.Schemas.PocketLooks
   {
-    switch try await client.writeDay(body: .json(input)) {
-    case .ok(let ok): return try ok.body.json
-    case .unauthorized: throw Refusal.signedOut
-    case .tooManyRequests: throw Refusal.dailyLimit
-    case .badRequest, .contentTooLarge, .internalServerError, .undocumented: throw Refusal.failed
-    }
-  }
-
-  func writeQuietDay(_ input: Components.Schemas.QuietDayInput) async throws
-    -> Components.Schemas.FoundArticle
-  {
-    switch try await client.writeQuietDay(body: .json(input)) {
+    switch try await client.choosePocketLooks(body: .json(input)) {
     case .ok(let ok): return try ok.body.json
     case .unauthorized: throw Refusal.signedOut
     case .tooManyRequests: throw Refusal.dailyLimit

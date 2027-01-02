@@ -10,17 +10,15 @@ import { agentAt, withWayIn } from "./agent/way-in";
 import {
   Answer,
   Conversation,
-  DayArticle,
-  DayInput,
-  FoundArticle,
   MessageId,
   MessageInput,
   NotebookInput,
   NotebookReading,
+  PocketLooks,
+  PocketLooksInput,
   PhoneReply,
   PhoneRequest,
   Problem,
-  QuietDayInput,
   Screen,
   ScreenInput,
   SharedInput,
@@ -34,8 +32,6 @@ import {
   Turned,
   TurnInput,
 } from "./contract";
-import { writeFound } from "./day/finding";
-import { writeDay } from "./day/writing";
 import { ERASED } from "./erased";
 import {
   AgreeInput,
@@ -53,12 +49,14 @@ import {
   SpaceInput,
 } from "./link/contract";
 import { readForNotebook } from "./notebook/reading";
+import { chooseLooks } from "./pocket/looks";
 import { composeScreen } from "./screen/composing";
 import { readShared } from "./shared/reading";
 import { eventsOf } from "./talk/events";
 import { talk } from "./talk/talking";
 import { makeTool } from "./tool/making";
 import { turn } from "./turn/turning";
+import { searchOf } from "./web/search";
 import { CHECKER, personFromApple, personFromSession, sessionFor } from "./signin";
 
 export { AgentDoor } from "./agent/door";
@@ -335,6 +333,34 @@ app.openapi(
 app.openapi(
   createRoute({
     method: "post",
+    path: "/v1/pocket-looks",
+    operationId: "choosePocketLooks",
+    description:
+      "Chooses an icon and a color for pockets by what they are called. It counts as one of the day's messages, and nothing of it is kept.",
+    security,
+    middleware: signedIn,
+    request: body(PocketLooksInput),
+    responses: {
+      200: {
+        description: "How each is to look",
+        content: { "application/json": { schema: PocketLooks } },
+      },
+      400: invalid,
+      401: signedOut,
+      429: problemResponse("Today's messages are used up"),
+      ...anywhere,
+    },
+  }),
+  async (c) => {
+    const asked = c.req.valid("json");
+    if (!(await assistantOf(c).spend(asked.timeZone))) return c.json(problem("dailyLimit"), 429);
+    return c.json(await chooseLooks(asked, c.env.MODEL, c.env.ANTHROPIC_API_KEY), 200);
+  },
+);
+
+app.openapi(
+  createRoute({
+    method: "post",
     path: "/v1/screens",
     operationId: "composeScreen",
     description:
@@ -354,59 +380,6 @@ app.openapi(
     const asked = c.req.valid("json");
     if (!(await assistantOf(c).spend(asked.timeZone))) return c.json(problem("dailyLimit"), 429);
     return c.json(await composeScreen(asked, c.env.MODEL, c.env.ANTHROPIC_API_KEY), 200);
-  },
-);
-
-app.openapi(
-  createRoute({
-    method: "post",
-    path: "/v1/days",
-    operationId: "writeDay",
-    description:
-      "Writes what came about in perula on one day as a short article. It counts as one of the day's messages, and nothing of it is kept.",
-    security,
-    middleware: signedIn,
-    request: body(DayInput),
-    responses: {
-      200: { description: "The article", content: { "application/json": { schema: DayArticle } } },
-      400: invalid,
-      401: signedOut,
-      429: problemResponse("Today's messages are used up"),
-      ...anywhere,
-    },
-  }),
-  async (c) => {
-    const day = c.req.valid("json");
-    if (!(await assistantOf(c).spend(day.timeZone))) return c.json(problem("dailyLimit"), 429);
-    return c.json(await writeDay(day, c.env.MODEL, c.env.ANTHROPIC_API_KEY), 200);
-  },
-);
-
-app.openapi(
-  createRoute({
-    method: "post",
-    path: "/v1/days/quiet",
-    operationId: "writeQuietDay",
-    description:
-      "Finds something on the web to read on a day nothing came about, and says where it is from. It counts as one of the day's messages, and nothing of it is kept.",
-    security,
-    middleware: signedIn,
-    request: body(QuietDayInput),
-    responses: {
-      200: {
-        description: "The article",
-        content: { "application/json": { schema: FoundArticle } },
-      },
-      400: invalid,
-      401: signedOut,
-      429: problemResponse("Today's messages are used up"),
-      ...anywhere,
-    },
-  }),
-  async (c) => {
-    const day = c.req.valid("json");
-    if (!(await assistantOf(c).spend(day.timeZone))) return c.json(problem("dailyLimit"), 429);
-    return c.json(await writeFound(day, c.env.MODEL, c.env.ANTHROPIC_API_KEY), 200);
   },
 );
 
@@ -466,7 +439,15 @@ app.openapi(
     if (!(await assistantOf(c).step(asked.id, asked.timeZone)))
       return c.json(problem("dailyLimit"), 429);
     return eventStream(
-      eventsOf((signal) => turn(asked, c.env.MODEL, c.env.ANTHROPIC_API_KEY, signal)),
+      eventsOf((signal) =>
+        turn(
+          asked,
+          c.env.MODEL,
+          c.env.ANTHROPIC_API_KEY,
+          { browser: c.env.BROWSER, search: searchOf(c.env) },
+          signal,
+        ),
+      ),
     );
   },
 );

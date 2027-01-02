@@ -23,8 +23,6 @@ const FAKE_APPLE_KEY = "test-key";
 const { publicKey, privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
 const stranger = generateKeyPairSync("rsa", { modulusLength: 2048 }).privateKey;
 const claudeRequests: string[] = [];
-/** What Claude writes of a day, first and once it is asked to mend it, by a word that stands in the day. */
-const articles: { mark: string; answers: unknown[] }[] = [];
 
 export async function outside(request: Request): Promise<Response> {
   const url = new URL(request.url);
@@ -61,18 +59,72 @@ export async function outside(request: Request): Promise<Response> {
         redirect_uris: ["https://agent.example.com/back"],
         token_endpoint_auth_method: "none",
       });
+    case "api.tavily.com/search":
+      return search(await request.text(), request.headers.get("authorization"));
+    case "shop.example.com/menya":
+      return html(SHOP);
+    case "shop.example.com/old":
+      return new Response(
+        Buffer.concat([
+          Buffer.from('<meta charset="Shift_JIS"><p>'),
+          // 金沢, as it was written before Unicode.
+          Buffer.from([0x8b, 0xe0, 0x91, 0xf2]),
+        ]),
+        { headers: { "content-type": "text/html" } },
+      );
+    case "shop.example.com/drawn":
+      return html('<title>空</title><div id="app"></div><script>draw()</script>');
+    case "shop.example.com/long":
+      return html(`<p>はじめ</p><p>${"あ".repeat(20_000)}</p><footer>おわり</footer>`);
+    case "shop.example.com/endless":
+      return html(`<p>${"a".repeat(3 * 1024 * 1024)}`);
+    case "shop.example.com/moved":
+      return new Response(null, { status: 302, headers: { location: "/menya" } });
+    case "shop.example.com/inside":
+      return new Response(null, { status: 302, headers: { location: "http://169.254.169.254/" } });
+    case "shop.example.com/round":
+      return new Response(null, { status: 302, headers: { location: "/round" } });
+    case "shop.example.com/picture":
+      return new Response("x", { headers: { "content-type": "image/png" } });
+    case "shop.example.com/gone":
+      return new Response("x", { status: 404 });
     case "test.invalid/apple-token":
       return new Response(await appleToken(url.searchParams));
-    case "test.invalid/articles":
-      articles.push(
-        z.object({ mark: z.string(), answers: z.array(z.unknown()) }).parse(await request.json()),
-      );
-      return new Response();
     case "test.invalid/claude-requests":
       return Response.json(claudeRequests);
     default:
       return new Response(`Nothing stands in for ${url.host}`, { status: 599 });
   }
+}
+
+const html = (page: string) =>
+  new Response(page, { headers: { "content-type": "text/html; charset=utf-8" } });
+const SHOP = `<!doctype html><html><head><title>麺屋 &amp; 茶</title>
+<style>p { color: red }</style><script>var hidden = "見えない";</script>
+<script type="application/ld+json">{"@type":"Restaurant","address":"石川県金沢市見本町1-2-3"}</script>
+<script type="application/ld+json">{"@type":"BreadcrumbList"}</script></head>
+<body><svg/><svg><title/><a href="https://shop.example.com/svg"/></svg><h1>麺屋</h1><table><tr><th>定休日</th><td>月曜&nbsp;と 火曜</td></tr></table>
+<a href="/access#map"><b>行き方</b></a><a href="http://127.0.0.1/">中</a><a href="https://other.example.net/?a=1&amp;b=2">よそ</a>
+<noscript>JavaScript を有効にしてください</noscript></body></html>`;
+
+/** What comes of a search is in its words. */
+function search(body: string, key: string | null): Response {
+  const { query, country } = z
+    .object({ query: z.string(), country: z.string().optional() })
+    .parse(JSON.parse(body));
+  if (key !== "Bearer test-search") return new Response("no", { status: 401 });
+  if (query.includes("使い切り")) return new Response("no", { status: 432 });
+  if (query.includes("故障")) return new Response("no", { status: 500 });
+  if (query.includes("化け")) return new Response("<p>");
+  const content = `${country} の麺屋。${"あ".repeat(900)}`;
+  return Response.json({
+    results: query.includes("無い")
+      ? []
+      : [
+          { title: "麺屋", url: "https://shop.example.com/menya", content, score: 1 },
+          { title: "中", url: "http://127.0.0.1/", content, score: 1 },
+        ],
+  });
 }
 
 async function appleToken(claims: URLSearchParams): Promise<string> {
@@ -122,33 +174,6 @@ async function claude(body: string, key: string | null): Promise<Response> {
       { status: 529 },
     );
   }
-  const day = wordsOf(messages[0]?.content ?? "");
-  if (day.startsWith("A quiet day: ")) {
-    const { answers = [] } = articles.find(({ mark }) => day.includes(mark)) ?? {};
-    const { content, stop } = z
-      .object({ content: z.array(z.unknown()), stop: z.string() })
-      .parse(answers[messages.length - 1]);
-    return Response.json({
-      id: "msg_test",
-      type: "message",
-      role: "assistant",
-      model,
-      content,
-      stop_reason: stop,
-      stop_sequence: null,
-      usage: { input_tokens: 10, output_tokens: 5, server_tool_use: { web_search_requests: 2 } },
-    });
-  }
-  if (day.startsWith("The day: ")) {
-    const { answers = [] } = articles.find(({ mark }) => day.includes(mark)) ?? {};
-    const answer = answers[messages.length > 1 ? 1 : 0] ?? answers[0];
-    if (answer === "refused")
-      return Response.json(
-        { type: "error", error: { type: "invalid_request_error", message: "no" } },
-        { status: 400 },
-      );
-    return finished(model, answer === "cut" ? "途切れる" : "", answer);
-  }
   if (wordsOf(messages[0]?.content ?? "").includes("本人が話し始めた所: "))
     return turned(model, messages);
   if (asked.startsWith("The app can't use this tool.")) {
@@ -185,6 +210,7 @@ async function claude(body: string, key: string | null): Promise<Response> {
       [{ text: asked.split(/返事:|直し:/)[1] ?? "うん" }],
       asked.includes("ゆっくり"),
     );
+  if (asked.startsWith("Pockets: ")) return finished(model, asked, looksFor(asked));
   if (wanted?.format)
     return finished(
       model,
@@ -241,6 +267,18 @@ function reading(asked: string): unknown {
     ends,
     hours: null,
   };
+}
+
+/** What Claude would choose is in the name, as `inn/blue`. Any other name is passed over, and the last comes first. */
+function looksFor(asked: string): unknown {
+  const pockets = z
+    .array(z.object({ number: z.number(), name: z.string() }))
+    .parse(JSON.parse(asked.slice("Pockets: ".length)));
+  const looks = pockets.flatMap(({ number, name }) => {
+    const [icon, color] = name.split("/");
+    return color === undefined ? [] : [{ number, icon, color }];
+  });
+  return { looks: looks.toReversed() };
 }
 
 /** What Claude would say is written in the request, or in the words of the picture, after "返事:". */

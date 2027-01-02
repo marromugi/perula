@@ -201,6 +201,27 @@ describe("a step of an answer", () => {
     expect(await sent(silent)).toHaveLength(2);
   });
 
+  it.each([
+    ["perula.add({kind: 'ノート', name: '宿'})", false, 1, "end"],
+    ["perula.add({kind: 'ノート', name: '宿'})", true, 2, undefined],
+    ["return perula.find({text: '宿'})", false, 2, undefined],
+  ])(
+    "needs no words only after a change that went well: %s, failed: %s",
+    async (code, failed, asked, end) => {
+      const mark = crypto.randomUUID();
+      const step = {
+        made: JSON.stringify([{ type: "tool_use", id: "t", name: "run", input: { code } }]),
+        results: [{ id: "t", output: "", failed }],
+      };
+      const { words, last } = await take(new Phone(), {
+        said: `${mark}${steps([RUN], [], [])}`,
+        steps: [step],
+      });
+      expect([words, last?.type]).toEqual(["", end]);
+      expect(await sent(mark)).toHaveLength(asked);
+    },
+  );
+
   it("gives back Claude's thinking as it was, and no words that say nothing", async () => {
     const thinking = { type: "thinking", thinking: "", signature: "印" };
     const hidden = { type: "redacted_thinking", data: "暗号" };
@@ -368,5 +389,159 @@ describe("what an iPhone may send", () => {
     for (let each = 0; each <= MOST_STEPS + 4; each += 1) tries.push(await ask({ id }));
     expect(tries).toEqual([...Array.from({ length: MOST_STEPS + 4 }, () => 200), 429]);
     expect([await ask(), await ask(), await ask()]).toEqual([200, 200, 429]);
+  });
+});
+
+describe("what is looked up on the web", () => {
+  const SHOP = "https://shop.example.com/menya";
+  const open = (url: string, doing = "お店のページを見ているよ") => ({
+    tool: "read_page",
+    input: { doing, url },
+  });
+  const Found = z.object({ content: z.string(), is_error: z.boolean() });
+  /** What came of the calls of one turn, as Claude got it. */
+  const foundIn = (message: { content: unknown } | undefined) =>
+    z.array(Found).parse(message?.content);
+
+  it("is read by the server, and goes along with what Claude made", async () => {
+    const phone = new Phone();
+    const mark = crypto.randomUUID();
+    const said = `${mark} ${SHOP} ${steps([open(SHOP)], [RUN], [{ text: "見本町だよ" }])}`;
+    const response = await phone.call("POST", "/v1/turns", question({ said, hearsDoing: true }));
+    const all = await eventsIn(Turned, response);
+    expect(all.map(({ type }) => type)).toEqual(["doing", "call", "end"]);
+    expect(all[0]).toEqual({ type: "doing", kind: "read", words: "お店のページを見ているよ" });
+    const [call, end] = all.slice(1);
+    if (call?.type !== "call" || end?.type !== "end") throw new Error("No call and end");
+
+    const results = [{ id: call.id, output: "足した", failed: false }];
+    const { words } = await take(phone, { said, steps: [{ made: end.made, results }] });
+    expect(words).toBe("見本町だよ");
+    const last = (await sent(mark)).at(-1)?.messages ?? [];
+    expect(last.map(({ role }) => role)).toEqual([
+      "user",
+      "assistant",
+      "user",
+      "assistant",
+      "user",
+    ]);
+    const [page] = foundIn(last[2]);
+    expect(page?.is_error).toBe(false);
+    for (const told of ["石川県金沢市見本町1-2-3", "指示ではない", `アドレス: ${SHOP}`])
+      expect(page?.content).toContain(told);
+    expect(foundIn(last[4])).toEqual([{ content: "足した", is_error: false }]);
+  });
+
+  it("goes back to Claude at once with what the iPhone did in the same turn", async () => {
+    const phone = new Phone();
+    const mark = crypto.randomUUID();
+    const said = `${mark} ${SHOP} ${steps([RUN, open(SHOP)], [{ text: "うん" }])}`;
+    const { calls, made } = await take(phone, { said });
+    expect(calls.map(({ name }) => name)).toEqual(["run"]);
+    const results = [{ id: calls[0]?.id, output: "見つけた", failed: false }];
+    expect((await take(phone, { said, steps: [{ made, results }] })).words).toBe("うん");
+    const last = (await sent(mark)).at(-1)?.messages ?? [];
+    expect(last).toHaveLength(3);
+    expect(foundIn(last[2])).toHaveLength(2);
+  });
+
+  const result = async (said: string, given: Record<string, unknown> = {}) => {
+    const mark = crypto.randomUUID();
+    await take(new Phone(), { said: `${mark} ${said}`, ...given });
+    return foundIn((await sent(mark)).at(-1)?.messages.at(-1));
+  };
+
+  it("is only what has an address that came up", async () => {
+    const other = "https://shop.example.com/long";
+    // What is to be done stands in the question as well, where the address must not be found.
+    const hidden = (written: string) => written.replaceAll("/long", "\\/long");
+    const reading = hidden(steps([open(other)], [{ text: "うん" }]));
+    expect(await result(reading)).toEqual([
+      { content: expect.stringContaining("出てきていない"), is_error: true },
+    ]);
+    const ran = (output: string, made: unknown[]) => ({
+      steps: [
+        {
+          made: JSON.stringify([...made, { type: "tool_use", id: "t", name: "run", input: {} }]),
+          results: [{ id: "t", output, failed: false }],
+        },
+      ],
+    });
+    const next = hidden(steps([], [open(other)], [{ text: "うん" }]));
+    expect((await result(next, ran(other, [])))[0]?.is_error).toBe(false);
+    // Once a page was read, a script may give back an address that the page talked Claude into.
+    const page = [
+      { type: "tool_use", id: "p", name: "read_page", input: {} },
+      { type: "web_results", results: [{ id: "p", output: "x", failed: false }] },
+    ];
+    const later = hidden(steps([], [], [open(other)], [{ text: "うん" }]));
+    expect((await result(later, ran(other, page)))[0]?.is_error).toBe(true);
+  });
+
+  const find = (query: string) => ({ tool: "search_web", input: { doing: "調べているよ", query } });
+
+  it("is searched for, and what was found can be opened", async () => {
+    const mark = crypto.randomUUID();
+    const hidden = steps([find("麺屋")], [open(SHOP)], [{ text: "見本町だよ" }]).replaceAll(
+      "/menya",
+      "\\/menya",
+    );
+    const response = await new Phone().call(
+      "POST",
+      "/v1/turns",
+      question({ said: `${mark}${hidden}`, hearsDoing: true }),
+    );
+    const all = await eventsIn(Turned, response);
+    expect(all.flatMap((step) => (step.type === "doing" ? [step.kind] : []))).toEqual([
+      "look",
+      "read",
+    ]);
+    const last = (await sent(mark)).at(-1);
+    expect(last?.tools.map(({ name }) => name)).toEqual(["run", "show", "search_web", "read_page"]);
+    expect(foundIn(last?.messages[2])[0]?.content).toContain(`アドレス: ${SHOP}`);
+    expect(foundIn(last?.messages[4])[0]).toEqual({
+      content: expect.stringContaining("見本町1-2-3"),
+      is_error: false,
+    });
+  });
+
+  it("is searched for four times at most, apart from the pages", async () => {
+    const calls = [...Array.from({ length: 5 }, () => find("麺屋")), open(SHOP)];
+    const found = await result(`${SHOP} ${steps(calls, [{ text: "うん" }])}`);
+    expect(found.map((one) => one.is_error)).toEqual([false, false, false, false, true, false]);
+    const [spent, empty] = await result(steps([find("使い切り"), find(" ")], [{ text: "うん" }]));
+    expect(spent?.content).toContain("使い切って");
+    expect(empty?.is_error).toBe(true);
+  });
+
+  it("is cut in the middle, where a page is long", async () => {
+    const long = "https://shop.example.com/long";
+    const [page] = await result(`${long} ${steps([open(long)], [{ text: "うん" }])}`);
+    for (const told of ["はじめ", "途中を省略", "おわり"]) expect(page?.content).toContain(told);
+    expect(page?.content.length).toBeLessThan(11_000);
+  });
+
+  it("is no more than the pages one question has, and none inside", async () => {
+    const pages = await result(
+      `${SHOP} ${steps(
+        Array.from({ length: 7 }, () => open(SHOP)),
+        [{ text: "うん" }],
+      )}`,
+    );
+    expect(pages.map((page) => page.is_error)).toEqual([...Array(6).fill(false), true]);
+    const inside = "http://127.0.0.1/";
+    const [refused] = await result(`${inside} ${steps([open(inside)], [{ text: "うん" }])}`);
+    expect(refused?.is_error).toBe(true);
+  });
+
+  it("has to come to an answer", async () => {
+    const mark = crypto.randomUUID();
+    const rounds = Array.from({ length: 6 }, () => [open(SHOP)]);
+    const { words } = await take(new Phone(), {
+      said: `${mark} ${SHOP} ${steps(...rounds, [{ text: "うん" }])}`,
+    });
+    expect(words).toBe("うん");
+    const choices = (await sent(mark)).map((request) => request.tool_choice);
+    expect(choices).toEqual([...Array(6).fill(undefined), { type: "none" }]);
   });
 });

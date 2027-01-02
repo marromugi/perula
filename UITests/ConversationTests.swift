@@ -98,7 +98,7 @@ final class ConversationTests: XCTestCase {
     // What the person agrees to, word for word as it was agreed.
     for text in [
       "Your words, and only the plans an answer needs",
-      "perula's server (Cloudflare), and Claude, an AI by Anthropic",
+      "perula's server (Cloudflare), and Claude, an AI by Anthropic. Words to look up on the web also go to a search service (Tavily)",
       "Your conversations. Delete them all any time",
       "By continuing, you agree to the above being sent.",
     ] {

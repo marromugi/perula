@@ -15,8 +15,8 @@ import XCTest
     no: "送らない", records: "ノートの記録", back: "もどる", sample: "見本", politely: "いいですね", usually: "おお、いいね",
     full: "200/200",
     untried: "ここで話します",
-    answer: "ええなあ、どこのカレーなん？", asked: "カレー食べてきた！", off: "Claude に送るのを切ってあるよ",
-    unreached: "うまく答えられなかった", usedUp: "今日はもういっぱい話したみたい")
+    answer: "ええなあ、どこのカレーなん？", asked: "カレー食べてきた！", off: "Claude に送るのを切ってあります",
+    unreached: "うまく答えられませんでした", usedUp: "今日話せる回数を使い切りました")
   private static let en = Words(
     language: "en", menu: "Menu", title: "Voice", usual: "As usual", polite: "Polite",
     brief: "Brief", own: "Write your own", example: "Like a dry old sea captain",
@@ -241,7 +241,7 @@ import XCTest
     write(words.example, words)
     app.buttons[words.attempt].tap()
     app.buttons[words.yes].tap()
-    samples("考えているよ", words)
+    samples("考えています", words)
     app.buttons[words.usual].tap()
     let sample = app.descendants(matching: .any).matching(
       NSPredicate(format: "label == %@ AND value CONTAINS %@", words.sample, words.usually)
