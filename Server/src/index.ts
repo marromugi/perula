@@ -14,6 +14,8 @@ import {
   MessageInput,
   NotebookInput,
   NotebookReading,
+  PocketLooks,
+  PocketLooksInput,
   PhoneReply,
   PhoneRequest,
   Problem,
@@ -47,6 +49,7 @@ import {
   SpaceInput,
 } from "./link/contract";
 import { readForNotebook } from "./notebook/reading";
+import { chooseLooks } from "./pocket/looks";
 import { composeScreen } from "./screen/composing";
 import { readShared } from "./shared/reading";
 import { eventsOf } from "./talk/events";
@@ -324,6 +327,34 @@ app.openapi(
     const asked = c.req.valid("json");
     if (!(await assistantOf(c).spend(asked.timeZone))) return c.json(problem("dailyLimit"), 429);
     return c.json(await readForNotebook(asked, c.env.MODEL, c.env.ANTHROPIC_API_KEY), 200);
+  },
+);
+
+app.openapi(
+  createRoute({
+    method: "post",
+    path: "/v1/pocket-looks",
+    operationId: "choosePocketLooks",
+    description:
+      "Chooses an icon and a color for pockets by what they are called. It counts as one of the day's messages, and nothing of it is kept.",
+    security,
+    middleware: signedIn,
+    request: body(PocketLooksInput),
+    responses: {
+      200: {
+        description: "How each is to look",
+        content: { "application/json": { schema: PocketLooks } },
+      },
+      400: invalid,
+      401: signedOut,
+      429: problemResponse("Today's messages are used up"),
+      ...anywhere,
+    },
+  }),
+  async (c) => {
+    const asked = c.req.valid("json");
+    if (!(await assistantOf(c).spend(asked.timeZone))) return c.json(problem("dailyLimit"), 429);
+    return c.json(await chooseLooks(asked, c.env.MODEL, c.env.ANTHROPIC_API_KEY), 200);
   },
 );
 

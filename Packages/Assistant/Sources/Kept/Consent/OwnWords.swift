@@ -105,6 +105,12 @@ extension SharedProject {
     guard heldBack == nil else { return }
     heldBack = all.mapValues { $0.words.mapValues(OwnWords.kept) }.filter { !$0.value.isEmpty }
   }
+  /// Holds back what was written on things the other could not see. What `holdBack` has not been done for yet, it does.
+  mutating func holdBackMore(_ all: [UUID: OwnWords]) {
+    for (id, own) in all where heldBack != nil && !own.words.isEmpty {
+      heldBack?[id] = own.words.mapValues(OwnWords.kept)
+    }
+  }
   /// Whether any of it is still held back.
   public func holdsBack(_ id: UUID, _ own: OwnWords) -> Bool {
     guard let held = heldBack?[id] else { return false }

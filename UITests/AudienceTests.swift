@@ -128,14 +128,24 @@ import XCTest
 
   /// Shows a project to one person, with what is in it already.
   private func share(
-    _ project: String, _ name: String, _ what: String, says: String = "見せる人を決めたよ"
+    _ project: String, _ name: String, _ what: String
   ) {
     press(project)
     press("未公開")
     may(name, what)
-    press("いまある分も")
+    decide()
+  }
+  private func decide() {
     press("これで決める")
-    shows(says)
+    XCTAssertTrue(app.buttons["これで決める"].waitForNonExistence(timeout: 10))
+  }
+  /// Changes what Sora's iPhone starts from.
+  private func rewrite(_ file: String, _ change: (inout [String: Any]) -> Void) throws {
+    let url = folder.appending(path: "sora/\(file).json")
+    var all = try XCTUnwrap(
+      JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
+    change(&all)
+    try JSONSerialization.data(withJSONObject: all).write(to: url)
   }
   private func alter(_ person: String, _ file: String, _ old: String, _ new: String) throws {
     let url = folder.appending(path: "\(person)/\(file).json")
@@ -148,26 +158,24 @@ import XCTest
     be("sora", "ソラ")
     press("春の結婚式")
     press("未公開")
-    shows("自分だけに見える。")
+    shows("自分だけに見えます。")
     may("あお", "見る")
-    press("いまある分も")
-    shows("これから入れるものが見える。")
+    shows("件と、これから入れるものが見えます。")
     shot("ja-choose")
-    press("これで決める")
-    shows("見せる人を決めたよ")
+    decide()
     shows("一部に公開・あお")
     shot("ja-chosen")
     waits(for: "ao", 3)
 
     be("ao", "あお")
-    shows("ソラが見せてくれている")
+    shows("ソラが見せてくれています")
     shot("ja-seen-all")
-    press("ソラが見せてくれている")
+    press("ソラが見せてくれています")
     shows("川辺のホール")
     XCTAssertFalse(app.wordField.exists)
     shot("ja-seen")
     press("川辺のホール")
-    shows("ソラのまとまりなので、ここでは見るだけ。")
+    shows("ソラのまとまりなので、ここでは見るだけです。")
     XCTAssertFalse(any("直す").exists)
     shot("ja-seen-item")
 
@@ -180,12 +188,11 @@ import XCTest
     press("春の結婚式")
     press("一部に公開・あお")
     may("ゆき", "一緒に")
-    shows("一緒に使うのは、ゆき。")
     shot("ja-both")
     press("これで決める")
-    shows("ゆきとは一緒に使っている")
+    shows("ゆきとは一緒に使っています")
     waits(for: "yuki", 3)
-    for (language, seen) in [("ja", "にも見える"), ("en", "can see it, too")] {
+    for (language, seen) in [("ja", "にも見えます"), ("en", "can see it, too")] {
       be("sora", "ソラ", language)
       press("春の結婚式")
       press("川辺のホール")
@@ -198,7 +205,7 @@ import XCTest
     shows("ソラの知り合いにも公開中")
     shot("ja-together")
     press("川辺のホール")
-    shows("ソラと、ソラの知り合いにも見える")
+    shows("ソラと、ソラの知り合いにも見えます")
     shot("ja-item-theirs")
 
     be("sora", "ソラ")
@@ -206,10 +213,10 @@ import XCTest
     press("一部に公開")
     may("あお", "見せない")
     may("ゆき", "見せない")
-    shows("には見えなくなるよ。もう見たかもしれない。")
+    shows("には見えなくなります。もう見たかもしれません。")
     shot("ja-stop")
-    press("これで決める")
-    shows("未公開にしたよ")
+    decide()
+    shows("未公開")
     sleep(5)
 
     be("ao", "あお")
@@ -239,7 +246,7 @@ import XCTest
       press("春の結婚式")
       shows("川辺のホール")
       shows("式場の下見")
-      shows("ゆきとは一緒に使っている")
+      shows("ゆきとは一緒に使っています")
       sleep(5)
 
       be("yuki", "ゆき")
@@ -247,7 +254,7 @@ import XCTest
       sleep(5)
       shows("川辺のホール")
       shows("式場の下見")
-      XCTAssertFalse(any("消したよ").exists)
+      XCTAssertFalse(any("消しました").exists)
     }
   }
 
@@ -301,7 +308,7 @@ import XCTest
     field.coordinate(withNormalizedOffset: CGVector(dx: 0.98, dy: 0.9)).tap()
     field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: old.count) + new)
     meanwhile()
-    app.buttons["できた"].firstMatch.tap()
+    app.buttons["完了"].firstMatch.tap()
   }
 
   /// A memo reaches the one it is used with, under the name of who wrote it, and only they can change it.
@@ -313,7 +320,7 @@ import XCTest
     waits(for: "yuki", 4)
     let before = server.waiting(for: "yuki")
     writeMemo("駅から歩いて5分")
-    shows("ゆきにも見える")
+    shows("ゆきにも見えます")
     shot("ja-memo-sora")
     waits(for: "yuki", before + 1)
 
@@ -348,7 +355,8 @@ import XCTest
   func testWhatWasWrittenBeforeIsHeldBack() throws {
     server.mood = .silent
     be("sora", "ソラ")
-    share("春の結婚式", "ゆき", "一緒に", says: "ゆきには、まだ届いていない")
+    share("春の結婚式", "ゆき", "一緒に")
+    shows("ゆきには、まだ届いていません")
     press("川辺のホール")
     writeMemo("前に書いたこと")
     app.terminate()
@@ -369,12 +377,12 @@ import XCTest
     press("春の結婚式")
     press("川辺のホール")
     app.buttons["memos"].firstMatch.tap()
-    shows("ゆきにはまだ見えないよ")
+    shows("ゆきにはまだ見えません")
     app.raise(any("ゆきにも見せる"), "ゆきにも見せる")
     shot("ja-memo-held")
     press("ゆきにも見せる")
-    XCTAssertTrue(any("ゆきにはまだ見えないよ").waitForNonExistence(timeout: 10))
-    shows("ゆきにも見える")
+    XCTAssertTrue(any("ゆきにはまだ見えません").waitForNonExistence(timeout: 10))
+    shows("ゆきにも見えます")
     shot("ja-memo-shown")
     waits(for: "yuki", 1)
 
@@ -452,8 +460,8 @@ import XCTest
     be("sora", "ソラ")
     share("春の結婚式", "ゆき", "見る")
     press("席順を考える")
-    press("自分だけにする")
-    XCTAssertTrue(any("自分だけにする").waitForNonExistence(timeout: 10))
+    press("自分だけにします")
+    XCTAssertTrue(any("自分だけにします").waitForNonExistence(timeout: 10))
     be("sora", "ソラ")
     press("春の結婚式")
     // The field changes its size as the pocket opens, and is missed until it rests.
@@ -463,14 +471,14 @@ import XCTest
     press("前の続きを話す")
     press("旅行に移す")
     // The other one is for them to see.
-    shows("にも見えるようになるよ")
+    shows("にも見えるようになります")
     app.buttons["入れる"].tap()
-    shows("「夏の旅行」に入れたよ")
+    shows("→ 夏の旅行")
     shot("ja-moved")
     sleep(8)
 
     be("ao", "あお")
-    press("ソラが見せてくれている")
+    press("ソラが見せてくれています")
     shows("持ち物を書く")
     shot("ja-moved-ao")
     XCTAssertFalse(any("席順を考える").exists)
@@ -582,7 +590,7 @@ import XCTest
     XCTAssertFalse(told.contains("GPS") || told.contains("DateTimeOriginal"), told)
 
     be("ao", "あお")
-    press("ソラが見せてくれている")
+    press("ソラが見せてくれています")
     shows("川辺のホール")
     isRed(true)
     shot("ja-picture-seen")
@@ -594,10 +602,10 @@ import XCTest
     be("sora", "ソラ")
     press("春の結婚式")
     press("川辺のホール")
-    press("自分だけにする")
+    press("自分だけにします")
     lies(0)
     be("ao", "あお")
-    press("ソラが見せてくれている")
+    press("ソラが見せてくれています")
     sleep(5)
     XCTAssertFalse(any("川辺のホール").exists)
     isRed(false)
@@ -615,7 +623,7 @@ import XCTest
     server.isFull = true
     be("sora", "ソラ")
     share("春の結婚式", "ゆき", "一緒に")
-    shows("写真の置き場がいっぱい。新しい写真は、まだ届いていない")
+    shows("写真の置き場がいっぱいです。新しい写真は、まだ届いていません")
     shot("ja-picture-full")
     be("sora", "ソラ", "en")
     press("春の結婚式")
@@ -628,7 +636,7 @@ import XCTest
     be("yuki", "ゆき")
     press("春の結婚式")
     shows("川辺のホール")
-    shows("読み込んでいる")
+    shows("読み込んでいます")
     shot("ja-picture-coming")
     be("yuki", "ゆき", "en")
     press("春の結婚式")
@@ -659,13 +667,55 @@ import XCTest
     isRed(true)
   }
 
+  /// An earlier version could show only what was put in from then on. All of it is shown now.
+  func testWhatAnEarlierVersionKeptBackIsShown() throws {
+    let wedding = "AAAAAAAA-0000-4000-8000-000000000001"
+    let hall = "AAAAAAAA-0000-4000-8000-000000000010"
+    let key = ["bytes": Data(repeating: 7, count: 32).base64EncodedString()]
+    try rewrite("keys") { all in
+      var keys = all["keys"] as? [String: Any] ?? [:]
+      keys["early"] = key
+      all["keys"] = keys
+    }
+    try rewrite("together") { all in
+      var companions = all["companions"] as? [[String: Any]] ?? []
+      for index in companions.indices where companions[index]["id"] as? String == "sora-ao" {
+        companions[index]["outbox"] = [
+          [
+            "id": "early-offer", "space": "early", "key": key, "project": wedding,
+            "name": "春の結婚式", "isViewing": true,
+          ] as [String: Any]
+        ]
+      }
+      all["companions"] = companions
+      all["spaces"] = [
+        [
+          "id": "early", "companion": "sora-ao", "project": wedding, "hidden": [hall],
+          "isMade": false, "isHosted": true, "isEnded": false, "isViewing": true, "seen": 0,
+          "outbox": [Any](), "replica": ["me": "sora", "clock": 0, "items": [String: Any]()],
+        ] as [String: Any]
+      ]
+      all["audiences"] = [
+        [
+          "id": wedding, "isForAll": false, "leftOut": [Any](), "isAll": false, "before": [hall],
+          "onlyMe": [Any](),
+        ] as [String: Any]
+      ]
+    }
+    be("sora", "ソラ")
+    waits(for: "ao", 3)
+
+    be("ao", "あお")
+    press("ソラが見せてくれている")
+    shows("川辺のホール")
+  }
+
   func testReceiptsAreSeenOnlyByWhoItIsUsedWith() throws {
     try put(UIColor(red: 0.9, green: 0.08, blue: 0.08, alpha: 1), "notebooks/r.jpg")
     be("sora", "ソラ")
     press("2,480")
     app.buttons["audience"].tap()
     may("あお", "見る")
-    press("いまある分も")
     press("これで決める")
     shows("一部に公開・あお")
     waits(for: "ao", 2)
@@ -673,17 +723,17 @@ import XCTest
     XCTAssertTrue(server.pictures.isEmpty)
     app.buttons["audience"].tap()
     may("ゆき", "一緒に")
-    shows("レシートの写真は、一緒に使う人にだけ届く。")
+    shows("レシートの写真は、一緒に使う人にだけ届きます。")
     shot("ja-picture-note-book")
     press("これで決める")
     lies(1)
 
     be("ao", "あお")
-    press("ソラが見せてくれている")
+    press("ソラが見せてくれています")
     press("マルヤマ")
     sleep(5)
     isRed(false)
-    XCTAssertFalse(any("読み込んでいる").exists)
+    XCTAssertFalse(any("読み込んでいます").exists)
 
     be("yuki", "ゆき")
     press("ソラと一緒")
@@ -700,14 +750,13 @@ import XCTest
     press("2,480")
     app.buttons["audience"].tap()
     may("ゆき", "一緒に")
-    press("いまある分も")
     press("これで決める")
     shows("一部に公開・ゆき")
     waits(for: "yuki", 2)
 
     be("ao", "あお")
     sleep(5)
-    XCTAssertFalse(any("ソラが見せてくれている").exists)
+    XCTAssertFalse(any("ソラが見せてくれています").exists)
 
     be("sora", "ソラ")
     press("2,480")
@@ -721,26 +770,26 @@ import XCTest
     // Yuki stands beside the person from the start, and Ao only once she is added.
     press("マルヤマ")
     press("分け方を変える")
-    shows("だれの分か、押して分けてね")
-    shows("にも見える。")
+    shows("だれの分か、押して分けてください")
+    shows("にも見えます。")
     shot("ja-split")
     press("あおも足す")
     XCTAssertTrue(any("あおも足す").waitForNonExistence(timeout: 5))
     shot("ja-split-added")
-    press("これで決める")
-    shows("この分け方で残したよ")
+    decide()
+    shows("元に戻す")
     XCTAssertFalse(server.requests.contains { $0.contains("tools") })
 
     be("ao", "あお")
-    press("ソラが見せてくれている")
+    press("ソラが見せてくれています")
     press("マルヤマ")
-    shows("ソラのノートなので、ここでは見るだけ。")
+    shows("ソラのノートなので、ここでは見るだけです。")
     shot("ja-notebook-seen")
 
     be("yuki", "ゆき")
     press("ソラと一緒")
     press("マルヤマ")
-    shows("ソラが入れた")
+    shows("ソラが入れました")
     shot("ja-notebook-together")
     press("やめる")
     shows("見るだけの人: あお")
@@ -764,12 +813,12 @@ import XCTest
     may("ゆき", "見せない")
     sleep(1)
     shot("ja-notebook-stop")
-    press("これで決める")
-    shows("未公開にしたよ")
+    decide()
+    shows("未公開")
     sleep(5)
     be("ao", "あお")
     sleep(5)
-    XCTAssertFalse(any("ソラが見せてくれている").exists)
+    XCTAssertFalse(any("ソラが見せてくれています").exists)
   }
 
   /// Hands over a receipt that Claude reads without a doubt.
@@ -804,8 +853,8 @@ import XCTest
     read("カフェ ソラ", "2000 JPY")
     app.wordField.tap()
     app.typeText("カフェ ソラで2000円\n")
-    shows("これで残す？")
-    shows("ゆきにも見える")
+    shows("これで残しますか？")
+    shows("ゆきにも見えます")
     shot("ja-words-seen")
   }
   /// It can't be told who sees the notebook, so it is taken for one that others see.
@@ -815,8 +864,8 @@ import XCTest
     app.launchEnvironment["PERULA_BREAK"] = "together"
     be("sora", "ソラ", isHanding: true)
     hand("ビストロ ハル", "2480 JPY")
-    shows("これで残す？")
-    XCTAssertFalse(any("会計ノートに残したよ").exists)
+    shows("これで残しますか？")
+    XCTAssertFalse(any("会計ノートの新しい記録").exists)
   }
   func testAReceiptIsShownBeforeOthersSeeIt() throws {
     app.launchEnvironment["PERULA_PICTURE"] = try HandedTests.receipt().path
@@ -825,18 +874,18 @@ import XCTest
     shareReceipts()
     be("sora", "ソラ", isHanding: true)
     hand("ビストロ ハル", "2480 JPY")
-    shows("これで残す？")
+    shows("これで残しますか？")
     shows("ビストロ ハル")
     shows("ランチ ¥2,480")
-    shows("ゆきにも見える")
-    shows("写真は、一緒に使う人にだけ届くよ。")
+    shows("ゆきにも見えます")
+    shows("写真は、一緒に使う人にだけ届きます。")
     shot("ja-is-seen")
     press("直す")
-    shows("ゆきにも見える")
+    shows("ゆきにも見えます")
     press("自分だけ")
     shot("ja-is-seen-only-mine")
     press("これで残す")
-    XCTAssertTrue(any("これで残す？").waitForNonExistence(timeout: 10))
+    XCTAssertTrue(any("これで残しますか？").waitForNonExistence(timeout: 10))
 
     be("sora", "ソラ", isHanding: true)
     // This one is answered on its notification.
@@ -845,7 +894,7 @@ import XCTest
     XCUIDevice.shared.press(.home)
     let board = XCUIApplication(bundleIdentifier: "com.apple.springboard")
     let notice = board.descendants(matching: .any).matching(
-      NSPredicate(format: "label CONTAINS 'これで残す？'")
+      NSPredicate(format: "label CONTAINS 'これで残しますか？'")
     ).firstMatch
     XCTAssertTrue(notice.comes(within: 60))
     XCTAssertTrue(
@@ -860,7 +909,7 @@ import XCTest
     (shot.name, shot.lifetime) = ("ja-is-seen-notice", .keepAlways)
     add(shot)
     // Who will see it, and all of what they will, are read above the button.
-    for words in ["ゆきにも見える", "写真は、一緒に使う人にだけ届くよ。", "カフェ ソラ", "ランチ ¥2,000"] {
+    for words in ["ゆきにも見えます", "写真は、一緒に使う人にだけ届きます。", "カフェ ソラ", "ランチ ¥2,000"] {
       let line = board.descendants(matching: .staticText).matching(
         NSPredicate(format: "label CONTAINS %@", words)
       ).firstMatch
@@ -871,7 +920,7 @@ import XCTest
     server.delay = 0
     app.activate()
     XCTAssertTrue(app.wordField.comes(within: 20))
-    XCTAssertFalse(any("これで残す？").exists)
+    XCTAssertFalse(any("これで残しますか？").exists)
     lies(1)
 
     be("yuki", "ゆき")
@@ -881,18 +930,18 @@ import XCTest
     // The handed picture came along with it.
     press("カフェ ソラ")
     shows("ランチ")
-    XCTAssertTrue(any("読み込んでいる").waitForNonExistence(timeout: 20))
+    XCTAssertTrue(any("読み込んでいます").waitForNonExistence(timeout: 20))
     sleep(2)
     self.shot("ja-handed-picture-seen")
   }
   func testSaysWhatHasNotReachedTheOthers() throws {
-    for (language, project, view, all, decide, change, none, yet, still) in [
+    for (language, project, view, decide, change, none, yet, still) in [
       (
-        "ja", "未公開", "見る", "いまある分も", "これで決める", "一部に公開・", "見せない",
-        "には、まだ届いていない", "には、まだ見えている"
+        "ja", "未公開", "見る", "これで決める", "一部に公開・", "見せない",
+        "には、まだ届いていません", "には、まだ見えています"
       ),
       (
-        "en", "Private", "Can view", "What's here too", "Done", "Some people ·", "Hidden",
+        "en", "Private", "Can view", "Done", "Some people ·", "Hidden",
         "This hasn't reached", "can still see this"
       ),
     ] {
@@ -906,7 +955,6 @@ import XCTest
       server.mood = .silent
       press(project)
       may("あお", view)
-      press(all)
       shot("\(language)-choose-offline")
       app.buttons[decide].tap()
       shows(yet)
@@ -931,16 +979,14 @@ import XCTest
     press("春の結婚式")
     press("未公開")
     may("ゆき", "一緒に")
-    press("いまある分も")
-    press("これで決める")
-    shows("見せる人を決めたよ")
+    decide()
     waits(for: "yuki", 3)
     press("一部に公開")
     may("ゆき", "見せない")
-    shows("ゆきには、もう届かなくなるよ。いまあるものは、ゆきの iPhone にも残る。")
+    shows("ゆきには、もう届かなくなります。いまあるものは、ゆきの iPhone にも残ります。")
     shot("ja-stop-editor")
-    press("これで決める")
-    shows("未公開にしたよ")
+    decide()
+    shows("未公開")
     sleep(5)
 
     be("yuki", "ゆき")
@@ -981,10 +1027,11 @@ import XCTest
     press("最初から見せる")
     shot("ja-room-invite")
     app.buttons["招く"].firstMatch.tap()
-    shows("ゆきを招きました")
+    shows("招待中: ゆき")
     write("土曜はどう？")
     shows("土曜はどう？")
     shot("ja-room-alone")
+    waits(for: "yuki", 1)
 
     be("yuki", "ゆき", isHanding: true)
     shows("ソラから、会話に招かれています")
@@ -1029,7 +1076,7 @@ import XCTest
     be("alone", "ソラ")
     press("春の結婚式")
     press("未公開")
-    shows("まだ、だれともつながっていない")
+    shows("まだ、だれともつながっていません")
     shot("ja-nobody")
     press("知り合いとつながる")
     shows("相手に見える、あなたの名前")

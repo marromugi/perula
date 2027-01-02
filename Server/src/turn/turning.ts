@@ -6,6 +6,24 @@ import { doingIn } from "./doing";
 import { TOOLS } from "./tools";
 import { isOnTheWeb, onTheWeb, type Web, webDoing, webTools } from "./web";
 
+/** What the iPhone shows by itself once the answer is whole, so that nothing needs to be said of it. */
+const CHANGING =
+  /\bperula\s*\.\s*(?:change|add|write|lay|remove|remember|forget|addMemo|changeMemo)\s*\(/;
+/** Whether the last thing done was a change, and it went well. */
+function hasChanged({ steps }: TurnInput): boolean {
+  const last = steps.at(-1);
+  return (
+    last !== undefined &&
+    last.results.every(({ failed }) => !failed) &&
+    last.made.some(
+      (block) =>
+        block.type === "tool_use" &&
+        block.name === "run" &&
+        CHANGING.test(String(block.input["code"])),
+    )
+  );
+}
+
 /** Now and then Claude stops without a word once it saw what its calls came to, as if all were said. */
 const SILENT =
   "まだ何も答えていない。ここまでで分かったことと、これからすることを、本人に言葉で答える。";
@@ -130,10 +148,12 @@ async function* ask(
     stopped === "tool_use"
       ? calls.length > 0 && calls.every(isKnown) && calls.length <= MOST_CALLS
       : stopped === "end_turn" && calls.length === 0 && made.some(({ type }) => type === "text");
-  if (isWhole) return { made, calls };
-  return stopped === "end_turn" && !made.some(({ type }) => type === "text" || type === "tool_use")
-    ? "silent"
-    : "broken";
+  const isSilent =
+    stopped === "end_turn" && !made.some(({ type }) => type === "text" || type === "tool_use");
+  // What was looked up since the change is still to be told.
+  const needsNoWords = isSilent && done.length === 0 && hasChanged(input);
+  if (isWhole || needsNoWords) return { made, calls };
+  return isSilent ? "silent" : "broken";
 }
 
 /** Nothing for a tool that the iPhone doesn't have. */

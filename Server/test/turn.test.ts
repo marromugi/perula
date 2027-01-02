@@ -201,6 +201,27 @@ describe("a step of an answer", () => {
     expect(await sent(silent)).toHaveLength(2);
   });
 
+  it.each([
+    ["perula.add({kind: 'ノート', name: '宿'})", false, 1, "end"],
+    ["perula.add({kind: 'ノート', name: '宿'})", true, 2, undefined],
+    ["return perula.find({text: '宿'})", false, 2, undefined],
+  ])(
+    "needs no words only after a change that went well: %s, failed: %s",
+    async (code, failed, asked, end) => {
+      const mark = crypto.randomUUID();
+      const step = {
+        made: JSON.stringify([{ type: "tool_use", id: "t", name: "run", input: { code } }]),
+        results: [{ id: "t", output: "", failed }],
+      };
+      const { words, last } = await take(new Phone(), {
+        said: `${mark}${steps([RUN], [], [])}`,
+        steps: [step],
+      });
+      expect([words, last?.type]).toEqual(["", end]);
+      expect(await sent(mark)).toHaveLength(asked);
+    },
+  );
+
   it("gives back Claude's thinking as it was, and no words that say nothing", async () => {
     const thinking = { type: "thinking", thinking: "", signature: "印" };
     const hidden = { type: "redacted_thinking", data: "暗号" };
