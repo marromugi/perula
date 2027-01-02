@@ -74,6 +74,13 @@ import XCTest
     field.tap()
     field.typeText(words + "\n")
   }
+  /// The sheet goes once the memo is kept.
+  private func keepMemo() {
+    let keep = app.buttons["keepMemo"].firstMatch
+    XCTAssertTrue(keep.canBeHit(within: 10))
+    keep.tap()
+    XCTAssertTrue(app.textViews["memo"].waitForNonExistence(timeout: 10))
+  }
   /// A picture behind a pocket takes a moment to be drawn, and what comes in to come to rest.
   private func shotAtRest(_ name: String) {
     sleep(3)
@@ -495,7 +502,7 @@ import XCTest
     pressInside("これにする")
     shows("3人で決まり")
     app.buttons["会話を閉じる"].firstMatch.tap()
-    press("この画面を変える")
+    pressInside("この画面を変える")
     choose("外す")
     XCTAssertTrue(any("合わせて").waitForNonExistence(timeout: 10))
   }
@@ -953,6 +960,9 @@ import XCTest
     server.give("/v1/turns", steps: steps)
     try begin(kept: true)
     say("1")
+    // The pocket is seen by someone else too.
+    shows("ハルが見ているものも変わるよ")
+    app.buttons["change"].tap()
     shows("メモを書きました")
     say("2")
     shows("並べ方を変える")
@@ -980,19 +990,22 @@ import XCTest
     shotAtRest("ja-memos")
     // The newest stands first.
     app.buttons["memoMenu"].firstMatch.tap()
-    choose("直す")
+    // The button at the top of the page has the same name.
+    let edit = app.buttons.matching(NSPredicate(format: "label == '直す' AND identifier == 'pencil'"))
+    XCTAssertTrue(edit.firstMatch.canBeHit(within: 10))
+    edit.firstMatch.tap()
     let editor = app.textViews["memo"]
     XCTAssertTrue(editor.comes(within: 5))
     XCTAssertEqual(editor.value as? String, "DEF")
     editor.typeText("GHI")
     shot("ja-memo-typed")
-    app.buttons["keepMemo"].firstMatch.tap()
+    keepMemo()
     shows("DEFGHI")
     app.buttons["writeMemo"].firstMatch.tap()
     XCTAssertTrue(editor.comes(within: 5))
     XCTAssertFalse(app.buttons["keepMemo"].firstMatch.isEnabled)
     editor.typeText("JKL https://example.com/a")
-    app.buttons["keepMemo"].firstMatch.tap()
+    keepMemo()
     shows("example.com")
     shotAtRest("ja-memo-link")
     // One that was taken away comes back.

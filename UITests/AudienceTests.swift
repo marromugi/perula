@@ -309,10 +309,13 @@ import XCTest
     be("sora", "ソラ")
     share("春の結婚式", "ゆき", "一緒に")
     press("川辺のホール")
+    // What was there before the memo goes first.
+    waits(for: "yuki", 4)
+    let before = server.waiting(for: "yuki")
     writeMemo("駅から歩いて5分")
     shows("ゆきにも見える")
     shot("ja-memo-sora")
-    waits(for: "yuki", 4)
+    waits(for: "yuki", before + 1)
 
     be("yuki", "ゆき")
     press("春の結婚式")
@@ -330,7 +333,15 @@ import XCTest
     press("川辺のホール")
     app.buttons["memos"].firstMatch.tap()
     shows("坂がある")
-    XCTAssertEqual(app.buttons.matching(identifier: "memoMenu").count, 1)
+    sleep(2)
+    shot("ja-memo-both")
+    // The words the sample came with are the person's own too.
+    let menus = app.buttons.matching(identifier: "memoMenu").allElementsBoundByIndex.map(\.frame)
+    XCTAssertEqual(menus.count, 2)
+    for (words, isOwn) in [("駅から歩いて5分", true), ("見学したい", true), ("坂がある", false)] {
+      let line = app.staticTexts[words].firstMatch.frame
+      XCTAssertEqual(menus.contains { $0.minY < line.midY && line.midY < $0.maxY }, isOwn, words)
+    }
   }
   /// What was written while only the person could see it is shown to the other once they say so.
   func testWhatWasWrittenBeforeIsHeldBack() throws {
@@ -372,6 +383,13 @@ import XCTest
     app.buttons["memos"].firstMatch.tap()
     shows("前に書いたこと")
   }
+  /// The sheet goes once the memo is kept. Until then the words are on the screen without being written anywhere.
+  private func keepMemo() {
+    let keep = app.buttons["keepMemo"].firstMatch
+    XCTAssertTrue(keep.canBeHit(within: 10))
+    keep.tap()
+    XCTAssertTrue(app.textViews["memo"].waitForNonExistence(timeout: 10))
+  }
   /// On the thing that is open.
   private func writeMemo(_ words: String) {
     app.buttons["memos"].firstMatch.tap()
@@ -381,7 +399,7 @@ import XCTest
     let editor = app.textViews["memo"]
     XCTAssertTrue(editor.comes(within: 10))
     editor.typeText(words)
-    app.buttons["keepMemo"].firstMatch.tap()
+    keepMemo()
     shows(words)
   }
   /// The app's files lie beside the test's own.
