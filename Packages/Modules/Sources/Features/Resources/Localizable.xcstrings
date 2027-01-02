@@ -158,8 +158,8 @@
     "signIn.destination.body" : {
       "extractionState" : "manual",
       "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "perula's server (Cloudflare), and Claude, an AI by Anthropic" } },
-        "ja" : { "stringUnit" : { "state" : "translated", "value" : "perula のサーバー(Cloudflare)と、Anthropic の AI「Claude」" } }
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "perula's server (Cloudflare), and Claude, an AI by Anthropic. Words to look up on the web also go to a search service (Tavily)" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "perula のサーバー(Cloudflare)と、Anthropic の AI「Claude」。ウェブで調べる言葉は、検索サービス(Tavily)にも送ります" } }
       }
     },
     "signIn.destination.title" : {

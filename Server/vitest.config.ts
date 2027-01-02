@@ -17,6 +17,7 @@ export default defineConfig({
             miniflare: {
               bindings: {
                 ANTHROPIC_API_KEY: "test-key",
+                TAVILY_API_KEY: "test-search",
                 SESSION_SECRET: "test-session-secret",
                 CHECK_SECRET: "test-check-secret",
                 DAILY_LIMIT: "3",
