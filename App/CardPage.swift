@@ -122,7 +122,7 @@ struct CardPage: View {
           Button {
             act(.link(link))
           } label: {
-            OriginLabel(item: item, isNamed: shop == nil)
+            OriginLabel(item: item, isNamed: shop == nil && apps.isEmpty)
           }.buttonStyle(Choice(isFilled: shop == nil, isWide: true))
             .accessibilityLabel(.tileOrigin).accessibilityValue(link.host() ?? "")
         }

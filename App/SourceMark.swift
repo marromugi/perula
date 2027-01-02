@@ -167,10 +167,12 @@ struct OriginLabel: View {
     HStack(spacing: 8) {
       SourceMark(item: item, size: 20)
       Text(.tileOrigin)
-      if isNamed, let origin = item.origin {
-        Text(origin).font(.subheadline).opacity(0.75).lineLimit(1)
+      if isNamed {
+        if let origin = item.origin {
+          Text(origin).font(.subheadline).opacity(0.75).lineLimit(1)
+        }
+        Image(systemName: "arrow.up.right").font(.footnote.weight(.semibold))
       }
-      Image(systemName: "arrow.up.right").font(.footnote.weight(.semibold))
     }
   }
 }
