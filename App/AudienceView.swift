@@ -119,7 +119,7 @@ struct ShareView: View {
       selection: Binding<Access?> {
         wish.access(one.id)
       } set: { new in
-        withAnimation(.smooth) { wish.allow(one.id, new, saved: sharing.wish(thing.id)) }
+        withAnimation(.smooth) { wish.allow(one.id, new) }
       }
     ) {
       Text(.audienceNot).tag(Access?.none)
@@ -152,10 +152,6 @@ struct ShareView: View {
         VStack(alignment: .leading, spacing: 3) {
           ForEach(summary(saved), id: \.self) { Text($0) }
         }.font(.subheadline).fixedSize(horizontal: false, vertical: true)
-        if !seeing.isEmpty, !wish.isAll {
-          Button(.audienceShowAll) { withAnimation(.smooth) { wish.isAll = true } }
-            .font(.subheadline.weight(.semibold)).frame(minHeight: 44)
-        }
         Button(.audienceDecide) { publish() }.buttonStyle(Pill(isFilled: true))
           .disabled(wish == saved)
       }
@@ -179,11 +175,7 @@ struct ShareView: View {
         ? String(localized: .audienceWhoAll(seeing.count))
         : String(localized: .audienceWhoBut(without, seeing.count))
     let lower = seeing.filter { saved.access($0.id) == .edit && wish.access($0.id) == .view }
-    return [
-      wish.isAll
-        ? String(localized: .audienceSumAll(n: sharing.count(thing), who))
-        : String(localized: .audienceSumFromNow(who))
-    ] + lost(saved)
+    return [String(localized: .audienceSumAll(n: sharing.count(thing), who))] + lost(saved)
       + lower.map { String(localized: .audienceSumLower($0.name)) }
   }
   private func lost(_ saved: Wish) -> [String] {
@@ -271,8 +263,8 @@ struct WelcomeView: View {
               off.contains(thing.id)
                 ? .meetShowsOff(name)
                 : thing.isBook
-                  ? .meetShowsBook(n: sharing.count(thing, forSomeoneNew: true))
-                  : .meetShowsProject(n: sharing.count(thing, forSomeoneNew: true))
+                  ? .meetShowsBook(n: sharing.count(thing))
+                  : .meetShowsProject(n: sharing.count(thing))
             ).font(.footnote).foregroundStyle(.secondary)
           }
         }.tint(.green).padding(.horizontal, 18).padding(.vertical, 12).background(

@@ -946,13 +946,6 @@
         "ja" : { "stringUnit" : { "state" : "translated", "value" : "未公開" } }
       }
     },
-    "audience.showAll" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "Also show what's already here" } },
-        "ja" : { "stringUnit" : { "state" : "translated", "value" : "いまある分も見せる" } }
-      }
-    },
     "audience.some" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -993,13 +986,6 @@
           }
         },
         "ja" : { "stringUnit" : { "state" : "translated", "value" : "%2$@に、いまある %1$lld 件と、これから入れるものが見える。" } }
-      }
-    },
-    "audience.sum.fromNow" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "%@ can see only what you add from now on." } },
-        "ja" : { "stringUnit" : { "state" : "translated", "value" : "%@に、これから入れるものだけが見える。" } }
       }
     },
     "audience.sum.lost" : {

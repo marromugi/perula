@@ -150,7 +150,6 @@ import XCTest
     shows("自分だけに見える。")
     may("あお", "見る")
     shows("件と、これから入れるものが見える。")
-    XCTAssertFalse(any("いまある分も見せる").exists)
     shot("ja-choose")
     press("これで決める")
     shows("見せる人を決めたよ")
@@ -625,8 +624,8 @@ import XCTest
     isRed(true)
   }
 
-  /// An earlier version could show only what was put in from then on. It stays so until the person says otherwise.
-  func testWhatWasKeptFromTheOthersIsShownOnceToldSo() throws {
+  /// An earlier version could show only what was put in from then on. All of it is shown now.
+  func testWhatAnEarlierVersionKeptBackIsShown() throws {
     let wedding = "AAAAAAAA-0000-4000-8000-000000000001"
     let hall = "AAAAAAAA-0000-4000-8000-000000000010"
     try alter(
@@ -636,12 +635,8 @@ import XCTest
     be("sora", "ソラ")
     press("春の結婚式")
     press("知り合いに公開")
-    shows("これから入れるものだけが見える。")
-    shot("ja-from-then-on")
-    press("いまある分も見せる")
+    may("ゆき", "一緒に")
     shows("件と、これから入れるものが見える。")
-    XCTAssertTrue(any("いまある分も見せる").waitForNonExistence(timeout: 5))
-    shot("ja-shown-all")
     press("これで決める")
     shows("見せる人を決めたよ")
     waits(for: "ao", 3)

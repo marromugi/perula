@@ -46,8 +46,9 @@ import Together
       (self.secrets, isLoaded) = (secrets, true); return
     }
     guard let data = try? Data(contentsOf: url),
-      let stored = try? JSONDecoder().decode(TogetherFile.self, from: data)
+      var stored = try? JSONDecoder().decode(TogetherFile.self, from: data)
     else { return }
+    stored.showAll()
     (self.secrets, self.stored, isLoaded) = (secrets, stored, true)
   }
   private func store() { if isLoaded { save(stored, "together") } }
@@ -235,12 +236,11 @@ import Together
   }
   func wish(_ id: UUID) -> Wish { stored.wish(id) }
   /// How many things those it is shown to see at once, or someone new does.
-  func count(_ thing: Thing, forSomeoneNew: Bool = false) -> Int {
-    let audience = stored.audience(thing.id)
-    return outgoing(
+  func count(_ thing: Thing) -> Int {
+    outgoing(
       SharedProject(
         id: "", companion: "", project: thing.id,
-        hidden: audience.onlyMe.union(forSomeoneNew ? audience.before : []), isMade: false,
+        hidden: stored.audience(thing.id).onlyMe, isMade: false,
         isHosted: true, isBook: thing.isBook ? true : nil))?.count ?? 0
   }
   /// Makes it so, and gives the way back. The keys are kept before anything is sent.
@@ -249,14 +249,14 @@ import Together
     let before = stored.before(thing.id)
     var new = stored
     let keys = new.publish(
-      thing.id, called: thing.name, isBook: thing.isBook, to: wish, things: thing.parts)
+      thing.id, called: thing.name, isBook: thing.isBook, to: wish)
     guard keep(keys) else { return nil }
     stored = new
     settle()
     return { [self] in
       var old = stored
       let keys = old.goBack(
-        to: before, thing.id, called: thing.name, isBook: thing.isBook, things: thing.parts)
+        to: before, thing.id, called: thing.name, isBook: thing.isBook)
       guard keep(keys) else { return }
       stored = old
       settle()

@@ -11,14 +11,12 @@ public struct Wish: Equatable, Sendable {
   /// What each may do. Someone who isn't here sees it only when it is for everyone, and then only sees it.
   public var people: [Companion.ID: Access]
   public var leftOut: Set<Companion.ID>
-  /// What is in it already can be seen too.
-  public var isAll: Bool
 
   public init(
     _ range: Range = .nobody, people: [Companion.ID: Access] = [:],
-    leftOut: Set<Companion.ID> = [], isAll: Bool = false
+    leftOut: Set<Companion.ID> = []
   ) {
-    (self.range, self.people, self.leftOut, self.isAll) = (range, people, leftOut, isAll)
+    (self.range, self.people, self.leftOut) = (range, people, leftOut)
   }
 
   public func access(_ id: Companion.ID) -> Access? {
@@ -42,13 +40,10 @@ public struct Wish: Equatable, Sendable {
     }
   }
   /// Says what one of them may do, and with that whether it is shown to anyone at all. What was for everyone stays so.
-  /// Newly shown, all that is in it can be seen. What was `saved` as shown only from then on stays so until the person
-  /// says otherwise.
-  public mutating func allow(_ id: Companion.ID, _ access: Access?, saved: Wish) {
+  public mutating func allow(_ id: Companion.ID, _ access: Access?) {
     if range == .nobody { (range, people, leftOut) = (.some, [:], []) }
     set(id, access)
     if range == .some, people.isEmpty { range = .nobody }
-    isAll = range != .nobody && (isAll || saved.isAll || saved.range == .nobody)
   }
   /// Whether those the person connects with later see it too. Those of today see what they did.
   public mutating func isForLater(_ isOn: Bool, knowing: [Companion.ID]) {
@@ -72,6 +67,11 @@ extension SharedProject {
       replica.items.keys.filter { name in
         replica.text(name, "by").map { $0 != replica.me } ?? false
       }.compactMap { UUID(uuidString: String($0.drop { $0 != ":" }.dropFirst())) })
+  }
+  func isWithheldByOther(_ thing: UUID) -> Bool {
+    Self.names(of: thing).contains {
+      replica.isGoneByOther($0) && replica.text($0, Replica.gone) == Replica.withheld
+    }
   }
   /// Offered to this person, and nothing of it came yet.
   public var isUnopened: Bool { !isHosted && seen == 0 && replica.items.isEmpty }
@@ -120,10 +120,9 @@ extension TogetherFile {
   /// What was shared before there were audiences was shown whole, but for what was hidden one by one, and stays so. What
   /// was hidden from someone who is gone by now, or from an agent, stays hidden from whoever comes next.
   public func audience(_ id: UUID) -> Audience {
-    let shown = shown(id)
-    return audiences?.first { $0.id == id }
+    audiences?.first { $0.id == id }
       ?? Audience(
-        id: id, isAll: !shown.isEmpty,
+        id: id,
         onlyMe: spaces.filter { $0.project == id }.reduce(into: []) { $0.formUnion($1.hidden) })
   }
   public func wish(_ id: UUID) -> Wish {
@@ -131,51 +130,51 @@ extension TogetherFile {
     return Wish(
       audience.isForAll ? .everyone : shown.isEmpty ? .nobody : .some,
       people: .init(shown.map { ($0.companion, $0.access) }, uniquingKeysWith: { $1 }),
-      leftOut: audience.isForAll ? audience.leftOut : [],
-      isAll: audience.isAll && (audience.isForAll || !shown.isEmpty))
+      leftOut: audience.isForAll ? audience.leftOut : [])
   }
   private mutating func keep(_ audience: Audience) {
     audiences = (audiences ?? []).filter { $0.id != audience.id } + [audience]
   }
 
-  /// Makes it so that those the person wants see it, and no one else. `things` is what is in it now. The keys are for
-  /// what is new, to be kept before anything is sent.
-  public mutating func publish(
-    _ id: UUID, called name: String, isBook: Bool, to wish: Wish, things: Set<UUID>
-  ) -> [String: SealingKey] {
-    var audience = audience(id)
-    let wasAll = audience.isAll, wasForAll = audience.isForAll
-    let wasShown = !shown(id).isEmpty || wasForAll
-    // Chosen anew each time, or a wider choice would wait unseen for the next one.
-    (audience.isForAll, audience.isAll) = (
-      wish.range == .everyone, wish.range != .nobody && wish.isAll
-    )
-    audience.leftOut = wish.range == .everyone ? wish.leftOut : []
-    if wish.isAll || wish.range == .nobody {
-      audience.before = []
-    } else if !wasShown || wasAll || (audience.isForAll && !wasForAll) {
-      audience.before = things
+  /// An earlier version could show only what came after it was shared. All of it is shown now, but for what the person
+  /// or the one it is used with keeps to themself. What someone else shared keeps what was this person's own before.
+  public mutating func showAll() {
+    for var audience in audiences ?? [] where !audience.isAll {
+      for index in spaces.indices
+      where spaces[index].project == audience.id && spaces[index].isHosted
+        && !spaces[index].isEnded && isPerson(spaces[index].companion)
+      {
+        let space = spaces[index]
+        spaces[index].hidden = audience.onlyMe.union(space.hidden.filter(space.isWithheldByOther))
+      }
+      (audience.isAll, audience.before) = (true, [])
+      keep(audience)
     }
+  }
+
+  /// Makes it so that those the person wants see all that is in it, and no one else. The keys are for what is new, to be
+  /// kept before anything is sent.
+  public mutating func publish(_ id: UUID, called name: String, isBook: Bool, to wish: Wish)
+    -> [String: SealingKey]
+  {
+    var audience = audience(id)
+    audience.isForAll = wish.range == .everyone
+    audience.leftOut = wish.range == .everyone ? wish.leftOut : []
     keep(audience)
     var keys: [String: SealingKey] = [:]
     for companion in companions where companion.agent == nil && !companion.isGone {
       let now = shown(id).first { $0.companion == companion.id }, may = wish.access(companion.id)
       if let now, now.access == may {
         // Said again, all is shown, also what going back had left hidden.
-        guard wish.isAll || wasAll, let index = spaces.firstIndex(where: { $0.id == now.id }) else {
-          continue
+        if let index = spaces.firstIndex(where: { $0.id == now.id }) {
+          spaces[index].hidden = audience.onlyMe
         }
-        spaces[index].hidden = audience.onlyMe.union(
-          wish.isAll ? [] : things.subtracting(now.theirs))
         continue
       }
       if let now { end(now.id) }
       guard let may else { continue }
-      let hidden = audience.onlyMe.union(
-        wish.isAll
-          ? [] : now.flatMap { wasAll ? nil : $0.hidden } ?? things.subtracting(now?.theirs ?? []))
       let made = open(
-        id, called: name, isBook: isBook, to: companion.id, may, hidden: hidden,
+        id, called: name, isBook: isBook, to: companion.id, may, hidden: audience.onlyMe,
         replacing: now?.isMade == true ? now?.id : nil)
       keys[made.space] = made.key
     }
@@ -196,7 +195,7 @@ extension TogetherFile {
       }
       let made = open(
         audience.id, called: name, isBook: isBook, to: companion, .view,
-        hidden: audience.onlyMe.union(audience.before), replacing: nil)
+        hidden: audience.onlyMe, replacing: nil)
       keys[made.space] = made.key
     }
     showsNext = nil
@@ -246,7 +245,7 @@ extension TogetherFile {
       }
     }
     if offer.isViewing != true, var audience = audiences?.first(where: { $0.id == offer.project }) {
-      (audience.isForAll, audience.leftOut, audience.before) = (false, [], [])
+      (audience.isForAll, audience.leftOut) = (false, [])
       keep(audience)
     }
     let space = SharedProject(
@@ -297,7 +296,7 @@ extension TogetherFile {
   }
   /// What was put in since stays as it would have been.
   public mutating func goBack(
-    to before: Before, _ id: UUID, called name: String, isBook: Bool, things: Set<UUID>
+    to before: Before, _ id: UUID, called name: String, isBook: Bool
   ) -> [String: SealingKey] {
     let onlyMe = audience(id).onlyMe, seeing = Set(shown(id).map(\.companion))
     // Met since, someone was never said yes to for this.
@@ -305,7 +304,7 @@ extension TogetherFile {
       .subtracting(seeing)
     var wish = before.wish
     if wish.range == .everyone { wish.leftOut.formUnion(new) }
-    let keys = publish(id, called: name, isBook: isBook, to: wish, things: things)
+    let keys = publish(id, called: name, isBook: isBook, to: wish)
     var audience = before.audience
     (audience.onlyMe, audience.leftOut) = (onlyMe, wish.leftOut)
     keep(audience)
@@ -324,7 +323,6 @@ extension TogetherFile {
       audience.onlyMe.insert(thing)
     } else {
       audience.onlyMe.remove(thing)
-      audience.before.remove(thing)
     }
     keep(audience)
     for index in spaces.indices where spaces[index].project == id && !spaces[index].isEnded {
@@ -342,9 +340,8 @@ extension TogetherFile {
       if isIn { all.insert(thing) } else { all.remove(thing) }
     }
     put(before.audience.onlyMe.contains(thing), &audience.onlyMe)
-    put(before.audience.before.contains(thing), &audience.before)
     keep(audience)
-    let wasKept = audience.onlyMe.contains(thing) || audience.before.contains(thing)
+    let wasKept = audience.onlyMe.contains(thing)
     for index in spaces.indices where spaces[index].project == id && !spaces[index].isEnded {
       put(
         before.hidden[spaces[index].companion].map { $0.contains(thing) } ?? wasKept,
