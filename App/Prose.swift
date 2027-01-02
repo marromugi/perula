@@ -96,8 +96,9 @@ private struct Passages: View {
       .background(.primary.opacity(0.05), in: .rect(cornerRadius: 16, style: .continuous))
   }
   private func cell(_ spans: [Span], isBold: Bool = false) -> some View {
-    Text(styled(spans, size: 15, isBold: isBold)).lineSpacing(3 * scale)
-      .frame(maxWidth: 220 * scale, alignment: .leading).fixedSize()
+    Narrowed(width: 220 * scale) {
+      Text(styled(spans, size: 15, isBold: isBold)).lineSpacing(3 * scale)
+    }
   }
   private func alignment(_ side: Passage.Side) -> HorizontalAlignment {
     switch side {
@@ -136,5 +137,22 @@ private struct Passages: View {
     let slant = CGAffineTransform(a: 1, b: 0, c: 0.21, d: 1, tx: 0, ty: 0)
     return Font(
       UIFont(descriptor: upright.fontDescriptor.withMatrix(slant), size: upright.pointSize))
+  }
+}
+
+/// As wide as its words on one line, up to a width where they wrap, and as tall as they then are.
+private struct Narrowed: Layout {
+  let width: Double
+
+  func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+    guard let words = subviews.first else { return .zero }
+    let whole = words.sizeThatFits(.unspecified)
+    return whole.width <= width
+      ? whole : words.sizeThatFits(ProposedViewSize(width: width, height: nil))
+  }
+  func placeSubviews(
+    in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()
+  ) {
+    subviews.first?.place(at: bounds.origin, proposal: ProposedViewSize(bounds.size))
   }
 }

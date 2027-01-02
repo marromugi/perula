@@ -68,6 +68,38 @@ import XCTest
     shots("styles-blocks")
   }
 
+  func testFitsWhatIsWide() {
+    answer(
+      """
+      ```sh
+      brew install something-with-a-very-long-name --with-an-option
+      ```
+
+      | 店 | おすすめ | 昼 | 駅から |
+      |:--|:--|--:|:-:|
+      | **みなと食堂** | 朝にとれた魚の定食が人気で、昼すぎには売り切れることがあります | 980円 | 5分 |
+      | あおば亭 | カレー | 1,200円 | 12分 |
+
+      どちらも予約できます。
+      """, until: "どちらも予約できます。")
+    // Words that wrap keep clear of the rows around them.
+    let long = any("朝にとれた").frame
+    XCTAssertGreaterThan(long.minY - any("おすすめ").frame.maxY, 15)
+    XCTAssertGreaterThan(any("カレー").frame.minY - long.maxY, 15)
+    shots("styles-wide")
+
+    let edge = app.windows.firstMatch.frame.maxX
+    for (held, last) in [("brew install", "brew install"), ("みなと食堂", "駅から")] {
+      XCTAssertGreaterThan(any(last).frame.maxX, edge, last)
+      let from = any(held).coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0.5))
+        .withOffset(CGVector(dx: 250, dy: 0))
+      from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: -240, dy: 0)))
+      sleep(1)
+      XCTAssertLessThan(any(last).frame.maxX, edge, last)
+    }
+    shots("styles-wide-moved")
+  }
+
   private func answer(_ words: String, until last: String) {
     let step = HomeTests.step(words)
     server.give("/v1/turns", steps: [{ _ in step }])
