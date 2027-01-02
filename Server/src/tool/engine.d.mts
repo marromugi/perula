@@ -6,6 +6,8 @@ export type Drawn = {
   t: string;
   id?: string;
   text?: string;
+  label?: string;
+  strong?: boolean;
   unit?: string;
   huge?: boolean;
   items?: { label: string; value: number }[];

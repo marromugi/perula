@@ -806,6 +806,13 @@ export const TurnInput = z
         description:
           "Whether its cards.mjs has addMemo and changeMemo. One that leaves it out has write instead",
       }),
+    drawsFound: z
+      .boolean()
+      .optional()
+      .openapi({
+        description:
+          "Whether its screens.mjs draws what was found on the web. One that leaves it out is told of it in words",
+      }),
     mayKeep: z
       .boolean()
       .optional()

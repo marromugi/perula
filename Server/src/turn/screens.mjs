@@ -1,9 +1,11 @@
 // Draws a screen from what Claude wrote and the cards as they are now, and finds what should not be shown. Like the engine, whose functions it is given, the iPhone runs it without the word `export`.
 const SMALL = ["check", "stepper", "icon"];
-const HOLDERS = ["group", "row", "equal", "list", "scroll"];
+const HOLDERS = ["group", "row", "equal", "list", "scroll", "stack"];
+/** What opens a page. Only the address of a row can be one, which the server has seen to. */
+const PAGE = /^[a-z][A-Za-z_]*\.url$/;
 const PARTS_THERE = [
   ...HOLDERS,
-  ..."number text badge icon photo map meter ratio bars pick check stepper slider field button".split(
+  ..."number text badge icon photo source map meter ratio bars pick check stepper slider field button".split(
     " ",
   ),
 ];
@@ -18,7 +20,9 @@ const MOST_GROUPS = 12,
 /** In points, on a screen of 390. */
 const INSIDE = 326,
   GAP = 12,
-  LEAST = 72;
+  LEAST = 72,
+  /** In one of the cards that go by sideways. */
+  CARD = 216;
 const wideOf = (words, size) =>
   Array.from(String(words ?? "")).reduce(
     (sum, one) => sum + (/[\u0020-\u007e]/.test(one) ? 0.6 : 1),
@@ -44,7 +48,10 @@ export function screensWith({ begin, work, set, inputs, parts, pressed, stepsFor
       if (!/^[a-z][A-Za-z_]*$/.test(name)) no(`${name} は名前に使えません。英字だけにしてください`);
     for (const [name, held] of Object.entries(state))
       if (!isObject(held)) no(`state の ${name} は {start: 初めの値} の形です`);
+    const isOwn = Object.values(tables).some((table) => table?.take?.url !== undefined);
     const look = (node, up) => {
+      if (isOwn && (node?.page !== undefined || node?.do?.link !== undefined))
+        no("カードの表に url がある時は、ページを開く部品は使えません");
       if (!isObject(node)) no("部品は {t: …} の形です");
       if (!PARTS_THERE.includes(node.t))
         no(`「${node.t}」という部品はありません。使えるのは ${PARTS_THERE.join("、")}`);
@@ -70,7 +77,21 @@ export function screensWith({ begin, work, set, inputs, parts, pressed, stepsFor
         no("scroll には、1 件ごとの形の child が要ります");
       if (node.t === "map" && !["walk", "car", "transit", undefined].includes(node.by))
         no("map の by は walk、car、transit です");
-      if (node.t === "button" && typeof node.do?.say !== "string")
+      if (node.t === "stack" && !["list", "scroll"].includes(deep))
+        no("stack は、list か scroll の child にします");
+      if (deep === "stack" && HOLDERS.includes(node.t))
+        no(`stack の中に ${node.t} は入れられません`);
+      if (node.t === "scroll" && node.look === "cards" && node.child?.t !== "stack")
+        no("look: cards の scroll の child は stack です");
+      if (["photo", "source"].includes(node.t) && node.page !== undefined && !PAGE.test(node.page))
+        no(`${node.t} の page は、行の url です(i.url)`);
+      if (node.t === "source" && node.page === undefined) no("source には page が要ります");
+      if (node.t === "button" && node.do?.add !== undefined) {
+        if (!["もの", "予定"].includes(node.do.add)) no("do の add は「もの」か「予定」です");
+        if (typeof node.do.name !== "string") no("do の add には name が要ります");
+        if (node.do.link !== undefined && !/^\{[a-z][A-Za-z_]*\.url\}$/.test(node.do.link))
+          no("do の link は、行の url です({i.url})");
+      } else if (node.t === "button" && typeof node.do?.say !== "string")
         no("button の do は {say: 本人の次の言葉} です");
       if (node.t === "row") {
         const all = node.children ?? [];
@@ -172,6 +193,10 @@ export function screensWith({ begin, work, set, inputs, parts, pressed, stepsFor
           )
             found.add(`「${nameOf(child)}」が equal の幅に入りません`);
         }
+      if (node.look === "cards")
+        for (const child of node.children.flatMap(({ children }) => children))
+          if (child.t === "number" && sizeOf(child) > CARD)
+            found.add(`「${nameOf(child)}」がカードの幅に入りません`);
       if (node.t === "number" && sizeOf(node) > INSIDE)
         found.add(`「${nameOf(node)}」が幅に入りません`);
       if (node.t === "button" && [...node.text].length > 18)
@@ -194,7 +219,10 @@ export function screensWith({ begin, work, set, inputs, parts, pressed, stepsFor
     const eachTable = (change) =>
       Object.fromEntries(
         Object.entries(data).map(([name, rows]) =>
-          !Array.isArray(rows) || rows.some(({ id }) => written.includes(id))
+          !Array.isArray(rows) ||
+          // What was found on the web stays as it is.
+          design.tables?.[name]?.rows !== undefined ||
+          rows.some(({ id }) => written.includes(id))
             ? [name, rows]
             : [name, change(rows)],
         ),

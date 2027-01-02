@@ -27,7 +27,7 @@ struct ChatView: View {
           ForEach(turns.before) { row($0) }
           VStack(alignment: .leading, spacing: 22) {
             ForEach(turns.last) { row($0).id($0.id) }
-            if let pace = chat.pace { Working(doing: pace.shown) }
+            if let pace = chat.pace { Working(doing: pace.shown, past: pace.past) }
           }
           .padding(.top, 14)
           .frame(maxWidth: .infinity, minHeight: max(0, height + 14), alignment: .topLeading)
@@ -140,7 +140,8 @@ private struct AnswerView: View {
         case .words(let words): Prose(words: chat.fill(words))
         case .block(let block):
           BlockView(
-            block: block, isLast: chat.latest == id, isBusy: chat.isThinking, open: open, say: say
+            block: block, isLast: chat.latest == id, isBusy: chat.isThinking, open: open, say: say,
+            take: { chat.take($0) }
           ) {
             chat.tick(id, index, $0)
           } hold: {
@@ -287,15 +288,25 @@ struct Prose: View {
 private struct Working: View {
   /// Nothing while it may still be over before it could be read.
   let doing: Doing?
+  /// What was done before it, for this question.
+  let past: [Doing]
   @State private var began = Date.now
   @Environment(\.accessibilityReduceMotion) private var isStill
 
   var body: some View {
-    HStack(spacing: 10) {
-      WorkIcon(kind: doing?.kind ?? .think)
-      if let doing {
-        lit(doing).id(doing.words ?? "\(doing.kind)").transition(
-          isStill ? .opacity : AnyTransition(.blurReplace))
+    VStack(alignment: .leading, spacing: 12) {
+      ForEach(past.indices, id: \.self) { index in
+        HStack(spacing: 10) {
+          Image(systemName: "checkmark").font(.footnote.weight(.bold)).frame(width: 32)
+          words(past[index]).font(.subheadline)
+        }.foregroundStyle(.primary.opacity(0.6)).transition(.opacity)
+      }
+      HStack(spacing: 10) {
+        WorkIcon(kind: doing?.kind ?? .think)
+        if let doing {
+          lit(doing).id(doing.words ?? "\(doing.kind)").transition(
+            isStill ? .opacity : AnyTransition(.blurReplace))
+        }
       }
     }
     .accessibilityElement(children: .ignore).accessibilityLabel(words(doing ?? Doing(.think)))

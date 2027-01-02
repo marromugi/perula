@@ -31,11 +31,15 @@ public struct Doing: Equatable, Sendable {
 public struct Pace: Equatable, Sendable {
   /// What is over before this is not told in words at all.
   public static let quiet: TimeInterval = 0.6
+  /// How many of those that are over are told.
+  public static let most = 4
   /// How long each one stays, for it to be read.
   public static let reading: TimeInterval = 0.9
 
   /// Nothing until the first has gone on for long enough.
   public private(set) var shown: Doing?
+  /// What was shown in the agent's own words before it, and is over.
+  public private(set) var past: [Doing] = []
   private var next: Doing?
   private var isFree: Date
 
@@ -54,6 +58,7 @@ public struct Pace: Equatable, Sendable {
   }
   public mutating func pass(to now: Date) {
     guard let next, now >= isFree else { return }
+    if let shown, shown.words != nil { past = (past + [shown]).suffix(Self.most) }
     (shown, self.next, isFree) = (next, nil, now + Self.reading)
   }
 }

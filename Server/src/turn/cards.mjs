@@ -1005,12 +1005,36 @@ export function open(given, distanceOf, screens) {
     if (value?.カード !== undefined) return byId.get(value.カード)?.name ?? "";
     return typeof value?.額 === "number" ? value.額 : value;
   };
+  /** What was found on the web, which is no card. */
+  function rowsFor(table, { rows, ...rest }) {
+    if (Object.keys(rest).length > 0) no(`tables の ${table} は、rows か find のどちらかです`);
+    if (!Array.isArray(rows) || rows.length > 30) no(`${table} の rows は 30 件までの一覧です`);
+    const isPlain = (row) =>
+      typeof row?.name === "string" &&
+      Object.entries(row).every(
+        ([key, value]) =>
+          /^[a-z][A-Za-z_]*$/.test(key) &&
+          key !== "id" &&
+          (value === null || ["string", "number", "boolean"].includes(typeof value)),
+      );
+    if (!rows.every(isPlain))
+      no(`${table} の rows は {name: 名前, 英字の名前: 文字か数} の一覧です`);
+    const keys = [...new Set(rows.flatMap((row) => Object.keys(row)))];
+    return rows.map((row, index) => ({
+      id: `${table}${index + 1}`,
+      ...Object.fromEntries(keys.map((key) => [key, row[key] ?? ""])),
+    }));
+  }
   function dataFor(tables = {}) {
     const reads = perulaFor([], () => true);
     const data = { today: given.today ?? "" };
     const isObject = (it) => typeof it === "object" && it !== null && !Array.isArray(it);
     if (!isObject(tables)) no("tables は {名前: {find, take}} の形です");
     for (const [table, asked] of Object.entries(tables)) {
+      if (isObject(asked) && asked.rows !== undefined) {
+        data[table] = rowsFor(table, asked);
+        continue;
+      }
       const { find: which = {}, take = {}, ...rest } = isObject(asked) ? asked : {};
       if (!isObject(asked) || !isObject(which) || !isObject(take))
         no(`tables の ${table} は {find: {…}, take: {…}} の形です`);
@@ -1038,10 +1062,19 @@ export function open(given, distanceOf, screens) {
   }
   const swapped = (words, names) =>
     words.replace(/(?<![\w-])[\w-]+(?![\w-])/g, (word) => names.get(word) ?? word);
-  const withShort = (design) => JSON.parse(swapped(JSON.stringify(design), short));
+  /** What was found on the web names no card, though a word in it may look as if it did. */
+  function renamed(design, names) {
+    const isFound = (table) => table?.rows !== undefined;
+    const tables = Object.entries(design.tables ?? {});
+    const own = Object.fromEntries(tables.filter(([, table]) => !isFound(table)));
+    const found = Object.fromEntries(tables.filter(([, table]) => isFound(table)));
+    const fresh = JSON.parse(swapped(JSON.stringify({ ...design, tables: own }), names));
+    return { ...fresh, tables: { ...fresh.tables, ...found } };
+  }
+  const withShort = (design) => renamed(design, short);
   /** A screen with every id a long one, once nothing is wrong with it. */
   function screenOf(written) {
-    const design = JSON.parse(swapped(JSON.stringify(written), long));
+    const design = renamed(written, long);
     delete design.type;
     // The tables are looked up with the short ones, as a script would.
     const data = dataFor(written.tables);

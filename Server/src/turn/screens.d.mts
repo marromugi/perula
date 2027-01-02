@@ -3,7 +3,11 @@ import type { Drawn, World } from "../tool/engine.mjs";
 
 /** What Claude writes: where the rows come from, what the person can change, and what is drawn. */
 export type Design = {
-  tables?: Record<string, { find?: Record<string, unknown>; take?: Record<string, string> }>;
+  tables?: Record<
+    string,
+    | { find?: Record<string, unknown>; take?: Record<string, string>; rows?: undefined }
+    | { rows: ({ name: string } & Record<string, string | number | boolean | null>)[] }
+  >;
   state?: Record<string, unknown>;
   groups: unknown[];
 };

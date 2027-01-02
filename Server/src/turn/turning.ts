@@ -4,8 +4,9 @@ import { type MadeStep, MOST_CALLS, MOST_STEPS, type Turned, type TurnInput } fr
 import { instructionsFor } from "./instructions";
 import { doingIn } from "./doing";
 import { type Keep, legible } from "./keeping";
-import { TOOLS } from "./tools";
-import { isOnTheWeb, onTheWeb, type Web, webDoing, webTools } from "./web";
+import { shown } from "./templates";
+import { toolsFor } from "./tools";
+import { isOnTheWeb, onTheWeb, pagesOf, type Web, webDoing, webTools } from "./web";
 
 /** What the iPhone shows by itself once the answer is whole, so that nothing needs to be said of it. */
 const CHANGING =
@@ -83,13 +84,25 @@ async function* answer(
     if (asked === "silent" || asked === "broken") return;
     done.push(...asked.made);
     const onWeb = asked.calls.filter(isOnTheWeb);
-    const onPhone = asked.calls.filter((call) => !isOnTheWeb(call));
+    const isOpen = pagesOf(input, done);
+    const onPhone: Call[] = [];
+    const wrong: Result[] = [];
+    for (const call of asked.calls.filter((one) => !isOnTheWeb(one))) {
+      const ready = call.name === "show" ? shown(call.input, input.language, isOpen) : call;
+      if ("wrong" in ready)
+        wrong.push({ id: call.id, output: `誤り: ${ready.wrong}`, failed: true });
+      else onPhone.push({ ...call, input: ready.input });
+    }
     if (onWeb.length > 0) {
       const found = await onTheWeb(onWeb, input, done, web, signal);
       keep?.({ what: "found", results: found.results });
       done.push(found);
     }
-    if (onWeb.length > 0 && onPhone.length === 0) continue;
+    if (wrong.length > 0) {
+      keep?.({ what: "found", results: wrong });
+      done.push({ type: "web_results", results: wrong });
+    }
+    if (onWeb.length + wrong.length > 0 && onPhone.length === 0) continue;
     yield* onPhone.flatMap(phoneCall);
     yield { type: "end", made: JSON.stringify(done) };
     return;
@@ -130,7 +143,7 @@ async function* ask(
       betas: ["thinking-binding-controls-2026-08-01"],
       output_config: { effort: "medium" },
       cache_control: { type: "ephemeral" },
-      tools: [...TOOLS, ...webTools(web)],
+      tools: [...toolsFor(input.drawsFound), ...webTools(web)],
       ...(isLast && { tool_choice: { type: "none" } }),
       messages,
     },

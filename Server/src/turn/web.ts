@@ -183,6 +183,12 @@ function knownWords(input: TurnInput, done: MadeStep): string[] {
   return words;
 }
 
+/** Whether an address may be opened on the iPhone: it was read somewhere, and was not made up. */
+export function pagesOf(input: TurnInput, done: MadeStep): (url: string) => boolean {
+  const known = knownWords(input, done);
+  return (url) => openAddress(url) !== undefined && isKnown(url, known);
+}
+
 const bare = (url: string) =>
   url
     .trim()

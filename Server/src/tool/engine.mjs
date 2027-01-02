@@ -403,7 +403,7 @@ export const fill = (text, world, names) =>
     }),
   );
 
-const HOLDS = ["column", "row", "card", "group", "equal", "scroll"],
+const HOLDS = ["column", "row", "card", "group", "equal", "scroll", "stack"],
   INPUTS = ["pick", "check", "stepper", "slider", "field", "mover"],
   SHOWS = ["text", "badge", "meter", "line", "icon", "number", "photo"],
   /** Rows put together by a word they share. */
@@ -529,7 +529,15 @@ export function work(node, world, names = {}, deep = 0) {
     const of = rowsOf(["in", as, node.of], world, names)
       .filter(([, row]) => node.where === undefined || value(read(node.where, world), world, row))
       .map(([{ id }]) => id);
-    return { ...base, ids: of, by: node.by };
+    if (node.address === undefined) return { ...base, ids: of, by: node.by };
+    // Somewhere that is no card yet, for the iPhone to find.
+    const places = rowsOf(["in", as, node.of], world, names)
+      .filter(([, row]) => node.where === undefined || value(read(node.where, world), world, row))
+      .map(([{ name }, row]) => ({
+        name: String(name ?? ""),
+        address: String(value(read(node.address, world), world, row) ?? ""),
+      }));
+    return { ...base, places };
   }
   if (t === "number")
     return {
@@ -539,11 +547,20 @@ export function work(node, world, names = {}, deep = 0) {
       unit: node.unit ?? "",
       ...(node.huge === true && { huge: true }),
     };
+  if (t === "photo" && node.page !== undefined)
+    return {
+      ...base,
+      page: String(ask(node.page) ?? ""),
+      name: words(node.name),
+      shape: node.shape ?? "square",
+    };
   if (t === "photo") return { ...base, id: ask(node.of), shape: node.shape ?? "square" };
+  if (t === "source") return { ...base, page: String(ask(node.page) ?? "") };
   if (SHOWS.includes(t))
     return {
       ...base,
       name: node.name,
+      ...(node.strong !== undefined && { strong: Boolean(ask(node.strong)) }),
       text: node.text === undefined ? undefined : words(node.text),
       value: t === "meter" ? Math.min(1, Math.max(0, number(ask(node.value)))) : undefined,
     };
