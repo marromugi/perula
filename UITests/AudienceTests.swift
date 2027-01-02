@@ -630,7 +630,7 @@ import XCTest
   func testReceiptsAreSeenOnlyByWhoItIsUsedWith() throws {
     try put(UIColor(red: 0.9, green: 0.08, blue: 0.08, alpha: 1), "notebooks/r.jpg")
     be("sora", "ソラ")
-    press("2,480")
+    press("会計")
     app.buttons["audience"].tap()
     may("あお", "見る")
     press("いまある分も")
@@ -665,7 +665,7 @@ import XCTest
 
   func testANotebookIsSeenByThoseChosen() throws {
     be("sora", "ソラ")
-    press("2,480")
+    press("会計")
     app.buttons["audience"].tap()
     may("ゆき", "一緒に")
     press("いまある分も")
@@ -678,7 +678,7 @@ import XCTest
     XCTAssertFalse(any("ソラが見せてくれている").exists)
 
     be("sora", "ソラ")
-    press("2,480")
+    press("会計")
     app.buttons["audience"].tap()
     may("あお", "見る")
     press("これで決める")
@@ -717,7 +717,7 @@ import XCTest
     app.launchEnvironment["PERULA_BREAK"] = "cards"
     be("sora", "ソラ")
     app.launchEnvironment["PERULA_BREAK"] = nil
-    shows("2,480")
+    shows("会計")
     sleep(5)
     be("yuki", "ゆき")
     press("ソラと一緒")
@@ -726,7 +726,7 @@ import XCTest
 
     // Then to nobody.
     be("sora", "ソラ")
-    press("2,480")
+    press("会計")
     app.buttons["audience"].tap()
     may("あお", "見せない")
     may("ゆき", "見せない")
@@ -760,7 +760,7 @@ import XCTest
   /// Sora uses the notebook of receipts together with Yuki.
   private func shareReceipts() {
     be("sora", "ソラ")
-    press("2,480")
+    press("会計")
     app.buttons["audience"].tap()
     may("ゆき", "一緒に")
     press("これで決める")

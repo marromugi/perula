@@ -514,9 +514,9 @@ import Together
 
 extension Still {
   struct Tile: Identifiable {
-    enum Tint { case paper, navy, amber, sage, clay }
+    enum Tint { case paper, navy, amber }
     enum Look {
-      case picture(KeptItem), seen(PictureKey), tint(Tint), map
+      case picture(KeptItem), seen(PictureKey), tint(Tint)
       /// A picture that is still on its way.
       case coming
     }
@@ -599,7 +599,7 @@ extension Still {
 
   func tiles(_ date: Date) -> [Tile] {
     switch place {
-    case .all: return everything(date)
+    case .all: return everything()
     // Without a question, what is in it has a form of its own.
     case .notebook, .item: return []
     case .project: return shown?.compactMap(item).map { face($0, wide: true) } ?? []
@@ -629,61 +629,29 @@ extension Still {
     }
   }
 
-  private func everything(_ date: Date) -> [Tile] {
-    var all: [Tile] = projects.all.enumerated().map { index, project in
-      let items = projects.items(project.id), kinds = projects.kinds(project.id)
-      let next = next(project.id, date).map { "\(Self.day($0.starts ?? date)) \($0.title)" }
-      let note =
-        next
-        ?? (items.isEmpty
-          ? String(localized: .tileEmpty)
-          : kinds.prefix(3).map { "\(Filed.title($0.name)) \($0.items.count)" }.dotted)
+  /// Every pocket, and how each is shared.
+  private func everything() -> [Tile] {
+    var all: [Tile] = projects.all.map { project in
+      let free = sharing.partner(of: project.id).map { String(localized: .tileShownTo($0)) }
       return Tile(
-        id: project.id.uuidString, wide: index == 0 || projects.all.count == 2,
-        look: items.first { !$0.pictures.isEmpty }.map(look)
-          ?? .tint(index.isMultiple(of: 2) ? .navy : .sage), title: project.name,
-        note: [
-          sharing.isTheirs(project.id)
-            ? sharing.person(of: project.id).map { String(localized: .tileWith($0.name)) }
-            : !sharing.isFree(project.id)
-              ? sharing.said(project.id).title
-              : sharing.partner(of: project.id).map { String(localized: .tileShownTo($0)) },
-          note,
-        ].compactMap(\.self).joined(separator: "\n"), badge: project.day.flatMap { left($0, date) },
+        id: project.id.uuidString, title: project.name, note: shared(project.id) ?? free ?? "",
         act: .go(.project(project.id)),
         pocket: Pocket(id: project.id.uuidString, name: project.name))
     }
     all += sharing.fromOthers.map { one in
       Tile(
-        id: one.id, look: .tint(.sage), title: one.project.name,
-        note: String(localized: .seenBy(owner(one))), act: .go(.seen(one.id)),
-        pocket: Pocket(id: one.id, name: one.project.name))
+        id: one.id, title: one.project.name, note: String(localized: .seenBy(owner(one))),
+        act: .go(.seen(one.id)), pocket: Pocket(id: one.id, name: one.project.name))
     }
-    for group in bag.groups {
-      all.append(
-        Tile(
-          id: "shelf\(group.name)",
-          look: group.items.first { !$0.pictures.isEmpty }.map(look)
-            ?? (group.items.contains { $0.shops.contains { $0.center != nil } }
-              ? .map : .tint(.paper)),
-          title: group.name, note: String(localized: .countItems(group.items.count)),
-          act: .go(.shelf(group.name)), pocket: .shelf(group.name)))
+    all += bag.groups.map { group in
+      Tile(
+        id: "shelf\(group.name)", title: group.name, act: .go(.shelf(group.name)),
+        pocket: .shelf(group.name))
     }
-    for book in books.books {
-      let month = books.entries(book, in: date),
-        sum = Money.total(month.compactMap { $0.money(book) }).first
-      all.append(
-        Tile(
-          id: book.id.uuidString, look: .tint(book.isMoney ? .amber : .clay),
-          big: sum?.said ?? String(localized: .countItems(books.entries(book).count)),
-          title: book.name,
-          note: [
-            sum == nil ? nil : String(localized: .tileMonth(month.count)),
-            sharing.isTheirs(book.id)
-              ? sharing.person(of: book.id).map { String(localized: .tileWith($0.name)) }
-              : sharing.isFree(book.id) ? nil : sharing.said(book.id).title,
-          ].compactMap(\.self).joined(separator: "\n"),
-          act: .go(.notebook(book.id)), pocket: Pocket(id: book.id.uuidString, name: book.name)))
+    all += books.books.map { book in
+      Tile(
+        id: book.id.uuidString, title: book.name, note: shared(book.id) ?? "",
+        act: .go(.notebook(book.id)), pocket: Pocket(id: book.id.uuidString, name: book.name))
     }
     // With pockets, a button above them makes another.
     if all.isEmpty {
@@ -697,6 +665,13 @@ extension Still {
       ]
     }
     return all
+  }
+  /// Nothing where nobody is to see it.
+  private func shared(_ id: UUID) -> String? {
+    if sharing.isTheirs(id) {
+      return sharing.person(of: id).map { String(localized: .tileWith($0.name)) }
+    }
+    return sharing.isFree(id) ? nil : sharing.said(id).title
   }
   /// What there is besides the pockets. It stays in the menu until it is wanted.
   func besides(_ date: Date) -> [Place] {
@@ -905,7 +880,6 @@ extension Still {
   func hasPicture(_ item: KeptItem) -> Bool {
     !item.pictures.isEmpty || sharing.isComing(item.id, in: item.filed?.project)
   }
-  private func next(_ project: UUID, _ date: Date) -> Arrival? { coming(project, date).first }
   private func coming(_ project: UUID, _ date: Date) -> [Arrival] {
     now.arrivals.filter {
       $0.project == project && $0.answer == nil && ($0.starts ?? .distantPast) > date
