@@ -860,6 +860,13 @@ export const TurnInput = z
       .openapi({
         description: "Whether TurnedDoing is understood. An iPhone that leaves it out is sent none",
       }),
+    hasMemos: z
+      .boolean()
+      .optional()
+      .openapi({
+        description:
+          "Whether its cards.mjs has addMemo and changeMemo. One that leaves it out has write instead",
+      }),
     steps: z
       .array(Step)
       .max(MOST_STEPS)

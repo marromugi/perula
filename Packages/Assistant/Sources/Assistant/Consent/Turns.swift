@@ -69,7 +69,7 @@ extension SharedReader {
       },
       said: question.said.cut(toUTF16: 2000), voice: question.voice.sent,
       name: question.name?.sent(toUTF16: 60), company: question.company?.sent,
-      hearsDoing: doing == nil ? nil : true, steps: [])
+      hearsDoing: doing == nil ? nil : true, hasMemos: true, steps: [])
     var hasBrokenOff = false, hasSpoken = false
     while true {
       // What is said after a look is a paragraph of its own.

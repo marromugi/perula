@@ -386,20 +386,6 @@
         "ja" : { "stringUnit" : { "state" : "translated", "value" : "いつかは決めていない" } }
       }
     },
-    "article.heading" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "Heading" } },
-        "ja" : { "stringUnit" : { "state" : "translated", "value" : "見出し" } }
-      }
-    },
-    "article.text" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "Text" } },
-        "ja" : { "stringUnit" : { "state" : "translated", "value" : "文章" } }
-      }
-    },
     "article.picture" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -407,39 +393,11 @@
         "ja" : { "stringUnit" : { "state" : "translated", "value" : "写真" } }
       }
     },
-    "article.add" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "Write here" } },
-        "ja" : { "stringUnit" : { "state" : "translated", "value" : "記事を書く" } }
-      }
-    },
-    "article.addMore" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "Add more" } },
-        "ja" : { "stringUnit" : { "state" : "translated", "value" : "続きを足す" } }
-      }
-    },
     "article.gone" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : { "stringUnit" : { "state" : "translated", "value" : "No longer there" } },
         "ja" : { "stringUnit" : { "state" : "translated", "value" : "もう無いもの" } }
-      }
-    },
-    "article.up" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "Move Up" } },
-        "ja" : { "stringUnit" : { "state" : "translated", "value" : "上へ" } }
-      }
-    },
-    "article.down" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "Move Down" } },
-        "ja" : { "stringUnit" : { "state" : "translated", "value" : "下へ" } }
       }
     },
     "article.onlyMine" : {
@@ -1586,15 +1544,22 @@
     "change.article" : {
       "extractionState" : "manual",
       "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "Write in it" } },
-        "ja" : { "stringUnit" : { "state" : "translated", "value" : "記事を書く" } }
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Write a memo" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "メモを書く" } }
       }
     },
     "change.articleDone" : {
       "extractionState" : "manual",
       "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "Wrote in it" } },
-        "ja" : { "stringUnit" : { "state" : "translated", "value" : "記事を書いたよ" } }
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Wrote a memo" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "メモを書きました" } }
+      }
+    },
+    "change.memoGone" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Delete a memo" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "メモを消す" } }
       }
     },
     "change.do" : {
@@ -3901,13 +3866,6 @@
         "ja" : { "stringUnit" : { "state" : "translated", "value" : "この予定の店ではない" } }
       }
     },
-    "kept.note" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "Add a note" } },
-        "ja" : { "stringUnit" : { "state" : "translated", "value" : "ひとこと足す" } }
-      }
-    },
     "kept.openMaps" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -3997,6 +3955,72 @@
       "localizations" : {
         "en" : { "stringUnit" : { "state" : "translated", "value" : "Yes" } },
         "ja" : { "stringUnit" : { "state" : "translated", "value" : "合ってる" } }
+      }
+    },
+    "memo.before" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Written before" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "前に書いたもの" } }
+      }
+    },
+    "memo.edit" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Edit Memo" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "メモを直す" } }
+      }
+    },
+    "memo.gone" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Memo deleted" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "メモを消しました" } }
+      }
+    },
+    "memo.none" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Keep what comes to mind here" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "思ったことを、ここに残せます" } }
+      }
+    },
+    "memo.prompt" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "What’s on your mind" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "思ったことを書く" } }
+      }
+    },
+    "memo.side.facts" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Info" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "情報" } }
+      }
+    },
+    "memo.whole" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Read more" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "続きを読む" } }
+      }
+    },
+    "memo.write" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Write a Memo" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "メモを書く" } }
+      }
+    },
+    "memo.count" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "variations" : { "plural" : {
+          "one" : { "stringUnit" : { "state" : "translated", "value" : "%lld memo" } },
+          "other" : { "stringUnit" : { "state" : "translated", "value" : "%lld memos" } }
+        } } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "%lld 件" } }
       }
     },
     "kind.memo" : {

@@ -31,4 +31,15 @@ extension TogetherFile {
     }
     return Set(all.map(\.uuidString))
   }
+
+  /// Whether all of them were told of a memo. One that is held back, or is on what they can only look at, was not.
+  public func isTold(
+    _ memo: Article.Piece.ID, on id: UUID, in home: UUID, to people: Set<Companion.ID>
+  ) -> Bool {
+    let told = spaces.filter {
+      $0.project == home && !$0.isEnded
+        && $0.replica.text("item:\(id)", OwnWords.piece + memo) != nil
+    }
+    return !people.isEmpty && people.isSubset(of: told.map(\.companion))
+  }
 }
