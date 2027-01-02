@@ -9,4 +9,4 @@ SwiftUI の iPhone アプリと、Claude を呼ぶ Cloudflare Worker。概要は
   - 本物の予定、場所、店、写真、レシート
 - 守りに関わる不具合は、直る前にここへ詳しく書かない。迷ったら書かずに本人に聞く。
 - 枝は `develop` から切り、PR も `develop` に出す。`main` は本番で、直接 push しない。
-- タスクの管理はここでは行わない。
+- タスクは Stipula のプロジェクト `perula` で管理する。GitHub の Issue は使わない。
