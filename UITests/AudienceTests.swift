@@ -133,9 +133,16 @@ import XCTest
     press(project)
     press("未公開")
     may(name, what)
-    press("いまある分も")
     press("これで決める")
     shows(says)
+  }
+  /// Changes what Sora's iPhone starts from.
+  private func rewrite(_ file: String, _ change: (inout [String: Any]) -> Void) throws {
+    let url = folder.appending(path: "sora/\(file).json")
+    var all = try XCTUnwrap(
+      JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
+    change(&all)
+    try JSONSerialization.data(withJSONObject: all).write(to: url)
   }
   private func alter(_ person: String, _ file: String, _ old: String, _ new: String) throws {
     let url = folder.appending(path: "\(person)/\(file).json")
@@ -150,8 +157,7 @@ import XCTest
     press("未公開")
     shows("自分だけに見える。")
     may("あお", "見る")
-    press("いまある分も")
-    shows("これから入れるものが見える。")
+    shows("件と、これから入れるものが見える。")
     shot("ja-choose")
     press("これで決める")
     shows("見せる人を決めたよ")
@@ -180,7 +186,6 @@ import XCTest
     press("春の結婚式")
     press("一部に公開・あお")
     may("ゆき", "一緒に")
-    shows("一緒に使うのは、ゆき。")
     shot("ja-both")
     press("これで決める")
     shows("ゆきとは一緒に使っている")
@@ -659,13 +664,55 @@ import XCTest
     isRed(true)
   }
 
+  /// An earlier version could show only what was put in from then on. All of it is shown now.
+  func testWhatAnEarlierVersionKeptBackIsShown() throws {
+    let wedding = "AAAAAAAA-0000-4000-8000-000000000001"
+    let hall = "AAAAAAAA-0000-4000-8000-000000000010"
+    let key = ["bytes": Data(repeating: 7, count: 32).base64EncodedString()]
+    try rewrite("keys") { all in
+      var keys = all["keys"] as? [String: Any] ?? [:]
+      keys["early"] = key
+      all["keys"] = keys
+    }
+    try rewrite("together") { all in
+      var companions = all["companions"] as? [[String: Any]] ?? []
+      for index in companions.indices where companions[index]["id"] as? String == "sora-ao" {
+        companions[index]["outbox"] = [
+          [
+            "id": "early-offer", "space": "early", "key": key, "project": wedding,
+            "name": "春の結婚式", "isViewing": true,
+          ] as [String: Any]
+        ]
+      }
+      all["companions"] = companions
+      all["spaces"] = [
+        [
+          "id": "early", "companion": "sora-ao", "project": wedding, "hidden": [hall],
+          "isMade": false, "isHosted": true, "isEnded": false, "isViewing": true, "seen": 0,
+          "outbox": [Any](), "replica": ["me": "sora", "clock": 0, "items": [String: Any]()],
+        ] as [String: Any]
+      ]
+      all["audiences"] = [
+        [
+          "id": wedding, "isForAll": false, "leftOut": [Any](), "isAll": false, "before": [hall],
+          "onlyMe": [Any](),
+        ] as [String: Any]
+      ]
+    }
+    be("sora", "ソラ")
+    waits(for: "ao", 3)
+
+    be("ao", "あお")
+    press("ソラが見せてくれている")
+    shows("川辺のホール")
+  }
+
   func testReceiptsAreSeenOnlyByWhoItIsUsedWith() throws {
     try put(UIColor(red: 0.9, green: 0.08, blue: 0.08, alpha: 1), "notebooks/r.jpg")
     be("sora", "ソラ")
     press("2,480")
     app.buttons["audience"].tap()
     may("あお", "見る")
-    press("いまある分も")
     press("これで決める")
     shows("一部に公開・あお")
     waits(for: "ao", 2)
@@ -700,7 +747,6 @@ import XCTest
     press("2,480")
     app.buttons["audience"].tap()
     may("ゆき", "一緒に")
-    press("いまある分も")
     press("これで決める")
     shows("一部に公開・ゆき")
     waits(for: "yuki", 2)
@@ -886,13 +932,13 @@ import XCTest
     self.shot("ja-handed-picture-seen")
   }
   func testSaysWhatHasNotReachedTheOthers() throws {
-    for (language, project, view, all, decide, change, none, yet, still) in [
+    for (language, project, view, decide, change, none, yet, still) in [
       (
-        "ja", "未公開", "見る", "いまある分も", "これで決める", "一部に公開・", "見せない",
+        "ja", "未公開", "見る", "これで決める", "一部に公開・", "見せない",
         "には、まだ届いていない", "には、まだ見えている"
       ),
       (
-        "en", "Private", "Can view", "What's here too", "Done", "Some people ·", "Hidden",
+        "en", "Private", "Can view", "Done", "Some people ·", "Hidden",
         "This hasn't reached", "can still see this"
       ),
     ] {
@@ -906,7 +952,6 @@ import XCTest
       server.mood = .silent
       press(project)
       may("あお", view)
-      press(all)
       shot("\(language)-choose-offline")
       app.buttons[decide].tap()
       shows(yet)
@@ -931,7 +976,6 @@ import XCTest
     press("春の結婚式")
     press("未公開")
     may("ゆき", "一緒に")
-    press("いまある分も")
     press("これで決める")
     shows("見せる人を決めたよ")
     waits(for: "yuki", 3)
@@ -985,6 +1029,7 @@ import XCTest
     write("土曜はどう？")
     shows("土曜はどう？")
     shot("ja-room-alone")
+    waits(for: "yuki", 1)
 
     be("yuki", "ゆき", isHanding: true)
     shows("ソラから、会話に招かれています")

@@ -61,12 +61,10 @@ struct CompanyTests {
     let both: [Companion.ID: Access] = ["yuki": .edit, "ao": .view]
     for id in [trip, book] {
       _ = file.publish(
-        id, called: "旅行", isBook: id == book, to: Wish(.some, people: both, isAll: true),
-        things: [seen.id, hidden.id])
+        id, called: "旅行", isBook: id == book, to: Wish(.some, people: both))
     }
     _ = file.publish(
-      alone, called: "式", isBook: false, to: Wish(.some, people: ["ao": .view], isAll: true),
-      things: [forOne.id])
+      alone, called: "式", isBook: false, to: Wish(.some, people: ["ao": .view]))
     file.hide(hidden.id, true, in: trip)
     let cards = { (people: Set<Companion.ID>) in
       file.cards(
