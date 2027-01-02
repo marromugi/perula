@@ -322,7 +322,7 @@ import XCTest
     press("川辺のホール")
     app.buttons["memos"].firstMatch.tap()
     shows("駅から歩いて5分")
-    shows("ソラ")
+    showsWriter("ソラ")
     XCTAssertFalse(app.buttons["memoMenu"].exists)
     writeMemo("坂がある")
     shot("ja-memo-yuki")
@@ -333,6 +333,7 @@ import XCTest
     press("川辺のホール")
     app.buttons["memos"].firstMatch.tap()
     shows("坂がある")
+    showsWriter("ゆき")
     sleep(2)
     shot("ja-memo-both")
     // The words the sample came with are the person's own too.
@@ -390,6 +391,12 @@ import XCTest
     keep.tap()
     XCTAssertTrue(app.textViews["memo"].waitForNonExistence(timeout: 10))
   }
+  /// On the line of a memo, after the time it was written at.
+  private func showsWriter(_ name: String) {
+    let line = app.descendants(matching: .any).matching(
+      NSPredicate(format: "label LIKE %@", "*:*\(name)"))
+    XCTAssertTrue(line.firstMatch.waitForExistence(timeout: 10), name)
+  }
   /// On the thing that is open.
   private func writeMemo(_ words: String) {
     app.buttons["memos"].firstMatch.tap()
@@ -416,7 +423,7 @@ import XCTest
       var all = try XCTUnwrap(
         JSONSerialization.jsonObject(with: Data(contentsOf: file)) as? [String: Any])
       let spaces = try XCTUnwrap(all["spaces"] as? [[String: Any]])
-      all["spaces"] = spaces.map { $0.filter { $0.key != "heldBack" } }
+      all["spaces"] = spaces.map { $0.filter { !["heldBack", "theirMemos"].contains($0.key) } }
       try JSONSerialization.data(withJSONObject: all).write(to: file)
       count += spaces.count
     }

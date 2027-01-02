@@ -1006,7 +1006,10 @@ import XCTest
     XCTAssertFalse(app.buttons["keepMemo"].firstMatch.isEnabled)
     editor.typeText("JKL https://example.com/a")
     keepMemo()
-    shows("example.com")
+    // The card of the link, and not the words it is in.
+    let card = NSPredicate(format: "label CONTAINS 'example.com' AND NOT label CONTAINS 'JKL'")
+    XCTAssertTrue(
+      app.descendants(matching: .any).matching(card).firstMatch.waitForExistence(timeout: 10))
     shotAtRest("ja-memo-link")
     // One that was taken away comes back.
     app.buttons["memoMenu"].firstMatch.tap()
