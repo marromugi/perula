@@ -91,7 +91,7 @@ struct Changing {
         }
         return .init(
           card: writing.id, name: kept(writing.id)?.title ?? new?.name ?? "",
-          what: Block.Changes.article)
+          what: writing.memos.isEmpty ? Block.Changes.memosGone : Block.Changes.article)
       }
       + additions.map { new in
         .init(

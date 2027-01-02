@@ -19,19 +19,10 @@ import SwiftUI
     _ = turn
     return keeper?.contents.book.own(id.uuidString).map(Article.init(on:)) ?? Article()
   }
-  /// What a script wrote, without the cards that are gone by now.
+  /// What a script makes of it.
   func article(_ writing: CardEdits.Writing) -> Article? {
-    guard let book = keeper?.contents.book, let card = book.own(writing.id) else { return nil }
-    let id = UUID(uuidString: writing.id)
-    var article = writing.article(on: card) { memo in
-      id.map { Sharing.shared.isTheirs(memo, on: $0) } ?? false
-    }
-    let old = Set(Article(on: card).pieces)
-    article.pieces.removeAll { piece in
-      guard case .card(let id) = piece.what, !old.contains(piece) else { return false }
-      return book.own(id) == nil
-    }
-    return article
+    guard let card = keeper?.contents.book.own(writing.id) else { return nil }
+    return writing.article(on: card, isTheirs: Sharing.shared.isTheirs)
   }
   func pictures(on ids: [KeptItem.ID]) -> [String] {
     ids.flatMap { article(on: $0).pictures }

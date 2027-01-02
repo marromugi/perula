@@ -22,10 +22,10 @@ struct Memo: Identifiable {
   static func all(on item: KeptItem) -> [Memo] {
     let sharing = Sharing.shared
     var all = Articles.shared.article(on: item.id).memos.map {
-      Memo(kind: .piece($0), words: $0.words, writer: sharing.writer(of: $0.id, on: item.id))
+      Memo(kind: .piece($0), words: $0.words, writer: sharing.writer(of: $0.id))
     }
     if let note = item.note, !note.isEmpty {
-      all.append(Memo(kind: .note, words: note, writer: sharing.writer(of: nil, on: item.id)))
+      all.append(Memo(kind: .note, words: note, writer: sharing.writer(ofNote: note, on: item.id)))
     }
     return all
   }
@@ -42,15 +42,23 @@ struct Memo: Identifiable {
   var side = Side.facts
   var draft: Draft?
   private(set) var undo: (() -> Bool)?
-  /// What was written and not kept, by the memo it was for.
-  private var unkept: [String: String] = [:]
+  /// Counts what was taken away, as each has a while to come back.
+  private(set) var removals = 0
+  /// What was written and not kept, by the thing and the memo it was for, as long as the app runs.
+  private static var unkept: [String: String] = [:]
 
-  func reset() { (side, draft, undo, unkept) = (.facts, nil, nil, [:]) }
+  func reset() { (side, draft, undo) = (.facts, nil, nil) }
   func write(_ memo: Memo? = nil) { (draft, undo) = (Draft(memo: memo), nil) }
 
-  func words(for draft: Draft) -> String { unkept[key(draft)] ?? draft.memo?.words ?? "" }
-  func leave(_ words: String, in draft: Draft) { unkept[key(draft)] = words }
-  private func key(_ draft: Draft) -> String { draft.memo?.id ?? "" }
+  func words(for draft: Draft, on item: KeptItem) -> String {
+    Self.unkept[key(draft, item)] ?? draft.memo?.words ?? ""
+  }
+  func leave(_ words: String, in draft: Draft, on item: KeptItem) {
+    Self.unkept[key(draft, item)] = words
+  }
+  private func key(_ draft: Draft, _ item: KeptItem) -> String {
+    "\(item.id) \(draft.memo?.id ?? "")"
+  }
 
   /// False when it could not be kept, and then what was written stays where it is.
   func keep(_ words: String, in draft: Draft, on item: KeptItem) -> Bool {
@@ -71,11 +79,12 @@ struct Memo: Identifiable {
     case nil:
       guard change(item, { $0.append(.init(at: .now, .words(words))) }) != nil else { return false }
     }
-    unkept[key(draft)] = nil
+    Self.unkept[key(draft, item)] = nil
     self.draft = nil
     return true
   }
   func remove(_ memo: Memo, from item: KeptItem) {
+    removals += 1
     switch memo.kind {
     case .note:
       Bag.shared.note("", on: item)
@@ -119,7 +128,9 @@ struct MemoList: View {
         Button(.memoWrite) { desk.write() }.buttonStyle(Choice())
       }
       .font(.subheadline).multilineTextAlignment(.center)
-      .frame(maxWidth: .infinity).padding(.top, 96)
+      .frame(maxWidth: .infinity).padding(.vertical, 96)
+      // There may be facts that the other can't see yet.
+      OwnWordsSeen(item: item).padding(.horizontal, 14)
     } else {
       VStack(alignment: .leading, spacing: 12) {
         VStack(spacing: 0) {
@@ -333,7 +344,7 @@ struct MemoBar: View {
         .font(.subheadline.weight(.semibold)).padding(.horizontal, 20).padding(.vertical, 4)
         .glassEffect(.regular, in: .rect(cornerRadius: 26, style: .continuous))
         .transition(.opacity.combined(with: .offset(y: 10)))
-        .task {
+        .task(id: desk.removals) {
           try? await Task.sleep(for: .seconds(8))
           if !Task.isCancelled { withAnimation(.smooth) { desk.forget() } }
         }
@@ -403,7 +414,7 @@ private struct MemoSheet: View {
 
   init(item: KeptItem, desk: MemoDesk, draft: MemoDesk.Draft) {
     (self.item, self.desk, self.draft) = (item, desk, draft)
-    _words = State(initialValue: desk.words(for: draft))
+    _words = State(initialValue: desk.words(for: draft, on: item))
   }
 
   var body: some View {
@@ -437,7 +448,7 @@ private struct MemoSheet: View {
     .presentationDetents([.fraction(0.75), .large]).presentationDragIndicator(.visible)
     .presentationBackground(.page)
     .onAppear { isWriting = true }
-    .onChange(of: words) { desk.leave(words, in: draft) }
+    .onChange(of: words) { desk.leave(words, in: draft, on: item) }
   }
 }
 

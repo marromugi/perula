@@ -125,10 +125,31 @@ extension SharedProject {
         $0.hasPrefix(OwnWords.fact) && OwnWords.has($0) && held[$0] == nil
       }.map { String($0.dropFirst(OwnWords.fact.count)) })
   }
-  /// Whether the other wrote a memo last, or the words every version has for a thing.
-  public func isTheirs(_ memo: Article.Piece.ID?, on id: UUID) -> Bool {
-    let word = replica.items["item:\(id)"]?[memo.map { OwnWords.piece + $0 } ?? "note"]
-    return word.map { $0.text != nil && $0.stamp.by != replica.me } ?? false
+  /// Writes down whose the memos on a thing are, before what came is put on its card. What is on it already was written
+  /// here or is known to be the other's, whoever told of it last.
+  public mutating func noteWriters(on id: UUID, here: Set<Article.Piece.ID>) {
+    guard tellsOwnWords else { return }
+    var theirs = theirMemos ?? toldByOther
+    for (field, word) in replica.items["item:\(id)"] ?? [:]
+    where field.hasPrefix(OwnWords.piece) && word.text != nil && word.stamp.by != replica.me {
+      let memo = String(field.dropFirst(OwnWords.piece.count))
+      if !here.contains(memo) { theirs.insert(memo) }
+    }
+    theirMemos = theirs
+  }
+  private var toldByOther: Set<Article.Piece.ID> {
+    Set(
+      replica.items.values.joined().lazy.filter {
+        $0.key.hasPrefix(OwnWords.piece) && $0.value.stamp.by != replica.me
+      }.map { String($0.key.dropFirst(OwnWords.piece.count)) })
+  }
+  public func isTheirs(_ memo: Article.Piece.ID) -> Bool {
+    (theirMemos ?? toldByOther).contains(memo)
+  }
+  /// Whether the other wrote the words every version has for a thing, as they are now.
+  public func isTheirNote(_ note: String, on id: UUID) -> Bool {
+    let word = replica.items["item:\(id)"]?["note"]
+    return word.map { $0.text == note && $0.stamp.by != replica.me } ?? false
   }
   /// The words of a memo among the fields that were changed, when it was not taken off.
   public func memo(in changed: Set<String>, on id: UUID) -> String? {
@@ -155,12 +176,18 @@ extension SharedProject {
       guard let piece = Piece(written: text), let (column, value) = Article.cell(piece.what)
       else { continue }
       if case .card(let to) = piece.what, !isThere(to) { continue }
-      if rows[id].flatMap(Piece.init)?.written == piece.written { continue }
+      var order = piece.order
+      // A version that knows of no memos gives them other places when it writes, and they keep their time here.
+      if let old = rows[id]?.order, old >= Article.Piece.firstTime, order < Article.Piece.firstTime
+      {
+        order = old
+      }
+      if rows[id].flatMap(Piece.init)?.written == piece.written(at: order) { continue }
       for other in Article.columns where other != column {
         let slot = CardTable.cell(label, row: id, column: other.id)
         if card[slot] != nil { values[slot] = .some(nil) }
       }
-      let row = CardTable.Row(id: id, order: piece.order, cells: [column.id: ["": value]])
+      let row = CardTable.Row(id: id, order: order, cells: [column.id: ["": value]])
       values.merge(CardTable.written(row, under: label).mapValues(Optional.some)) { $1 }
     }
     if !values.isEmpty {

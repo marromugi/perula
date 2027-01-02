@@ -392,9 +392,8 @@ export function open(given, distanceOf, screens) {
   };
 
   /**
-   * The memos on a thing. They come under the name that articles had, and what was in one is among them. The iPhone is
-   * told all of them each time, as it goes by what it was told last: one with nothing but its id stays as it is, and
-   * one without an id is new.
+   * The memos on a thing. They come under the name that articles had, and what was in one is among them. The iPhone goes
+   * by what it was told last, so each time it is told all that is new, changed or gone since the question began.
    */
   const memosOn = (id) => {
     const card = get(id);
@@ -404,15 +403,18 @@ export function open(given, distanceOf, screens) {
   const checkMemo = (text) =>
     (isWords(text) && text.length <= 2000) ||
     no("text は 2000 文字までの言葉です。長い時は分けてください");
-  const rewritten = new Set();
   const keepMemos = (changes, card, memos) => {
+    const id = long.get(card.id);
+    const before = given.cards.find((one) => one.id === id)?.fields.記事 ?? [];
+    const was = new Map(before.map((memo) => [memo.id, memo.文章]));
+    const left = new Set(memos.map((memo) => memo.id));
     write(changes, {
       does: "write",
-      id: long.get(card.id),
-      body: memos.map(({ id, 文章: text }) => ({
-        ...(id !== undefined && { id }),
-        ...((id === undefined || rewritten.has(id)) && { text }),
-      })),
+      id,
+      memos: memos
+        .filter((memo) => memo.文章 !== was.get(memo.id))
+        .map(({ id: old, 文章: text }) => ({ ...(old !== undefined && { id: old }), text })),
+      gone: [...was.keys()].filter((old) => !left.has(old)),
     });
     if (memos.length === 0) delete card.fields.記事;
     else card.fields.記事 = memos;
@@ -442,7 +444,6 @@ export function open(given, distanceOf, screens) {
     if (old.文章 === undefined && old.見出し === undefined)
       no("言葉のないものは、消すことだけできます");
     const { 見出し: _, ...rest } = old;
-    rewritten.add(memo);
     keepMemos(
       changes,
       card,

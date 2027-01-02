@@ -540,25 +540,28 @@ describe("changing cards", () => {
         perula.changeMemo("c2", "a", "早朝");
         perula.changeMemo("c2", "b", null)`);
       expect(failed).toBe(false);
-      expect(changes[1]).toEqual({ does: "write", id: "added 3", body: [{ text: "昼" }] });
-      const added = [{ text: "晴れ" }, { text: "https://example.com" }];
-      expect(changes.slice(-2)).toEqual([
-        {
-          does: "write",
-          id: "DAY",
-          body: [{ id: "a", text: "早朝" }, { id: "b" }, { id: "c" }, { id: "d" }, ...added],
-        },
-        {
-          does: "write",
-          id: "DAY",
-          body: [{ id: "a", text: "早朝" }, { id: "c" }, { id: "d" }, ...added],
-        },
-      ]);
+      expect(changes[1]).toEqual({
+        does: "write",
+        id: "added 3",
+        memos: [{ text: "昼" }],
+        gone: [],
+      });
+      const memos = [{ id: "a", text: "早朝" }, { text: "晴れ" }, { text: "https://example.com" }];
+      expect(changes.at(-1)).toEqual({ does: "write", id: "DAY", memos, gone: ["b"] });
       expect(await run(`return perula.get("c2").fields.記事[0]`, desk)).toEqual({
         id: "a",
         文章: "早朝",
       });
       expect(await run(`return perula.find({text: "早朝"}).length`, desk)).toBe(1);
+    });
+
+    it("are told as they were after a script that failed", async () => {
+      const desk = open(WRITTEN);
+      await desk.run(
+        `perula.changeMemo("c2", "a", "早朝"); perula.changeMemo("c2", "b", null); no()`,
+      );
+      const { changes } = await desk.run(`perula.addMemo("c2", "晴れ")`);
+      expect(changes).toEqual([{ does: "write", id: "DAY", memos: [{ text: "晴れ" }], gone: [] }]);
     });
 
     it.each([

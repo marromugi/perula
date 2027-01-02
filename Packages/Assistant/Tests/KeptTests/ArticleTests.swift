@@ -35,12 +35,11 @@ struct ArticleTests {
     #expect(try Article(on: card(cupboard)) == article)
     #expect(try article.edits(on: card(cupboard)).isEmpty)
 
-    // One is put right, one taken out, one put in, and two change places.
+    // One is put right, one taken out and one put in.
     let first = article
     article.pieces[1].what = .heading("二日目")
     article.pieces.remove(at: 2)
-    article.pieces.insert(.init(.words("雨")), at: 0)
-    article.pieces.swapAt(1, 2)
+    article.pieces.append(.init(at: .now, .words("雨")))
     let done = try cupboard.apply(article.edits(on: card(cupboard))).done
     #expect(try Article(on: card(cupboard)) == article)
     _ = try cupboard.undo(done)
@@ -60,22 +59,6 @@ struct ArticleTests {
     last.pieces[0].what = .heading("")
     _ = try cupboard.apply(last.edits(on: card(cupboard)))
     #expect(try Article(on: card(cupboard)) == last)
-  }
-  @Test func aScriptNamesWhatStays() throws {
-    let old = Article([
-      .init(id: "a", .heading("一")), .init(id: "b", .words("二")), .init(id: "c", .picture("p")),
-    ])
-    var cupboard = try cupboard()
-    _ = try cupboard.apply(old.edits(on: card(cupboard)))
-    let json =
-      #"{"does":"write","id":"\#(note.id)","body":[{"id":"c"},{"id":"b","text":"三"},{"id":"gone"},{"heading":"四"}]}"#
-    guard
-      case .write(let writing) = try JSONDecoder().decode(
-        CardEdits.Edit.self, from: Data(json.utf8))
-    else { Issue.record("Not read"); return }
-    let now = try writing.article(on: card(cupboard)).pieces
-    #expect(now.map(\.what) == [.picture("p"), .words("三"), .heading("四")])
-    #expect(now.prefix(2).map(\.id) == ["c", "b"])
   }
   @Test func memosComeNewestFirstAndBeforeWhatWasInAnArticle() throws {
     let day = Date(timeIntervalSince1970: 1_790_000_000.1234)
@@ -100,21 +83,29 @@ struct ArticleTests {
     #expect(try Article(on: card(cupboard)).memos.map(\.words) == ["四", "五", "一", "二"])
     #expect(try Article(on: card(cupboard)).pieces.prefix(3) == old.pieces.prefix(3))
   }
-  @Test func aScriptAddsMemosAndLeavesThoseOfTheOther() throws {
+  @Test func aScriptChangesOnlyWhatItNames() throws {
     let day = Date(timeIntervalSince1970: 1_790_000_000)
     var cupboard = try cupboard()
     let old = Article([
+      .init(id: "h", .heading("一")), .init(id: "p", .picture("p")),
       .init(id: "a", at: day, .words("相手の")), .init(id: "b", at: day + 1, .words("二")),
+      .init(id: "since", at: day + 2, .words("聞いた後に書いた")),
     ])
     _ = try cupboard.apply(old.edits(on: card(cupboard)))
-    let writing = CardEdits.Writing(
-      id: note.id.uuidString,
-      body: [.init(id: "b", text: "直した"), .init(text: "三"), .init(text: "四")])
+    let json = """
+      {"does":"write","id":"\(note.id)","gone":["p","a","none"],"memos":[{"id":"b","text":"直した"},\
+      {"id":"h","text":"題"},{"id":"a","text":"x"},{"id":"none","text":"x"},{"text":"三"},{"text":"四"}]}
+      """
+    guard
+      case .write(let writing) = try JSONDecoder().decode(
+        CardEdits.Edit.self, from: Data(json.utf8))
+    else { Issue.record("Not read"); return }
     let new = try writing.article(on: card(cupboard), at: day + 9) { $0 == "a" }
     _ = try cupboard.apply(new.edits(on: card(cupboard)))
-    let memos = try Article(on: card(cupboard)).memos
-    #expect(memos.map(\.words) == ["四", "三", "直した", "相手の"])
-    #expect(memos.last == old.pieces[0] && memos[2].at == day + 1)
+    let article = try Article(on: card(cupboard))
+    #expect(article.memos.map(\.words) == ["四", "三", "聞いた後に書いた", "直した", "相手の", "題"])
+    #expect(article.pictures.isEmpty && article.memos[3].at == day + 1)
+    #expect(article.memos.last?.what == .heading("題"))
   }
   @Test func isToldWithTheCardItIsOn() throws {
     var cupboard = try cupboard()
@@ -127,7 +118,7 @@ struct ArticleTests {
     let carried = Carried(
       [note], ProjectsFile(projects: [trip]), NotebooksFile(), [], [], me: "a")
     var telling = Telling(carried, [], permits: Permits { _ in true })
-    telling.tell(articlesIn: cupboard.contents) { $1 == "m" }
+    telling.tell(articlesIn: cupboard.contents) { $0 == "m" }
     let at = KeptItem.moment(.init(timeIntervalSince1970: 1_790_000_000), in: .current)
     let told = telling.cards.first { $0.id == note.id.uuidString }?.fields["記事"]
     #expect(

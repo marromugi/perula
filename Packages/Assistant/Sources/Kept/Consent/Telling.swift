@@ -114,19 +114,18 @@ public struct Telling {
   /// `isTheirs` tells whether someone else wrote a memo.
   public mutating func tell(
     articlesIn contents: Vault.Contents,
-    isTheirs: (Card.ID, Article.Piece.ID) -> Bool = { _, _ in false }
+    isTheirs: (Article.Piece.ID) -> Bool = { _ in false }
   ) {
     let book = contents.book.reading(), told = Set(cards.map(\.id))
     for index in cards.indices {
       guard let card = book.card(cards[index].id) else { continue }
       let pieces = Article(on: card).pieces
       guard !pieces.isEmpty else { continue }
-      let id = cards[index].id
       cards[index].fields["記事"] = .list(
         pieces.map { piece in
           var parts: [String: Worth] = ["id": .words(piece.id)]
           if let at = piece.at { parts["書いた時"] = .words(KeptItem.moment(at, in: .current)) }
-          if isTheirs(id, piece.id) { parts["相手が書いた"] = .flag(true) }
+          if isTheirs(piece.id) { parts["相手が書いた"] = .flag(true) }
           switch piece.what {
           case .heading(let words): parts["見出し"] = .words(words)
           case .words(let words): parts["文章"] = .words(words)

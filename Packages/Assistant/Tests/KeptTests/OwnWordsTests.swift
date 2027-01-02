@@ -45,6 +45,7 @@ private struct Side {
   }
   mutating func hear(_ changes: [Change]) {
     for change in changes { _ = space.take(change) }
+    space.noteWriters(on: id, here: Set(Article(on: card).pieces.map(\.id)))
     let name = "item:\(id)"
     guard space.replica.items[name] != nil else { return }
     var new = item ?? KeptItem(id: id, state: .found)
@@ -108,13 +109,59 @@ struct OwnWordsTests {
       #expect(Article(on: side.card).memos.map(\.words) == ["静か", "広い"])
       #expect(Article(on: side.card).memos.map(\.at) == [day + 60, day])
     }
-    #expect(a.space.isTheirs("2", on: id) && !a.space.isTheirs("1", on: id))
-    #expect(b.space.isTheirs("1", on: id) && !b.space.isTheirs("2", on: id))
-    #expect(b.space.isTheirs(nil, on: id) && !a.space.isTheirs(nil, on: id))
+    #expect(a.space.isTheirs("2") && !a.space.isTheirs("1"))
+    #expect(b.space.isTheirs("1") && !b.space.isTheirs("2"))
+    #expect(b.space.isTheirNote("ひとこと", on: id) && !a.space.isTheirNote("ひとこと", on: id))
+    #expect(!b.space.isTheirNote("別", on: id))
     #expect(a.space.memo(in: ["name", "piece.2"], on: id) == "静か")
     b.write(Article(on: b.card).pieces.filter { $0.id != "2" })
     even(&a, &b)
     #expect(a.article == [.words("広い")] && a.space.memo(in: ["piece.2"], on: id) == nil)
+  }
+  @Test func anOlderVersionOfTheOtherChangesNeitherTimesNorWriters() throws {
+    var (a, b) = sides()
+    let day = Date(timeIntervalSince1970: 1_790_000_000)
+    a.write([.init(id: "1", at: day, .words("広い"))])
+    even(&a, &b)
+    b.write(Article(on: b.card).pieces + [.init(id: "2", at: day + 60, .words("静か"))])
+    even(&a, &b)
+    // It numbers all of them from the top when it adds one.
+    let change = b.space.replica.set(
+      "item:\(id)", ["piece.1": "0|text|広い", "piece.2": "1|text|静か", "piece.3": "2|text|古い版"])
+    for (index, words) in ["広い", "静か", "古い版"].enumerated() {
+      let row = CardTable.Row(
+        id: "\(index + 1)", order: Decimal(index), cells: [AppLabel.text.id: ["": .text(words)]])
+      b.book.set(id.uuidString, CardTable.written(row, under: AppLabel.body.id))
+    }
+    a.hear([try #require(change)])
+    #expect(Article(on: a.card).pieces.map(\.at) == [nil, day, day + 60])
+    #expect(!a.space.isTheirs("1") && a.space.isTheirs("2") && a.space.isTheirs("3"))
+    even(&a, &b)
+    #expect(Article(on: b.card).memos.map(\.at) == [day + 60, day, nil])
+    #expect(a.space.isTheirs("2") && !b.space.isTheirs("2") && b.space.isTheirs("1"))
+    #expect(a.tell().isEmpty && b.tell().isEmpty)
+  }
+  @Test func aMemoStaysItsWritersWhenTheyShareAnew() {
+    var (a, b) = sides()
+    even(&a, &b)
+    b.write([.init(id: "2", at: .now, .words("静か"))])
+    even(&a, &b)
+    let before = a.space
+    a.space = SharedProject(
+      id: "t", companion: "other", project: project.id, isMade: true, isHosted: true)
+    b.space = SharedProject(
+      id: "t", companion: "other", project: project.id, isMade: true, isHosted: false)
+    even(&a, &b)
+    #expect(!b.space.isTheirs("2") && before.isTheirs("2"))
+  }
+  @Test func addingAMemoTellsNothingOfTheRest() {
+    var (a, b) = sides()
+    a.write([.init(id: "1", .heading("庭")), .init(id: "2", .words("広い"))])
+    even(&a, &b)
+    b.write([.init(id: "2", .words("広い"))])
+    even(&a, &b)
+    a.write(Article(on: a.card).pieces + [.init(id: "3", at: .now, .words("静か"))])
+    #expect(a.tell().flatMap(\.fields.keys) == ["piece.3"])
   }
   @Test func whatWasThereBeforeIsHeldBackUntilItIsWrittenAnewOrShown() {
     var (a, b) = sides()
@@ -126,9 +173,8 @@ struct OwnWordsTests {
     even(&a, &b)
     #expect(b.article.isEmpty && b.item?.filed?.facts.isEmpty == true)
     a.space.holdBack([id: a.own])
-    // To move a piece is not to write it.
     a.write([
-      .init(id: "2", .words("これも")), .init(id: "1", .words("前から")), .init(id: "3", .words("新しい")),
+      .init(id: "1", .words("前から")), .init(id: "2", .words("これも")), .init(id: "3", .words("新しい")),
     ])
     a.item?.filed?.set("評価", "5", .said)
     even(&a, &b)
@@ -142,7 +188,7 @@ struct OwnWordsTests {
     #expect(b.item?.filed?.text("評価") == "4")
     a.space.showHeldBack(id)
     even(&a, &b)
-    #expect(b.article == [.words("これも"), .words("前から"), .words("新しい")])
+    #expect(b.article == [.words("前から"), .words("これも"), .words("新しい")])
     #expect(b.item?.filed?.text("予約") == "未定" && !a.space.holdsBack(id, a.own))
   }
 

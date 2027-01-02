@@ -850,6 +850,10 @@ import Together
         touched.append((change.item, fields, isNew))
       }
     }
+    for touch in touched {
+      guard let id = SharedProject.thing(touch.item) else { continue }
+      space.noteWriters(on: id, here: Set(Articles.shared.article(on: id).pieces.map(\.id)))
+    }
     // Kept before the things themselves, so that being stopped in between never sends them back as the person's own.
     if !space.isSeen { space.isBehind = true }
     stored.spaces[index] = space
@@ -999,15 +1003,17 @@ import Together
     return companion(space.companion)?.name
   }
 
-  /// Who else wrote a memo on something, or its note when no memo is named. They are known as long as the two still have
-  /// what they told each other.
-  func writer(of memo: Article.Piece.ID?, on id: KeptItem.ID) -> String? {
-    stored.spaces.lazy.filter { $0.isTheirs(memo, on: id) }.compactMap { [self] space in
-      companion(space.companion).flatMap { $0.agent == nil ? $0.name : nil }
-    }.first
+  /// Who else wrote a memo. They are known as long as the two still have what they told each other.
+  func writer(of memo: Article.Piece.ID) -> String? { person { $0.isTheirs(memo) } }
+  func writer(ofNote note: String, on id: KeptItem.ID) -> String? {
+    person { $0.isTheirNote(note, on: id) }
   }
-  func isTheirs(_ memo: Article.Piece.ID?, on id: KeptItem.ID) -> Bool {
-    writer(of: memo, on: id) != nil
+  func isTheirs(_ memo: Article.Piece.ID) -> Bool { writer(of: memo) != nil }
+  private func person(_ isMeant: (SharedProject) -> Bool) -> String? {
+    for space in stored.spaces where isMeant(space) {
+      if let other = companion(space.companion), other.agent == nil { return other.name }
+    }
+    return nil
   }
 
   private func isHere(_ id: UUID) -> Bool {

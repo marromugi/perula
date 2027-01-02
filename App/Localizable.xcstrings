@@ -1555,6 +1555,13 @@
         "ja" : { "stringUnit" : { "state" : "translated", "value" : "メモを書いたよ" } }
       }
     },
+    "change.memoGone" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Delete a memo" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "メモを消す" } }
+      }
+    },
     "change.do" : {
       "extractionState" : "manual",
       "localizations" : {

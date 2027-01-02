@@ -29,7 +29,7 @@ public struct Article: Equatable, Sendable {
       Date(timeIntervalSince1970: (place as NSDecimalNumber).doubleValue / 1000)
     }
     /// No article has as many pieces as this. As a time it is in 1973.
-    fileprivate static let firstTime: Decimal = 100_000_000_000
+    static let firstTime: Decimal = 100_000_000_000
 
     public var picture: String? { if case .picture(let file) = what { file } else { nil } }
     /// Nothing is written in it.
@@ -61,15 +61,13 @@ public struct Article: Equatable, Sendable {
     var edits = rows.filter { !kept.contains($0.id) }.map {
       CardEdit.removeRow(card.id, Self.label, row: $0.id)
     }
-    let isInOrder = old.map(\.id).filter(kept.contains) == pieces.map(\.id)
     var values: [Slot: Cards.Value?] = [:]
     for (index, piece) in pieces.enumerated() {
-      if !isInOrder || before[piece.id] == nil {
-        let order = piece.at.map(Piece.place) ?? Decimal(index)
-        if !rows.contains(where: { $0.id == piece.id && $0.order == order }) {
-          let place = CardTable.Row(id: piece.id, order: order)
-          values.merge(CardTable.written(place, under: Self.label).mapValues(Optional.some)) { $1 }
-        }
+      // What is there keeps its place, or the other would be told of it as if it was written anew.
+      if before[piece.id] == nil {
+        let row = CardTable.Row(
+          id: piece.id, order: piece.at.map(Piece.place) ?? Decimal(index))
+        values.merge(CardTable.written(row, under: Self.label).mapValues(Optional.some)) { $1 }
       }
       guard before[piece.id]?.what != piece.what, let (column, value) = Self.cell(piece.what) else {
         continue
@@ -148,42 +146,38 @@ extension Article.Piece {
 }
 
 nonisolated extension CardEdits {
-  /// What a script would have an article be, from the top. A piece told by its id alone stays as it is.
+  /// What a script would do to the memos on a card. Those it says nothing of stay as they are.
   public struct Writing: Equatable, Sendable {
-    public struct Piece: Decodable, Equatable, Sendable {
+    public struct Memo: Decodable, Equatable, Sendable {
+      /// A new one has none.
       public var id: String?
-      public var heading: String?
-      public var text: String?
-      public var card: Card.ID?
+      public var text: String
     }
     public var id: Card.ID
-    public var body: [Piece]
+    public var memos: [Memo]
+    public var gone: [String]
   }
 }
 
 extension CardEdits.Writing {
-  /// What is new becomes memos of now, in the order it was said. What is not the person's stays as it is.
+  /// What is new is of now, in the order it was said. What is not the person's stays as it is.
   public func article(
     on card: Card, at now: Date = .now, isTheirs: (Article.Piece.ID) -> Bool = { _ in false }
   ) -> Article {
-    let old = Dictionary(
-      Article(on: card).pieces.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
-    let named = Set(body.compactMap(\.id))
-    let left = Article(on: card).pieces.filter { isTheirs($0.id) && !named.contains($0.id) }
-    return Article(
-      left
-        + body.enumerated().compactMap { index, piece in
-          let what: Article.Piece.What? =
-            piece.heading.map { .heading($0) } ?? piece.text.map { .words($0) }
-            ?? piece.card.map { .card($0) }
-          // One that is gone by now, and that nothing new is said of, stays gone.
-          let was = piece.id.flatMap { old[$0] }
-          if let was, isTheirs(was.id) { return was }
-          guard let what = what ?? was?.what else { return nil }
-          guard let was else {
-            return Article.Piece(at: now.addingTimeInterval(Double(index) / 1000), what)
-          }
-          return Article.Piece(id: was.id, at: was.at, what)
-        })
+    var article = Article(on: card)
+    article.pieces.removeAll { gone.contains($0.id) && !isTheirs($0.id) }
+    for (index, memo) in memos.enumerated() {
+      guard let id = memo.id else {
+        article.pieces.append(
+          .init(at: now.addingTimeInterval(Double(index) / 1000), .words(memo.text)))
+        continue
+      }
+      // One that is gone by now stays gone.
+      guard !isTheirs(id), let place = article.pieces.firstIndex(where: { $0.id == id }) else {
+        continue
+      }
+      article.pieces[place] = article.pieces[place].saying(memo.text)
+    }
+    return article
   }
 }

@@ -420,6 +420,8 @@ struct ChangesView: View {
     case Block.Changes.laid: Text(.changeLaid).font(.subheadline)
     case Block.Changes.article:
       Text(changes.state == .done ? .changeArticleDone : .changeArticle).font(.subheadline)
+    case Block.Changes.memosGone:
+      Text(changes.state == .done ? .memoGone : .changeMemoGone).font(.subheadline)
     case Block.Changes.done: Text(.todoDone).font(.subheadline)
     case Block.Changes.plan:
       added(
