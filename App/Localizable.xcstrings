@@ -4909,6 +4909,20 @@
         "ja" : { "stringUnit" : { "state" : "translated", "value" : "まだ記録がありません。" } }
       }
     },
+    "notebook.emptyMonth" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "There are no records in this month." } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "この月の記録はありません。" } }
+      }
+    },
+    "notebook.emptyThisMonth" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "There are no records for this month yet." } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "今月の記録はまだありません。" } }
+      }
+    },
     "notebook.found" : {
       "extractionState" : "manual",
       "localizations" : {

@@ -1410,6 +1410,7 @@ import XCTest
     shows("会計と旅")
     press("前の月")
     XCTAssertTrue(any("マルヤマ").waitForNonExistence(timeout: 5))
+    shows("この月の記録はありません。")
     let search = app.textFields["探す"].firstMatch
     search.tap()
     search.typeText("マルヤマ")
