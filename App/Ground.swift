@@ -66,8 +66,14 @@ nonisolated struct Numbers: VectorArithmetic {
   var magnitudeSquared: Double { values.reduce(0) { $0 + $1 * $1 } }
 }
 
-/// Grainy colour that lies where the eye should go.
+extension ShapeStyle where Self == Color {
+  /// What the living ground thins out into, and so what fades over it.
+  static var behind: Color { LivingGround.isGrainy ? .ground : .page }
+}
+
+/// Grainy colour that lies where the eye should go, or a plain ground while that is off.
 struct LivingGround: View, Animatable {
+  static let isGrainy = false
   var numbers: Numbers
   let isResting: Bool
   var animatableData: Numbers {
@@ -83,6 +89,11 @@ struct LivingGround: View, Animatable {
   }
 
   var body: some View {
+    Group {
+      if Self.isGrainy { grain } else { Color.behind }
+    }.ignoresSafeArea().accessibilityHidden(true)
+  }
+  private var grain: some View {
     TimelineView(.animation(minimumInterval: 1 / 30, paused: isStill || isResting)) { time in
       GeometryReader { screen in
         Rectangle().colorEffect(
@@ -91,7 +102,7 @@ struct LivingGround: View, Animatable {
             .float(time.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 1000)),
             .floatArray(numbers.values.map(Float.init))))
       }
-    }.ignoresSafeArea().accessibilityHidden(true)
+    }
   }
 }
 

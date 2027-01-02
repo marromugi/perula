@@ -104,6 +104,14 @@ import Together
   /// Those who see it, or whose it is.
   func faces(of id: UUID) -> [String] {
     stored.shown(id).compactMap { companion($0.companion)?.name }
+      + (isTheirs(id) ? audience(id) : [])
+  }
+  /// Those who see a pocket, or whose it is, when others only show it.
+  func faces(of pocket: Pocket) -> [String] {
+    if let seen = fromOthers.first(where: { $0.id == pocket.id }) {
+      return companion(seen.companion).map { [$0.name] } ?? []
+    }
+    return UUID(uuidString: pocket.id).map { faces(of: $0) } ?? []
   }
   /// Whether others see what goes in. So it is taken while the list of them can't be read.
   func isSeen(_ id: UUID) -> Bool {

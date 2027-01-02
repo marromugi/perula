@@ -121,11 +121,11 @@ struct PocketHead: View {
     return Button {
       if let does = who.act { act(does) }
     } label: {
-      HStack(spacing: -8) {
+      Group {
         if faces.isEmpty {
           Image(systemName: "lock").font(.body.weight(.medium))
         } else {
-          ForEach(faces.prefix(3), id: \.self) { Initial(name: $0, size: 28) }
+          Faces(names: faces)
         }
       }.padding(.horizontal, 8).frame(minWidth: 44, minHeight: 44).contentShape(.capsule)
     }

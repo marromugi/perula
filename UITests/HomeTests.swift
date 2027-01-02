@@ -234,13 +234,20 @@ import XCTest
     XCTAssertTrue(app.buttons["つゆの名前を変える"].comes(within: 10))
   }
 
-  /// The pockets come up under the finger, and what is opened from them leads back to them.
-  func testPullsThePocketsUp() throws {
+  /// The pockets open from the first screen, are found by what is in them, and what is opened from them leads back to them.
+  func testOpensThePockets() throws {
     try begin(kept: true)
     XCTAssertTrue(app.buttons["perulaの名前を変える"].comes(within: 10))
-    app.swipeUp()
+    app.buttons["ポケット"].firstMatch.tap()
     shows("ポケットを作る")
-    shotAtRest("ja-pulled-up")
+    shotAtRest("ja-pockets")
+    let search = app.textFields["ポケットと中のものを探す"].firstMatch
+    search.tap()
+    search.typeText("川辺のホール")
+    XCTAssertTrue(app.buttons["会計"].waitForNonExistence(timeout: 5))
+    shows("春の結婚式")
+    shotAtRest("ja-pockets-found")
+    press("探す言葉を消す")
     pressInside("春の結婚式")
     XCTAssertTrue(app.buttons["pocketMore"].comes(within: 10))
     press("もどる")
@@ -1343,7 +1350,7 @@ import XCTest
   func testOpensANotebookAsAPocket() throws {
     try begin(kept: true)
     list()
-    press("2,480")
+    press("会計")
     shows("マルヤマ")
     shotAtRest("ja-notebook-page")
     app.buttons["name"].firstMatch.tap()
@@ -1386,7 +1393,7 @@ import XCTest
       speak(language)
       try begin(kept: true)
       list(language)
-      press("2,480")
+      press("会計")
       shows("マルヤマ")
       shot("\(language)-notebook")
       press("マルヤマ")
