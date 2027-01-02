@@ -776,7 +776,7 @@ import XCTest
     press("あおも足す")
     XCTAssertTrue(any("あおも足す").waitForNonExistence(timeout: 5))
     shot("ja-split-added")
-    decide()
+    press("これで決める")
     shows("元に戻す")
     XCTAssertFalse(server.requests.contains { $0.contains("tools") })
 
@@ -789,7 +789,7 @@ import XCTest
     be("yuki", "ゆき")
     press("ソラと一緒")
     press("マルヤマ")
-    shows("ソラが入れました")
+    shows("ソラが追加")
     shot("ja-notebook-together")
     press("やめる")
     shows("見るだけの人: あお")
