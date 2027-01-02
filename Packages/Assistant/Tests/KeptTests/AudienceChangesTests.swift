@@ -6,18 +6,18 @@ import Together
 
 /// Who sees what after one change follows another.
 struct AudienceChangesTests {
-  private let trip = UUID(), inn = UUID(), boat = UUID()
+  private let trip = UUID(), inn = UUID(), boat = UUID(), secret = UUID()
   private var file = TogetherFile(companions: [
     Companion(id: "yuki", name: "ゆき"), Companion(id: "ao", name: "あお"),
   ])
 
   @discardableResult private mutating func publish(
-    _ wish: Wish, _ things: Set<UUID> = [], isBook: Bool = false
+    _ wish: Wish, isBook: Bool = false
   ) -> [String: SealingKey] {
-    file.publish(trip, called: "旅行", isBook: isBook, to: wish, things: things)
+    file.publish(trip, called: "旅行", isBook: isBook, to: wish)
   }
-  private mutating func goBack(to before: TogetherFile.Before, _ things: Set<UUID> = []) {
-    _ = file.goBack(to: before, trip, called: "旅行", isBook: false, things: things)
+  private mutating func goBack(to before: TogetherFile.Before) {
+    _ = file.goBack(to: before, trip, called: "旅行", isBook: false)
   }
   private mutating func reach() {
     for index in file.spaces.indices { file.spaces[index].isMade = true }
@@ -53,18 +53,6 @@ struct AudienceChangesTests {
     wish.range = .some
     #expect(wish.access("yuki") == nil)
   }
-  @Test mutating func allIsChosenAnewAfterItWasPrivate() {
-    let all = Wish(.some, people: ["yuki": .view], isAll: true)
-    publish(all, [inn])
-    #expect(file.wish(trip).isAll)
-    var wish = file.wish(trip)
-    wish.range = .nobody
-    publish(wish, [inn])
-    #expect(!file.wish(trip).isAll && !file.audience(trip).isAll)
-    publish(all, [inn])
-    file.companions[0].isGone = true
-    #expect(!file.wish(trip).isAll)
-  }
   @Test mutating func whoeverIsGoneIsNotShownIt() {
     publish(Wish(.some, people: ["yuki": .view]))
     file.companions[0].isGone = true
@@ -72,63 +60,101 @@ struct AudienceChangesTests {
     #expect(publish(Wish(.everyone)).count == 1)
   }
 
-  // MARK: What was in it before
+  // MARK: What an earlier version kept back
 
-  @Test mutating func someoneNewSeesWhatCameAfterItWasForEveryone() {
-    publish(Wish(.everyone))
-    var wish = file.wish(trip)
-    wish.set("yuki", .edit)
-    publish(wish, [inn])
-    meetHaru()
-    #expect(sees("haru", inn))
+  /// As it was left where only what came later was shown. Ao was let in after the boat was put in.
+  private mutating func leaveOnlyWhatCameLater(isForAll: Bool = false) {
+    publish(
+      isForAll ? Wish(.everyone) : Wish(.some, people: ["yuki": .edit, "ao": .view]))
+    file.audiences = [
+      Audience(id: trip, isForAll: isForAll, isAll: false, before: [inn], onlyMe: [secret])
+    ]
+    for index in file.spaces.indices {
+      file.spaces[index].hidden =
+        file.spaces[index].companion == "yuki" ? [inn, secret] : [inn, boat, secret]
+    }
   }
-  @Test mutating func whatWasSharedWithNobodyThereStaysAsItWas() {
-    file.companions = []
-    publish(Wish(.everyone), [inn])
-    publish(Wish(.everyone), [inn, boat])
-    meetHaru()
-    #expect(sees("haru", boat) && !sees("haru", inn))
+  @Test mutating func whatWasKeptBackIsShownButForWhatIsOnlyThePersons() {
+    leaveOnlyWhatCameLater()
+    file.showAll { _ in [:] }
+    #expect(file.shown(trip).map(\.hidden) == [[secret], [secret]])
+    #expect(file.audience(trip) == Audience(id: trip, onlyMe: [secret]))
+    // Hidden after that, a thing stays so the next time the app is opened.
+    file.hide(inn, true, in: trip)
+    file.showAll { _ in [:] }
+    #expect(!sees("yuki", inn) && sees("yuki", boat))
   }
-  @Test mutating func someoneNewSeesNothingFromBeforeItWasForEveryone() {
-    publish(Wish(.some, people: ["yuki": .view]), [inn])
-    publish(Wish(.everyone), [inn, boat])
-    #expect(file.seers(of: boat, in: trip) == ["yuki"])
-    meetHaru()
-    #expect(!sees("haru", boat))
+  @Test mutating func whatWasWrittenOnItWhileItWasKeptBackIsShownOnlyOnceThePersonSaysSo() throws {
+    leaveOnlyWhatCameLater()
+    let filed = Filed(
+      project: trip, kind: "宿", facts: [Fact(name: "合言葉", text: "a", source: .written)])
+    let own = OwnWords(KeptItem(id: inn, state: .found, filed: filed), on: nil)
+    let index = try #require(file.spaces.firstIndex { $0.companion == "yuki" })
+    let seen = UUID()
+    file.showAll { [inn, trip] in $0 == trip ? [inn: own, seen: own] : [:] }
+    #expect(file.spaces[index].holdsBack(inn, own) && !file.spaces[index].holdsBack(seen, own))
+    file.spaces[index].showHeldBack(inn)
+    #expect(!file.spaces[index].holdsBack(inn, own))
   }
+  @Test mutating func someoneNewSeesWhatWasKeptBackToo() {
+    leaveOnlyWhatCameLater(isForAll: true)
+    file.showAll { _ in [:] }
+    meetHaru()
+    #expect(sees("haru", inn) && !sees("haru", secret))
+  }
+  @Test mutating func whatTheOtherKeepsToThemselfStaysHidden() throws {
+    leaveOnlyWhatCameLater()
+    let index = try #require(file.spaces.firstIndex { $0.companion == "yuki" })
+    var hers = Replica(me: "yuki")
+    let word = hers.set("item:\(inn)", [Replica.gone: Replica.withheld])
+    _ = file.spaces[index].take(try #require(word))
+    file.showAll { _ in [:] }
+    #expect(file.spaces[index].hidden == [inn, secret])
+    // Nor is it shown by letting someone else in, or by changing what the other may do.
+    file.companions.append(Companion(id: "ken", name: "ケン"))
+    publish(Wish(.some, people: ["yuki": .edit, "ken": .view]))
+    #expect(!sees("yuki", inn) && sees("ken", inn))
+    publish(Wish(.some, people: ["yuki": .view, "ken": .view]))
+    #expect(!sees("yuki", inn) && sees("yuki", boat))
+  }
+  @Test mutating func whatTheOtherHasACopyOfFromBeforeIsLeftAlone() throws {
+    publish(Wish(.some, people: ["yuki": .edit])); reach()
+    let word = file.spaces[0].replica.set("item:\(inn)", ["name": "宿"])
+    #expect(word != nil)
+    publish(Wish()); reach()
+    leaveOnlyWhatCameLater()
+    let index = try #require(file.spaces.lastIndex { $0.companion == "yuki" })
+    file.spaces[index].hidden.insert(boat)
+    file.showAll { _ in [:] }
+    #expect(!sees("yuki", inn) && sees("yuki", boat) && sees("ao", inn))
+  }
+  @Test mutating func whoOnlySeesItNowSeesAllThoughTheyUsedItOnce() throws {
+    publish(Wish(.some, people: ["ao": .edit])); reach()
+    #expect(file.spaces[0].replica.set("item:\(inn)", ["name": "宿"]) != nil)
+    publish(Wish()); reach()
+    leaveOnlyWhatCameLater()
+    file.showAll { _ in [:] }
+    #expect(sees("ao", inn) && sees("ao", boat))
+  }
+  @Test mutating func whatWasOnesOwnBeforeItWasTakenUpStaysSo() {
+    file.join(offer("a", isViewing: false), from: "ao", here: nil)
+    file.end("a")
+    file.audiences = [Audience(id: trip, isAll: false, before: [inn])]
+    file.join(offer("b", isViewing: false), from: "ao", here: [inn])
+    file.showAll { _ in [:] }
+    #expect(file.shown(trip).map(\.hidden) == [[inn]])
+  }
+  @Test mutating func whatIsNoLongerShownStaysThePersonsOwn() {
+    leaveOnlyWhatCameLater()
+    publish(Wish())
+    file.showAll { _ in [:] }
+    #expect(file.shown(trip).isEmpty && file.wish(trip) == Wish())
+  }
+
   @Test mutating func someoneNewSeesAllWhenAllIsShown() {
-    publish(Wish(.everyone, isAll: true), [inn])
+    publish(Wish(.everyone))
     meetHaru()
     #expect(sees("haru", inn))
-  }
-  @Test mutating func whatWasSharedWithSomeoneGoneCountsAsBefore() {
-    publish(Wish(.some, people: ["yuki": .view]), [inn])
-    file.companions[0].isGone = true
-    publish(Wish(.everyone), [inn, boat])
-    meetHaru()
-    #expect(!sees("haru", boat))
-  }
-  @Test mutating func oneThingShownIsShownToSomeoneNewToo() {
-    publish(Wish(.everyone), [inn])
-    file.hide(inn, false, in: trip)
-    meetHaru()
-    #expect(sees("haru", inn))
-  }
-  @Test mutating func savedAgainNothingIsTakenBack() {
-    let wish = Wish(.some, people: ["yuki": .view])
-    publish(wish, [inn])
-    publish(wish, [inn, boat])
-    #expect(sees("yuki", boat) && !sees("yuki", inn))
-  }
-  @Test mutating func whoMayOnlySeeItFromNowOnKeepsSeeingWhatTheySaw() {
-    publish(Wish(.some, people: ["yuki": .edit]), [inn])
-    publish(Wish(.some, people: ["yuki": .view]), [inn, boat])
-    #expect(sees("yuki", boat) && !sees("yuki", inn))
-  }
-  @Test mutating func whoMayOnlySeeItFromNowOnSeesNothingFromBeforeWhenSoChosen() {
-    publish(Wish(.some, people: ["yuki": .edit], isAll: true), [inn])
-    publish(Wish(.some, people: ["yuki": .view]), [inn])
-    #expect(!sees("yuki", inn))
   }
 
   /// A file of the build before says so only in the space that has ended.
@@ -142,8 +168,7 @@ struct AudienceChangesTests {
     ]
     file.end("s")
     _ = file.publish(
-      trip, called: "旅行", isBook: false, to: Wish(.some, people: ["ao": .view], isAll: true),
-      things: [inn, boat])
+      trip, called: "旅行", isBook: false, to: Wish(.some, people: ["ao": .view]))
     #expect(file.seers(of: inn, in: trip) == ["ao"] && file.seers(of: boat, in: trip).isEmpty)
   }
 
@@ -154,7 +179,7 @@ struct AudienceChangesTests {
     let before = file.before(trip)
     publish(Wish())
     file.hide(inn, true, in: trip)
-    goBack(to: before, [inn])
+    goBack(to: before)
     meetHaru()
     #expect(!sees("yuki", inn) && !sees("haru", inn))
   }
@@ -192,21 +217,30 @@ struct AudienceChangesTests {
     #expect(file.spaces[1].isBook == true)
   }
   @Test mutating func whatOnlyTheyToldOfIsNotStillSeen() throws {
-    publish(Wish(.some, people: ["yuki": .edit]), [inn])
+    publish(Wish(.some, people: ["yuki": .edit]))
     var hers = Replica(me: "yuki")
     let word = hers.set("item:\(inn)", ["name": "宿"])
     _ = file.spaces[0].take(try #require(word))
+    file.hide(inn, true, in: trip)
     #expect(file.spaces[0].hidden == [inn] && file.stillSeeing(inn, in: trip).isEmpty)
   }
-  @Test mutating func allSaidAgainShowsWhatGoingBackLeftHidden() {
-    let all = Wish(.some, people: ["yuki": .view], isAll: true)
-    publish(all, [inn])
+  @Test mutating func whatIsHiddenFromOneAloneStaysSoWhateverIsChanged() {
+    publish(Wish(.some, people: ["yuki": .edit]))
     file.spaces[0].hidden = [inn]
-    publish(all, [inn])
-    #expect(sees("yuki", inn))
-    file.hide(inn, true, in: trip)
-    publish(all, [inn])
-    #expect(!sees("yuki", inn))
+    for wish in [
+      Wish(.some, people: ["yuki": .edit, "ao": .view]),
+      Wish(.some, people: ["yuki": .view, "ao": .view]), Wish(.some, people: ["yuki": .edit]),
+    ] {
+      publish(wish)
+      #expect(!sees("yuki", inn) && sees("yuki", boat))
+    }
+  }
+  @Test mutating func whatIsHeldBackStaysSoWhenTheyMayDoSomethingElse() {
+    publish(Wish(.some, people: ["yuki": .edit]))
+    file.spaces[0].heldBack = [inn: ["fact.a": "b"]]
+    publish(Wish(.some, people: ["yuki": .view]))
+    publish(Wish(.some, people: ["yuki": .edit]))
+    #expect(file.shown(trip).map(\.heldBack) == [[inn: ["fact.a": "b"]]])
   }
   /// Coming back after it was stopped halfway, the app takes away only what the other took away.
   @Test func tellsWhoTookItAway() throws {
@@ -246,7 +280,7 @@ struct AudienceChangesTests {
   }
   @Test mutating func aPlanIsSeenByThoseWhoSeeWhatItIsFor() {
     let visit = UUID()
-    publish(Wish(.some, people: ["ao": .view, "yuki": .view], isAll: true), [inn, boat])
+    publish(Wish(.some, people: ["ao": .view, "yuki": .view]))
     #expect(Set(file.seers(ofPlan: visit, for: inn, in: trip)) == ["ao", "yuki"])
     let ao = file.spaces.firstIndex { $0.companion == "ao" }
     file.spaces[ao!].hidden = [inn]
@@ -283,7 +317,8 @@ struct AudienceChangesTests {
   }
   /// What they did before they heard of it must not come back, nor take the thing away here.
   @Test mutating func whatIsHiddenFromSomeoneIsNotTheirsToChange() throws {
-    publish(Wish(.some, people: ["yuki": .edit]), [inn])
+    publish(Wish(.some, people: ["yuki": .edit]))
+    file.hide(inn, true, in: trip)
     var hers = Replica(me: "yuki")
     let word = hers.set("item:\(inn)", ["name": "n"]),
       other = hers.set("item:\(boat)", ["name": "n"])
@@ -300,11 +335,11 @@ struct AudienceChangesTests {
     file.end("0")
     var theirs = TogetherFile(companions: [Companion(id: "ao", name: "あおい")])
     _ = theirs.publish(
-      trip, called: "旅行", isBook: false, to: Wish(.some, people: ["ao": .edit]), things: [])
+      trip, called: "旅行", isBook: false, to: Wish(.some, people: ["ao": .edit]))
     theirs.end(theirs.spaces[0].id)
     let edit = Wish(.some, people: ["ao": .edit])
-    publish(edit, [inn])
-    _ = theirs.publish(trip, called: "旅行", isBook: false, to: edit, things: [inn])
+    publish(edit)
+    _ = theirs.publish(trip, called: "旅行", isBook: false, to: edit)
     let mine = try #require(file.companions[1].outbox.first),
       hers = try #require(theirs.companions[0].outbox.first)
     reach()

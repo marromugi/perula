@@ -26,7 +26,7 @@ extension Sharing {
   }
 }
 
-/// Chooses who sees a project or a notebook, what each of them may do, and from when.
+/// Chooses who sees a project or a notebook, and what each of them may do.
 struct ShareView: View {
   let thing: Sharing.Thing
   let meet: () -> Void
@@ -149,12 +149,6 @@ struct ShareView: View {
           dismiss(); meet()
         }.buttonStyle(Pill(isFilled: true))
       } else {
-        if wish.range != .nobody {
-          Picker(String(localized: .audienceAll), selection: $wish.isAll) {
-            Text(.audienceAll).tag(true)
-            Text(.audienceFromNow).tag(false)
-          }.pickerStyle(.segmented).labelsHidden()
-        }
         VStack(alignment: .leading, spacing: 3) {
           ForEach(summary(saved), id: \.self) { Text($0) }
         }.font(.subheadline).fixedSize(horizontal: false, vertical: true)
@@ -180,14 +174,8 @@ struct ShareView: View {
       : without.isEmpty
         ? String(localized: .audienceWhoAll(seeing.count))
         : String(localized: .audienceWhoBut(without, seeing.count))
-    let editor = seeing.first { wish.access($0.id) == .edit }?.name
     let lower = seeing.filter { saved.access($0.id) == .edit && wish.access($0.id) == .view }
-    return [
-      wish.isAll
-        ? String(localized: .audienceSumAll(n: sharing.count(thing), who))
-        : String(localized: .audienceSumFromNow(who)),
-      editor.map { String(localized: .audienceSumEdit($0)) },
-    ].compactMap(\.self) + lost(saved)
+    return [String(localized: .audienceSumAll(n: sharing.count(thing), who))] + lost(saved)
       + lower.map { String(localized: .audienceSumLower($0.name)) }
   }
   private func lost(_ saved: Wish) -> [String] {
@@ -273,8 +261,8 @@ struct WelcomeView: View {
               off.contains(thing.id)
                 ? .meetShowsOff(name)
                 : thing.isBook
-                  ? .meetShowsBook(n: sharing.count(thing, forSomeoneNew: true))
-                  : .meetShowsProject(n: sharing.count(thing, forSomeoneNew: true))
+                  ? .meetShowsBook(n: sharing.count(thing))
+                  : .meetShowsProject(n: sharing.count(thing))
             ).font(.footnote).foregroundStyle(.secondary)
           }
         }.tint(.green).padding(.horizontal, 18).padding(.vertical, 12).background(

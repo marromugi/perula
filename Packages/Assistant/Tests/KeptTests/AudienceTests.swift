@@ -14,7 +14,7 @@ struct AudienceTests {
   ])
 
   @discardableResult private mutating func publish(_ wish: Wish) -> [String: SealingKey] {
-    file.publish(wedding, called: "春の結婚式", isBook: false, to: wish, things: [hall])
+    file.publish(wedding, called: "春の結婚式", isBook: false, to: wish)
   }
   /// The server has heard of everything so far.
   private mutating func reach() {
@@ -90,7 +90,7 @@ struct AudienceTests {
 
   /// The old editor's space ends, and one they can only see comes in its place, under another key.
   @Test mutating func whoCouldEditOnlySeesItWhenAnotherIsChosen() throws {
-    publish(Wish(.some, people: ["yuki": .edit, "ao": .view], isAll: true)); reach()
+    publish(Wish(.some, people: ["yuki": .edit, "ao": .view])); reach()
     let old = try #require(file.shown(wedding).first { $0.companion == "yuki" })
     var wish = file.wish(wedding)
     wish.set("ao", .edit)
@@ -111,75 +111,32 @@ struct AudienceTests {
     #expect(file.stillSeeing(wedding, .view) == ["ao"])
   }
 
-  @Test mutating func onlyWhatComesLaterIsShownUnlessAllIs() {
-    publish(Wish(.some, people: ["yuki": .view])); reach()
-    #expect(file.seers(of: hall, in: wedding).isEmpty)
-    #expect(file.seers(of: dress, in: wedding) == ["yuki"])
-    publish(Wish(.some, people: ["yuki": .view, "ao": .view], isAll: true))
-    #expect(file.seers(of: hall, in: wedding) == ["yuki", "ao"])
-    publish(Wish(.some, people: ["yuki": .view, "ao": .view]))
-    #expect(file.seers(of: hall, in: wedding).isEmpty)
-  }
-
-  /// Shown to one from the start, and to everyone only later: someone new sees nothing from between.
-  @Test mutating func whatWasThereBeforeItWasForEveryoneIsNotShownToSomeoneNew() {
-    publish(Wish(.some, people: ["yuki": .view]))
-    _ = file.publish(
-      wedding, called: "春の結婚式", isBook: false, to: Wish(.everyone), things: [hall, dress])
-    #expect(file.audience(wedding).before == [hall, dress])
-    // Said again, it is still what was there the first time.
-    _ = file.publish(
-      wedding, called: "春の結婚式", isBook: false, to: Wish(.everyone, leftOut: ["ken"]),
-      things: [hall, dress, UUID()])
-    #expect(file.audience(wedding).before == [hall, dress])
-  }
-
-  /// What the other put in would be taken off their own iPhone, were it hidden from them.
-  @Test mutating func whatTheOtherPutInStaysWithThem() throws {
-    publish(Wish(.some, people: ["yuki": .edit, "ao": .view], isAll: true)); reach()
-    let index = try #require(file.spaces.firstIndex { $0.companion == "yuki" })
-    var hers = Replica(me: "yuki")
-    let word = hers.set("item:\(dress)", ["name": "ドレス", "by": "yuki"])
-    _ = file.spaces[index].take(try #require(word))
-    _ = file.publish(
-      wedding, called: "春の結婚式", isBook: false,
-      to: Wish(.some, people: ["yuki": .edit, "ao": .view]), things: [hall, dress])
-    #expect(file.spaces[index].hidden == [hall])
-    #expect(file.shown(wedding).first { $0.companion == "ao" }?.hidden == [hall, dress])
-    publish(Wish(.some, people: ["yuki": .edit, "ao": .view], isAll: true)); reach()
-    _ = file.publish(
-      wedding, called: "春の結婚式", isBook: false, to: Wish(.some, people: ["yuki": .view]),
-      things: [hall, dress])
-    #expect(file.shown(wedding).map(\.hidden) == [[hall]])
-  }
-
   @Test mutating func takingBackAHidingShowsItToThoseWhoSawIt() {
-    publish(Wish(.some, people: ["yuki": .view]))
-    _ = file.publish(
-      wedding, called: "春の結婚式", isBook: false,
-      to: Wish(.some, people: ["yuki": .view, "ao": .view]),
-      things: [hall, dress])
+    publish(Wish(.some, people: ["yuki": .view, "ao": .view]))
+    // Ao kept it to themself once, and so it is hidden from Ao alone.
+    file.spaces[1].hidden = [dress]
     #expect(file.seers(of: dress, in: wedding) == ["yuki"])
     let before = file.before(wedding)
     file.hide(dress, true, in: wedding)
     file.goBack(to: before, of: dress, in: wedding)
     #expect(file.seers(of: dress, in: wedding) == ["yuki"])
-    #expect(file.audience(wedding) == Audience(id: wedding, before: [hall]))
+    #expect(file.audience(wedding) == Audience(id: wedding))
     // Shown to both by a slip, it goes back to being seen by neither.
+    file.hide(hall, true, in: wedding)
     let kept = file.before(wedding)
     file.hide(hall, false, in: wedding)
     #expect(file.seers(of: hall, in: wedding).count == 2)
     file.goBack(to: kept, of: hall, in: wedding)
-    #expect(file.seers(of: hall, in: wedding).isEmpty && file.audience(wedding).before == [hall])
+    #expect(file.seers(of: hall, in: wedding).isEmpty && file.audience(wedding).onlyMe == [hall])
     // Someone it was shown to in between sees it as it is meant for all.
-    publish(Wish(.some, people: ["yuki": .view, "ao": .view, "ken": .view], isAll: true))
+    publish(Wish(.some, people: ["yuki": .view, "ao": .view, "ken": .view]))
     file.hide(hall, false, in: wedding)
     file.goBack(to: kept, of: hall, in: wedding)
     #expect(!file.seers(of: hall, in: wedding).contains("ken"))
   }
 
   @Test mutating func whatWasHiddenIsSeenUntilTheOtherIsTold() throws {
-    publish(Wish(.some, people: ["yuki": .view], isAll: true)); reach()
+    publish(Wish(.some, people: ["yuki": .view])); reach()
     let word = file.spaces[0].replica.set("item:\(hall)", ["name": "川辺のホール"])
     #expect(word != nil && file.stillSeeing(hall, in: wedding).isEmpty)
     file.hide(hall, true, in: wedding)
@@ -194,13 +151,12 @@ struct AudienceTests {
   }
 
   @Test mutating func whatThePersonKeepsIsShownToNobody() {
-    publish(Wish(.some, people: ["yuki": .edit], isAll: true))
+    publish(Wish(.some, people: ["yuki": .edit]))
     file.hide(dress, true, in: wedding)
     #expect(
       file.seers(of: dress, in: wedding).isEmpty && file.seers(of: hall, in: wedding) == ["yuki"])
     // Whoever comes later, and whatever else is changed.
     publish(Wish(.everyone, people: ["ao": .edit]))
-    publish(Wish(.everyone, people: ["ao": .edit], isAll: true))
     #expect(file.seers(of: dress, in: wedding).isEmpty)
     #expect(file.seers(of: hall, in: wedding).count == 3)
     file.hide(dress, false, in: wedding)
@@ -210,16 +166,16 @@ struct AudienceTests {
   @Test mutating func someoneNewSeesOnlyWhatThePersonSaidYesTo() {
     let trip = UUID(), secret = UUID()
     publish(Wish(.everyone))
-    _ = file.publish(trip, called: "夏の旅行", isBook: false, to: Wish(.everyone), things: [])
+    _ = file.publish(trip, called: "夏の旅行", isBook: false, to: Wish(.everyone))
     _ = file.publish(
-      secret, called: "本", isBook: true, to: Wish(.some, people: ["ao": .view]), things: [])
+      secret, called: "本", isBook: true, to: Wish(.some, people: ["ao": .view]))
     file.hide(dress, true, in: wedding)
     file.companions.append(Companion(id: "haru", name: "はる"))
     file.showsNext = [wedding, secret]
     let keys = file.welcome("haru") { _ in ("名前", false) }
     let new = file.spaces.filter { $0.companion == "haru" }
     #expect(keys.count == 1 && new.map(\.project) == [wedding] && new[0].access == .view)
-    #expect(new[0].hidden == [hall, dress] && file.showsNext == nil)
+    #expect(new[0].hidden == [dress] && file.showsNext == nil)
     #expect(file.wish(trip).leftOut == ["haru"] && file.wish(trip).access("haru") == nil)
   }
   @Test mutating func someoneNewSeesNothingWhenThePersonWasNotAsked() {
@@ -237,8 +193,8 @@ struct AudienceTests {
         isHosted: true)
     ]
     // All but what was hidden is seen, and the screen has to say so.
-    #expect(file.wish(wedding) == Wish(.some, people: ["yuki": .edit], isAll: true))
-    publish(Wish(.some, people: ["yuki": .edit, "ao": .view], isAll: true))
+    #expect(file.wish(wedding) == Wish(.some, people: ["yuki": .edit]))
+    publish(Wish(.some, people: ["yuki": .edit, "ao": .view]))
     #expect(file.seers(of: dress, in: wedding).isEmpty)
     #expect(file.spaces[0].id == "old" && !file.spaces[0].isEnded && file.leaving.isEmpty)
   }
@@ -246,14 +202,11 @@ struct AudienceTests {
   @Test mutating func goingBackShowsWhatWasShown() {
     publish(Wish(.some, people: ["yuki": .edit])); reach()
     let before = file.before(wedding)
-    #expect(file.seers(of: dress, in: wedding) == ["yuki"])
     publish(Wish())
     let keys = file.goBack(
-      to: before, wedding, called: "春の結婚式", isBook: false, things: [hall, dress])
+      to: before, wedding, called: "春の結婚式", isBook: false)
     #expect(keys.count == 1 && seeing == ["yuki": .edit])
-    // Shown since it was shared, the dress is not kept back for having been there when it was shared again.
-    #expect(file.seers(of: dress, in: wedding) == ["yuki"])
-    #expect(file.seers(of: hall, in: wedding).isEmpty)
+    #expect(file.seers(of: hall, in: wedding) == ["yuki"])
   }
 
   private func offer(_ space: String, isViewing: Bool, replaces: String? = nil) -> Companion.Offer {

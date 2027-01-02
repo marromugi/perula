@@ -799,13 +799,6 @@
         "ja" : { "stringUnit" : { "state" : "translated", "value" : "カレンダーに入れて頼む" } }
       }
     },
-    "audience.all" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "What's here too" } },
-        "ja" : { "stringUnit" : { "state" : "translated", "value" : "いまある分も" } }
-      }
-    },
     "audience.connect" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -839,13 +832,6 @@
       "localizations" : {
         "en" : { "stringUnit" : { "state" : "translated", "value" : "Everyone" } },
         "ja" : { "stringUnit" : { "state" : "translated", "value" : "知り合いに公開" } }
-      }
-    },
-    "audience.fromNow" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "From now on" } },
-        "ja" : { "stringUnit" : { "state" : "translated", "value" : "これからの分だけ" } }
       }
     },
     "audience.later" : {
@@ -944,20 +930,6 @@
           }
         },
         "ja" : { "stringUnit" : { "state" : "translated", "value" : "%2$@に、いまある %1$lld 件と、これから入れるものが見えます。" } }
-      }
-    },
-    "audience.sum.edit" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "%@ can edit." } },
-        "ja" : { "stringUnit" : { "state" : "translated", "value" : "一緒に使うのは、%@です。" } }
-      }
-    },
-    "audience.sum.fromNow" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "%@ can see only what you add from now on." } },
-        "ja" : { "stringUnit" : { "state" : "translated", "value" : "%@に、これから入れるものだけが見えます。" } }
       }
     },
     "audience.sum.lost" : {
