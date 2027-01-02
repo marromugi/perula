@@ -260,16 +260,8 @@ struct Changing {
       switch change.home {
       case .note(let id)?:
         if let project = project(id)?.id, project != item.filed?.project {
-          bag.move(item.id, to: project)
-          // What is known of it from another project goes along, and is not read anew.
-          if item.filed != nil {
-            bag.alter(item.id) {
-              ($0.filed, $0.state, $0.tries, $0.next) = (
-                item.filed, item.state, item.tries, item.next
-              )
-              $0.go(to: project)
-            }
-          }
+          bag.move(item.id, to: project, with: change)
+          continue
         }
       case .outside?: if let filed = item.filed { bag.take(item.id, outOf: filed.project) }
       case nil: break

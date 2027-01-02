@@ -6,7 +6,7 @@ public struct Permits {
     /// Where the answer is kept. The builds before wrote under the same names.
     public var key: String {
       switch self {
-      case .collected: "maySend-collected-looked-up"
+      case .collected: "maySend-collected-moved"
       case .plans: "maySend-plans-in-talk"
       default: "maySend-\(rawValue)"
       }
@@ -21,9 +21,11 @@ public struct Permits {
     saidOfShared = stored("mayAskAboutShared")
     for kind in Kind.allCases { said[kind] = stored(kind.key) }
     if said[.words] == nil { said[.words] = saidOfShared }
-    // A yes given when only the open place was sent, or only what the words matched, does not reach what is looked up
-    // for the answer. A no still holds.
-    let before = ["maySend-collected-everywhere", "maySend-collected"].lazy.compactMap(stored).first
+    // A yes given when less was sent, and only in a talk, does not reach what is sent when a card is moved. A no still
+    // holds.
+    let before = [
+      "maySend-collected-looked-up", "maySend-collected-everywhere", "maySend-collected",
+    ].lazy.compactMap(stored).first
     if said[.collected] == nil, before == false { said[.collected] = false }
     // Plans once went only from the conversation in the menu.
     if said[.plans] == nil, stored("maySend-plans") == false { said[.plans] = false }
@@ -84,6 +86,17 @@ public struct Permits {
       kinds[.words] = .some(may(.words))
     }
     if item.hasOwnPicture { kinds[.pictures] = .some(mayOfSharedPictures) }
+    // It is read without what is on it when the person says no to that.
+    if item.filed != nil, item.known != nil, may(.collected) != false {
+      kinds[.collected] = .some(may(.collected))
+    }
     return kinds
+  }
+  /// What is on a card already, for Claude to fit to the pocket it is in. Nothing without a yes.
+  public func known(of item: KeptItem) -> String? { may(.collected) == true ? item.known : nil }
+  /// Whether anything of it will go to Claude, now or once the person is asked.
+  public func mayBeRead(_ item: KeptItem) -> Bool {
+    let answers = answers(for: item)
+    return !answers.isEmpty && !answers.values.contains(false)
   }
 }

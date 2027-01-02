@@ -6420,8 +6420,8 @@
     "sending.collected.note" : {
       "extractionState" : "manual",
       "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "When you talk, out of everything you've gathered in any project, what is looked up to answer you: names, kinds, links, text, summaries, dates and hours, fields such as cost, notes, and the area and station of shops. Which projects there are and their dates, how many things there are and what fields they have, and the name of what you have open go along every time. Photos and positions on the map aren't sent, only how far apart two shops are. To choose an icon for a project or a group, its name may be sent, even when you don't talk." } },
-        "ja" : { "stringUnit" : { "state" : "translated", "value" : "話した時に、どのプロジェクトの中のものも含めて、集めたものの中から、答えるために調べた分の、名前、種類、リンク、文、要約、日時や営業時間、費用などの項目、メモ、店のある地域と駅。プロジェクトの名前と日付、ものの数と項目の名前、いま開いているものの名前は、毎回送ります。写真と、地図の上の位置は送りません。店と店がどれだけ離れているかは伝えます。プロジェクトやまとまりのアイコンを選ぶために、話していない時にも、その名前だけを送ることがあります。" } }
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "When you talk, out of everything you've gathered in any project, what is looked up to answer you: names, kinds, links, text, summaries, dates and hours, fields such as cost, notes, and the area and station of shops. Which projects there are and their dates, how many things there are and what fields they have, and the name of what you have open go along every time. Photos and positions on the map aren't sent, only how far apart two shops are. When you move a card to another project, what is on it, with addresses, is sent to fit it in there. To choose an icon for a project or a group, its name may be sent, even when you don't talk." } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "話した時に、どのプロジェクトの中のものも含めて、集めたものの中から、答えるために調べた分の、名前、種類、リンク、文、要約、日時や営業時間、費用などの項目、メモ、店のある地域と駅。プロジェクトの名前と日付、ものの数と項目の名前、いま開いているものの名前は、毎回送ります。写真と、地図の上の位置は送りません。店と店がどれだけ離れているかは伝えます。カードを別のプロジェクトへ移した時は、移した先に合わせるために、そのカードの中身を住所も含めて送ります。プロジェクトやまとまりのアイコンを選ぶために、話していない時にも、その名前だけを送ることがあります。" } }
       }
     },
     "sending.footer" : {

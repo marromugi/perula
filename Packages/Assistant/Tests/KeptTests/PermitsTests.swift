@@ -25,7 +25,7 @@ struct PermitsTests {
   }
 
   @Test(arguments: [
-    (Permits.Kind.words, "maySend-words"), (.collected, "maySend-collected-looked-up"),
+    (Permits.Kind.words, "maySend-words"), (.collected, "maySend-collected-moved"),
     (.records, "maySend-records"), (.todos, "maySend-todos"), (.pictures, "maySend-pictures"),
     (.plans, "maySend-plans-in-talk"), (.receipts, "maySend-receipts"),
   ])
@@ -49,8 +49,10 @@ struct PermitsTests {
     let moved = ["maySend-collected": false, "maySend-collected-everywhere": true]
     #expect(permits(moved).may(.collected) == nil)
     #expect(permits(["maySend-collected-everywhere": false]).may(.collected) == false)
+    #expect(permits(["maySend-collected-looked-up": true]).may(.collected) == nil)
+    #expect(permits(["maySend-collected-looked-up": false]).may(.collected) == false)
     #expect(
-      permits(["maySend-collected-everywhere": false, "maySend-collected-looked-up": true])
+      permits(["maySend-collected-everywhere": false, "maySend-collected-moved": true])
         .may(.collected) == true)
   }
 
@@ -84,7 +86,7 @@ struct PermitsTests {
     #expect(permits(["maySend-plans": false, "maySend-plans-in-talk": true]).may(.plans) == true)
   }
   @Test func aTalkThatWasRefusedAsksForNothingMore() {
-    let refused = permits(["maySend-words": false, "maySend-collected-looked-up": false])
+    let refused = permits(["maySend-words": false, "maySend-collected-moved": false])
     #expect(refused.unasked(ofTalk: false).isEmpty)
     let receipts = permits(["maySend-words": true, "maySend-receipts": true])
     #expect(receipts.unasked(ofTalk: true).isEmpty)
@@ -150,5 +152,20 @@ struct PermitsTests {
     #expect(!yes.mayRead(item))
     (item.state, item.filed) = (.waiting, .init(project: UUID(), kind: Filed.memo))
     #expect(!yes.mayRead(item) && !no.mayRead(item))
+  }
+
+  @Test func whatIsOnACardGoesOnlyWithAYesToIt() {
+    let item = KeptItem(
+      link: URL(string: "https://example.com"),
+      filed: .init(
+        project: UUID(), facts: [.init(name: Filed.cost, text: "900 JPY", source: .written)]))
+    let words = permits(["maySend-words": true])
+    #expect(words.answers(for: item) == [.words: true, .collected: nil])
+    #expect(!words.mayRead(item) && words.mayBeRead(item) && words.known(of: item) == nil)
+    let refused = permits(["maySend-words": true, "maySend-collected-moved": false])
+    #expect(refused.mayRead(item) && refused.known(of: item) == nil)
+    let yes = permits(["maySend-words": true, "maySend-collected-moved": true])
+    #expect(yes.mayRead(item) && yes.known(of: item)?.contains("費用: 900 JPY") == true)
+    #expect(!permits(["maySend-words": false]).mayBeRead(item))
   }
 }

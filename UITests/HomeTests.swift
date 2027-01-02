@@ -18,7 +18,7 @@ import XCTest
   private func speak(_ language: String) {
     app.launchArguments = [
       "-AppleLanguages", "(\(language))", "-AppleLocale", language == "ja" ? "ja_JP" : "en_US",
-      "-maySend-words", "<true/>", "-maySend-collected-looked-up", "<true/>",
+      "-maySend-words", "<true/>", "-maySend-collected-moved", "<true/>",
       "-maySend-records", "<true/>", "-maySend-todos", "<true/>",
       "-maySend-plans-in-talk", "<false/>",
       "-maySend-receipts", "<true/>", "-maySend-pictures", "<false/>",
