@@ -781,6 +781,36 @@ describe("changing cards", () => {
       expect(output).toBe(`"2,000円"`);
     });
 
+    it("counts memos only where they are asked for", async () => {
+      const 記事 = ["2027-01-05T12:30", "2027-01-06T12:30", "2026-12-31T12:30"].map((at, id) => ({
+        id: `m${id}`,
+        文章: "良い",
+        書いた時: at,
+      }));
+      const desk = open({
+        cards: [
+          { id: "TRIP", kind: "ノート", name: "本", fields: {} },
+          { id: "ONE", kind: "もの", name: "甲", in: "TRIP", fields: { 記事 } },
+          { id: "TWO", kind: "もの", name: "乙", in: "TRIP", fields: {} },
+        ],
+        layouts: [{ ids: ["TRIP"], parts: [], more: [] }],
+      });
+      const shows = async (find: string, take = "{}") =>
+        (
+          await desk.run(
+            `return perula.tally("c1", {label: "数", tables: {r: {find: ${find}, take: ${take}}}, value: "count(i in r)", how: "数える"}).shows`,
+          )
+        ).output;
+      expect(await shows(`{in: "c1"}`)).toBe(`"2"`);
+      expect(
+        await shows(
+          `{in: "c1", kind: "メモ", 書いた時: {from: "2027-01"}}`,
+          `{at: "書いた時", words: "文章"}`,
+        ),
+      ).toBe(`"2"`);
+      expect(await shows(`{in: "c1", kind: "メモ"}`)).toBe(`"3"`);
+    });
+
     it("says so when what it is drawn from is gone", () => {
       const desk = open({ cards: [], layouts: [] });
       const kept = `{"label":"a","tables":{"r":{"take":{"yen":"合計"}}},"value":"sum(i in r, i.yen)","how":"b"}`;

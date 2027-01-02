@@ -36,6 +36,7 @@ const FIXED = new Set(
     " ",
   ),
 );
+const asksForMemos = (kind) => [kind].flat().includes("メモ");
 const MEMO_FIELDS = new Set(["文章", "書いた時", "相手が書いた"]);
 const isWords = (value) => typeof value === "string" && value.trim() !== "";
 const PLANNED = ["やること", "予定"];
@@ -598,7 +599,7 @@ export function open(given, distanceOf, screens) {
       const kinds = new Set(cards.map((card) => card.kind));
       const wanted = kind === undefined ? undefined : [kind].flat();
       // Whoever doesn't ask for memos counts and lists things, and finds the thing a memo is on by its words.
-      const isForMemos = wanted?.includes("メモ") === true;
+      const isForMemos = asksForMemos(kind);
       for (const field of Object.keys(where))
         if (field !== "name" && !(isForMemos && MEMO_FIELDS.has(field))) checkField(field);
       // That there is none yet of a kind the app has is an answer, and no mistake.
@@ -1075,15 +1076,16 @@ export function open(given, distanceOf, screens) {
       for (const [key, field] of Object.entries(take)) {
         if (!/^[a-z][A-Za-z_]*$/.test(key) || ["id", "name"].includes(key))
           no(`take の ${key} は使えません。英字だけの、id と name 以外の名前にしてください`);
-        checkField(field);
+        if (!(asksForMemos(which.kind) && MEMO_FIELDS.has(field))) checkField(field);
         const kinds = new Set(rows.flatMap(({ fields }) => fields[field]?.通貨 ?? []));
         if (kinds.size > 1)
           no(
             `「${field}」に ${[...kinds].join("、")} が混ざっています。find で 1 つの通貨に絞ってください`,
           );
       }
-      data[table] = rows.map(({ id, name, fields }) => ({
-        id: long.get(id),
+      data[table] = rows.map(({ id, in: home, name, fields }) => ({
+        // A memo stands for the thing it is on, which is what opens.
+        id: long.get(id ?? home),
         name: name ?? "",
         ...Object.fromEntries(
           Object.entries(take).map(([key, field]) => [key, plainOf(fields[field])]),
