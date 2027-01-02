@@ -228,7 +228,7 @@ describe("a step of an answer", () => {
     ["perula.change('s3', {in: 'n1'})", false, true],
     ["perula.dress('n1', {icon: 'inn'})", false, true],
     ["perula.change('s3', {in: 'n1'})", true, false],
-    ["perula.remember({about: 'me', text: '歩くのは15分まで'})", false, false],
+    ["perula.remember({about: 'me', text: '歩くのは15分まで'})", false, true],
     ["return perula.find({text: '宿'})", false, false],
   ])(
     "reminds Claude that a change is shown, right after one: %s, failed: %s",
