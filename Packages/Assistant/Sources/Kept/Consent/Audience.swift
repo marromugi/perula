@@ -141,7 +141,8 @@ extension TogetherFile {
 
   /// An earlier version could show only what came after it was shared. All of it is shown now, but for what the person
   /// or the one it is used with keeps to themself. What someone else shared keeps what was this person's own before.
-  public mutating func showAll() {
+  /// So do the person's own words on what is shown by this, which are `words` by project, until they show those.
+  public mutating func showAll(words: (UUID) -> [UUID: OwnWords]) {
     for var audience in audiences ?? [] where !audience.isAll {
       for index in spaces.indices
       where spaces[index].project == audience.id && spaces[index].isHosted
@@ -150,6 +151,10 @@ extension TogetherFile {
         let space = spaces[index]
         spaces[index].hidden = audience.onlyMe.union(space.withheldByOther)
           .union(space.hidden.intersection(ownCopies(of: audience.id, space.companion)))
+        let shown = space.hidden.subtracting(spaces[index].hidden)
+        if !shown.isEmpty {
+          spaces[index].holdBackMore(words(audience.id).filter { shown.contains($0.key) })
+        }
       }
       (audience.isAll, audience.before) = (true, [])
       keep(audience)

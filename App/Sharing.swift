@@ -46,9 +46,8 @@ import Together
       (self.secrets, isLoaded) = (secrets, true); return
     }
     guard let data = try? Data(contentsOf: url),
-      var stored = try? JSONDecoder().decode(TogetherFile.self, from: data)
+      let stored = try? JSONDecoder().decode(TogetherFile.self, from: data)
     else { return }
-    stored.showAll()
     (self.secrets, self.stored, isLoaded) = (secrets, stored, true)
   }
   private func store() { if isLoaded { save(stored, "together") } }
@@ -562,6 +561,7 @@ import Together
     isRunning = true
     defer { isRunning = false }
     bringBack()
+    showAll()
     beginOwnWords()
     do {
       try await leave(stored.leavingFirst, link)
@@ -975,6 +975,18 @@ import Together
       stored.spaces[index].heldBack = new.heldBack
       store()
     }
+  }
+  /// Shows what an earlier version kept from those a thing is shown to. Done once.
+  private func showAll() {
+    guard Articles.shared.isReady, stored.audiences?.contains(where: { !$0.isAll }) == true else {
+      return
+    }
+    stored.showAll { project in
+      Dictionary(
+        Projects.shared.items(project).map { ($0.id, Articles.shared.words(on: $0)) },
+        uniquingKeysWith: { a, _ in a })
+    }
+    store()
   }
   /// Whether the one it is used with would see more once `showHeldBack` was called.
   func holdsBack(_ item: KeptItem) -> Bool {

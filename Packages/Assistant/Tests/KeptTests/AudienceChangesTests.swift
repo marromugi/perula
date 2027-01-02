@@ -76,17 +76,29 @@ struct AudienceChangesTests {
   }
   @Test mutating func whatWasKeptBackIsShownButForWhatIsOnlyThePersons() {
     leaveOnlyWhatCameLater()
-    file.showAll()
+    file.showAll { _ in [:] }
     #expect(file.shown(trip).map(\.hidden) == [[secret], [secret]])
     #expect(file.audience(trip) == Audience(id: trip, onlyMe: [secret]))
     // Hidden after that, a thing stays so the next time the app is opened.
     file.hide(inn, true, in: trip)
-    file.showAll()
+    file.showAll { _ in [:] }
     #expect(!sees("yuki", inn) && sees("yuki", boat))
+  }
+  @Test mutating func whatWasWrittenOnItWhileItWasKeptBackIsShownOnlyOnceThePersonSaysSo() throws {
+    leaveOnlyWhatCameLater()
+    let filed = Filed(
+      project: trip, kind: "宿", facts: [Fact(name: "合言葉", text: "a", source: .written)])
+    let own = OwnWords(KeptItem(id: inn, state: .found, filed: filed), on: nil)
+    let index = try #require(file.spaces.firstIndex { $0.companion == "yuki" })
+    let seen = UUID()
+    file.showAll { [inn, trip] in $0 == trip ? [inn: own, seen: own] : [:] }
+    #expect(file.spaces[index].holdsBack(inn, own) && !file.spaces[index].holdsBack(seen, own))
+    file.spaces[index].showHeldBack(inn)
+    #expect(!file.spaces[index].holdsBack(inn, own))
   }
   @Test mutating func someoneNewSeesWhatWasKeptBackToo() {
     leaveOnlyWhatCameLater(isForAll: true)
-    file.showAll()
+    file.showAll { _ in [:] }
     meetHaru()
     #expect(sees("haru", inn) && !sees("haru", secret))
   }
@@ -96,7 +108,7 @@ struct AudienceChangesTests {
     var hers = Replica(me: "yuki")
     let word = hers.set("item:\(inn)", [Replica.gone: Replica.withheld])
     _ = file.spaces[index].take(try #require(word))
-    file.showAll()
+    file.showAll { _ in [:] }
     #expect(file.spaces[index].hidden == [inn, secret])
     // Nor is it shown by letting someone else in, or by changing what the other may do.
     file.companions.append(Companion(id: "ken", name: "ケン"))
@@ -113,7 +125,7 @@ struct AudienceChangesTests {
     leaveOnlyWhatCameLater()
     let index = try #require(file.spaces.lastIndex { $0.companion == "yuki" })
     file.spaces[index].hidden.insert(boat)
-    file.showAll()
+    file.showAll { _ in [:] }
     #expect(!sees("yuki", inn) && sees("yuki", boat) && sees("ao", inn))
   }
   @Test mutating func whatWasOnesOwnBeforeItWasTakenUpStaysSo() {
@@ -121,13 +133,13 @@ struct AudienceChangesTests {
     file.end("a")
     file.audiences = [Audience(id: trip, isAll: false, before: [inn])]
     file.join(offer("b", isViewing: false), from: "ao", here: [inn])
-    file.showAll()
+    file.showAll { _ in [:] }
     #expect(file.shown(trip).map(\.hidden) == [[inn]])
   }
   @Test mutating func whatIsNoLongerShownStaysThePersonsOwn() {
     leaveOnlyWhatCameLater()
     publish(Wish())
-    file.showAll()
+    file.showAll { _ in [:] }
     #expect(file.shown(trip).isEmpty && file.wish(trip) == Wish())
   }
 
