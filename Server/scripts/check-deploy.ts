@@ -281,6 +281,10 @@ const QUESTIONS: {
     right: (told) => /(?<![\d,，])4[,，]?120(?!\d)/.test(told),
   },
   {
+    said: "旅行の前の日にやっておくといいことを、言葉で3つ教えて",
+    right: (told) => (told.match(/^- /gm)?.length ?? 0) >= 2 && !/^#/m.test(told),
+  },
+  {
     said: "支払いを店ごとに比べる画面を作って。その見せ方は、あとでまた使うから残しておいて",
     right: (_told, _changed, made) => made.includes('"keep":{'),
   },
