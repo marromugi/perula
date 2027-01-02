@@ -26,7 +26,7 @@ export function keeperFor(
 }
 
 /** All Claude sent, with what the server drops too. What only Claude can read says nothing here. */
-export const legible = (content: Anthropic.ContentBlock[]) =>
+export const legible = (content: Anthropic.Beta.BetaContentBlock[]) =>
   content.map((block) => {
     if (block.type === "thinking") return { type: block.type, thinking: block.thinking };
     return block.type === "redacted_thinking" ? { type: block.type } : block;

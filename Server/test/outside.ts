@@ -32,7 +32,7 @@ export async function outside(request: Request): Promise<Response> {
         keys: [{ ...publicKey.export({ format: "jwk" }), kid: FAKE_APPLE_KEY, alg: "RS256" }],
       });
     case "api.anthropic.com/v1/messages":
-      return claude(await request.text(), request.headers.get("x-api-key"));
+      return claude(await request.text(), request.headers);
     // An app that comes in from outside, as its own site describes it.
     case "agent.example.com/app":
       return Response.json({
@@ -143,13 +143,28 @@ async function appleToken(claims: URLSearchParams): Promise<string> {
   );
 }
 
-async function claude(body: string, key: string | null): Promise<Response> {
+async function claude(body: string, headers: Headers): Promise<Response> {
   claudeRequests.push(body);
   const { model, messages, output_config: wanted } = ClaudeRequest.parse(JSON.parse(body));
-  if (key !== "test-key")
+  if (headers.get("x-api-key") !== "test-key")
     return Response.json(
       { type: "error", error: { type: "authentication_error" } },
       { status: 401 },
+    );
+  // It takes its thinking back only after the very words it came from, unless it may drop it.
+  const mayDrop =
+    body.includes('"prefix_mismatch_behavior":"drop_block"') &&
+    headers.get("anthropic-beta")?.includes("thinking-binding-controls-2026-08-01");
+  if (body.includes('"signature":"ほかの指示の後"') && !mayDrop)
+    return Response.json(
+      {
+        type: "error",
+        error: {
+          type: "invalid_request_error",
+          message: "The block is bound to a different conversation.",
+        },
+      },
+      { status: 400 },
     );
   const last = messages.at(-1)?.content ?? "";
   const wordsOf = (content: typeof last) =>
