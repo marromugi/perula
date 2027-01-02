@@ -222,6 +222,22 @@ import XCTest
     }
   }
 
+  /// The agent is named where how it talks is chosen, and takes the name it is given.
+  func testNamesTheAgent() throws {
+    try begin(kept: true)
+    press("メニュー")
+    choose("話し方")
+    XCTAssertTrue(app.buttons["perulaの名前を変える"].comes(within: 10))
+    shotAtRest("ja-voice-name")
+    press("perulaの名前を変える")
+    shows("名前を付けてください")
+    app.textFields["名前"].firstMatch.typeText("つゆ")
+    shows("「つゆ」と呼べます")
+    shot("ja-name")
+    press("この名前にする")
+    XCTAssertTrue(app.buttons["つゆの名前を変える"].comes(within: 10))
+  }
+
   /// The pockets open from the first screen, are found by what is in them, and what is opened from them leads back to them.
   func testOpensThePockets() throws {
     try begin(kept: true)
