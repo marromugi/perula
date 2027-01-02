@@ -6,13 +6,62 @@ import Testing
 struct PocketTests {
   @Test(arguments: [
     ("冬の旅行", PocketLook.Icon.travel), ("レシート", .paper), ("行きたい所", .place), ("本", .book),
-    ("Birthday ideas", .gift), ("春の結婚式", .gift),
+    ("Birthday ideas", .gift), ("春の結婚式", .wedding),
+    ("泊まりたい宿", .inn), ("Hotels", .inn), ("ホテルと旅館", .inn), ("自転車", .bicycle), ("家計", .wallet),
+    ("家具", .furniture), ("夏に行く海外旅行", .travel),
   ]) func looksLikeWhatItsNameSays(name: String, icon: PocketLook.Icon) {
     #expect(PocketLook.usual(name).icon == icon)
   }
   @Test func anyOtherNameAlwaysLooksTheSame() {
     #expect(PocketLook.usual("いろいろ") == PocketLook.usual("いろいろ"))
     #expect(PocketLook.usual("いろいろ").icon == .star)
+  }
+
+  @Test(arguments: ["いろいろ", "日本", "毎日", "Carpets", "Winner", "山田さん"])
+  func leavesToClaudeWhatANameDoesNotSay(name: String) {
+    #expect(PocketLook.named(name) == nil)
+    #expect(PocketsFile().isPlain("a", named: name))
+    #expect(!PocketsFile(looks: ["a": .usual(name)]).isPlain("a", named: name))
+  }
+  @Test func laysOutEachIconOnce() {
+    #expect(PocketLook.Group.allCases.flatMap(\.icons) == PocketLook.Icon.allCases)
+  }
+  /// What the server tells Claude to choose from has to be what the app has.
+  @Test func hasTheIconsAndColorsTheServerNames() throws {
+    let root = (0..<5).reduce(URL(filePath: #filePath)) { url, _ in url.deletingLastPathComponent()
+    }
+    let script = try String(
+      contentsOf: root.appending(path: "Server/src/turn/cards.mjs"), encoding: .utf8)
+    func list(_ name: String, _ end: String) throws -> Substring {
+      let start = try #require(script.range(of: "export const \(name) = "))
+      let rest = script[start.upperBound...]
+      return rest[..<(try #require(rest.range(of: end))).lowerBound]
+    }
+    let icons = try list("POCKET_ICONS", "};").matches(of: /(?m)^ +(\w+):/).map { String($0.1) }
+    let colors = try list("POCKET_COLORS", "]").matches(of: /"(\w+)"/).map { String($0.1) }
+    #expect(icons == PocketLook.Icon.allCases.map(\.rawValue))
+    #expect(colors == PocketLook.colors && colors.count == PocketLook.hues.count)
+  }
+
+  private func read(_ json: String) throws -> CardEdits.Edit {
+    try JSONDecoder().decode(CardEdits.Edit.self, from: Data(json.utf8))
+  }
+  @Test func dressesAPocketAsItIsMade() throws {
+    var edits = CardEdits()
+    edits.take([
+      try read(#"{"does":"add","id":"added 1","kind":"ノート","name":"宿"}"#),
+      try read(#"{"does":"dress","id":"added 1","icon":"inn","color":"blue"}"#),
+      try read(#"{"does":"dress","id":"added 1","color":"sky"}"#),
+    ])
+    let id = try #require(edits.made["added 1"]).uuidString
+    #expect(edits.dressings == [.init(id: id, icon: .inn, hue: 5)])
+    #expect(
+      PocketLook(hue: 1, icon: .star).taking(.init(id: id, icon: .inn))
+        == PocketLook(hue: 1, icon: .inn))
+  }
+  @Test(arguments: [#""icon":"rocket""#, #""color":"red""#])
+  func refusesALookItDoesNotHave(part: String) {
+    #expect(throws: DecodingError.self) { try read(#"{"does":"dress","id":"a",\#(part)}"#) }
   }
 
   @Test func keepsWhatWasPickedWhenTheNameChanges() {

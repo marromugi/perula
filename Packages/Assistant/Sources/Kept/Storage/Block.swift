@@ -51,6 +51,8 @@ public nonisolated enum Block: Codable, Equatable, Sendable {
     public static let memosGone = "メモを消す"
     /// How a pocket is laid out. What it comes to is seen there.
     public static let laid = "並べ方"
+    /// The icon of a pocket, or its colour.
+    public static let look = "見た目"
     /// For one that is new. What is in it comes in rows of its own.
     public static let pocket = "ポケットを作る", record = "記録を足す", thing = "ものを足す"
     public struct Row: Codable, Equatable, Sendable, Identifiable {

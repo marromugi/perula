@@ -52,6 +52,17 @@ struct SendingTests {
     #expect(try await body()["link"] as? String == (isSent ? link : nil))
   }
 
+  @Test func asksForLooksByNameAlone() async throws {
+    await server.line(
+      "choosePocketLooks",
+      .json(200, #"{"looks":[{"icon":"inn","color":"blue"},{"icon":"sea","color":"sky"}]}"#))
+    let looks = try await reader.looks(for: ["宿", " ", long])
+    #expect(looks.map { $0?.icon } == ["inn", nil, "sea"])
+    let sent = try await body()
+    #expect(Set(sent.keys) == ["timeZone", "names"])
+    #expect((sent["names"] as? [String])?.map(\.utf16.count) == [1, 60])
+  }
+
   @Test func takesAllThatWasFound() async throws {
     await server.line(
       "readShared",

@@ -1,3 +1,4 @@
+import Assistant
 import Kept
 import SwiftUI
 
@@ -26,6 +27,45 @@ import SwiftUI
 
   func look(_ pocket: Pocket) -> PocketLook { kept.look(pocket.id, named: pocket.name) }
   func set(_ look: PocketLook, for pocket: Pocket) { kept.looks[pocket.id] = look; store() }
+  /// Gives the way back, which leaves alone what was picked since.
+  func dress(_ pocket: Pocket, _ new: CardEdits.Dressing) -> () -> Void {
+    let before = kept.looks[pocket.id], wrote = look(pocket).taking(new)
+    set(wrote, for: pocket)
+    return { [self] in
+      guard kept.looks[pocket.id] == wrote else { return }
+      kept.looks[pocket.id] = before
+      store()
+    }
+  }
+
+  @ObservationIgnored private var isAsking = false
+  @ObservationIgnored private var nextAsk = Date.distantPast
+  /// Has Claude choose for the pockets whose names don't say how they look. Each is asked about once, by its name.
+  func askForLooks() async {
+    guard isLoaded, !isAsking, nextAsk < .now, Projects.shared.isReady, Notebooks.shared.isReady,
+      Bag.shared.isReady, let reader = Bag.shared.reader()
+    else { return }
+    let sending = Sending.shared
+    let plain = all.filter { pocket in
+      let isBook = UUID(uuidString: pocket.id).flatMap(Notebooks.shared.book) != nil
+      return sending.may(isBook ? .records : .collected) == true
+        && kept.isPlain(pocket.id, named: pocket.name)
+    }.prefix(SharedReader.mostPockets)
+    guard !plain.isEmpty else { return }
+    isAsking = true
+    defer { isAsking = false }
+    // Also where some were left without an answer, so that they aren't asked about over and over.
+    nextAsk = .now.addingTimeInterval(3600)
+    guard let looks = try? await reader.looks(for: plain.map(\.name)) else { return }
+    for (pocket, look) in zip(plain, looks) {
+      // The person may have picked one, or given it another name or taken it away meanwhile.
+      guard let look, all.contains(pocket), kept.isPlain(pocket.id, named: pocket.name) else {
+        continue
+      }
+      kept.looks[pocket.id] = PocketLook(icon: look.icon, color: look.color)
+    }
+    store()
+  }
   func follow(_ old: String, to new: String) { kept.follow(old, to: new); store() }
   func forget(_ id: String) { kept.forget(id); store() }
 
@@ -165,6 +205,10 @@ extension PocketLook {
     let light = degrees > 35 && degrees < 185 ? 0.33 : 0.46
     return .both(Self.hex(degrees, 0.74, light), Self.hex(degrees, 0.88, 0.74))
   }
+  /// What the sign stands on.
+  var pale: Color {
+    .both(Self.hex(degrees, 0.8 * Self.strength(degrees), 0.91), Self.hex(degrees, 0.35, 0.2))
+  }
   /// The ground of the pocket, in the colour of its sign.
   var pools: [Pool] {
     let one = Self.hex(degrees, 0.9 * Self.strength(degrees), 0.78)
@@ -178,36 +222,106 @@ extension PocketLook {
 }
 
 extension PocketLook.Icon {
-  var symbol: String {
+  /// The pictures are of Phosphor Icons, whose licence is in `Phosphor-LICENSE.txt`.
+  var picture: String { "sign-\(rawValue)" }
+  var title: LocalizedStringResource {
     switch self {
-    case .place: "mappin.circle.fill"
-    case .bag: "bag.fill"
-    case .book: "book.fill"
-    case .paper: "doc.text.fill"
-    case .travel: "suitcase.fill"
-    case .gift: "gift.fill"
-    case .pencil: "pencil"
-    case .meal: "fork.knife"
-    case .star: "star.fill"
-    case .home: "house.fill"
-    case .music: "music.note"
-    case .leaf: "leaf.fill"
+    case .inn: .iconInn
+    case .travel: .iconTravel
+    case .flight: .iconFlight
+    case .train: .iconTrain
+    case .car: .iconCar
+    case .boat: .iconBoat
+    case .bicycle: .iconBicycle
+    case .tent: .iconTent
+    case .mountain: .iconMountain
+    case .sea: .iconSea
+    case .bath: .iconBath
+    case .place: .iconPlace
+    case .map: .iconMap
+    case .world: .iconWorld
+    case .meal: .iconMeal
+    case .noodles: .iconNoodles
+    case .fish: .iconFish
+    case .burger: .iconBurger
+    case .pizza: .iconPizza
+    case .cafe: .iconCafe
+    case .cake: .iconCake
+    case .ice: .iconIce
+    case .bread: .iconBread
+    case .wine: .iconWine
+    case .beer: .iconBeer
+    case .cooking: .iconCooking
+    case .bag: .iconBag
+    case .cart: .iconCart
+    case .shop: .iconShop
+    case .clothes: .iconClothes
+    case .shoes: .iconShoes
+    case .handbag: .iconHandbag
+    case .gift: .iconGift
+    case .jewel: .iconJewel
+    case .parcel: .iconParcel
+    case .furniture: .iconFurniture
+    case .paper: .iconPaper
+    case .wallet: .iconWallet
+    case .savings: .iconSavings
+    case .bank: .iconBank
+    case .work: .iconWork
+    case .laptop: .iconLaptop
+    case .calendar: .iconCalendar
+    case .idea: .iconIdea
+    case .chart: .iconChart
+    case .letter: .iconLetter
+    case .home: .iconHome
+    case .room: .iconRoom
+    case .laundry: .iconLaundry
+    case .tools: .iconTools
+    case .health: .iconHealth
+    case .hospital: .iconHospital
+    case .tooth: .iconTooth
+    case .hair: .iconHair
+    case .baby: .iconBaby
+    case .people: .iconPeople
+    case .dog: .iconDog
+    case .cat: .iconCat
+    case .leaf: .iconLeaf
+    case .key: .iconKey
+    case .book: .iconBook
+    case .film: .iconFilm
+    case .music: .iconMusic
+    case .live: .iconLive
+    case .ticket: .iconTicket
+    case .art: .iconArt
+    case .photo: .iconPhoto
+    case .game: .iconGame
+    case .gym: .iconGym
+    case .sport: .iconSport
+    case .swim: .iconSwim
+    case .study: .iconStudy
+    case .wedding: .iconWedding
+    case .party: .iconParty
+    case .flower: .iconFlower
+    case .tree: .iconTree
+    case .snow: .iconSnow
+    case .sun: .iconSun
+    case .heart: .iconHeart
+    case .pencil: .iconPencil
+    case .goal: .iconGoal
+    case .star: .iconStar
     }
   }
-  var title: String {
+}
+
+extension PocketLook.Group {
+  var title: LocalizedStringResource {
     switch self {
-    case .place: String(localized: .factPlace)
-    case .bag: String(localized: .iconBag)
-    case .book: String(localized: .iconBook)
-    case .paper: String(localized: .iconPaper)
-    case .travel: String(localized: .iconTravel)
-    case .gift: String(localized: .iconGift)
-    case .pencil: String(localized: .iconPencil)
-    case .meal: String(localized: .iconMeal)
-    case .star: String(localized: .iconStar)
-    case .home: String(localized: .placeHome)
-    case .music: String(localized: .iconMusic)
-    case .leaf: String(localized: .iconLeaf)
+    case .travel: .iconGroupTravel
+    case .food: .iconGroupFood
+    case .shopping: .iconGroupShopping
+    case .work: .iconGroupWork
+    case .living: .iconGroupLiving
+    case .fun: .iconGroupFun
+    case .more: .iconGroupMore
     }
   }
 }
@@ -220,13 +334,11 @@ struct PocketRow: View {
   /// How it is shared, for those who listen.
   var note = ""
   let press: () -> Void
-  @State private var pockets = Pockets.shared
   var body: some View {
-    let look = pockets.look(pocket), faces = Sharing.shared.faces(of: pocket)
+    let faces = Sharing.shared.faces(of: pocket)
     Button(action: press) {
       HStack(spacing: 12) {
-        Image(systemName: look.icon.symbol).font(.title3).foregroundStyle(look.ink)
-          .frame(width: 40, height: 40).background(Color.sunk, in: .rect(cornerRadius: 10))
+        PocketMark(pocket: pocket, size: 40)
         VStack(alignment: .leading, spacing: 2) {
           Text(pocket.name).font(.body.weight(.semibold)).lineLimit(2)
           if let thing {
@@ -281,8 +393,10 @@ struct LayInPocket: View {
     if !all.isEmpty {
       Menu {
         ForEach(all) { pocket in
-          Button(pocket.name, systemImage: pockets.look(pocket).icon.symbol) {
+          Button {
             withAnimation(.smooth) { pockets.lay(design, state, in: pocket) }
+          } label: {
+            Label(pocket.name, image: pockets.look(pocket).icon.picture)
           }
         }
       } label: {
@@ -307,10 +421,7 @@ struct PocketLookView: View {
     ScrollView {
       VStack(alignment: .leading, spacing: 24) {
         HStack(spacing: 16) {
-          Image(systemName: look.icon.symbol).font(.title2).foregroundStyle(look.ink)
-            .frame(width: 52, height: 52)
-            .background(Color.sunk, in: .rect(cornerRadius: 17, style: .continuous))
-            .accessibilityHidden(true)
+          PocketMark(pocket: pocket)
           Text(pocket.name).font(.title3.bold())
         }
         LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 8), spacing: 8) {
@@ -326,25 +437,11 @@ struct PocketLookView: View {
             .accessibilityAddTraits(hue == look.hue ? .isSelected : [])
           }
         }
-        LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 6), spacing: 8) {
-          ForEach(PocketLook.Icon.allCases, id: \.self) { icon in
-            let isOn = icon == look.icon
-            Button {
-              pockets.set(.init(hue: look.hue, icon: icon), for: pocket)
-            } label: {
-              Image(systemName: icon.symbol).font(.title3)
-                .foregroundStyle(isOn ? look.ink : .ink)
-                .frame(maxWidth: .infinity, minHeight: 50)
-                .background(Color.sunk, in: .rect(cornerRadius: 17, style: .continuous))
-                .overlay {
-                  if isOn {
-                    RoundedRectangle(cornerRadius: 17, style: .continuous)
-                      .strokeBorder(look.ink, lineWidth: 2)
-                  }
-                }
-            }
-            .buttonStyle(Sinks()).accessibilityLabel(icon.title)
-            .accessibilityAddTraits(isOn ? .isSelected : [])
+        ForEach(PocketLook.Group.allCases, id: \.self) { group in
+          VStack(alignment: .leading, spacing: 8) {
+            Text(group.title).font(.footnote.weight(.medium)).foregroundStyle(.quiet)
+              .accessibilityAddTraits(.isHeader)
+            signs(group.icons, look)
           }
         }
         Button(.pocketDone, action: close).buttonStyle(Choice(isFilled: true, isWide: true))
@@ -352,6 +449,39 @@ struct PocketLookView: View {
     }
     .scrollBounceBehavior(.basedOnSize).foregroundStyle(.ink).tint(.ink)
     .presentationDetents([.medium, .large]).presentationBackground(.ground)
+  }
+  private func signs(_ icons: [PocketLook.Icon], _ look: PocketLook) -> some View {
+    let across = 5
+    return Grid(horizontalSpacing: 8, verticalSpacing: 8) {
+      ForEach(Array(stride(from: 0, to: icons.count, by: across)), id: \.self) { start in
+        GridRow {
+          ForEach(icons[start..<min(start + across, icons.count)], id: \.self) { sign($0, look) }
+          // So that the last row has as many columns as the others.
+          ForEach(min(across, icons.count - start)..<across, id: \.self) { _ in
+            Color.clear.frame(height: 0)
+          }
+        }
+      }
+    }
+  }
+  private func sign(_ icon: PocketLook.Icon, _ look: PocketLook) -> some View {
+    let isOn = icon == look.icon
+    return Button {
+      pockets.set(.init(hue: look.hue, icon: icon), for: pocket)
+    } label: {
+      Image(icon.picture).resizable().scaledToFit().frame(width: 26, height: 26)
+        .foregroundStyle(isOn ? look.ink : .ink)
+        .frame(maxWidth: .infinity, minHeight: 50)
+        .background(isOn ? look.pale : .sunk, in: .rect(cornerRadius: 17, style: .continuous))
+        .overlay {
+          if isOn {
+            RoundedRectangle(cornerRadius: 17, style: .continuous)
+              .strokeBorder(look.ink, lineWidth: 2)
+          }
+        }
+    }
+    .buttonStyle(Sinks()).accessibilityLabel(Text(icon.title))
+    .accessibilityAddTraits(isOn ? .isSelected : [])
   }
   private static func name(of hue: Int) -> String {
     [

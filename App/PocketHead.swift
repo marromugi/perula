@@ -1,7 +1,7 @@
 import Kept
 import SwiftUI
 
-/// The name of a pocket and its day, beside its picture. Each is changed where it stands.
+/// The name of a pocket and its day, beside its sign. Each is changed where it stands.
 struct PocketHead: View {
   let pocket: Pocket
   let still: Still
@@ -29,7 +29,7 @@ struct PocketHead: View {
     VStack(alignment: .leading, spacing: 12) {
       bar
       HStack(spacing: 12) {
-        PocketMark(id: pocket.id)
+        PocketMark(pocket: pocket)
         VStack(alignment: .leading, spacing: 2) {
           title
           if let day = inside.day {

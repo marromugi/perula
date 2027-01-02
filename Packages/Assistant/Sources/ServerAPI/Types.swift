@@ -38,6 +38,11 @@ package protocol APIProtocol: Sendable {
     /// - Remark: HTTP `POST /v1/notebook-readings`.
     /// - Remark: Generated from `#/paths//v1/notebook-readings/post(readForNotebook)`.
     func readForNotebook(_ input: Operations.ReadForNotebook.Input) async throws -> Operations.ReadForNotebook.Output
+    /// Chooses an icon and a color for pockets by what they are called. It counts as one of the day's messages, and nothing of it is kept.
+    ///
+    /// - Remark: HTTP `POST /v1/pocket-looks`.
+    /// - Remark: Generated from `#/paths//v1/pocket-looks/post(choosePocketLooks)`.
+    func choosePocketLooks(_ input: Operations.ChoosePocketLooks.Input) async throws -> Operations.ChoosePocketLooks.Output
     /// Answers what the person said about the things they collected, with a screen put together for it. It counts as one of the day's messages, and nothing of it is kept.
     ///
     /// - Remark: HTTP `POST /v1/screens`.
@@ -218,6 +223,19 @@ extension APIProtocol {
         body: Operations.ReadForNotebook.Input.Body
     ) async throws -> Operations.ReadForNotebook.Output {
         try await readForNotebook(Operations.ReadForNotebook.Input(
+            headers: headers,
+            body: body
+        ))
+    }
+    /// Chooses an icon and a color for pockets by what they are called. It counts as one of the day's messages, and nothing of it is kept.
+    ///
+    /// - Remark: HTTP `POST /v1/pocket-looks`.
+    /// - Remark: Generated from `#/paths//v1/pocket-looks/post(choosePocketLooks)`.
+    package func choosePocketLooks(
+        headers: Operations.ChoosePocketLooks.Input.Headers = .init(),
+        body: Operations.ChoosePocketLooks.Input.Body
+    ) async throws -> Operations.ChoosePocketLooks.Output {
+        try await choosePocketLooks(Operations.ChoosePocketLooks.Input(
             headers: headers,
             body: body
         ))
