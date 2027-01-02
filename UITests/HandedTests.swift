@@ -241,10 +241,12 @@ import XCTest
       openLine()
       press(say("わかりました", "Got It"))
     }
-    func isDropped(_ name: String) {
-      shows(say("残しませんでした", "Not kept"))
+    func drop(_ answer: String, _ name: String) {
+      press(answer)
+      let button = app.buttons.matching(NSPredicate(format: "label == %@", answer)).firstMatch
+      XCTAssertTrue(button.waitForNonExistence(timeout: 15), answer)
+      XCTAssertFalse(any(say("ノートの新しい記録", "New in ")).exists)
       shot("\(language)-\(name)")
-      XCTAssertTrue(any(say("残しませんでした", "Not kept")).waitForNonExistence(timeout: 15))
     }
     try begin(language)
     reads("write", "2480 JPY", "2036-12-30T12:31")
@@ -273,8 +275,7 @@ import XCTest
     reads("write", "2480 JPY", "2036-11-15T12:31")
     hand(language)
     press(say("合っている", "Yes"))
-    press(say("同じ。残さない", "Same, don't keep"))
-    isDropped("same")
+    drop(say("同じ。残さない", "Same, don't keep"), "same")
 
     reads("ask", words: "これは何の写真？")
     hand(language)
@@ -284,13 +285,11 @@ import XCTest
     isKept(in: "会計", "put-in")
     reads("ask", words: "これは何の写真？")
     hand(language)
-    press(say("いらない", "Nothing"))
-    isDropped("nothing")
+    drop(say("いらない", "Nothing"), "nothing")
 
     proposes()
     hand(language)
-    press(say("いらない", "No thanks"))
-    isDropped("not-made")
+    drop(say("いらない", "No thanks"), "not-made")
     hand(language)
     press(say("項目を変える", "Change fields"))
     let author = app.switches.matching(NSPredicate(format: "label CONTAINS '著者'")).firstMatch

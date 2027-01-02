@@ -840,6 +840,7 @@ import XCTest
       press(undo)
       shows(undone)
       XCTAssertFalse(app.buttons[undo].exists)
+      shot("\(language)-undone")
       say("?!")
       shows("OK!")
       let next = try XCTUnwrap(

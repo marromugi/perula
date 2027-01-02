@@ -951,7 +951,7 @@ import XCTest
     press("最初から見せる")
     shot("ja-room-invite")
     app.buttons["招く"].firstMatch.tap()
-    shows("ゆきを招きました")
+    shows("招待中: ゆき")
     write("土曜はどう？")
     shows("土曜はどう？")
     shot("ja-room-alone")
