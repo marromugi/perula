@@ -432,6 +432,10 @@ import SwiftUI
         guard !Task.isCancelled, key == self.key else { return }
         withAnimation(.smooth) {
           isThinking = false; confess(isWhole: true)
+          // A change that came to nothing may have been left without a word.
+          if case .said? = talk.messages.last?.kind {
+            add(.note(String(localized: .changeGone), nil))
+          }
         }
         write()
       } catch {

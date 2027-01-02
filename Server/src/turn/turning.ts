@@ -5,6 +5,24 @@ import { instructionsFor } from "./instructions";
 import { doingIn } from "./doing";
 import { TOOLS } from "./tools";
 
+/** What the iPhone shows by itself once the answer is whole, so that nothing needs to be said of it. */
+const CHANGING =
+  /\bperula\s*\.\s*(?:change|add|write|lay|remove|remember|forget|addMemo|changeMemo)\s*\(/;
+/** Whether the last thing done was a change, and it went well. */
+function hasChanged({ steps }: TurnInput): boolean {
+  const last = steps.at(-1);
+  return (
+    last !== undefined &&
+    last.results.every(({ failed }) => !failed) &&
+    last.made.some(
+      (block) =>
+        block.type === "tool_use" &&
+        block.name === "run" &&
+        CHANGING.test(String(block.input["code"])),
+    )
+  );
+}
+
 /** Now and then Claude stops without a word once it saw what its calls came to, as if all were said. */
 const SILENT =
   "まだ何も答えていない。ここまでで分かったことと、これからすることを、本人に言葉で答える。";
@@ -93,10 +111,9 @@ async function* ask(
     stopped === "tool_use"
       ? known.length > 0 && known.length === calls.length && calls.length <= MOST_CALLS
       : stopped === "end_turn" && calls.length === 0 && made.some(({ type }) => type === "text");
-  if (!isWhole)
-    return (
-      stopped === "end_turn" && !made.some(({ type }) => type === "text" || type === "tool_use")
-    );
+  const isSilent =
+    stopped === "end_turn" && !made.some(({ type }) => type === "text" || type === "tool_use");
+  if (!isWhole && !(isSilent && hasChanged(input))) return isSilent;
   yield* known;
   yield { type: "end", made: JSON.stringify(made) };
   return false;
