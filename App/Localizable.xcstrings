@@ -6848,6 +6848,20 @@
         "ja" : { "stringUnit" : { "state" : "translated", "value" : "「%@」について" } }
       }
     },
+    "talk.app.claude" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "“%2$@” in “%1$@” on perula" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "perula「%1$@」の「%2$@」" } }
+      }
+    },
+    "talk.app.open" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Open in %@" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "%@ で開く" } }
+      }
+    },
     "talk.clear" : {
       "extractionState" : "manual",
       "localizations" : {

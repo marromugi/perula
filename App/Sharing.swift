@@ -85,6 +85,9 @@ import Together
       $0.at < $1.at
     }
   }
+  func talkApps(seeing item: UUID, in project: UUID) -> [TalkApp] {
+    stored.talkApps(seeing: item, in: project)
+  }
   /// Whoever else sees it, in words.
   func partner(of project: UUID?) -> String? {
     guard let project else { return nil }

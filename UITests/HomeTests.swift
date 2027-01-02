@@ -1475,6 +1475,36 @@ import XCTest
     }
   }
 
+  /// A thing that Claude is shown leads to its app, and one that only a person is shown does not.
+  func testLeadsToTheAppOfAnAgentThatSeesTheThing() throws {
+    let folder = try Samples.copy(to: .temporaryDirectory.appending(path: "\(UUID())"))
+    app.launchEnvironment["PERULA_FILES"] = folder.path
+    for isClaude in [false, true] {
+      if isClaude {
+        let file = folder.appending(path: "together.json")
+        var all = try XCTUnwrap(
+          JSONSerialization.jsonObject(with: Data(contentsOf: file)) as? [String: Any])
+        var who = try XCTUnwrap(all["companions"] as? [[String: Any]])
+        who[0].merge(["name": "Claude", "agent": ["canWrite": true]]) { $1 }
+        all["companions"] = who
+        try JSONSerialization.data(withJSONObject: all).write(to: file)
+      }
+      app.launch()
+      XCTAssertTrue(app.wordField.comes(within: 20))
+      list()
+      press("春の結婚式")
+      pressInside("川辺のホール")
+      XCTAssertTrue(app.buttons["元のページ"].comes(within: 10))
+      let button = app.buttons["talkApp-claude"]
+      XCTAssertEqual(button.exists, isClaude)
+      if isClaude {
+        XCTAssertEqual(button.label, "Claude で開く")
+        shot("ja-talk-app")
+      }
+      app.terminate()
+    }
+  }
+
   /// What an outside agent's page opens: who asks, and what it could be shown.
   func testAsksBeforeAnAgentComesIn() throws {
     server.give(

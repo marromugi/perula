@@ -105,7 +105,9 @@ struct CardPage: View {
   /// The first is what the card is most likely opened for.
   @ViewBuilder private var ways: some View {
     let shop = item.shops.count == 1 ? item.shops.first { $0.center != nil } : nil
-    if shop != nil || item.link != nil {
+    let project = item.filed.flatMap { Projects.shared.project($0.project) }
+    let apps = project.map { Sharing.shared.talkApps(seeing: item.id, in: $0.id) } ?? []
+    if shop != nil || item.link != nil || !apps.isEmpty {
       HStack(spacing: 9) {
         if let shop {
           Button(.tileMap, systemImage: "map") { act(.map(shop)) }
@@ -115,6 +117,12 @@ struct CardPage: View {
           Button(.tileOrigin, systemImage: "arrow.up.right") { act(.link(link)) }
             .buttonStyle(Choice(isFilled: shop == nil, isWide: true))
             .accessibilityValue(link.host() ?? "")
+        }
+        ForEach(apps) { app in
+          TalkAppButton(app: app) {
+            let opening = app.opening(item.title, in: project?.name ?? "")
+            if let link = app.link(opening: opening) { act(.link(link)) }
+          }
         }
       }
     }
