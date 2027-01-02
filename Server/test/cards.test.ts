@@ -462,6 +462,34 @@ describe("changing cards", () => {
     ]);
   });
 
+  it("dresses a pocket as it is added, or later", async () => {
+    const desk = open(HOME);
+    const { changes, failed } = await desk.run(`
+      perula.add({kind: "ノート", name: "泊まりたい宿", icon: "inn", color: "blue"});
+      perula.dress("c1", {icon: "flight"});
+      perula.dress("c5", {color: "sky"})`);
+    expect(failed).toBe(false);
+    expect(changes).toEqual([
+      { does: "add", id: "added 7", kind: "ノート", name: "泊まりたい宿" },
+      { does: "dress", id: "added 7", icon: "inn", color: "blue" },
+      { does: "dress", id: "TRIP", icon: "flight" },
+      { does: "dress", id: "LAMP", color: "sky" },
+    ]);
+    for (const [code, why] of [
+      [`perula.dress("c1", {icon: "toString"})`, "というアイコンはありません"],
+      [`perula.add({kind: "ノート", name: "x", icon: "rocket"})`, "というアイコンはありません"],
+      [`perula.dress("c1", {color: "red"})`, "color は"],
+      [`perula.dress("c1", {})`, "dress には"],
+      [`perula.add({kind: "もの", name: "x", icon: "inn"})`, "渡せるのは"],
+      [`perula.dress(perula.add({kind: "もの", name: "x"}).id, {icon: "inn"})`, "足したばかり"],
+    ])
+      expect(await desk.run(code as string)).toMatchObject({
+        failed: true,
+        output: expect.stringContaining(why as string),
+        changes: [],
+      });
+  });
+
   it("adds a note with things in it, and a record", async () => {
     const desk = open(HOME);
     const { changes, failed } = await desk.run(`
