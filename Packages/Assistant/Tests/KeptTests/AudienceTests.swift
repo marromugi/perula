@@ -442,21 +442,46 @@ struct SeenTests {
   }
 
   @Test func isShownToNobodyOnceNobodyMaySeeIt() {
-    var wish = Wish()
-    wish.allow("ao", .view)
-    wish.allow("yuki", .edit)
-    #expect(wish == Wish(.some, people: ["ao": .view, "yuki": .edit]))
+    let saved = Wish()
+    var wish = saved
+    wish.allow("ao", .view, saved: saved)
+    wish.allow("yuki", .edit, saved: saved)
+    #expect(wish == Wish(.some, people: ["ao": .view, "yuki": .edit], isAll: true))
     // Only one uses it together with the person.
-    wish.allow("ao", .edit)
+    wish.allow("ao", .edit, saved: saved)
     #expect(wish.people == ["ao": .edit, "yuki": .view])
-    wish.allow("ao", nil)
-    wish.allow("yuki", nil)
+    wish.allow("ao", nil, saved: saved)
+    wish.allow("yuki", nil, saved: saved)
     #expect(wish == Wish())
   }
 
+  @Test func whatWasShownOnlyFromThenOnStaysSoUntilThePersonSaysOtherwise() {
+    let saved = Wish(.some, people: ["yuki": .view])
+    var wish = saved
+    wish.allow("ao", .view, saved: saved)
+    #expect(!wish.isAll)
+    // Taken off and put back before it is decided, they are still not shown what was there.
+    wish.allow("ao", nil, saved: saved)
+    wish.allow("yuki", nil, saved: saved)
+    wish.allow("yuki", .view, saved: saved)
+    #expect(wish == saved)
+    wish.isAll = true
+    wish.allow("ao", .edit, saved: saved)
+    #expect(wish.isAll)
+  }
+
+  @Test func takenOffAndPutBackAllIsStillShown() {
+    let saved = Wish(.some, people: ["yuki": .view], isAll: true)
+    var wish = saved
+    wish.allow("yuki", nil, saved: saved)
+    wish.allow("yuki", .view, saved: saved)
+    #expect(wish == saved)
+  }
+
   @Test func whatWasForEveryoneStaysSoUntilThePersonSaysOtherwise() {
-    var wish = Wish(.everyone, people: ["yuki": .edit])
-    wish.allow("ken", nil)
+    let saved = Wish(.everyone, people: ["yuki": .edit])
+    var wish = saved
+    wish.allow("ken", nil, saved: saved)
     #expect(wish.range == .everyone && wish.leftOut == ["ken"])
     wish.isForLater(false, knowing: ["yuki", "ao", "ken"])
     #expect(wish == Wish(.some, people: ["yuki": .edit, "ao": .view]))

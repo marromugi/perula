@@ -42,10 +42,13 @@ public struct Wish: Equatable, Sendable {
     }
   }
   /// Says what one of them may do, and with that whether it is shown to anyone at all. What was for everyone stays so.
-  public mutating func allow(_ id: Companion.ID, _ access: Access?) {
+  /// Newly shown, all that is in it can be seen. What was `saved` as shown only from then on stays so until the person
+  /// says otherwise.
+  public mutating func allow(_ id: Companion.ID, _ access: Access?, saved: Wish) {
     if range == .nobody { (range, people, leftOut) = (.some, [:], []) }
     set(id, access)
     if range == .some, people.isEmpty { range = .nobody }
+    isAll = range != .nobody && (isAll || saved.isAll || saved.range == .nobody)
   }
   /// Whether those the person connects with later see it too. Those of today see what they did.
   public mutating func isForLater(_ isOn: Bool, knowing: [Companion.ID]) {

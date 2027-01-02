@@ -133,7 +133,6 @@ import XCTest
     press(project)
     press("未公開")
     may(name, what)
-    press("いまある分も")
     press("これで決める")
     shows(says)
   }
@@ -150,8 +149,8 @@ import XCTest
     press("未公開")
     shows("自分だけに見える。")
     may("あお", "見る")
-    press("いまある分も")
-    shows("これから入れるものが見える。")
+    shows("件と、これから入れるものが見える。")
+    XCTAssertFalse(any("いまある分も見せる").exists)
     shot("ja-choose")
     press("これで決める")
     shows("見せる人を決めたよ")
@@ -180,7 +179,6 @@ import XCTest
     press("春の結婚式")
     press("一部に公開・あお")
     may("ゆき", "一緒に")
-    shows("一緒に使うのは、ゆき。")
     shot("ja-both")
     press("これで決める")
     shows("ゆきとは一緒に使っている")
@@ -627,13 +625,38 @@ import XCTest
     isRed(true)
   }
 
+  /// An earlier version could show only what was put in from then on. It stays so until the person says otherwise.
+  func testWhatWasKeptFromTheOthersIsShownOnceToldSo() throws {
+    let wedding = "AAAAAAAA-0000-4000-8000-000000000001"
+    let hall = "AAAAAAAA-0000-4000-8000-000000000010"
+    try alter(
+      "sora", "together", #""leaving":[]"#,
+      #""leaving":[],"audiences":[{"id":"\#(wedding)","isForAll":true,"leftOut":[],"#
+        + #""isAll":false,"before":["\#(hall)"],"onlyMe":[]}]"#)
+    be("sora", "ソラ")
+    press("春の結婚式")
+    press("知り合いに公開")
+    shows("これから入れるものだけが見える。")
+    shot("ja-from-then-on")
+    press("いまある分も見せる")
+    shows("件と、これから入れるものが見える。")
+    XCTAssertTrue(any("いまある分も見せる").waitForNonExistence(timeout: 5))
+    shot("ja-shown-all")
+    press("これで決める")
+    shows("見せる人を決めたよ")
+    waits(for: "ao", 3)
+
+    be("ao", "あお")
+    press("ソラが見せてくれている")
+    shows("川辺のホール")
+  }
+
   func testReceiptsAreSeenOnlyByWhoItIsUsedWith() throws {
     try put(UIColor(red: 0.9, green: 0.08, blue: 0.08, alpha: 1), "notebooks/r.jpg")
     be("sora", "ソラ")
     press("2,480")
     app.buttons["audience"].tap()
     may("あお", "見る")
-    press("いまある分も")
     press("これで決める")
     shows("一部に公開・あお")
     waits(for: "ao", 2)
@@ -668,7 +691,6 @@ import XCTest
     press("2,480")
     app.buttons["audience"].tap()
     may("ゆき", "一緒に")
-    press("いまある分も")
     press("これで決める")
     shows("一部に公開・ゆき")
     waits(for: "yuki", 2)
@@ -854,13 +876,13 @@ import XCTest
     self.shot("ja-handed-picture-seen")
   }
   func testSaysWhatHasNotReachedTheOthers() throws {
-    for (language, project, view, all, decide, change, none, yet, still) in [
+    for (language, project, view, decide, change, none, yet, still) in [
       (
-        "ja", "未公開", "見る", "いまある分も", "これで決める", "一部に公開・", "見せない",
+        "ja", "未公開", "見る", "これで決める", "一部に公開・", "見せない",
         "には、まだ届いていない", "には、まだ見えている"
       ),
       (
-        "en", "Private", "Can view", "What's here too", "Done", "Some people ·", "Hidden",
+        "en", "Private", "Can view", "Done", "Some people ·", "Hidden",
         "This hasn't reached", "can still see this"
       ),
     ] {
@@ -874,7 +896,6 @@ import XCTest
       server.mood = .silent
       press(project)
       may("あお", view)
-      press(all)
       shot("\(language)-choose-offline")
       app.buttons[decide].tap()
       shows(yet)
@@ -899,7 +920,6 @@ import XCTest
     press("春の結婚式")
     press("未公開")
     may("ゆき", "一緒に")
-    press("いまある分も")
     press("これで決める")
     shows("見せる人を決めたよ")
     waits(for: "yuki", 3)

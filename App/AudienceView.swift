@@ -26,7 +26,7 @@ extension Sharing {
   }
 }
 
-/// Chooses who sees a project or a notebook, what each of them may do, and from when.
+/// Chooses who sees a project or a notebook, and what each of them may do.
 struct ShareView: View {
   let thing: Sharing.Thing
   let meet: () -> Void
@@ -119,7 +119,7 @@ struct ShareView: View {
       selection: Binding<Access?> {
         wish.access(one.id)
       } set: { new in
-        withAnimation(.smooth) { wish.allow(one.id, new) }
+        withAnimation(.smooth) { wish.allow(one.id, new, saved: sharing.wish(thing.id)) }
       }
     ) {
       Text(.audienceNot).tag(Access?.none)
@@ -149,15 +149,13 @@ struct ShareView: View {
           dismiss(); meet()
         }.buttonStyle(Pill(isFilled: true))
       } else {
-        if wish.range != .nobody {
-          Picker(String(localized: .audienceAll), selection: $wish.isAll) {
-            Text(.audienceAll).tag(true)
-            Text(.audienceFromNow).tag(false)
-          }.pickerStyle(.segmented).labelsHidden()
-        }
         VStack(alignment: .leading, spacing: 3) {
           ForEach(summary(saved), id: \.self) { Text($0) }
         }.font(.subheadline).fixedSize(horizontal: false, vertical: true)
+        if !seeing.isEmpty, !wish.isAll {
+          Button(.audienceShowAll) { withAnimation(.smooth) { wish.isAll = true } }
+            .font(.subheadline.weight(.semibold)).frame(minHeight: 44)
+        }
         Button(.audienceDecide) { publish() }.buttonStyle(Pill(isFilled: true))
           .disabled(wish == saved)
       }
@@ -180,14 +178,12 @@ struct ShareView: View {
       : without.isEmpty
         ? String(localized: .audienceWhoAll(seeing.count))
         : String(localized: .audienceWhoBut(without, seeing.count))
-    let editor = seeing.first { wish.access($0.id) == .edit }?.name
     let lower = seeing.filter { saved.access($0.id) == .edit && wish.access($0.id) == .view }
     return [
       wish.isAll
         ? String(localized: .audienceSumAll(n: sharing.count(thing), who))
-        : String(localized: .audienceSumFromNow(who)),
-      editor.map { String(localized: .audienceSumEdit($0)) },
-    ].compactMap(\.self) + lost(saved)
+        : String(localized: .audienceSumFromNow(who))
+    ] + lost(saved)
       + lower.map { String(localized: .audienceSumLower($0.name)) }
   }
   private func lost(_ saved: Wish) -> [String] {
