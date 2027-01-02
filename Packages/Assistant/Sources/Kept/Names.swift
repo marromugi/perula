@@ -24,6 +24,25 @@ public enum Names {
     }
   }
 
+  /// Which of those on a map is surely the one named. Nothing when none or more than one could be meant.
+  /// A name that leaves out the branch asked for may be another branch.
+  public static func only(
+    _ name: String, in area: String, among found: [(name: String?, address: String?)]
+  ) -> Int? {
+    let asked = parts(name), town = parts(area)
+    guard !asked.isEmpty, !town.isEmpty else { return nil }
+    let there = found.indices.filter { index in
+      let (known, address) = (bare(found[index].name), bare(found[index].address))
+      return asked.allSatisfy { known.contains($0) } && town.allSatisfy { address.contains($0) }
+    }
+    if there.count == 1 { return there[0] }
+    let exact = there.filter { bare(found[$0].name) == bare(name) }
+    return exact.count == 1 ? exact[0] : nil
+  }
+  private static func parts(_ words: String) -> [String] {
+    words.split { !$0.isLetter && !$0.isNumber }.map { bare(String($0)) }
+  }
+
   /// Its letters and digits alone, in one width and case.
   static func bare(_ name: String?) -> String {
     (name ?? "").folding(

@@ -118,7 +118,7 @@ extension EnvironmentValues {
   @Entry var take: (([String: String]) -> Void)?
 }
 
-/// Where addresses are, each under its number when there are more than one.
+/// Where places are, each under its number when there are more than one.
 struct FoundMap: View {
   let places: [Node.Place]
   @State private var spots: [Spot] = []
@@ -153,10 +153,20 @@ struct FoundMap: View {
   private func look() async {
     var found: [Spot] = []
     for (index, place) in places.enumerated() {
-      guard let item = try? await Bag.search(place.address).first else { continue }
+      guard let item = await find(place) else { continue }
       found.append(
         Spot(number: index + 1, name: place.name, at: item.location.coordinate))
     }
     if !Task.isCancelled { withAnimation(.smooth) { spots = found } }
+  }
+  private func find(_ place: Node.Place) async -> MKMapItem? {
+    if !place.address.isEmpty { return try? await Bag.search(place.address).first }
+    guard let area = place.area, !area.isEmpty,
+      let items = try? await Bag.search("\(place.name) \(area)")
+    else { return nil }
+    let index = Names.only(
+      place.name, in: area,
+      among: items.map { (name: $0.name, address: $0.address?.fullAddress) })
+    return index.map { items[$0] }
   }
 }

@@ -9,6 +9,7 @@
                 "name": "みなと食堂",
                 "why": "席が多く、予約なしでも入りやすい。昼の定食は 1,200円から",
                 "address": "31.500, 136.500",
+                "area": "",
                 "url": "https://minato.example.com/menu",
                 "called": "1. みなと食堂"
               },
@@ -16,6 +17,7 @@
                 "name": "灯台グリル",
                 "why": "窓から海が見える",
                 "address": "31.503, 136.506",
+                "area": "",
                 "url": "https://todai.example.com/menu",
                 "called": "2. 灯台グリル"
               },
@@ -23,6 +25,7 @@
                 "name": "カフェ帆",
                 "why": "",
                 "address": "31.497, 136.509",
+                "area": "",
                 "url": "https://ho.example.com/menu",
                 "called": "3. カフェ帆"
               }
@@ -36,8 +39,9 @@
                 "t": "map",
                 "of": "found",
                 "as": "i",
-                "where": "i.address != ''",
-                "address": "i.address"
+                "where": "i.address != '' or i.area != ''",
+                "address": "i.address",
+                "area": "i.area"
               },
               {
                 "t": "scroll",

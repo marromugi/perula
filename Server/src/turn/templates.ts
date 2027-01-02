@@ -8,12 +8,14 @@ import type { Design } from "./screens.mjs";
 const line = z.string().trim().min(1).max(80);
 const words = z.string().trim().max(200).default("");
 const address = z.string().trim().max(120).default("");
+/** The town something stands in, for the iPhone to look for it by name where no address is known. */
+const area = z.string().trim().max(40).default("");
 const url = z.string().trim().max(2000).default("");
 const urls = z.array(z.string().trim().max(2000)).max(4).default([]);
 const many = <Item extends z.ZodType>(item: Item, most = 10) => z.array(item).min(1).max(most);
 
 const KINDS = {
-  places: z.object({ items: many(z.object({ name: line, why: words, address, url })) }),
+  places: z.object({ items: many(z.object({ name: line, why: words, address, area, url })) }),
   goods: z.object({
     items: many(
       z.object({ name: line, price: z.string().trim().max(30).default(""), why: words, url }),
@@ -95,7 +97,8 @@ const pages = (all: string[]): { tables: NonNullable<Design["tables"]>; parts: u
 
 const LAID: { [K in Kind]: (given: Given<K>, language: Language) => Design } = {
   places({ items }, language) {
-    const isNumbered = items.length > 1 && items.every((item) => item.address !== "");
+    const canBeFound = (item: (typeof items)[number]) => item.address !== "" || item.area !== "";
+    const isNumbered = items.length > 1 && items.every(canBeFound);
     return {
       tables: {
         found: {
@@ -108,8 +111,17 @@ const LAID: { [K in Kind]: (given: Given<K>, language: Language) => Design } = {
       groups: [
         {
           children: [
-            ...(items.some((item) => item.address !== "")
-              ? [{ t: "map", of: "found", as: "i", where: "i.address != ''", address: "i.address" }]
+            ...(items.some(canBeFound)
+              ? [
+                  {
+                    t: "map",
+                    of: "found",
+                    as: "i",
+                    where: "i.address != '' or i.area != ''",
+                    address: "i.address",
+                    area: "i.area",
+                  },
+                ]
               : []),
             sideways([
               photo,
