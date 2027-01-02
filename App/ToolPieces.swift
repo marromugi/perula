@@ -50,7 +50,10 @@ struct Node: Decodable {
   struct Bind: Decodable { let name, key: String }
   struct Option: Decodable, Identifiable { let id, name: String }
   struct Item: Decodable { let label: String, value: Double }
-  struct Place: Decodable, Equatable { let name, address: String }
+  struct Place: Decodable, Equatable {
+    let name, address: String
+    let area: String?
+  }
   let t: String
   let tone, size, gap, align, look, layout, text, hint, kind, unit, left, right, id, why,
     key, title, label, name, shape, by, page: String?

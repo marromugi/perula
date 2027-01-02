@@ -578,6 +578,9 @@ export function work(node, world, names = {}, deep = 0) {
       .map(([{ name }, row]) => ({
         name: String(name ?? ""),
         address: String(value(read(node.address, world), world, row) ?? ""),
+        ...(node.area !== undefined && {
+          area: String(value(read(node.area, world), world, row) ?? ""),
+        }),
       }));
     return { ...base, places };
   }

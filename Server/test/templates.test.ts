@@ -50,7 +50,21 @@ describe("what was found on the web", () => {
     });
   });
 
-  it("has no map where no address is known", () => {
+  it("lets the iPhone look by name for one whose address is not known", () => {
+    const town = { address: "", area: "見本県見本市" };
+    const all = view({ kind: "places", items: [PLACE, { ...PLACE, ...town, name: "灯台グリル" }] });
+    expect(of(all, "map")).toMatchObject([
+      {
+        places: [
+          { name: "みなと食堂", address: "見本町1-2-3", area: "" },
+          { name: "灯台グリル", ...town },
+        ],
+      },
+    ]);
+    expect(wordsIn(all)).toContain("2. 灯台グリル");
+  });
+
+  it("has no map where neither address nor town is known", () => {
     const all = view({ kind: "places", items: [{ ...PLACE, address: "" }] });
     expect(of(all, "map")).toEqual([]);
     expect(wordsIn(all)).toContain("みなと食堂");

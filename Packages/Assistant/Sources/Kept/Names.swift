@@ -24,6 +24,44 @@ public enum Names {
     }
   }
 
+  /// Those on a map that could be the one named, in the town it is said to stand in.
+  /// A name that leaves out the branch asked for may be another branch.
+  public static func fitting(
+    _ name: String, in area: String, among found: [(name: String?, address: String?)]
+  ) -> [Int] {
+    let asked = parts(name), town = parts(area)
+    guard !asked.isEmpty, !town.isEmpty else { return [] }
+    return found.indices.filter { index in
+      let (known, address) = (bare(found[index].name), bare(found[index].address))
+      return asked.allSatisfy { known.contains($0) } && town.allSatisfy { address.contains($0) }
+    }
+  }
+  /// Which of the names that fit is surely the one. Nothing when another could be meant.
+  public static func only(_ name: String, of fitting: [String?]) -> Int? {
+    let asked = bare(name), same = fitting.indices.filter { bare(fitting[$0]) == asked }
+    if same.count == 1, !fitting.contains(where: { isBranch($0, of: asked) }) { return same[0] }
+    // 「まる 港店」 says which branch, so the map may write the rest of the name its own way.
+    let words = parts(name)
+    return fitting.count == 1 && words.count > 1 && words.last?.hasSuffix("店") == true ? 0 : nil
+  }
+  /// 「まる食堂 港店」 is a branch of 「まる食堂」. 「まる食堂寿し 支店」 and 「まる食堂 駐車場」 are not.
+  private static func isBranch(_ known: String?, of name: String) -> Bool {
+    let words = parts(known ?? "")
+    var start = ""
+    for (index, word) in words.enumerated() {
+      start += word
+      guard start.count >= name.count else { continue }
+      guard start.hasPrefix(name) else { return false }
+      if start != name { return start.hasSuffix("店") }
+      let rest = words[(index + 1)...]
+      return rest.last.map { $0.hasSuffix("店") || rest.joined().allSatisfy(\.isASCII) } ?? false
+    }
+    return false
+  }
+  private static func parts(_ words: String) -> [String] {
+    words.split { !$0.isLetter && !$0.isNumber }.map { bare(String($0)) }
+  }
+
   /// Its letters and digits alone, in one width and case.
   static func bare(_ name: String?) -> String {
     (name ?? "").folding(
