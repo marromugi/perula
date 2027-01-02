@@ -360,12 +360,14 @@ private struct FormRow: View {
         Text(now?.name ?? form.name).strikethrough(now == nil).foregroundStyle(
           .primary.opacity(now == nil ? 0.5 : 1))
         Text(now?.when ?? form.when).font(.footnote).foregroundStyle(.primary.opacity(0.6))
-      }.accessibilityElement(children: .combine)
+      }.accessibilityElement(children: .combine).padding(.bottom, 12)
       Spacer(minLength: 0)
       if now != nil {
-        Button(.formDrop, action: drop).font(.subheadline.weight(.semibold)).buttonStyle(
-          .borderless
-        ).tint(.primary.opacity(0.7)).frame(minHeight: 44)
+        Button(action: drop) {
+          Text(.formDrop).font(.subheadline.weight(.semibold)).frame(
+            minWidth: 44, minHeight: 44, alignment: .trailing
+          ).contentShape(.rect)
+        }.buttonStyle(.borderless).tint(.primary.opacity(0.7))
       } else {
         Text(.memoryForgotten).font(.footnote).foregroundStyle(.primary.opacity(0.6)).frame(
           minHeight: 44)
