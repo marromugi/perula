@@ -2131,6 +2131,10 @@
             "type": "boolean",
             "description": "Whether its cards.mjs keeps the looks of screens, for Claude to fill again"
           },
+          "drawsStyles": {
+            "type": "boolean",
+            "description": "Whether it draws all the common Markdown. One that leaves it out draws only bold, line breaks, and lists of one level"
+          },
           "mayKeep": {
             "type": "boolean",
             "description": "Whether the person lets all of this be kept for a week, to find out why Claude answered as it did. Only staging keeps it, and never with others in the conversation"

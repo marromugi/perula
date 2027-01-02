@@ -99,7 +99,7 @@ struct RoomView: View {
           LazyVStack(alignment: .leading, spacing: 14) {
             ForEach(room.messages) { said($0) }
             if let answering = rooms.answering[id] {
-              agent(Agent.shared.name.words, answering).id("answering")
+              agent(Agent.shared.name.words, answering, isGrowing: true).id("answering")
             }
             if let refusal = rooms.refusals[id] {
               aside(Text(refusal))
@@ -158,7 +158,9 @@ struct RoomView: View {
       aside(Text(.roomCame(said.word.name)))
     }
   }
-  private func agent(_ name: String, _ words: String, of person: String? = nil) -> some View {
+  private func agent(
+    _ name: String, _ words: String, of person: String? = nil, isGrowing: Bool = false
+  ) -> some View {
     HStack(alignment: .top, spacing: 12) {
       AgentFace(size: 32)
       VStack(alignment: .leading, spacing: 4) {
@@ -168,7 +170,7 @@ struct RoomView: View {
         if words.isEmpty {
           Text(.chatThinking).foregroundStyle(.secondary)
         } else {
-          Prose(words: words)
+          Prose(words: words, isGrowing: isGrowing)
         }
       }.padding(.top, 4)
     }.frame(maxWidth: .infinity, alignment: .leading)

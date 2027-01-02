@@ -2945,6 +2945,10 @@ extension Components {
             ///
             /// - Remark: Generated from `#/components/schemas/TurnInput/keepsForms`.
             package var keepsForms: Swift.Bool?
+            /// Whether it draws all the common Markdown. One that leaves it out draws only bold, line breaks, and lists of one level
+            ///
+            /// - Remark: Generated from `#/components/schemas/TurnInput/drawsStyles`.
+            package var drawsStyles: Swift.Bool?
             /// Whether the person lets all of this be kept for a week, to find out why Claude answered as it did. Only staging keeps it, and never with others in the conversation
             ///
             /// - Remark: Generated from `#/components/schemas/TurnInput/mayKeep`.
@@ -3032,6 +3036,7 @@ extension Components {
             ///   - hasTallies: Whether its cards.mjs has tally, and it shows the number at the head of a pocket
             ///   - drawsFound: Whether its screens.mjs draws what was found on the web. One that leaves it out is told of it in words
             ///   - keepsForms: Whether its cards.mjs keeps the looks of screens, for Claude to fill again
+            ///   - drawsStyles: Whether it draws all the common Markdown. One that leaves it out draws only bold, line breaks, and lists of one level
             ///   - mayKeep: Whether the person lets all of this be kept for a week, to find out why Claude answered as it did. Only staging keeps it, and never with others in the conversation
             ///   - steps: What was made and done for this question so far, oldest first
             package init(
@@ -3051,6 +3056,7 @@ extension Components {
                 hasTallies: Swift.Bool? = nil,
                 drawsFound: Swift.Bool? = nil,
                 keepsForms: Swift.Bool? = nil,
+                drawsStyles: Swift.Bool? = nil,
                 mayKeep: Swift.Bool? = nil,
                 steps: Components.Schemas.TurnInput.StepsPayload
             ) {
@@ -3070,6 +3076,7 @@ extension Components {
                 self.hasTallies = hasTallies
                 self.drawsFound = drawsFound
                 self.keepsForms = keepsForms
+                self.drawsStyles = drawsStyles
                 self.mayKeep = mayKeep
                 self.steps = steps
             }
@@ -3090,6 +3097,7 @@ extension Components {
                 case hasTallies
                 case drawsFound
                 case keepsForms
+                case drawsStyles
                 case mayKeep
                 case steps
             }

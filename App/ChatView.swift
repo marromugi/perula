@@ -139,7 +139,10 @@ private struct AnswerView: View {
     VStack(alignment: .leading, spacing: 16) {
       ForEach(bits.indices, id: \.self) { index in
         switch bits[index] {
-        case .words(let words): Prose(words: chat.fill(words))
+        case .words(let words):
+          Prose(
+            words: chat.fill(words),
+            isGrowing: chat.isThinking && chat.latest == id && index == bits.count - 1)
         case .block(let block):
           BlockView(
             block: block, isLast: chat.latest == id, isBusy: chat.isThinking, open: open, say: say,
@@ -232,59 +235,6 @@ private struct AnswerView: View {
     Button(.actionWrite, systemImage: "pencil", action: write).labelStyle(.titleAndIcon)
       .buttonStyle(
         Choice(isWide: isWide))
-  }
-}
-
-/// The companion's words: ordinary text, all of one size, with bold and simple lists and nothing more.
-struct Prose: View {
-  let words: String
-  @Environment(\.colorScheme) private var scheme
-  /// Follows the reader's own text size.
-  @ScaledMetric(relativeTo: .body) private var scale = 1.0
-  /// Light words on a dark ground look thinner and tighter than they are.
-  private var isDark: Bool { scheme == .dark }
-
-  var body: some View {
-    let lines = words.split(separator: "\n").map { $0.trimmingCharacters(in: .whitespaces) }.filter
-    {
-      !$0.isEmpty
-    }
-    VStack(alignment: .leading, spacing: 16) {
-      ForEach(lines.indices, id: \.self) { index in
-        let line = lines[index]
-        if line.hasPrefix("- ") {
-          HStack(alignment: .firstTextBaseline, spacing: 9) {
-            Text(verbatim: "・").foregroundStyle(.primary.opacity(0.5)).accessibilityHidden(true);
-            text(String(line.dropFirst(2)))
-          }
-          .padding(.top, index > 0 && lines[index - 1].hasPrefix("- ") ? -10 : 0)
-        } else {
-          text(line)
-        }
-      }
-    }.textSelection(.enabled)
-  }
-
-  private func text(_ line: String) -> some View {
-    styled(line).font(.system(size: 16.5 * scale, weight: isDark ? .medium : .regular)).tracking(
-      isDark ? 0.2 : 0
-    ).lineSpacing((isDark ? 9.5 : 8) * scale).fixedSize(horizontal: false, vertical: true)
-  }
-  private func styled(_ line: String) -> Text {
-    // Markdown does not see bold that ends in a Japanese mark, as in **2,900,000 円〜**だよ, so it is read here.
-    let parts = line.components(separatedBy: "**")
-    return Text(
-      parts.indices.reduce(into: AttributedString()) { all, index in
-        var piece = AttributedString(parts[index])
-        if index % 2 == 1 {
-          if index == parts.count - 1 {
-            piece = AttributedString("**") + piece
-          } else {
-            piece.font = .system(size: 16.5 * scale, weight: .bold)
-          }
-        }
-        all += piece
-      })
   }
 }
 

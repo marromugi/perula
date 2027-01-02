@@ -138,6 +138,7 @@ async function* ask(
         input.hasMemos,
         input.hasTallies,
         input.keepsForms,
+        input.drawsStyles,
       ),
       // While a new server takes over, the two may answer steps of one question, and where their instructions differ,
       // neither can go on from the other's thinking.

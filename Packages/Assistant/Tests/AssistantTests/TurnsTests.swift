@@ -69,6 +69,7 @@ struct TurnsTests {
     #expect(sent.allSatisfy { $0["hasTallies"] as? Bool == true })
     #expect(sent.allSatisfy { $0["drawsFound"] as? Bool == true })
     #expect(sent.allSatisfy { $0["keepsForms"] as? Bool == true })
+    #expect(sent.allSatisfy { $0["drawsStyles"] as? Bool == true })
     for key in ["id", "askedAt", "overview", "about", "said", "timeZone", "language"] {
       #expect(Set(sent.map { $0[key] as? String ?? "" }).count == 1, "\(key)")
     }

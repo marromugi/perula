@@ -75,6 +75,7 @@ extension SharedReader {
       hearsDoing: doing == nil ? nil : true, hasMemos: true, hasTallies: true,
       drawsFound: question.company == nil ? true : nil,
       keepsForms: question.company == nil ? true : nil,
+      drawsStyles: true,
       // Nobody can let it for the others.
       mayKeep: question.mayKeep && question.company == nil ? true : nil, steps: [])
     var hasBrokenOff = false, hasSpoken = false

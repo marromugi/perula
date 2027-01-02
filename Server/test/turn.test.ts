@@ -123,11 +123,15 @@ describe("a step of an answer", () => {
     expect(articles?.system).not.toMatch(/addMemo|changeMemo|tally/);
   });
 
-  it("asks for the three styles that the iPhone draws", async () => {
-    const mark = crypto.randomUUID();
-    await take(new Phone(), { said: mark });
-    const [request] = await sent(mark);
-    expect(request?.system).toContain("使える書式は、太字、改行、箇条書きの 3 つだけ");
+  it("asks only for the styles that the iPhone draws", async () => {
+    const [mark, old] = [crypto.randomUUID(), crypto.randomUUID()];
+    await take(new Phone(), { said: mark, drawsStyles: true });
+    await take(new Phone(), { said: old });
+    const [all] = await sent(mark);
+    expect(all?.system).toContain("コードブロック");
+    const [few] = await sent(old);
+    expect(few?.system).toContain("使える書式は、太字、改行、箇条書きの 3 つだけ");
+    expect(few?.system).not.toContain("コードブロック");
   });
 
   it("tells of nothing said before where nothing was", async () => {
