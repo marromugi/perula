@@ -1366,7 +1366,7 @@ import XCTest
     shot("ja-tally-by-talk")
     app.buttons["会話を閉じる"].firstMatch.tap()
     list()
-    press("2,480")
+    press("会計")
     let tally = app.buttons["tally"].firstMatch
     XCTAssertTrue(tally.comes(within: 10))
     XCTAssertTrue(tally.label.contains("今月の店") && tally.label.contains("2,480"), tally.label)
