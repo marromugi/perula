@@ -35,6 +35,8 @@ public struct Telling {
       public var label: String?
     }
     public var ids: [Card.ID], parts: [Part], more: [String]
+    /// The number at the head of the pocket, where one was asked for.
+    public var tally: String?
   }
   /// A plan of the iPhone's calendar that nothing of the app stands for.
   public struct CalendarPlan {
@@ -95,7 +97,7 @@ public struct Telling {
 
   /// Tells of a page as well, as far as its cards are told. `nameOf` tells what a label is called.
   public mutating func tell(
-    _ ids: [Card.ID], shows page: [LaidPart], more: [PocketPart],
+    _ ids: [Card.ID], shows page: [LaidPart], more: [PocketPart], tally: String? = nil,
     _ nameOf: (CardLabel.ID) -> String?
   ) {
     let told = Set(cards.map(\.id)), ids = ids.filter(told.contains)
@@ -109,7 +111,7 @@ public struct Telling {
           return Layout.Part(
             id: part.id, part: part.part, size: part.drawn.rawValue,
             card: isTold ? part.card : nil, label: isTold ? part.label.flatMap(nameOf) : nil)
-        }, more: more.map(\.rawValue)))
+        }, more: more.map(\.rawValue), tally: tally))
   }
 
   /// Tells of what is written on the cards that are told of. The files they are carried from know nothing of it.

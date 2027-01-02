@@ -633,7 +633,31 @@ export function open(given, distanceOf, screens) {
     },
     layout(id) {
       const { parts, more } = layoutOf(id);
-      return copy({ parts: parts.map(toldPart), more });
+      const { tally } = layoutOf(id);
+      return copy({
+        parts: parts.map(toldPart),
+        more,
+        ...(tally && { tally: withShort(JSON.parse(tally)) }),
+      });
+    },
+    tally(id, asked) {
+      if (isDone()) no(LATE);
+      const layout = layoutOf(id);
+      if (asked === undefined)
+        no("tally には (id, {label, tables, value, unit?, how} か null) を渡してください");
+      const tally = asked === null ? undefined : tallyOf(asked);
+      write(changes, { does: "tally", id: long.get(id), tally: tally?.kept ?? null });
+      if (!tally) {
+        delete layout.tally;
+        return { tally: null };
+      }
+      layout.tally = tally.kept;
+      const { text, counted, lacking } = tally.now;
+      return {
+        shows: `${text}${asked.unit ?? ""}`,
+        counted: counted.length,
+        lacking: lacking.map((one) => short.get(one)),
+      };
     },
     dress(id, look) {
       if (isDone()) no(LATE);
@@ -1081,6 +1105,32 @@ export function open(given, distanceOf, screens) {
     if (faults.length > 0) no(swapped(faults.join("\n"), short));
     return { design: JSON.stringify(design) };
   }
+  /** The number at the head of a pocket with every id a long one, and what it comes to, once nothing is wrong with it. */
+  function tallyOf(written) {
+    if (!isObject(written)) no("上の数字は {label, tables, value, unit?, how} の形です");
+    const tally = JSON.parse(swapped(JSON.stringify(written), long));
+    // What was added just now has no id that lasts.
+    if (JSON.stringify(tally).includes(ADDED)) no("足したばかりのカードは、式で指せません");
+    const data = dataFor(written.tables);
+    const faults = screens.faultsInTally(tally, data);
+    const now = faults.length === 0 ? screens.tallied(tally, data) : undefined;
+    if (!now || now.failed !== undefined)
+      no(swapped([...faults, now?.failed ?? ""].join("\n"), short));
+    return { kept: JSON.stringify(tally), now };
+  }
+  /** One that is kept, as of the day `on`, or today. */
+  function counted(kept, on) {
+    try {
+      const tally = JSON.parse(kept);
+      const data = dataFor(withShort({ tables: tally.tables }).tables);
+      if (on) data.today = on;
+      const { label, unit = "", how } = tally;
+      return { label, unit, how, ...screens.tallied(tally, data) };
+    } catch (error) {
+      if (!(error instanceof Unusable)) throw error;
+      return { failed: error.message };
+    }
+  }
   /** A screen that is kept, over the cards as they are now. `state` is what its last press left. */
   function draw(kept, state, press) {
     try {
@@ -1116,5 +1166,5 @@ export function open(given, distanceOf, screens) {
       return { failed: error.message };
     }
   }
-  return { run, show, draw, overview };
+  return { run, show, draw, count: counted, overview };
 }

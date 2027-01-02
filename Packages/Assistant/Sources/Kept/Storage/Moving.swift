@@ -132,6 +132,8 @@ struct PocketRecord: Codable, Equatable {
   var screens: [PocketScreen]?
   /// What the page shows, from the top. Nothing as long as the app lays it out by itself.
   var parts: [LaidPart]?
+  /// The number at its head. Nothing for the one the app puts there.
+  var tally: String?
 }
 /// How far the reading of something shared is, and what was read. What was read is here as it came: what the card says
 /// may have been put right since.
@@ -394,7 +396,7 @@ struct Moving {
       try put(
         PocketRecord(
           look: pockets.looks[old], lay: pockets.lays[old], screens: pockets.screens[old],
-          parts: pockets.laid[old]),
+          parts: pockets.laid[old], tally: pockets.tallies[old]),
         group.flatMap { groups[$0] } ?? old, on: .pocket)
     }
   }

@@ -22,6 +22,20 @@ const ARTICLES: Ways = {
   calls: `perula.write(「もの」の id, [{heading: 見出し} か {text: 文章} か {card: 見せるカードの id}]) → 記事を書く。上から順に全部書く。今ある物は {id} だけで残り、{id, text} で書き直す。書かなかった物は消える。今の中身は、カードの項目「記事」にある`,
 };
 
+/** The number at the head of a pocket. Only for an iPhone that can work it out. */
+const TALLIES = `
+ポケットの上の数字
+- ポケットを開くと一番上に出る、大きな数字 1 つ。「この旅行は全部でいくらか出して」「上に食費だけ出して」のように頼まれたら perula.tally で決める。頼まれていないのに、置いたり変えたりしない。決めていない記録のノートには、その月の金額の合計が出ている。
+- 今の式は perula.layout の tally にある。直す時は、それをもとに書き直す。
+- 式は後からもずっと、その時のカードで計算し直される。結果の数や今日の日付を書き込まず、期間は find ではなく式の today で絞る。記録のノートでは、本人が前の月を開くと today がその月の日になる。
+- 返ってきた shows、counted(数えた枚数)、lacking(要る項目が空で数えられなかったカード)を見て、頼まれたとおりかを確かめる。合わなければ直す。lacking があれば、何が空かを短く伝える。
+- 要る項目がカードに無くて出せない時は、近い別の数で代えず、何の項目が要るかを言う。
+perula.tally(id, {label, tables, value, unit?, how} か、外す時の null) → {shows, counted, lacking}。id はノートか、ノートに入っていない「もの」
+  label は数字の名前(20 文字まで)、how は何をどう数えたかを本人に説明する 1 文(100 文字まで)。unit は「円」「冊」など
+  tables と value の式の書き方は、show の screen と同じ。value は数になる式 1 つで、{ } は付けない
+  例: {label: "今月の外食", tables: {r: {find: {in: "c1"}, take: {yen: "合計", day: "日時", kind: "費目"}}}, value: "sum(i in r, i.yen, month(i.day) == month(today) and i.kind == '外食')", unit: "円", how: "費目が外食の記録の合計を、月ごとに足しています"}
+`;
+
 /** Written in Japanese, as the cards' own words are, and tried out so. */
 const instructionsWith = (
   ways: Ways,
@@ -129,6 +143,7 @@ export function instructionsFor(
   voice?: Voice,
   isAmongOthers = false,
   hasMemos = false,
+  hasTallies = false,
 ): string {
-  return `${instructionsWith(hasMemos ? MEMOS : ARTICLES)}${isAmongOthers ? AMONG_OTHERS : ""}\n${soundOf(language, voice)}`;
+  return `${instructionsWith(hasMemos ? MEMOS : ARTICLES)}${hasTallies && !isAmongOthers ? TALLIES : ""}${isAmongOthers ? AMONG_OTHERS : ""}\n${soundOf(language, voice)}`;
 }

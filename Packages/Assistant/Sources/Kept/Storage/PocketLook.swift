@@ -93,15 +93,20 @@ public struct PocketsFile: Codable, Equatable {
   public var lays: [String: PocketLay]
   /// The one list of what a pocket shows, from the top, once anything of it was changed.
   public var laid: [String: [LaidPart]]
+  /// The number at the head of a pocket, as `cards.mjs` keeps it, where it isn't the one the app puts there.
+  public var tallies: [String: String]
   public init(
     looks: [String: PocketLook] = [:], screens: [String: [PocketScreen]] = [:],
-    lays: [String: PocketLay] = [:], laid: [String: [LaidPart]] = [:]
+    lays: [String: PocketLay] = [:], laid: [String: [LaidPart]] = [:],
+    tallies: [String: String] = [:]
   ) {
     (self.looks, self.screens, self.lays, self.laid) = (looks, screens, lays, laid)
+    self.tallies = tallies
   }
   /// Every pocket that something was picked for.
   var pockets: Set<String> {
     Set(looks.keys).union(lays.keys).union(screens.keys).union(laid.keys)
+      .union(tallies.keys)
   }
   public init(from decoder: any Decoder) throws {
     let box = try decoder.container(keyedBy: CodingKeys.self)
@@ -109,6 +114,7 @@ public struct PocketsFile: Codable, Equatable {
     screens = try box.decodeIfPresent([String: [PocketScreen]].self, forKey: .screens) ?? [:]
     lays = try box.decodeIfPresent([String: PocketLay].self, forKey: .lays) ?? [:]
     laid = try box.decodeIfPresent([String: [LaidPart]].self, forKey: .laid) ?? [:]
+    tallies = try box.decodeIfPresent([String: String].self, forKey: .tallies) ?? [:]
   }
 
   /// The newest above the others. The same one is there once.
@@ -123,6 +129,7 @@ public struct PocketsFile: Codable, Equatable {
   /// Forgets a pocket that is gone.
   public mutating func forget(_ id: String) {
     (looks[id], screens[id], lays[id], laid[id]) = (nil, nil, nil, nil)
+    tallies[id] = nil
   }
 
   public func look(_ id: String, named name: String) -> PocketLook { looks[id] ?? .usual(name) }
@@ -136,6 +143,7 @@ public struct PocketsFile: Codable, Equatable {
     if let look = looks.removeValue(forKey: old) { looks[new] = look }
     if let lay = lays.removeValue(forKey: old) { lays[new] = lay }
     if let parts = laid.removeValue(forKey: old) { laid[new] = parts }
+    if let tally = tallies.removeValue(forKey: old) { tallies[new] = tally }
     if let own = screens.removeValue(forKey: old) { screens[new] = own + (screens[new] ?? []) }
   }
 }

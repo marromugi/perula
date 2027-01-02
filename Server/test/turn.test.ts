@@ -112,14 +112,15 @@ describe("a step of an answer", () => {
 
   it("tells Claude only of the functions that the iPhone has", async () => {
     const [mark, old] = [crypto.randomUUID(), crypto.randomUUID()];
-    await take(new Phone(), { said: mark, hasMemos: true });
+    await take(new Phone(), { said: mark, hasMemos: true, hasTallies: true });
     await take(new Phone(), { said: old });
     const [memos] = await sent(mark);
     expect(memos?.system).toContain("perula.addMemo(");
     expect(memos?.system).not.toContain("perula.write");
+    expect(memos?.system).toContain("perula.tally(");
     const [articles] = await sent(old);
     expect(articles?.system).toContain("perula.write(");
-    expect(articles?.system).not.toMatch(/addMemo|changeMemo/);
+    expect(articles?.system).not.toMatch(/addMemo|changeMemo|tally/);
   });
 
   it("tells of nothing said before where nothing was", async () => {

@@ -1,6 +1,7 @@
 import { env, exports } from "cloudflare:workers";
 import { runDurableObjectAlarm, runInDurableObject } from "cloudflare:test";
 import { afterEach, expect, it, vi } from "vitest";
+import { withinOneMinute } from "./minute";
 import { Phone } from "./phone";
 
 const id = () => crypto.randomUUID().replaceAll("-", "");
@@ -682,9 +683,7 @@ it("keeps nothing that is lent while the space ends", async () => {
 
 it("asks for a pause after 300 requests in a minute, of one person alone", async () => {
   const { host, guest, view, picture } = await shown();
-  // The count starts again with each minute of the clock, so all are asked in one.
-  const left = 60_000 - (Date.now() % 60_000);
-  if (left < 10_000) await new Promise((done) => setTimeout(done, left));
+  await withinOneMinute();
   const answers: number[] = [];
   for (let asked = 0; asked < 301; asked++)
     answers.push(await status(guest.call("GET", `/v1/spaces/${view}/pictures/${picture}`)));

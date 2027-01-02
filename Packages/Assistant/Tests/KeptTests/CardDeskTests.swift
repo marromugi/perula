@@ -52,6 +52,17 @@
       #expect(call("open", [Self.given, design, left]).contains(#""text":"10""#))
       #expect(Block.screen(design: design, state: left).told == "[見せた画面: 店。本人が決めた値: n=5]")
     }
+    @Test func worksOutTheNumberAtTheHeadOfAPocket() throws {
+      let context = try #require(JSContext())
+      context.evaluateScript(try Self.script().counting)
+      let kept =
+        #"{"label":"店","tables":{"r":{"take":{"kind":"分類"}}},"value":"count(i in r, i.kind == '店')","how":"店を数える"}"#
+      let told = context.objectForKeyedSubscript("count")?
+        .call(withArguments: [Self.given, kept, "2027-01-02"])?.toString()
+      let tally = try #require(Tally(told: told ?? ""))
+      #expect([tally.text, tally.unit] == ["1", ""])
+      #expect(tally.counted == ["SOBA"] && tally.lacking == ["SHOW"])
+    }
     @Test func goesOnFromTheScriptBefore() async throws {
       let desk = try desk()
       let ran = await desk.run(#"perula.remember({about: "c1", text: "静か"})"#)
