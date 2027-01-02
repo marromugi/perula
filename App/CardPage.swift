@@ -112,9 +112,12 @@ struct CardPage: View {
             .buttonStyle(Choice(isFilled: true, isWide: true))
         }
         if let link = item.link {
-          Button(.tileOrigin, systemImage: "arrow.up.right") { act(.link(link)) }
-            .buttonStyle(Choice(isFilled: shop == nil, isWide: true))
-            .accessibilityValue(link.host() ?? "")
+          Button {
+            act(.link(link))
+          } label: {
+            OriginLabel(item: item, isNamed: shop == nil)
+          }.buttonStyle(Choice(isFilled: shop == nil, isWide: true))
+            .accessibilityLabel(.tileOrigin).accessibilityValue(link.host() ?? "")
         }
       }
     }
