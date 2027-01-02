@@ -1,0 +1,534 @@
+{
+  "places": {
+    "blocks": [
+      {
+        "tables": {
+          "found": {
+            "rows": [
+              {
+                "name": "みなと食堂",
+                "why": "席が多く、予約なしでも入りやすい。昼の定食は 1,200円から",
+                "address": "31.500, 136.500",
+                "url": "https://minato.example.com/menu",
+                "called": "1. みなと食堂"
+              },
+              {
+                "name": "灯台グリル",
+                "why": "窓から海が見える",
+                "address": "31.503, 136.506",
+                "url": "https://todai.example.com/menu",
+                "called": "2. 灯台グリル"
+              },
+              {
+                "name": "カフェ帆",
+                "why": "",
+                "address": "31.497, 136.509",
+                "url": "https://ho.example.com/menu",
+                "called": "3. カフェ帆"
+              }
+            ]
+          }
+        },
+        "groups": [
+          {
+            "children": [
+              {
+                "t": "map",
+                "of": "found",
+                "as": "i",
+                "where": "i.address != ''",
+                "address": "i.address"
+              },
+              {
+                "t": "scroll",
+                "of": "found",
+                "as": "i",
+                "look": "cards",
+                "child": {
+                  "t": "stack",
+                  "children": [
+                    {
+                      "t": "photo",
+                      "page": "i.url",
+                      "name": "{i.name}",
+                      "shape": "wide"
+                    },
+                    {
+                      "t": "text",
+                      "text": "{i.called}",
+                      "size": "title"
+                    },
+                    {
+                      "t": "text",
+                      "text": "{i.why}",
+                      "if": "i.why != ''"
+                    },
+                    {
+                      "t": "source",
+                      "page": "i.url",
+                      "if": "i.url != ''"
+                    },
+                    {
+                      "t": "button",
+                      "text": "ポケットに入れる",
+                      "look": "quiet",
+                      "do": {
+                        "add": "もの",
+                        "name": "{i.name}",
+                        "link": "{i.url}",
+                        "place": "{i.address}"
+                      }
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        ],
+        "type": "screen"
+      }
+    ]
+  },
+  "goods": {
+    "blocks": [
+      {
+        "tables": {
+          "found": {
+            "rows": [
+              {
+                "name": "真空の水筒 500ml",
+                "price": "4,980円",
+                "why": "6 時間たっても熱いまま。食洗機で洗える",
+                "url": "https://suito.example.com/menu"
+              },
+              {
+                "name": "軽い水筒",
+                "price": "2,480円",
+                "why": "210g",
+                "url": "https://karui.example.com/menu"
+              },
+              {
+                "name": "取っ手の付いた、大きくて倒れにくい水筒 1000ml",
+                "price": "",
+                "why": "",
+                "url": ""
+              }
+            ]
+          }
+        },
+        "groups": [
+          {
+            "children": [
+              {
+                "t": "scroll",
+                "of": "found",
+                "as": "i",
+                "look": "cards",
+                "child": {
+                  "t": "stack",
+                  "children": [
+                    {
+                      "t": "photo",
+                      "page": "i.url",
+                      "name": "{i.name}",
+                      "shape": "wide"
+                    },
+                    {
+                      "t": "text",
+                      "text": "{i.name}",
+                      "size": "title"
+                    },
+                    {
+                      "t": "text",
+                      "text": "{i.price}",
+                      "size": "title",
+                      "if": "i.price != ''"
+                    },
+                    {
+                      "t": "text",
+                      "text": "{i.why}",
+                      "if": "i.why != ''"
+                    },
+                    {
+                      "t": "source",
+                      "page": "i.url",
+                      "if": "i.url != ''"
+                    },
+                    {
+                      "t": "button",
+                      "text": "ポケットに入れる",
+                      "look": "quiet",
+                      "do": {
+                        "add": "もの",
+                        "name": "{i.name}",
+                        "link": "{i.url}"
+                      }
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        ],
+        "type": "screen"
+      }
+    ]
+  },
+  "events": {
+    "blocks": [
+      {
+        "tables": {
+          "found": {
+            "rows": [
+              {
+                "name": "港の朝市",
+                "why": "雨でも開く",
+                "address": "",
+                "url": "https://asaichi.example.com/menu",
+                "month": "1月 土曜日 07:00",
+                "day": "11",
+                "at": "2031-01-11T07:00",
+                "ask": "1月11日の「港の朝市」を予定に入れたい"
+              },
+              {
+                "name": "灯台の音楽会",
+                "why": "",
+                "address": "",
+                "url": "https://ongaku.example.com/menu",
+                "month": "1月 日曜日",
+                "day": "12",
+                "at": "",
+                "ask": "1月12日の「灯台の音楽会」を予定に入れたい"
+              }
+            ]
+          }
+        },
+        "groups": [
+          {
+            "children": [
+              {
+                "t": "scroll",
+                "of": "found",
+                "as": "i",
+                "look": "cards",
+                "child": {
+                  "t": "stack",
+                  "children": [
+                    {
+                      "t": "number",
+                      "label": "{i.month}",
+                      "value": "{i.day}"
+                    },
+                    {
+                      "t": "text",
+                      "text": "{i.name}",
+                      "size": "title"
+                    },
+                    {
+                      "t": "text",
+                      "text": "{i.why}",
+                      "if": "i.why != ''"
+                    },
+                    {
+                      "t": "source",
+                      "page": "i.url",
+                      "if": "i.url != ''"
+                    },
+                    {
+                      "t": "button",
+                      "text": "予定に入れる",
+                      "look": "quiet",
+                      "do": {
+                        "add": "予定",
+                        "name": "{i.name}",
+                        "at": "{i.at}",
+                        "link": "{i.url}",
+                        "say": "{i.ask}"
+                      },
+                      "if": "i.at != ''"
+                    },
+                    {
+                      "t": "button",
+                      "text": "予定に入れる",
+                      "look": "quiet",
+                      "do": {
+                        "say": "{i.ask}"
+                      },
+                      "if": "i.at == ''"
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        ],
+        "type": "screen"
+      }
+    ]
+  },
+  "compare": {
+    "blocks": [
+      {
+        "tables": {
+          "head": {
+            "rows": [
+              {
+                "name": "",
+                "one": "新幹線",
+                "other": "高速バス"
+              }
+            ]
+          },
+          "found": {
+            "rows": [
+              {
+                "name": "時間",
+                "one": "2時間30分",
+                "other": "4時間10分",
+                "best": 0
+              },
+              {
+                "name": "値段",
+                "one": "14,000円",
+                "other": "4,500円",
+                "best": 1
+              },
+              {
+                "name": "乗換",
+                "one": "なし",
+                "other": "なし",
+                "best": -1
+              }
+            ]
+          },
+          "pages": {
+            "rows": [
+              {
+                "name": "",
+                "url": "https://noriba.example.com/menu"
+              }
+            ]
+          }
+        },
+        "groups": [
+          {
+            "card": true,
+            "children": [
+              {
+                "t": "list",
+                "of": "head",
+                "as": "i",
+                "child": {
+                  "t": "equal",
+                  "children": [
+                    {
+                      "t": "text",
+                      "text": " "
+                    },
+                    {
+                      "t": "text",
+                      "text": "{i.one}",
+                      "strong": "true"
+                    },
+                    {
+                      "t": "text",
+                      "text": "{i.other}",
+                      "strong": "true"
+                    }
+                  ]
+                }
+              },
+              {
+                "t": "list",
+                "of": "found",
+                "as": "i",
+                "child": {
+                  "t": "equal",
+                  "children": [
+                    {
+                      "t": "text",
+                      "text": "{i.name}",
+                      "size": "small",
+                      "tone": "quiet"
+                    },
+                    {
+                      "t": "text",
+                      "text": "{i.one}",
+                      "strong": "i.best == 0"
+                    },
+                    {
+                      "t": "text",
+                      "text": "{i.other}",
+                      "strong": "i.best == 1"
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "children": [
+              {
+                "t": "list",
+                "of": "pages",
+                "as": "i",
+                "child": {
+                  "t": "source",
+                  "page": "i.url",
+                  "if": "i.url != ''"
+                }
+              }
+            ]
+          }
+        ],
+        "type": "screen"
+      }
+    ]
+  },
+  "answer": {
+    "blocks": [
+      {
+        "tables": {
+          "found": {
+            "rows": [
+              {
+                "name": "土曜の営業時間",
+                "value": "11:00–20:00",
+                "why": "最後の注文は 19:30",
+                "ask": "「土曜の営業時間: 11:00–20:00」をカードに足して"
+              }
+            ]
+          },
+          "pages": {
+            "rows": [
+              {
+                "name": "",
+                "url": "https://minato.example.com/menu"
+              }
+            ]
+          }
+        },
+        "groups": [
+          {
+            "card": true,
+            "children": [
+              {
+                "t": "list",
+                "of": "found",
+                "as": "i",
+                "child": {
+                  "t": "stack",
+                  "children": [
+                    {
+                      "t": "text",
+                      "text": "{i.name}",
+                      "size": "small",
+                      "tone": "quiet"
+                    },
+                    {
+                      "t": "number",
+                      "value": "{i.value}",
+                      "huge": true
+                    },
+                    {
+                      "t": "text",
+                      "text": "{i.why}",
+                      "if": "i.why != ''"
+                    }
+                  ]
+                }
+              },
+              {
+                "t": "list",
+                "of": "pages",
+                "as": "i",
+                "child": {
+                  "t": "source",
+                  "page": "i.url",
+                  "if": "i.url != ''"
+                }
+              }
+            ]
+          }
+        ],
+        "type": "screen"
+      }
+    ]
+  },
+  "steps": {
+    "blocks": [
+      {
+        "tables": {
+          "found": {
+            "rows": [
+              {
+                "name": "乾いたタオルを当てて、水気を吸わせる"
+              },
+              {
+                "name": "中性洗剤を薄めて、外側から内側へたたく"
+              },
+              {
+                "name": "水でぬらした布でふく"
+              }
+            ]
+          },
+          "pages": {
+            "rows": [
+              {
+                "name": "",
+                "url": "https://shimi.example.com/menu"
+              }
+            ]
+          }
+        },
+        "state": {
+          "done": {
+            "per": "found",
+            "start": false
+          }
+        },
+        "groups": [
+          {
+            "card": true,
+            "children": [
+              {
+                "t": "list",
+                "of": "found",
+                "as": "i",
+                "child": {
+                  "t": "row",
+                  "children": [
+                    {
+                      "t": "check",
+                      "bind": "done[i.id]"
+                    },
+                    {
+                      "t": "text",
+                      "text": "{i.name}",
+                      "fill": true
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "children": [
+              {
+                "t": "list",
+                "of": "pages",
+                "as": "i",
+                "child": {
+                  "t": "source",
+                  "page": "i.url",
+                  "if": "i.url != ''"
+                }
+              }
+            ]
+          }
+        ],
+        "type": "screen"
+      }
+    ]
+  }
+}

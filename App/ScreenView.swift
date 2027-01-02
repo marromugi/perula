@@ -77,6 +77,7 @@ private struct ScreenPart: View {
   let node: Node
   @Environment(\.keep) private var keep
   @Environment(\.isInRow) private var isInRow
+  @Environment(\.isStacked) private var isStacked
   @State private var isWhole = false
   private static let most = 20
 
@@ -112,7 +113,7 @@ private struct ScreenPart: View {
     case "stack":
       VStack(alignment: .leading, spacing: 8) {
         ForEach(kids, id: \.id) { ScreenPart(node: $0.node) }
-      }.frame(maxWidth: .infinity, alignment: .leading)
+      }.environment(\.isStacked, true).frame(maxWidth: .infinity, alignment: .leading)
     case "scroll" where node.look == "cards":
       ScrollView(.horizontal) {
         HStack(alignment: .top, spacing: 12) {
@@ -121,6 +122,7 @@ private struct ScreenPart: View {
             ScreenPart(node: kid.node).frame(width: 216).padding(16)
               .frame(maxHeight: .infinity, alignment: .top)
               .background(.primary.opacity(0.055), in: .rect(cornerRadius: 26, style: .continuous))
+              .accessibilityElement(children: .contain)
           }
         }.fixedSize(horizontal: false, vertical: true).scrollTargetLayout()
       }.scrollIndicators(.hidden).scrollClipDisabled().scrollTargetBehavior(.viewAligned)
@@ -150,6 +152,13 @@ private struct ScreenPart: View {
     case "button" where isInRow:
       Button(node.text ?? "") { keep(node.does ?? [:]) }.buttonStyle(Small())
         .disabled(node.ready == false).opacity(node.ready == false ? 0.5 : 1)
+    // As high as the one that adds, which stands in the next card.
+    case "button" where isStacked && !node.isMain:
+      Button {
+        keep(node.does ?? [:])
+      } label: {
+        Text(node.text ?? "").frame(maxWidth: .infinity)
+      }.buttonStyle(Small()).disabled(node.ready == false).opacity(node.ready == false ? 0.5 : 1)
     default: Piece(node: node)
     }
   }
@@ -176,6 +185,10 @@ private struct ScreenPart: View {
     "food": "fork.knife", "star": "star.fill", "home": "house.fill", "music": "music.note",
     "leaf": "leaf.fill",
   ]
+}
+
+extension EnvironmentValues {
+  @Entry fileprivate var isStacked = false
 }
 
 /// What a whole is made up of, the largest first.

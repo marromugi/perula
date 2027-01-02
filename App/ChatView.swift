@@ -43,7 +43,9 @@ struct ChatView: View {
         height = $0
       }
       .onChange(of: chat.messages.last?.id) {
-        guard let last = chat.messages.last, case .note = last.kind else { return }
+        guard let last = chat.messages.last else { return }
+        // What a button of an answer added comes below it, where it may be out of sight.
+        if case .note = last.kind {} else if !last.isOnlyChanges { return }
         Task {
           try? await Task.sleep(for: .milliseconds(80))
           withAnimation(.spring(duration: 0.5)) { scroll.scrollTo(last.id, anchor: .center) }

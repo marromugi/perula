@@ -127,7 +127,8 @@ struct FoundMap: View {
   }
 
   var body: some View {
-    Group {
+    // A group with nothing in it yet would never begin to look.
+    VStack(spacing: 0) {
       if !spots.isEmpty {
         Map(
           initialPosition: spots.count == 1
