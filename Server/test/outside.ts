@@ -61,6 +61,33 @@ export async function outside(request: Request): Promise<Response> {
         redirect_uris: ["https://agent.example.com/back"],
         token_endpoint_auth_method: "none",
       });
+    case "shop.example.com/menya":
+      return html(SHOP);
+    case "shop.example.com/old":
+      return new Response(
+        Buffer.concat([
+          Buffer.from('<meta charset="Shift_JIS"><p>'),
+          // 金沢, as it was written before Unicode.
+          Buffer.from([0x8b, 0xe0, 0x91, 0xf2]),
+        ]),
+        { headers: { "content-type": "text/html" } },
+      );
+    case "shop.example.com/drawn":
+      return html('<title>空</title><div id="app"></div><script>draw()</script>');
+    case "shop.example.com/long":
+      return html(`<p>はじめ</p><p>${"あ".repeat(20_000)}</p><footer>おわり</footer>`);
+    case "shop.example.com/endless":
+      return html(`<p>${"a".repeat(3 * 1024 * 1024)}`);
+    case "shop.example.com/moved":
+      return new Response(null, { status: 302, headers: { location: "/menya" } });
+    case "shop.example.com/inside":
+      return new Response(null, { status: 302, headers: { location: "http://169.254.169.254/" } });
+    case "shop.example.com/round":
+      return new Response(null, { status: 302, headers: { location: "/round" } });
+    case "shop.example.com/picture":
+      return new Response("x", { headers: { "content-type": "image/png" } });
+    case "shop.example.com/gone":
+      return new Response("x", { status: 404 });
     case "test.invalid/apple-token":
       return new Response(await appleToken(url.searchParams));
     case "test.invalid/articles":
@@ -74,6 +101,16 @@ export async function outside(request: Request): Promise<Response> {
       return new Response(`Nothing stands in for ${url.host}`, { status: 599 });
   }
 }
+
+const html = (page: string) =>
+  new Response(page, { headers: { "content-type": "text/html; charset=utf-8" } });
+const SHOP = `<!doctype html><html><head><title>麺屋 &amp; 茶</title>
+<style>p { color: red }</style><script>var hidden = "見えない";</script>
+<script type="application/ld+json">{"@type":"Restaurant","address":"石川県金沢市見本町1-2-3"}</script>
+<script type="application/ld+json">{"@type":"BreadcrumbList"}</script></head>
+<body><svg/><svg><title/><a href="https://shop.example.com/svg"/></svg><h1>麺屋</h1><table><tr><th>定休日</th><td>月曜&nbsp;と 火曜</td></tr></table>
+<a href="/access#map"><b>行き方</b></a><a href="http://127.0.0.1/">中</a><a href="https://other.example.net/?a=1&amp;b=2">よそ</a>
+<noscript>JavaScript を有効にしてください</noscript></body></html>`;
 
 async function appleToken(claims: URLSearchParams): Promise<string> {
   const { forged, exp, iat, ...rest } = Object.fromEntries(claims);
