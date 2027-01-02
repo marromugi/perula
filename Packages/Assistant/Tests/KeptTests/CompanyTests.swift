@@ -31,6 +31,24 @@ struct CompanyTests {
     return item
   }
 
+  @Test func aMemoIsCommonOnceAllOfThemWereToldOfIt() {
+    let id = UUID()
+    var file = TogetherFile(companions: [])
+    for who in ["yuki", "ao"] {
+      var space = SharedProject(
+        id: who, companion: who, project: trip, isMade: true, isHosted: true)
+      _ = space.replica.set("item:\(id)", ["piece.1": "0|text|a"])
+      if who == "yuki" { _ = space.replica.set("item:\(id)", ["piece.2": "1|text|b"]) }
+      file.spaces.append(space)
+    }
+    let isTold = { file.isTold($0, on: id, in: $1, to: $2) }
+    #expect(isTold("1", trip, ["yuki", "ao"]) && isTold("2", trip, ["yuki"]))
+    #expect(!isTold("2", trip, ["yuki", "ao"]) && !isTold("3", trip, ["yuki"]))
+    #expect(!isTold("1", alone, ["yuki"]) && !isTold("1", trip, []))
+    file.spaces[0].isEnded = true
+    #expect(!isTold("1", trip, ["yuki"]))
+  }
+
   @Test func onlyWhatAllOfThemSeeIsCommon() {
     let shop = UUID()
     let seen = item(trip, shop: shop), hidden = item(trip), forOne = item(alone), loose = item(nil)
@@ -43,12 +61,10 @@ struct CompanyTests {
     let both: [Companion.ID: Access] = ["yuki": .edit, "ao": .view]
     for id in [trip, book] {
       _ = file.publish(
-        id, called: "旅行", isBook: id == book, to: Wish(.some, people: both, isAll: true),
-        things: [seen.id, hidden.id])
+        id, called: "旅行", isBook: id == book, to: Wish(.some, people: both))
     }
     _ = file.publish(
-      alone, called: "式", isBook: false, to: Wish(.some, people: ["ao": .view], isAll: true),
-      things: [forOne.id])
+      alone, called: "式", isBook: false, to: Wish(.some, people: ["ao": .view]))
     file.hide(hidden.id, true, in: trip)
     let cards = { (people: Set<Companion.ID>) in
       file.cards(

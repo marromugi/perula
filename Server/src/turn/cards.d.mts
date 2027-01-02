@@ -22,6 +22,7 @@ export type Given = {
     columns?: { name: string; type: string }[];
     /** The kinds a script may put in this note. */
     takes?: string[];
+    isNoteTheirs?: boolean;
   }[];
   memories?: { id: string; about: string; text: string }[];
   /** The page of each pocket. `ids` is its note, or the loose things in it. */

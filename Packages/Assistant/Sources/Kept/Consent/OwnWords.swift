@@ -2,8 +2,7 @@ import Cards
 import Foundation
 import Together
 
-/// What is on a card beyond what every version tells of: facts under names of the person's own, and the pieces of the
-/// article. Only the one a project is used with is told of it, one field for each.
+/// What is on a card beyond what every version tells of: facts under names of the person's own, and the memos. Only the one a project is used with is told of it, one field for each.
 public struct OwnWords: Equatable {
   /// By field, as it is told.
   public private(set) var words: [String: String] = [:]
@@ -51,6 +50,11 @@ public struct OwnWords: Equatable {
     return all
   }
 
+  /// Whether only the place of a piece is another.
+  public static func isMoved(_ field: String, from old: String?, to new: String?) -> Bool {
+    guard field.hasPrefix(piece), let old, let new else { return false }
+    return kept(old) == kept(new)
+  }
   /// A word without its place among the others: to move a piece is not to write it.
   static func kept(_ word: String) -> String { Piece(written: word)?.written(at: 0) ?? word }
 }
@@ -101,6 +105,12 @@ extension SharedProject {
     guard heldBack == nil else { return }
     heldBack = all.mapValues { $0.words.mapValues(OwnWords.kept) }.filter { !$0.value.isEmpty }
   }
+  /// Holds back what was written on things the other could not see. What `holdBack` has not been done for yet, it does.
+  mutating func holdBackMore(_ all: [UUID: OwnWords]) {
+    for (id, own) in all where heldBack != nil && !own.words.isEmpty {
+      heldBack?[id] = own.words.mapValues(OwnWords.kept)
+    }
+  }
   /// Whether any of it is still held back.
   public func holdsBack(_ id: UUID, _ own: OwnWords) -> Bool {
     guard let held = heldBack?[id] else { return false }
@@ -126,6 +136,46 @@ extension SharedProject {
         $0.hasPrefix(OwnWords.fact) && OwnWords.has($0) && held[$0] == nil
       }.map { String($0.dropFirst(OwnWords.fact.count)) })
   }
+  /// Takes the writers from the stamps, when none were written down yet. Done before anything more is taken in, since an
+  /// older version of the other puts its stamp on all memos of a thing when it adds one.
+  public mutating func beginWriters() {
+    if theirMemos == nil, tellsOwnWords { theirMemos = toldByOther }
+  }
+  /// Writes down whose the memos on a thing are, before what came is put on its card. What is on it already was written
+  /// here or is known to be the other's, whoever told of it last.
+  public mutating func noteWriters(on id: UUID, here: Set<Article.Piece.ID>) {
+    guard tellsOwnWords else { return }
+    var theirs = theirMemos ?? toldByOther
+    for (field, word) in replica.items["item:\(id)"] ?? [:]
+    where field.hasPrefix(OwnWords.piece) && word.text != nil && word.stamp.by != replica.me {
+      let memo = String(field.dropFirst(OwnWords.piece.count))
+      if !here.contains(memo) { theirs.insert(memo) }
+    }
+    theirMemos = theirs
+  }
+  private var toldByOther: Set<Article.Piece.ID> {
+    Set(
+      replica.items.values.joined().lazy.filter {
+        $0.key.hasPrefix(OwnWords.piece) && $0.value.stamp.by != replica.me
+      }.map { String($0.key.dropFirst(OwnWords.piece.count)) })
+  }
+  public func isTheirs(_ memo: Article.Piece.ID) -> Bool {
+    (theirMemos ?? toldByOther).contains(memo)
+  }
+  /// Whether the other wrote the words every version has for a thing, as they are now.
+  public func isTheirNote(_ note: String, on id: UUID) -> Bool {
+    let word = replica.items["item:\(id)"]?["note"]
+    return !isEnded && word.map { $0.text == note && $0.stamp.by != replica.me } ?? false
+  }
+  /// The words of a memo among the fields that were changed, when it was not taken off.
+  public func memo(in changed: Set<String>, on id: UUID) -> String? {
+    changed.sorted().lazy.filter { $0.hasPrefix(OwnWords.piece) }.compactMap {
+      guard let text = replica.text("item:\(id)", $0), let piece = Piece(written: text) else {
+        return nil
+      }
+      return Article.Piece(piece.what).words
+    }.first
+  }
   /// What makes the article on a card what the two have. `isThere` tells whether a card is kept here.
   public func articleEdits(on card: Card, isThere: (Card.ID) -> Bool) -> [CardEdit] {
     let label = AppLabel.body.id
@@ -142,16 +192,21 @@ extension SharedProject {
       guard let piece = Piece(written: text), let (column, value) = Article.cell(piece.what)
       else { continue }
       if case .card(let to) = piece.what, !isThere(to) { continue }
-      if rows[id].flatMap(Piece.init)?.written == piece.written { continue }
+      var order = piece.order
+      // A version that knows of no memos gives them other places when it writes, and they keep their time here.
+      if let old = rows[id]?.order, old >= Article.Piece.firstTime, order < Article.Piece.firstTime
+      {
+        order = old
+      }
+      if rows[id].flatMap(Piece.init)?.written == piece.written(at: order) { continue }
       for other in Article.columns where other != column {
         let slot = CardTable.cell(label, row: id, column: other.id)
         if card[slot] != nil { values[slot] = .some(nil) }
       }
-      let row = CardTable.Row(id: id, order: piece.order, cells: [column.id: ["": value]])
+      let row = CardTable.Row(id: id, order: order, cells: [column.id: ["": value]])
       values.merge(CardTable.written(row, under: label).mapValues(Optional.some)) { $1 }
     }
     if !values.isEmpty {
-      if card[.template] == nil { values[.template] = OwnTemplate.article.value }
       edits.append(.set(card.id, values))
     }
     return edits

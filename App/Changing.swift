@@ -97,14 +97,16 @@ struct Changing {
         old.rows(new) { kept($0.uuidString)?.title }
       }
       + ofPockets
-      + edits.writings.compactMap { writing in
+      + edits.writings.flatMap { writing -> [Block.Changes.Row] in
         let new = things.first { edits.made[$0.id]?.uuidString == writing.id }
         guard new != nil || articles.contains(where: { $0.id.uuidString == writing.id }) else {
-          return nil
+          return []
         }
-        return .init(
-          card: writing.id, name: kept(writing.id)?.title ?? new?.name ?? "",
-          what: Block.Changes.article)
+        let name = kept(writing.id)?.title ?? new?.name ?? ""
+        return [
+          writing.memos.isEmpty ? nil : Block.Changes.article,
+          writing.gone.isEmpty ? nil : Block.Changes.memosGone,
+        ].compactMap(\.self).map { .init(card: writing.id, name: name, what: $0) }
       }
       + additions.map { new in
         .init(

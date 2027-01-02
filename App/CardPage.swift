@@ -20,6 +20,15 @@ struct CardPage: View {
   var body: some View {
     VStack(alignment: .leading, spacing: 12) {
       head.padding(.horizontal, 4)
+      if still.memos.side == .memos { MemoList(item: item, desk: still.memos) } else { facts }
+    }
+    .animation(.smooth(duration: 0.3), value: changing)
+    .onChange(of: isTyping) { if !isTyping, changing == .name { finish() } }
+    .onChange(of: still.memos.side) { finish() }
+    .onDisappear(perform: finish)
+  }
+  private var facts: some View {
+    VStack(alignment: .leading, spacing: 12) {
       if still.hasPicture(item) {
         KeptPicture(kept: still.bag, item: item, wide: true)
           .frame(height: 240).clipShape(.rect(cornerRadius: 16))
@@ -37,11 +46,8 @@ struct CardPage: View {
         }.modifier(Sheeted(vertical: 2))
       }
       if item.shops.count > 1 { shops }
-      ArticleView(item: item).frame(maxWidth: .infinity, alignment: .leading).modifier(Sheeted())
+      ArticlePictures(item: item)
     }
-    .animation(.smooth(duration: 0.3), value: changing)
-    .onChange(of: isTyping) { if !isTyping, changing == .name { finish() } }
-    .onDisappear(perform: finish)
   }
 
   // MARK: The head
@@ -69,7 +75,6 @@ struct CardPage: View {
         }.buttonStyle(.plain).accessibilityIdentifier("name").accessibilityHint(.stayRename)
           .accessibilityAddTraits(.isHeader)
       }
-      if let note = item.note, !note.isEmpty { Text(note).font(.subheadline).lineSpacing(3) }
     }
     .foregroundStyle(.ink).padding(.bottom, 4)
   }

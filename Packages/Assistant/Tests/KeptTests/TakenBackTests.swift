@@ -48,7 +48,7 @@ struct TakenBackTests {
     #expect(f.spaces[0].isEnded && f.leaving == ["1"])
   }
   @Test mutating func aHiddenPlanIsSeenByNobody() {
-    _ = f.publish(p, called: "W", isBook: false, to: Wish(.some, people: ["y": .view]), things: []);
+    _ = f.publish(p, called: "W", isBook: false, to: Wish(.some, people: ["y": .view]));
     f.hide(t, true, in: p); #expect(f.seers(ofPlan: t, for: k, in: p).isEmpty)
   }
   @Test func aFieldPutAwayMeanwhileIsToldAsEmpty() {

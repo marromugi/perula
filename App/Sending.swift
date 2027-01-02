@@ -23,8 +23,7 @@ extension Permits.Kind {
     case .todos: String(localized: .sendingTodos);
     case .pictures: String(localized: .sendingPictures);
     case .plans: String(localized: .sendingPlans);
-    case .receipts: String(localized: .sendingReceipts);
-    case .days: String(localized: .sendingDays)
+    case .receipts: String(localized: .sendingReceipts)
     }
   }
   var symbol: String {
@@ -35,8 +34,7 @@ extension Permits.Kind {
     case .todos: "checklist";
     case .pictures: "photo";
     case .plans: "calendar";
-    case .receipts: "person.2";
-    case .days: "book.pages"
+    case .receipts: "person.2"
     }
   }
   var note: String {
@@ -50,7 +48,6 @@ extension Permits.Kind {
     case .pictures: String(localized: .sendingPicturesNote)
     case .plans: String(localized: .sendingPlansNote)
     case .receipts: String(localized: .sendingReceiptsNote)
-    case .days: String(localized: .sendingDaysNote)
     }
   }
 }

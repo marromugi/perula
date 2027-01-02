@@ -8,7 +8,7 @@ import Together
 /// Its face, one line, and a field. Everything else comes when it is asked for; what has been put away comes up from below.
 struct StillView<Conversation: View>: View {
   private enum Tool: String, Identifiable {
-    case sending, calendars, places, stays, conversation, people, speaking, diary;
+    case sending, calendars, places, stays, conversation, people, speaking;
     var id: Self { self }
   }
   @ViewBuilder let conversation: () -> Conversation
@@ -107,7 +107,6 @@ struct StillView<Conversation: View>: View {
       .task(id: scenePhase) {
         while scenePhase == .active, !Task.isCancelled {
           if still.sharing.isMeeting { await still.sharing.meet() }
-          Diary.shared.writeAhead(.now)
           Task { await Pockets.shared.askForLooks() }
           await Rooms.shared.sync()
           await still.sharing.sync()
@@ -274,17 +273,9 @@ struct StillView<Conversation: View>: View {
           case .conversation: conversation()
           case .people: PeopleView()
           case .speaking: SpeakingView()
-          case .diary:
-            DiaryView {
-              self.tool = nil
-            } go: { way in
-              self.tool = way == .sending ? .sending : .conversation
-            }
           }
         }.endsTypingOnTap().safeAreaInset(edge: .top) {
-          if tool != .diary {
-            Button(.actionBack) { self.tool = nil }.buttonStyle(.glass).padding(.top, 4)
-          }
+          Button(.actionBack) { self.tool = nil }.buttonStyle(.glass).padding(.top, 4)
         }
       }
       .modifier(RoomScreens(chat: chat, isInviting: $isInviting) { still.sheet = .meet })
@@ -452,9 +443,6 @@ struct StillView<Conversation: View>: View {
     let moments = telling.map { still.moments(date, $0) } ?? []
     return VStack(alignment: .leading, spacing: 0) {
       HStack(spacing: 12) {
-        Button(.diaryTitle, systemImage: "book.fill") { tool = .diary }.labelStyle(.iconOnly)
-          .font(.body.weight(.medium)).frame(width: 44, height: 44)
-          .glassEffect(.regular.interactive(), in: .circle)
         Spacer()
         Menu {
           more(date)
@@ -508,7 +496,7 @@ struct StillView<Conversation: View>: View {
         .frame(minHeight: 44)
     }.frame(maxWidth: .infinity).transition(.opacity)
   }
-  /// Never more than one: what passes, what waits for the person's word, or the page of the day before until it is read.
+  /// Never more than one: what passes, or what waits for the person's word.
   @ViewBuilder private func line(_ date: Date) -> some View {
     if let passing = still.passing {
       Text(passing)
@@ -518,10 +506,6 @@ struct StillView<Conversation: View>: View {
       Button(handed) { tell(.handed) }.accessibilityIdentifier("handed line")
     } else if still.isEmpty {
       Text(.emptyTitle)
-    } else if let page = Diary.shared.page(DiaryWeek.yesterday(date)) {
-      if !page.isRead { Button(.diaryWritten) { tool = .diary } }
-    } else if Sending.shared.may(.days) == nil {
-      Button(.diaryYesterday) { tool = .diary }
     }
   }
   /// All that is not shown until it is wanted. The pockets are here too, for when nothing can be asked.
@@ -784,8 +768,13 @@ struct StillView<Conversation: View>: View {
           }.scrollIndicators(.hidden).scrollClipDisabled().transition(
             .opacity.combined(with: .offset(y: 10)))
         }
-        // Nothing covers what is written in an article or a laid value, or what a search finds.
+        // Nothing covers a name or a value that is being changed, or what a search finds.
         let isWriting = Articles.shared.isWriting && !chat.isOpen
+        if !isWriting, !chat.isOpen, !isAsking, pull == 1, isOnPage, chat.about == nil,
+          case .item(let id) = still.place, let item = still.item(id)
+        {
+          MemoBar(item: item, desk: still.memos).padding(.horizontal, 16)
+        }
         if !isWriting { field.padding(.horizontal, 16) }
         if !chat.isOpen, pull == 1, !isWriting {
           Button(action: close) {
@@ -1218,6 +1207,7 @@ private struct Bento: View {
     .scrollPosition($position)
     .onChange(of: still.place) { old, new in
       isLaying = false
+      still.memos.reset()
       gone[old] = offset
       // A card begins at its top. What one comes back to is where one left it.
       if case .item = new {
