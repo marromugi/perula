@@ -6,7 +6,6 @@ import Vision
 struct HandedCard: View {
   let picture: HandedPicture
   let wish: (HandedPicture.Wish) -> Void
-  let dropped: () -> Void
   @State private var handing = Handing.shared
   @State private var books = Notebooks.shared
 
@@ -84,7 +83,7 @@ struct HandedCard: View {
   }
   private func no(_ title: LocalizedStringResource, isFilled: Bool = false) -> some View {
     Button(title) {
-      Task { await handing.answer(.no, about: picture.id, done: dropped) }
+      Task { await handing.answer(.no, about: picture.id) }
     }.buttonStyle(Choice(isFilled: isFilled))
   }
   private func say(_ answer: HandedPicture.Answer) {
