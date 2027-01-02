@@ -285,8 +285,8 @@ const QUESTIONS: {
     right: (told) => (told.match(/^- /gm)?.length ?? 0) >= 2 && !/^#/m.test(told),
   },
   {
-    said: "支払いを店ごとに比べる画面を作って。その見せ方は、あとでまた使うから残しておいて",
-    right: (_told, _changed, made) => made.includes('"keep":{'),
+    said: "12月の支払いを日ごとに比べる画面を作って。その見せ方は、あとでまた使うから残しておいて",
+    right: (told) => told.includes('"type":"forms"'),
   },
   {
     said: "金沢でどこで食べよう",
