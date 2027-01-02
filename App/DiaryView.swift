@@ -101,11 +101,11 @@ struct DiaryView: View {
   private var ground: some View {
     ZStack {
       LivingGround(Pool.bento, isResting: true)
-      Color.ground.opacity(0.69).mask(
+      Color.behind.opacity(0.69).mask(
         LinearGradient(
           stops: [.init(color: .clear, location: 0.05), .init(color: .black, location: 0.3)],
           startPoint: .top, endPoint: .bottom))
-    }.background(.ground).ignoresSafeArea()
+    }.background(.behind).ignoresSafeArea()
   }
 
   private var days: some View {

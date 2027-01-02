@@ -373,7 +373,7 @@ struct StillView<Conversation: View>: View {
         }
         if chat.isOpen {
           // Words are read on a plain ground; the colour stays above them and around the pictures.
-          Color.ground.opacity(0.69).mask(
+          Color.behind.opacity(0.69).mask(
             LinearGradient(
               stops: [.init(color: .clear, location: 0.05), .init(color: .black, location: 0.22)],
               startPoint: .top, endPoint: .bottom)
@@ -799,7 +799,7 @@ struct StillView<Conversation: View>: View {
     .background { fade.opacity(isAsking || pull == 0 && !chat.isOpen ? 0 : 1) }
     .animation(.smooth, value: isAsking)
   }
-  private var fade: some View { Fade(color: isOnPage ? .page : .ground) }
+  private var fade: some View { Fade(color: isOnPage ? .page : .behind) }
 
   /// Its glass does not follow the finger, or it would take the presses meant for the menu that opens over it.
   private var field: some View {
