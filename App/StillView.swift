@@ -268,7 +268,7 @@ struct StillView<Conversation: View>: View {
           case .people: PeopleView()
           case .speaking: SpeakingView()
           }
-        }.endsTypingOnTap().safeAreaInset(edge: .top) {
+        }.endsTypingOnTap().safeAreaBar(edge: .top) {
           Button(.actionBack) { self.tool = nil }.buttonStyle(.glass).padding(.top, 4)
         }
       }

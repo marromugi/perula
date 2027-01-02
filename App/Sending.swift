@@ -12,6 +12,15 @@ import SwiftUI
   func set(_ kind: Kind, _ may: Bool) {
     permits.set(kind, may); UserDefaults.standard.set(may, forKey: kind.key)
   }
+
+  /// Whether the server may keep what is said, which only TestFlight builds ask, and staging alone does.
+  #if TESTFLIGHT
+    var mayKeep = UserDefaults.standard.bool(forKey: "keepsForDebugging") {
+      didSet { UserDefaults.standard.set(mayKeep, forKey: "keepsForDebugging") }
+    }
+  #else
+    let mayKeep = false
+  #endif
 }
 
 extension Permits.Kind {
@@ -116,6 +125,14 @@ struct SendingView: View {
             Text(kind.note).font(.subheadline).foregroundStyle(.secondary)
           }
         }
+        #if TESTFLIGHT
+          VStack(alignment: .leading, spacing: 6) {
+            Toggle(isOn: $sending.mayKeep) {
+              Label(.sendingKeep, systemImage: "ladybug").font(.headline)
+            }.tint(.green)
+            Text(.sendingKeepNote).font(.subheadline).foregroundStyle(.secondary)
+          }
+        #endif
         Text(.sendingFooter).font(
           .footnote
         ).foregroundStyle(.secondary)

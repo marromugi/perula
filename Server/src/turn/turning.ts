@@ -137,6 +137,7 @@ async function* ask(
         input.company !== undefined,
         input.hasMemos,
         input.hasTallies,
+        input.keepsForms,
       ),
       // While a new server takes over, the two may answer steps of one question, and where their instructions differ,
       // neither can go on from the other's thinking.
@@ -144,7 +145,7 @@ async function* ask(
       betas: ["thinking-binding-controls-2026-08-01"],
       output_config: { effort: "medium" },
       cache_control: { type: "ephemeral" },
-      tools: [...toolsFor(input.drawsFound), ...webTools(web)],
+      tools: [...toolsFor(input.drawsFound, input.keepsForms), ...webTools(web)],
       ...(isLast && { tool_choice: { type: "none" } }),
       messages,
     },

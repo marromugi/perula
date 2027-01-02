@@ -443,6 +443,23 @@ struct DoingsTests {
     #expect(kept.memories.map(\.id) == ["a", "b"])
   }
 
+  @Test func mendsAndDropsALookAndPutsItBack() throws {
+    let old = Remembered.Form(id: "f", name: "x", when: "w", design: "{}")
+    var doings = Doings(Remembered(forms: [old]))
+    doings.take([.init(does: .keepForm, id: "f", name: "y", when: "w", design: "{}")])
+    #expect(doings.after.forms.map(\.name) == ["y"] && doings.dropped.isEmpty)
+    doings.take([.init(does: .dropForm, id: "f")])
+    #expect(doings.after.forms.isEmpty && doings.dropped == [old])
+    var kept = doings.after
+    kept.restore(doings.dropped)
+    kept.restore(doings.dropped)
+    #expect(kept.forms == [old])
+  }
+  @Test func readsWhatWasKeptBeforeThereWereLooks() throws {
+    let kept = try JSONDecoder().decode(Remembered.self, from: Data(#"{"memories":[]}"#.utf8))
+    #expect(kept == Remembered())
+  }
+
   /// Written over first, it is still what it was before the question that comes back.
   @Test(arguments: [true, false])
   mutating func bringsBackWhatWasWrittenOverAndThenForgotten(isInOneScript: Bool) {

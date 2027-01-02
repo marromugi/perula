@@ -28,6 +28,10 @@ public struct Doings {
   /// The pieces as they are kept, with the memories in them by the ids that last.
   public mutating func show(_ blocks: [Block]) -> [Block] {
     blocks.map { block in
+      if case .forms(let forms) = block {
+        return .forms(
+          forms.map { .init(id: names[$0.id] ?? $0.id, name: $0.name, when: $0.when) })
+      }
       guard case .memories(let memories) = block else { return block }
       return .memories(
         memories.map { memory in
@@ -47,6 +51,9 @@ public struct Doings {
   /// What was there before the question and is not any more, as it was then.
   public var forgotten: [Remembered.Memory] {
     before.memories.filter { old in !after.memories.contains { $0.id == old.id } }
+  }
+  public var dropped: [Remembered.Form] {
+    before.forms.filter { old in !after.forms.contains { $0.id == old.id } }
   }
 
   private func old(_ id: String, _ text: String) -> String? {

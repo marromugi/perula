@@ -820,6 +820,12 @@ export const TurnInput = z
         description:
           "Whether its screens.mjs draws what was found on the web. One that leaves it out is told of it in words",
       }),
+    keepsForms: z
+      .boolean()
+      .optional()
+      .openapi({
+        description: "Whether its cards.mjs keeps the looks of screens, for Claude to fill again",
+      }),
     mayKeep: z
       .boolean()
       .optional()

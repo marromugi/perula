@@ -15,7 +15,7 @@ const rows = (properties: Record<string, unknown>, ...required: string[]) => ({
 });
 
 const FOUND = `found: ウェブで調べて分かったことを、決まった形で見せる。店や品物を 2 つ以上すすめる時、比べる時、手順を答える時は、文で並べずにこれを使う。kind は、聞かれたことと、見つかった中身で決める。合う形が無ければ screen で組むか、言葉で答える。前に words でひとこと、答えの要点を言う
-  places: 店や場所。items は {name, why, address, url}。address は番地まで分かった時だけ。付けると地図にも出る
+  places: 店や場所。items は {name, why, address, url}。address は番地まで分かった時だけ。付けると地図にも出るので、検索の結果に無ければ、出す店のページを read_page で読んで確かめる。読んでも無ければ空のまま出す
   goods: 品物、本、映画など。items は {name, price, why, url}。price は「4,980円」のように
   events: 日にちの決まった催し。items は {name, date: 2027-01-09, time: 始まる時刻 07:00, why, address, url}。time は分かる時だけ
   compare: 2 つを比べる。options は 2 つの名前、rows は {label, values: 2 つの値, best: 良い方の 0 か 1}。差が無ければ best を付けない。3 つ以上なら places か goods
@@ -48,6 +48,12 @@ groups: まとまりの一覧。{title?, card?, children}。まとまりの中�
 押す: {"t":"button","text","look":"main|quiet","do":{"say":"本人の次の言葉。{…} も使える"},"when":条件,"why":"押せない時の理由"}
 check、stepper、icon は row の中だけ。huge の数字と main のボタンは 1 つまで。row の中に row は入れない。equal のボタンは 2 つなら 8 文字、3 つなら 5 文字まで`;
 
+/** What a look that was kept is filled with again. */
+const KEPT = `
+keep: screen に "keep":{"name":"点で比べる","when":"いくつかの候補から、点を付けて選ぶ時"} を付けると、その見せ方が残る。name は 20 文字、when は 80 文字まで。残したものを直す時は id も付ける
+form: 残した見せ方を、今回の中身で出す。{"type":"form","id":"f1","tables":{…}}。tables の書き方は screen と同じで、「残した見せ方」に書いてある名前と項目を全部そろえる
+forms: 残した見せ方の一覧。1 つずつ消せる。ids を付けなければ全部`;
+
 /** One of the forms of what was found. */
 const form = (kind: string, properties: Record<string, unknown>, ...required: string[]) =>
   block("found", { kind: { const: kind }, ...properties }, "kind", ...required);
@@ -79,8 +85,9 @@ const FORMS = [
   form("steps", { steps: manyWords, urls: manyWords }, "steps"),
 ];
 
-/** Both are carried out by the iPhone, in cards.mjs. `drawsFound` is whether it draws what was found on the web. */
-export const toolsFor = (drawsFound = false): Anthropic.Tool[] => [
+/** Both are carried out by the iPhone, in cards.mjs. `drawsFound` is whether it draws what was found on the web,
+ * and `keepsForms` whether it keeps the looks of screens. */
+export const toolsFor = (drawsFound = false, keepsForms = false): Anthropic.Tool[] => [
   {
     name: "run",
     description:
@@ -121,7 +128,7 @@ check: 印を付けられる一覧。印は残らない
 choice: 2 つから 6 つの中から選んでもらう。押すと、その言葉が返事になる
 map: カードの場所を地図に出す。by を付けると、ids の順に回る道と、かかる時間と、道案内を始めるボタンも出る。1 か所だけなら、今いる所からの道案内になる。at は ids と同じ数の、着くか始まる時刻。決まっていない所は空の文字。予定の時刻は iPhone が付ける。どこにあるか、どう行くかを聞かれた時や、回る順を決めた時に使う。時間や道は iPhone が調べるので、言葉で言わない
 memories: 覚えていること。1 つずつ忘れさせられる
-${drawsFound ? FOUND : ""}${SCREEN}${drawsFound ? SCREEN_FOUND : ""}`,
+${drawsFound ? FOUND : ""}${SCREEN}${drawsFound ? SCREEN_FOUND : ""}${keepsForms ? KEPT : ""}`,
     input_schema: {
       type: "object",
       properties: {
@@ -163,10 +170,23 @@ ${drawsFound ? FOUND : ""}${SCREEN}${drawsFound ? SCREEN_FOUND : ""}`,
                   tables: { type: "object" },
                   state: { type: "object" },
                   groups: { type: "array", items: { type: "object" } },
+                  ...(keepsForms && {
+                    keep: {
+                      type: "object",
+                      properties: { id: words, name: words, when: words },
+                      required: ["name", "when"],
+                    },
+                  }),
                 },
                 "groups",
               ),
               ...(drawsFound ? FORMS : []),
+              ...(keepsForms
+                ? [
+                    block("form", { id: words, tables: { type: "object" } }, "id"),
+                    block("forms", { ids: manyWords }),
+                  ]
+                : []),
             ],
           },
         },
