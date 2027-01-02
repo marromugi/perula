@@ -47,6 +47,8 @@ public nonisolated enum Block: Codable, Equatable, Sendable {
     public static let done = "済み"
     /// Something was written on a card, which is read there.
     public static let article = "記事"
+    /// Memos were taken off a card, and nothing was written on it.
+    public static let memosGone = "メモを消す"
     /// How a pocket is laid out. What it comes to is seen there.
     public static let laid = "並べ方"
     /// For one that is new. What is in it comes in rows of its own.
