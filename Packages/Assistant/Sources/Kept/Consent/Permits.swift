@@ -1,14 +1,13 @@
 /// What the person has let go to Claude. Each kind is asked about once, the first time something of it would be sent.
 public struct Permits {
   public enum Kind: String, CaseIterable, Identifiable, Sendable {
-    case words, collected, records, todos, pictures, plans, receipts, days
+    case words, collected, records, todos, pictures, plans, receipts
     public var id: Self { self }
     /// Where the answer is kept. The builds before wrote under the same names.
     public var key: String {
       switch self {
       case .collected: "maySend-collected-looked-up"
       case .plans: "maySend-plans-in-talk"
-      case .days: "maySend-days-with-pockets"
       default: "maySend-\(rawValue)"
       }
     }
@@ -28,8 +27,6 @@ public struct Permits {
     if said[.collected] == nil, before == false { said[.collected] = false }
     // Plans once went only from the conversation in the menu.
     if said[.plans] == nil, stored("maySend-plans") == false { said[.plans] = false }
-    // A yes given before the names of the pockets were among it does not reach them.
-    if said[.days] == nil, stored("maySend-days") == false { said[.days] = false }
   }
 
   public func may(_ kind: Kind) -> Bool? { said[kind] }

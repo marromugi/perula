@@ -2262,139 +2262,6 @@
         "ja" : { "stringUnit" : { "state" : "translated", "value" : "つながるカード %lld 枚も消す" } }
       }
     },
-    "diary.by" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "%1$@ · %2$@ · %3$lld min read" } },
-        "ja" : { "stringUnit" : { "state" : "translated", "value" : "%1$@・%2$@・%3$lld分で読めます" } }
-      }
-    },
-    "diary.failed" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "The page couldn't be written" } },
-        "ja" : { "stringUnit" : { "state" : "translated", "value" : "日記を書けませんでした" } }
-      }
-    },
-    "diary.failed.note" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "Check your connection and try again." } },
-        "ja" : { "stringUnit" : { "state" : "translated", "value" : "通信を確かめて、もう一度試してください。" } }
-      }
-    },
-    "diary.length" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "%1$@ · %2$lld min read" } },
-        "ja" : { "stringUnit" : { "state" : "translated", "value" : "%1$@・%2$lld分で読めます" } }
-      }
-    },
-    "diary.needsSignIn" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "Sign in to have the diary written" } },
-        "ja" : { "stringUnit" : { "state" : "translated", "value" : "日記を書くには、サインインが要ります" } }
-      }
-    },
-    "diary.none" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "There's no page for this day" } },
-        "ja" : { "stringUnit" : { "state" : "translated", "value" : "この日の日記はありません" } }
-      }
-    },
-    "diary.off" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "The diary is off" } },
-        "ja" : { "stringUnit" : { "state" : "translated", "value" : "いまは日記を書いていません" } }
-      }
-    },
-    "diary.off.note" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "Turn on what came about in the day, and it is written when you open it." } },
-        "ja" : { "stringUnit" : { "state" : "translated", "value" : "「その日にあったこと」を入れると、開いた時に書きます。" } }
-      }
-    },
-    "diary.quiet" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "A day of %@" } },
-        "ja" : { "stringUnit" : { "state" : "translated", "value" : "%@の1日" } }
-      }
-    },
-    "diary.review" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "Looking back on the day" } },
-        "ja" : { "stringUnit" : { "state" : "translated", "value" : "1日の振り返り" } }
-      }
-    },
-    "diary.title" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "Diary" } },
-        "ja" : { "stringUnit" : { "state" : "translated", "value" : "日記" } }
-      }
-    },
-    "diary.today" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "%@, today. Its page can be read tomorrow." } },
-        "ja" : { "stringUnit" : { "state" : "translated", "value" : "%@、今日。日記は明日から読めます" } }
-      }
-    },
-    "diary.unwritten" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "This page isn't written yet" } },
-        "ja" : { "stringUnit" : { "state" : "translated", "value" : "この日の日記は、まだ書いていません" } }
-      }
-    },
-    "diary.usedUp" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "That's all Claude can be asked today" } },
-        "ja" : { "stringUnit" : { "state" : "translated", "value" : "今日 Claude に聞ける回数を使い切りました" } }
-      }
-    },
-    "diary.usedUp.note" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "It can be written tomorrow." } },
-        "ja" : { "stringUnit" : { "state" : "translated", "value" : "明日になれば書けます。" } }
-      }
-    },
-    "diary.write" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "Write It" } },
-        "ja" : { "stringUnit" : { "state" : "translated", "value" : "書いてもらう" } }
-      }
-    },
-    "diary.writing" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "Writing the page" } },
-        "ja" : { "stringUnit" : { "state" : "translated", "value" : "日記を書いています" } }
-      }
-    },
-    "diary.written" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "Yesterday's page is written" } },
-        "ja" : { "stringUnit" : { "state" : "translated", "value" : "昨日の日記を書きました" } }
-      }
-    },
-    "diary.yesterday" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "Read yesterday's page" } },
-        "ja" : { "stringUnit" : { "state" : "translated", "value" : "昨日の日記を読む" } }
-      }
-    },
     "dictation.listening" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -4621,8 +4488,8 @@
     "name.note" : {
       "extractionState" : "manual",
       "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "The diary becomes “A day of %@”, and you can call it so when you talk." } },
-        "ja" : { "stringUnit" : { "state" : "translated", "value" : "日記は「%@の1日」になります。話す時も、この名前で呼べます。" } }
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "You can call it “%@” when you talk." } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "話す時に、「%@」と呼べます。" } }
       }
     },
     "name.title" : {
@@ -5981,20 +5848,6 @@
       "localizations" : {
         "en" : { "stringUnit" : { "state" : "translated", "value" : "When you talk, out of everything you've gathered in any project, what is looked up to answer you: names, kinds, links, text, summaries, dates and hours, fields such as cost, notes, and the area and station of shops. Which projects there are and their dates, how many things there are and what fields they have, and the name of what you have open go along every time. Photos and positions on the map aren't sent, only how far apart two shops are." } },
         "ja" : { "stringUnit" : { "state" : "translated", "value" : "話した時に、どのプロジェクトの中のものも含めて、集めたものの中から、答えるために調べた分の、名前、種類、リンク、文、要約、日時や営業時間、費用などの項目、メモ、店のある地域と駅。プロジェクトの名前と日付、ものの数と項目の名前、いま開いているものの名前は、毎回送ります。写真と、地図の上の位置は送りません。店と店がどれだけ離れているかは伝えます。" } }
-      }
-    },
-    "sending.days" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "What came about in the day" } },
-        "ja" : { "stringUnit" : { "state" : "translated", "value" : "その日にあったこと" } }
-      }
-    },
-    "sending.days.note" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "To write your diary: the times and names of what you gathered, noted, changed, and finished that day, the words you wrote, and the names of the projects and notebooks they are in. On a day nothing came about, only the names of your pockets, what kinds of things and how many are in them, and the titles of earlier pieces, to write about something from the web that you might care about. The names of the things in them aren't sent then." } },
-        "ja" : { "stringUnit" : { "state" : "translated", "value" : "日記を書く時に、その日に集めたもの、記録、変えたこと、終えたことの時刻、名前、書いた言葉と、入れてあるプロジェクトや記録帳の名前。何もなかった日は、ポケットの名前、中にあるものの種類と数、前の読み物の題だけを送り、気になっていそうなことをウェブで調べて書きます。中のものの名前は送りません。" } }
       }
     },
     "sending.footer" : {
