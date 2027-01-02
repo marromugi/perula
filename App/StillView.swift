@@ -5,7 +5,7 @@ import PhotosUI
 import SwiftUI
 import Together
 
-/// Its face, one line, and a field. Everything else comes when it is asked for; the pockets come up from below.
+/// One line and a field. Everything else comes when it is asked for; the pockets come up from below.
 struct StillView<Conversation: View>: View {
   private enum Tool: String, Identifiable {
     case sending, calendars, places, stays, conversation, people, speaking;
@@ -30,11 +30,10 @@ struct StillView<Conversation: View>: View {
   @State private var naming: Still.Place?
   @State private var newName = ""
   @State private var joining: Still.Place?
-  @State private var isNaming = false
   @State private var looking: Pocket?
   /// The talk that led to what is open. Going back leads there.
   @State private var talked: (place: Still.Place, isWide: Bool)?
-  /// The list of all pockets is only there when it was asked for.
+  /// The list of all pockets is only there when it was pulled up or asked for.
   @State private var isListed = false
   @State private var telling: Still.Telling?
   @Namespace private var glass
@@ -274,7 +273,6 @@ struct StillView<Conversation: View>: View {
         }
       }
       .modifier(RoomScreens(chat: chat, isInviting: $isInviting) { still.sheet = .meet })
-      .fullScreenCover(isPresented: $isNaming) { NamingView { isNaming = false } }
       .sheet(item: $looking) { pocket in PocketLookView(pocket: pocket) { looking = nil } }
       .alert(
         String(localized: .stillFailed),
@@ -335,7 +333,8 @@ struct StillView<Conversation: View>: View {
           pools(date),
           isResting: scenePhase != .active || still.sheet != nil || pull == 1 && isOnPage
         ).animation(.spring(duration: 1.6, bounce: 0.1), value: pools(date))
-        if isOnPage {
+        // It comes with the list, as far as that is pulled.
+        if !chat.isOpen, still.isOnPage || still.place == .all {
           Color.page.ignoresSafeArea().opacity(pull).allowsHitTesting(false).transition(.opacity)
         }
         if !chat.isOpen {
@@ -397,6 +396,19 @@ struct StillView<Conversation: View>: View {
         }
       }
       .contentShape(.rect)
+      .gesture(
+        DragGesture(minimumDistance: 12)
+          // It is only open once let go: at 1 the gesture would end itself, and never say so.
+          .onChanged { pull = min(0.99, max(0, -$0.translation.height / high * 1.7)) }
+          .onEnded { drag in
+            if -drag.predictedEndTranslation.height > high * 0.25 {
+              open(.all)
+            } else {
+              withAnimation(.spring(duration: 0.55, bounce: 0.18)) { pull = 0 }
+            }
+          },
+        isEnabled: pull < 1 && !chat.isOpen && !isAsking
+      )
       // A button does its own; anywhere else only puts the keyboard away.
       .gesture(TapGesture().onEnded { isAsking = false }, isEnabled: isAsking)
       .sensoryFeedback(.impact(weight: .light), trigger: pull == 1)
@@ -476,15 +488,8 @@ struct StillView<Conversation: View>: View {
     withAnimation(.spring(duration: 0.5)) { telling = what }
   }
   private func resting(_ date: Date) -> some View {
-    VStack(spacing: 12) {
-      Button {
-        isNaming = true
-      } label: {
-        AgentFace(size: 112)
-      }.buttonStyle(Sinks()).accessibilityLabel(.nameChange(Agent.shared.name.words))
-      line(date).font(.callout.weight(.semibold)).multilineTextAlignment(.center)
-        .frame(minHeight: 44)
-    }.frame(maxWidth: .infinity).transition(.opacity)
+    line(date).font(.callout.weight(.semibold)).multilineTextAlignment(.center)
+      .frame(maxWidth: .infinity, minHeight: 44).transition(.opacity)
   }
   /// What waits for the person's word.
   @ViewBuilder private func line(_ date: Date) -> some View {
