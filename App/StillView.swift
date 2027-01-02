@@ -5,7 +5,7 @@ import PhotosUI
 import SwiftUI
 import Together
 
-/// Its face, one line, and a field. Everything else comes when it is asked for; what has been put away comes up from below.
+/// Its face, one line, and a field. Everything else comes when it is asked for; the pockets come up from below.
 struct StillView<Conversation: View>: View {
   private enum Tool: String, Identifiable {
     case sending, calendars, places, stays, conversation, people, speaking;
@@ -34,7 +34,7 @@ struct StillView<Conversation: View>: View {
   @State private var looking: Pocket?
   /// The talk that led to what is open. Going back leads there.
   @State private var talked: (place: Still.Place, isWide: Bool)?
-  /// The list of all pockets is only there when it was pulled up or asked for in the menu.
+  /// The list of all pockets is only there when it was asked for.
   @State private var isListed = false
   @State private var telling: Still.Telling?
   @Namespace private var glass
@@ -360,7 +360,7 @@ struct StillView<Conversation: View>: View {
         }
         if chat.isOpen {
           // Words are read on a plain ground; the colour stays above them and around the pictures.
-          Color.ground.opacity(0.69).mask(
+          Color.behind.opacity(0.69).mask(
             LinearGradient(
               stops: [.init(color: .clear, location: 0.05), .init(color: .black, location: 0.22)],
               startPoint: .top, endPoint: .bottom)
@@ -397,19 +397,6 @@ struct StillView<Conversation: View>: View {
         }
       }
       .contentShape(.rect)
-      .gesture(
-        DragGesture(minimumDistance: 12)
-          // It is only open once let go: at 1 the gesture would end itself, and never say so.
-          .onChanged { pull = min(0.99, max(0, -$0.translation.height / high * 1.7)) }
-          .onEnded { drag in
-            if -drag.predictedEndTranslation.height > high * 0.25 {
-              open(.all)
-            } else {
-              withAnimation(.spring(duration: 0.55, bounce: 0.18)) { pull = 0 }
-            }
-          },
-        isEnabled: pull < 1 && !chat.isOpen && !isAsking
-      )
       // A button does its own; anywhere else only puts the keyboard away.
       .gesture(TapGesture().onEnded { isAsking = false }, isEnabled: isAsking)
       .sensoryFeedback(.impact(weight: .light), trigger: pull == 1)
@@ -417,7 +404,9 @@ struct StillView<Conversation: View>: View {
     .ignoresSafeArea(.keyboard)
   }
 
-  private var isOnPage: Bool { !chat.isOpen && still.isOnPage }
+  private var isOnPage: Bool {
+    !chat.isOpen && (still.isOnPage || still.place == .all && pull == 1)
+  }
 
   /// Where the colour lies: by whatever is being looked at.
   @Environment(\.colorScheme) private var scheme
@@ -438,6 +427,10 @@ struct StillView<Conversation: View>: View {
     let moments = telling.map { still.moments(date, $0) } ?? []
     return VStack(alignment: .leading, spacing: 0) {
       HStack(spacing: 12) {
+        Button(.pocketTitle, systemImage: "square.grid.2x2") { open(.all) }
+          .labelStyle(.titleAndIcon).font(.body.weight(.medium)).padding(.horizontal, 16)
+          .frame(height: 44).contentShape(.capsule)
+          .glassEffect(.regular.interactive(), in: .capsule)
         Spacer()
         Menu {
           more(date)
@@ -446,6 +439,8 @@ struct StillView<Conversation: View>: View {
             .contentShape(.circle)
         }.accessibilityLabel(.menuTitle).glassEffect(.regular, in: .circle)
       }
+      // Where the buttons of the list are.
+      .padding(.horizontal, -10)
       Spacer()
       Group {
         if let moment = moments.first {
@@ -762,20 +757,13 @@ struct StillView<Conversation: View>: View {
           MemoBar(item: item, desk: still.memos).padding(.horizontal, 16)
         }
         if !isWriting { field.padding(.horizontal, 16) }
-        if !chat.isOpen, pull == 1, !isWriting {
-          Button(action: close) {
-            Capsule().fill(.ink.opacity(0.28)).frame(width: 42, height: 5).frame(
-              maxWidth: .infinity, minHeight: 26
-            ).contentShape(.rect)
-          }.accessibilityLabel(.talkPutAway)
-        }
       }
     }
-    .padding(.top, 8).padding(.bottom, chat.isOpen || pull < 1 ? 8 : 0)
+    .padding(.vertical, 8)
     .background { fade.opacity(isAsking || pull == 0 && !chat.isOpen ? 0 : 1) }
     .animation(.smooth, value: isAsking)
   }
-  private var fade: some View { Fade(color: isOnPage ? .page : .ground) }
+  private var fade: some View { Fade(color: isOnPage ? .page : .behind) }
 
   /// Its glass does not follow the finger, or it would take the presses meant for the menu that opens over it.
   private var field: some View {
@@ -832,7 +820,8 @@ struct StillView<Conversation: View>: View {
       }
     }
     .glassEffect(
-      isOnPage ? .regular.tint(.surface.opacity(0.85)) : .regular,
+      // Dark glass with a tint sinks into the page.
+      isOnPage && scheme == .light ? .regular.tint(.surface.opacity(0.85)) : .regular,
       in: .rect(cornerRadius: 28, style: .continuous))
   }
   /// Under a page it takes as little as it can until something is written.
@@ -1110,7 +1099,8 @@ private struct Bento: View {
   let say: (String) -> Void
   let back: () -> Void
   let close: () -> Void
-  @State private var over = 0.0
+  /// What is looked for in the list, until it is closed.
+  @State private var sought = ""
   @State private var isLaying = false
   @State private var position = ScrollPosition()
   /// How far each place was gone through, to come back to.
@@ -1128,7 +1118,7 @@ private struct Bento: View {
   }
   private var page: some View {
     let inside = still.inside(date), all = inside == nil ? still.tiles(date) : []
-    let isOnPage = still.isOnPage
+    let isOnPage = still.isOnPage || still.place == .all
     return ScrollView {
       VStack(alignment: .leading, spacing: 12) {
         if let inside, let pocket = still.pocket, isOnPage {
@@ -1166,7 +1156,11 @@ private struct Bento: View {
             turn: still.sheet == nil ? 0 : 1, say: say
           ).id(pocket.id)
         }
-        pockets(all.filter { $0.pocket != nil })
+        let pockets = all.filter { $0.pocket != nil }
+        if !pockets.isEmpty {
+          PocketList(
+            still: still, tiles: pockets, sought: $sought, act: act, rename: rename, paint: paint)
+        }
         BentoLayout(gap: 9, row: 66) {
           ForEach(Array(all.filter { $0.pocket == nil }.enumerated()), id: \.element.id) {
             index, tile in
@@ -1201,18 +1195,11 @@ private struct Bento: View {
     .scrollDismissesKeyboard(.immediately)
     .scrollBounceBehavior(.always)
     .onScrollGeometryChange(for: Double.self) {
-      -($0.contentOffset.y + $0.contentInsets.top)
+      $0.contentOffset.y + $0.contentInsets.top
     } action: {
-      over = max(over, $1)
-      offset = max(-$1, 0)
+      offset = max($1, 0)
     }
-    .onScrollPhaseChange { _, new in
-      if new == .tracking || new == .interacting {
-        over = 0
-      } else if over > 70 {
-        over = 0; close()
-      }
-    }
+    .onChange(of: pull == 0) { if $1 { sought = "" } }
   }
 
   /// The name of the list, and what makes another pocket.
@@ -1232,23 +1219,6 @@ private struct Bento: View {
       Text(still.title).font(.title.bold()).padding(.horizontal, 8)
         .accessibilityAddTraits(.isHeader)
     }.padding(.horizontal, 2)
-  }
-  private func pockets(_ tiles: [Still.Tile]) -> some View {
-    VStack(alignment: .leading, spacing: 0) {
-      ForEach(tiles) { row($0) }
-    }
-  }
-  @ViewBuilder private func row(_ tile: Still.Tile) -> some View {
-    if let pocket = tile.pocket, let does = tile.act {
-      PocketRow(pocket: pocket, note: [tile.big, tile.note, tile.badge].dotted) { act(does) }
-        .contextMenu {
-          if case .go(let place) = does, still.name(of: place) != nil {
-            Button(.stayRename, systemImage: "pencil") { rename(place) }
-          }
-          Button(.pocketLook, systemImage: "paintpalette") { paint(pocket) }
-        }
-        .transition(.opacity)
-    }
   }
   /// The name of the place that is open, with what can be done to it.
   private var bar: some View {
@@ -1372,7 +1342,7 @@ private struct TileView: View {
       }.clipped().overlay { shade }.accessibilityHidden(true)
     case .coming:
       Color.surface.overlay(alignment: .bottomTrailing) { Coming().padding(12) }
-    case .map: Scenery(kind: .map)
+    case .map: MapDrawing()
     case .tint: Color.surface
     }
   }
@@ -1427,85 +1397,29 @@ private struct BentoLayout: Layout {
   }
 }
 
-/// Stands in for photographs.
-struct Scenery: View {
-  enum Kind { case hill, river, wood, sea, curry, map }
-  let kind: Kind
-
+/// Stands in for a map.
+private struct MapDrawing: View {
   var body: some View {
     Canvas { context, size in
       let scale = max(size.width / 200, size.height / 150)
       context.translateBy(x: (size.width - 200 * scale) / 2, y: (size.height - 150 * scale) / 2)
       context.scaleBy(x: scale, y: scale)
-      func fill(_ hex: UInt32, _ path: Path) { context.fill(path, with: .color(Color(hex: hex))) }
-      func land(_ hex: UInt32, _ from: Double, _ mid: Double, _ to: Double) {
-        fill(
-          hex,
-          Path {
-            $0.move(to: CGPoint(x: -200, y: from)); $0.addLine(to: CGPoint(x: 0, y: from));
-            $0.addQuadCurve(to: CGPoint(x: 200, y: to), control: CGPoint(x: 90, y: mid));
-            $0.addLine(to: CGPoint(x: 400, y: to)); $0.addLine(to: CGPoint(x: 400, y: 400));
-            $0.addLine(to: CGPoint(x: -200, y: 400)); $0.closeSubpath()
-          })
-      }
-      func shape(_ hex: UInt32, _ points: [(Double, Double)]) {
-        fill(
-          hex,
-          Path {
-            $0.addLines(points.map { CGPoint(x: $0.0, y: $0.1) }); $0.closeSubpath()
-          })
-      }
-      func dot(_ hex: UInt32, _ x: Double, _ y: Double, _ r: Double) {
-        fill(hex, Path(ellipseIn: CGRect(x: x - r, y: y - r, width: r * 2, height: r * 2)))
-      }
       let all = Path(CGRect(x: -200, y: -200, width: 600, height: 600))
-      switch kind {
-      case .hill:
-        fill(0xE9B48C, all); land(0xA9786A, 88, 44, 78)
-        shape(0xFFF6E6, [(92, 74), (142, 74), (142, 112), (92, 112)]);
-        shape(0xFFFBF2, [(86, 76), (117, 53), (148, 76)])
-        land(0x6F5A5C, 110, 88, 108)
-      case .river:
-        fill(0x8FB3C4, all); land(0x55808F, 90, 56, 84)
-        shape(0xF4EADB, [(60, 70), (152, 70), (152, 102), (60, 102)]);
-        shape(0x7C98A3, [(68, 78), (144, 78), (144, 94), (68, 94)])
-        shape(0xB9D6DF, [(-200, 102), (400, 102), (400, 112), (-200, 112)]);
-        land(0x33596A, 114, 104, 112)
-      case .wood:
-        fill(0xA9BF94, all); land(0x6C8A62, 84, 54, 80)
-        shape(0xF7EAD2, [(88, 66), (106, 38), (124, 66), (124, 110), (88, 110)]);
-        shape(0x2F4A36, [(36, 112), (54, 50), (72, 112)]);
-        shape(0x2F4A36, [(140, 112), (159, 42), (178, 112)])
-        land(0x3F5D45, 110, 92, 108)
-      case .sea:
-        fill(0x8EC6CF, all); dot(0xFBE3B0, 148, 40, 16); land(0x4C97A6, 84, 76, 82);
-        land(0x2D6F82, 110, 90, 104)
-      case .curry:
-        fill(0xE7C3AE, all); dot(0xFFFDF8, 100, 76, 54); dot(0xB5602A, 100, 76, 43)
-        fill(
-          0xFFF6E0,
-          Path {
-            $0.move(to: CGPoint(x: 100, y: 33));
-            $0.addArc(
-              center: CGPoint(x: 100, y: 76), radius: 43, startAngle: .degrees(-90),
-              endAngle: .degrees(90), clockwise: false);
-            $0.addQuadCurve(to: CGPoint(x: 100, y: 33), control: CGPoint(x: 78, y: 76))
-          })
-        dot(0x6D8F4E, 78, 68, 5); dot(0x6D8F4E, 84, 90, 5); dot(0xD98A3D, 72, 84, 6)
-      case .map:
-        fill(0xCFDBC6, all)
-        let roads = Path {
-          $0.move(to: CGPoint(x: -20, y: 96));
-          $0.addCurve(
-            to: CGPoint(x: 220, y: 70), control1: CGPoint(x: 60, y: 70),
-            control2: CGPoint(x: 120, y: 126));
-          $0.move(to: CGPoint(x: 74, y: -20));
-          $0.addQuadCurve(to: CGPoint(x: 84, y: 180), control: CGPoint(x: 92, y: 80));
-          $0.move(to: CGPoint(x: 140, y: -20));
-          $0.addQuadCurve(to: CGPoint(x: 132, y: 180), control: CGPoint(x: 122, y: 80))
-        }
-        context.stroke(roads, with: .color(Color(hex: 0xE9F0E3)), lineWidth: 8)
-        for (x, y) in [(58.0, 104.0), (106, 78), (150, 104), (116, 124)] { dot(0x1D2340, x, y, 5) }
+      context.fill(all, with: .color(Color(hex: 0xCFDBC6)))
+      let roads = Path {
+        $0.move(to: CGPoint(x: -20, y: 96))
+        $0.addCurve(
+          to: CGPoint(x: 220, y: 70), control1: CGPoint(x: 60, y: 70),
+          control2: CGPoint(x: 120, y: 126))
+        $0.move(to: CGPoint(x: 74, y: -20))
+        $0.addQuadCurve(to: CGPoint(x: 84, y: 180), control: CGPoint(x: 92, y: 80))
+        $0.move(to: CGPoint(x: 140, y: -20))
+        $0.addQuadCurve(to: CGPoint(x: 132, y: 180), control: CGPoint(x: 122, y: 80))
+      }
+      context.stroke(roads, with: .color(Color(hex: 0xE9F0E3)), lineWidth: 8)
+      for (x, y) in [(58.0, 104.0), (106, 78), (150, 104), (116, 124)] {
+        let dot = CGRect(x: x - 5, y: y - 5, width: 10, height: 10)
+        context.fill(Path(ellipseIn: dot), with: .color(.night))
       }
     }.accessibilityHidden(true)
   }
