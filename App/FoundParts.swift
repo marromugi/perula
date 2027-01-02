@@ -161,12 +161,17 @@ struct FoundMap: View {
   }
   private func find(_ place: Node.Place) async -> MKMapItem? {
     if !place.address.isEmpty { return try? await Bag.search(place.address).first }
-    guard let area = place.area, !area.isEmpty,
-      let items = try? await Bag.search("\(place.name) \(area)")
-    else { return nil }
-    let index = Names.only(
-      place.name, in: area,
-      among: items.map { (name: $0.name, address: $0.address?.fullAddress) })
-    return index.map { items[$0] }
+    guard let area = place.area, !area.isEmpty else { return nil }
+    // With the town, the map at times leaves out the very place.
+    for words in ["\(place.name) \(area)", place.name] {
+      guard let items = try? await Bag.search(words) else { continue }
+      let fitting = Names.fitting(
+        place.name, in: area,
+        among: items.map { (name: $0.name, address: $0.address?.fullAddress) }
+      ).map { items[$0] }
+      guard !fitting.isEmpty else { continue }
+      return Names.only(place.name, of: fitting.map(\.name)).map { fitting[$0] }
+    }
+    return nil
   }
 }

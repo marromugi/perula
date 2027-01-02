@@ -24,20 +24,28 @@ public enum Names {
     }
   }
 
-  /// Which of those on a map is surely the one named. Nothing when none or more than one could be meant.
+  /// Those on a map that could be the one named, in the town it is said to stand in.
   /// A name that leaves out the branch asked for may be another branch.
-  public static func only(
+  public static func fitting(
     _ name: String, in area: String, among found: [(name: String?, address: String?)]
-  ) -> Int? {
+  ) -> [Int] {
     let asked = parts(name), town = parts(area)
-    guard !asked.isEmpty, !town.isEmpty else { return nil }
-    let there = found.indices.filter { index in
+    guard !asked.isEmpty, !town.isEmpty else { return [] }
+    return found.indices.filter { index in
       let (known, address) = (bare(found[index].name), bare(found[index].address))
       return asked.allSatisfy { known.contains($0) } && town.allSatisfy { address.contains($0) }
     }
-    if there.count == 1 { return there[0] }
-    let exact = there.filter { bare(found[$0].name) == bare(name) }
-    return exact.count == 1 ? exact[0] : nil
+  }
+  /// Which of the names that fit is surely the one. Nothing when more than one could be meant.
+  public static func only(_ name: String, of fitting: [String?]) -> Int? {
+    if fitting.count == 1 { return 0 }
+    let asked = bare(name), names = fitting.map(bare)
+    let exact = names.indices.filter { names[$0] == asked }
+    // 「まる食堂」 alone may be any of its branches, but 「まる公園 駐車場」 takes nothing from 「まる公園」.
+    let hasBranches = names.contains {
+      $0 != asked && $0.hasPrefix(asked) && ($0.hasSuffix("店") || $0.allSatisfy(\.isASCII))
+    }
+    return exact.count == 1 && !hasBranches ? exact[0] : nil
   }
   private static func parts(_ words: String) -> [String] {
     words.split { !$0.isLetter && !$0.isNumber }.map { bare(String($0)) }

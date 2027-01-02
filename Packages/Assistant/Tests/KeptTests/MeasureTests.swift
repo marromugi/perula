@@ -80,13 +80,17 @@ struct NamesTests {
 
   @Test func picksTheOneOnTheMapOnlyWhenItIsSure() {
     func only(_ name: String, _ found: [(String, String)], in area: String = "架空県青葉市") -> Int? {
-      Names.only(name, in: area, among: found.map { (name: $0.0, address: $0.1) })
+      let fitting = Names.fitting(
+        name, in: area, among: found.map { (name: $0.0, address: $0.1) })
+      return Names.only(name, of: fitting.map { found[$0].0 }).map { fitting[$0] }
     }
     let here = "〒000-0000 架空県青葉市港町 1-2", away = "架空県若葉市 3-4"
     #expect(only("まる食堂 港店", [("まる食堂 港店", away), ("まる食堂・港店", here)]) == 1)
     #expect(only("まる 港店", [("まる食堂 港店", here)]) == 0)
-    #expect(only("まる食堂", [("まる食堂 港店", here), ("まる食堂", here)]) == 1)
-    // Another branch, a name without its branch, two that fit, and another town.
+    #expect(only("まる公園", [("まる公園 駐車場", here), ("まる公園", here)]) == 1)
+    #expect(only("Maru Park", [("Maru Park", "Aoba, Kakuu, Japan")], in: "Aoba, Kakuu") == 0)
+    // One of its branches, another branch, a name without its branch, two that fit, and another town.
+    #expect(only("まる食堂", [("まる食堂 港店", here), ("まる食堂", here)]) == nil)
     #expect(only("まる食堂 東店", [("まる食堂 西店", here), ("まる食堂", here)]) == nil)
     #expect(only("まる食堂", [("まる食堂 東店", here), ("まる食堂 西店", here)]) == nil)
     #expect(only("まる食堂", [("まる食堂", away)]) == nil)
