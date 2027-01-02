@@ -21,7 +21,7 @@ struct ArticleTests {
     return try Cupboard(files.moved { group($0, [:]) }, group: group)
   }
   private func card(_ cupboard: Cupboard) throws -> Card {
-    try #require(cupboard.contents.book.own(note.id.uuidString))
+    try #require(cupboard.contents.book.withMemos(note.id.uuidString))
   }
 
   @Test func isWrittenPutRightAndPutBack() throws {

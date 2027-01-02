@@ -68,6 +68,8 @@ public struct Cupboard {
 
     var after = contents
     changes.cards = after.book.follow(old.book, to: next.book, keeping: Self.isGroup, at: at)
+    let gone = Set(was.items.map(\.id)).subtracting(now.items.map(\.id))
+    changes.cards += Self.clear(gone.flatMap { book.memos(on: $0.uuidString) }, in: &after.book, at)
     // A group stays when nothing is in it. Only what goes to it by itself is no longer said.
     for (_, id) in known where next.book.own(id) == nil {
       let gathers = (old.book.own(id)?.values ?? [:]).keys.filter {
@@ -159,6 +161,41 @@ public struct Cupboard {
     return changes
   }
   struct Unlike: Error { var names: [String] }
+
+  private static func clear(_ ids: [Card.ID], in book: inout Book, _ at: Date) -> [Change] {
+    guard !ids.isEmpty else { return [] }
+    var old = Book(me: book.replica.me)
+    for id in ids { old.set(id, [OwnSlot.was: Was.memo.value]) }
+    return book.follow(old, to: Book(me: book.replica.me), at: at)
+  }
+
+  /// Makes a card of every memo that is a row yet. Nothing when there is none.
+  mutating func partMemos(at: Date = .now) throws -> Vault.Changes? {
+    var (after, changes) = (contents, Vault.Changes())
+    let label = AppLabel.body.id
+    for id in contents.book.replica.items.keys.sorted() {
+      guard let card = contents.book.own(id) else { continue }
+      var left: [Slot: Cards.Value?] = [:]
+      for row in card.table(label).rows {
+        let what = Article.Piece(row).what
+        guard let memo = Article.memo(what, of: row.id, at: row.order, on: id),
+          // One that went stays gone, and no other is written over.
+          after.book.replica.items[memo.id] == nil
+        else { continue }
+        changes.cards += after.book.set(memo.id, memo.values.mapValues(Optional.some), at: at)
+        left.merge(CardTable.removing(row.id, under: label, on: card)) { $1 }
+        left[OwnSlot.memo(row.id)] = .card(memo.id)
+      }
+      if !left.isEmpty { changes.cards += after.book.set(id, left, at: at) }
+    }
+    guard !changes.cards.isEmpty else { return nil }
+    let seen = try KeptFiles(after)
+    var other = seen.different(from: files)
+    if after.articles != contents.articles { other.append("articles") }
+    guard other.isEmpty else { throw Unlike(names: other) }
+    (contents, files) = (after, seen)
+    return changes
+  }
 
   /// Does edits to the cards themselves, and sees the files anew. All of them, or none.
   public mutating func apply(
@@ -296,6 +333,14 @@ private struct Orders {
 }
 
 extension Vault.Contents {
+  /// What is written on every card that has something written on it.
+  var articles: [Card.ID: Article] {
+    book.replica.items.keys.reduce(into: [:]) { all, id in
+      guard let card = book.withMemos(id) else { return }
+      let article = Article(on: card)
+      if !article.pieces.isEmpty { all[id] = article }
+    }
+  }
   /// The only shop of a thing is on the thing itself, and there are templates.
   var isShaped: Bool { catalog.replica.items[OwnTemplate.shop.id] != nil }
 }

@@ -29,7 +29,7 @@ extension LaidPart {
   ) -> [Standing] {
     let listed = contents.catalog.reading()
     return ids.map { id in
-      guard let card = contents.book.own(id) else {
+      guard let card = contents.book.withMemos(id) else {
         return pictured.contains(id) ? .picture : .row(nil)
       }
       return standing(

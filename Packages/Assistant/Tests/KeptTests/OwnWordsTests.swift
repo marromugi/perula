@@ -20,7 +20,7 @@ private struct Side {
       isViewing: isViewing)
     book.set(id.uuidString, [.name: .text("ホール")])
   }
-  var card: Card { book.own(id.uuidString) ?? Card(id: id.uuidString, values: [:]) }
+  var card: Card { book.withMemos(id.uuidString) ?? Card(id: id.uuidString, values: [:]) }
   var article: [Article.Piece.What] { Article(on: card).pieces.map(\.what) }
   var own: OwnWords { OwnWords(item ?? KeptItem(id: id), on: card) }
 
@@ -29,6 +29,8 @@ private struct Side {
     for edit in edits {
       switch edit {
       case .set(let id, let values): book.set(id, values)
+      case .add(let id, _, let values): book.set(id, values.mapValues(Optional.some))
+      case .remove(let id, _): book.remove(id)
       case .removeRow(let id, let label, let row):
         book.set(id, CardTable.removing(row, under: label, on: card))
       default: Issue.record("Not expected")
