@@ -897,7 +897,8 @@ import XCTest
       NSPredicate(format: "identifier == 'value' AND label CONTAINS 'JKL'"))
     XCTAssertTrue(value.firstMatch.comes(within: 5))
     pressInside("川辺のホール")
-    // A swipe goes from one side to the other, as the bar does.
+    // A swipe goes from one side to the other, as the bar does. The page is to be there first.
+    XCTAssertTrue(app.buttons["memos"].firstMatch.rests(within: 10))
     app.swipeLeft()
     shows("DEF")
     XCTAssertTrue(app.buttons["memos"].firstMatch.isSelected)
@@ -907,8 +908,10 @@ import XCTest
     XCTAssertTrue(app.buttons["facts"].firstMatch.isSelected)
     app.buttons["memos"].firstMatch.tap()
     shows("DEF")
-    // The newest stands first.
-    app.buttons["memoMenu"].firstMatch.tap()
+    // The newest stands first. Asked on the way if it can be hit, it is tapped at its corner from then on.
+    let menu = app.buttons["memoMenu"].firstMatch
+    XCTAssertTrue(menu.rests(within: 10))
+    menu.tap()
     // The button at the top of the page has the same name.
     let edit = app.buttons.matching(NSPredicate(format: "label == '直す' AND identifier == 'pencil'"))
     XCTAssertTrue(edit.firstMatch.canBeHit(within: 10))

@@ -120,10 +120,13 @@ struct Memo: Identifiable {
 /// It reaches over the margin of the page it is on, so that nothing is cut off on the way.
 struct MemoSides<Facts: View>: View {
   static var margin: CGFloat { 14 }
+  /// A short side can be swiped below what is on it too.
+  static var least: CGFloat { 320 }
   let item: KeptItem
   let desk: MemoDesk
   @ViewBuilder let facts: Facts
   @State private var heights: [MemoDesk.Side: CGFloat] = [:]
+  @State private var isMoving = false
 
   var body: some View {
     ScrollView(.horizontal) {
@@ -134,11 +137,14 @@ struct MemoSides<Facts: View>: View {
     }
     .scrollTargetBehavior(.paging).scrollIndicators(.hidden).scrollClipDisabled()
     .scrollPosition(id: shown)
-    // As high as the side that is seen, or the page would go on below the shorter one. A short one can be swiped too.
-    .frame(height: heights[desk.side].map { max($0, 320) }, alignment: .top)
+    .onScrollPhaseChange { _, phase in isMoving = phase.isScrolling && phase != .tracking }
+    .frame(height: height.map { max($0, Self.least) }, alignment: .top)
     .padding(.horizontal, -Self.margin)
     .animation(.smooth(duration: 0.25), value: desk.side)
+    .animation(.smooth(duration: 0.25), value: isMoving)
   }
+  /// As high as the side that is seen, or the page would go on below the shorter one. On the way both are seen.
+  private var height: CGFloat? { isMoving ? heights.values.max() : heights[desk.side] }
   private var shown: Binding<MemoDesk.Side?> {
     Binding {
       desk.side
@@ -155,6 +161,7 @@ struct MemoSides<Facts: View>: View {
       } action: {
         heights[side] = $0
       }
+      .frame(minHeight: Self.least, alignment: .top)
       .accessibilityHidden(desk.side != side).id(side)
   }
 }
