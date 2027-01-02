@@ -24,6 +24,10 @@ export function stepsFor(data: Record<string, unknown>): number;
 export function shares(total: number, weights: number[]): number[];
 export function begin(state: unknown, data: Record<string, unknown>): World["state"];
 export function work(view: unknown, world: World): Drawn | null;
+export function traced(
+  source: string,
+  world: World,
+): { value: unknown; counted: string[]; lacking: string[] };
 export function fill(text: string, world: World, names: Record<string, unknown>): string;
 export function set(world: World, bind: { name: string; key: string }, now: unknown): World;
 export function inputs(drawn: Drawn | null): (Drawn & { bind: { name: string; key: string } })[];

@@ -14,7 +14,7 @@ public nonisolated struct DeskScript: Sendable {
       const engine = (() => {
       const structuredClone = (x) => JSON.parse(JSON.stringify(x));
       \(bare(engine))
-      return { begin, work, set, inputs, parts, pressed, stepsFor, Unreadable };
+      return { begin, work, set, inputs, parts, pressed, stepsFor, traced, Unreadable };
       })();
       \(bare(screens))
       return screensWith(engine);
@@ -42,6 +42,15 @@ public nonisolated struct DeskScript: Sendable {
       };
       var press = (name, key, to) => told(desk.draw(design, now, { bind: { name, key }, now: to }));
       var left = () => JSON.stringify(now);
+      """
+  }
+
+  /// Works out the number at the head of a pocket: `count` takes the cards, the number as it is kept, and the day it is
+  /// worked out for.
+  public var counting: String {
+    source + """
+      var count = (given, kept, on) =>
+        JSON.stringify(openDesk(JSON.parse(given), () => undefined).count(kept, on));
       """
   }
 }

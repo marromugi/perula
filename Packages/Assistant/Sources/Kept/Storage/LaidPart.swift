@@ -102,15 +102,19 @@ extension PocketsFile {
 
   /// All that was picked for one pocket, so that it can be put back.
   public struct Picked: Equatable, Sendable {
-    var look: PocketLook?, lay: PocketLay?, screens: [PocketScreen]?, laid: [LaidPart]?
+    var look: PocketLook?, lay: PocketLay?, screens: [PocketScreen]?, laid: [LaidPart]?,
+      tally: String?
   }
   public func picked(_ id: String) -> Picked {
-    Picked(look: looks[id], lay: lays[id], screens: screens[id], laid: laid[id])
+    Picked(
+      look: looks[id], lay: lays[id], screens: screens[id], laid: laid[id],
+      tally: tallies[id])
   }
   /// False where the person went on with it since, and then it stays.
   public mutating func putBack(_ old: Picked, in id: String, wrote: Picked) -> Bool {
     guard picked(id) == wrote else { return false }
     (looks[id], lays[id], screens[id], laid[id]) = (old.look, old.lay, old.screens, old.laid)
+    tallies[id] = old.tally
     return true
   }
 }

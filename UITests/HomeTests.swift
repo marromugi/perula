@@ -1461,6 +1461,43 @@ import XCTest
     XCTAssertLessThan(app.buttons.matching(identifier: "Cancel").count, 2)
   }
 
+  /// The number at the head of a pocket is put there by talking, and tells what it was made of.
+  func testPutsANumberAtTheHeadOfAPocket() throws {
+    let code = """
+      const book = perula.find({kind: 'ノート', text: '会計'})[0];
+      return perula.tally(book.id, {
+        label: '今月の店', how: '店のある記録を月ごとに足しています', unit: '円',
+        tables: {r: {find: {in: book.id}, take: {yen: '合計', day: '日時'}}},
+        value: 'sum(i in r, i.yen, month(i.day) == month(today))'})
+      """
+    server.give(
+      "/v1/turns",
+      steps: [
+        { _ in Self.step(calls: [("run", ["code": code])]) }, { _ in Self.step("OK") },
+      ])
+    try begin(kept: true)
+    say("1")
+    shows("上の数字を変える")
+    shot("ja-tally-by-talk")
+    app.buttons["会話を閉じる"].firstMatch.tap()
+    list()
+    press("会計")
+    let tally = app.buttons["tally"].firstMatch
+    XCTAssertTrue(tally.comes(within: 10))
+    XCTAssertTrue(tally.label.contains("今月の店") && tally.label.contains("2,480"), tally.label)
+    shotAtRest("ja-tally")
+    tally.tap()
+    shows("店のある記録を月ごとに足しています")
+    shows("数えたもの: 1 件")
+    shotAtRest("ja-tally-made-of")
+    press("前の月")
+    shows("数えたもの: 0 件")
+    app.buttons["このポケットのメニュー"].firstMatch.tap()
+    choose("上の数字を外す")
+    XCTAssertTrue(tally.waitForNonExistence(timeout: 5))
+    shows("この月の記録はありません。")
+  }
+
   /// A notebook is a pocket like the others: its records are looked for and its fields changed from its page.
   func testOpensANotebookAsAPocket() throws {
     try begin(kept: true)
